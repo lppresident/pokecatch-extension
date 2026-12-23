@@ -1,3 +1,28 @@
+## 포케캐치 가이드 v0.4.62 · 친구 제안 제외 버튼 + 타입별 최강 딜러 TOP 5 공략
+
+시뮬레이터 추천에서 **친구 대여 포켓몬을 빼고** 계산하는 **친구 제안 제외** 버튼을 추가했고, 배포 페이지 공략 모음에 실게임 **v0.6.311**(빌드 `3d4b31f6fd`) 데이터로 다시 계산한 **18개 타입별 최강 딜러 TOP 5** 공략 카드를 넣었습니다.
+
+### 변경 내용
+- **친구 제안 제외 버튼** — `#friend-lend-summary` 요약 옆에 `친구 제안 제외` / `친구 다시 포함` 버튼을 추가했습니다. 켜면 추천·시뮬레이션 후보에서 대여(친구) 개체를 빼고, 일반 포획 레이드의 `lentMons`도 빈 배열로 넘깁니다. 설정은 `localStorage`(`pokecatch-guide.exclude-friend-lend`)에 저장되며, 요약 문구가 `친구 대여 후보 · 제외 중 (전체 N마리)`로 바뀝니다.
+- **가이드 설정 연동** — `추천 후보 제한`의 `친구 대여 포켓몬 제외` 체크박스와 버튼이 양쪽으로 동기화됩니다. `hasSimulationRestrictions()`·`matchesSimulationFilters()`·`eligibleSimulationCandidates()`·`simulationInputs()`(daily-raid `lentMons`)에 반영했습니다.
+- **18개 타입별 최강 딜러 TOP 5 공략** — 공략 모음(`#guides`)에 새 랭킹 카드(`#guide-type-top5`)를 추가했습니다. 18타입 칩 필터·검색·포켓몬 아이콘(`pokemonIcons` 스프라이트)·1위 대비 점수 막대·6~8위 펼침·계산식 안내를 담았습니다.
+  - 공식: `점수 = 유효위력 × (명중률/100) × 자속 1.5 × (물리 ? 공격 : 특수공격)`, Lv.100·랭크 0·포록/이로치 보정 없는 종족값 기준. 게임 `mainMove`(`Os`)와 같은 식입니다.
+  - 게임 `SIGNATURE_POWER`·`MOVE_POWER_OVERRIDES`·`MULTI_HIT`(트리플악셀 20+40+60, 2~5회 기대 3.1타)·`ACC_CURVE [40,150,80]`·`learnAll`(진화 전 계승·메가 전용 추가기)·`MOVE_BLACKLIST`를 그대로 적용.
+  - 원문 목록 90개 항목을 감사한 결과 위력·명중률·점수 계산은 모두 게임 데이터와 일치(57/90은 순위까지 그대로). 11개 타입을 정정했습니다: 누락된 폼(메가 뮤츠 X, 화이트·블랙큐레무, 메가 쁘사이저, 테오키스 (어택폼), 굴레를 벗어난 후파, 기라티나 (오리진폼), 볼트로스·랜드로스 (영물폼)) 반영, 아르세우스는 플레이트 폼 표기, 동점(공동 순위) 표시.
+  - 특성이 없는 게임 구조상 게을킹의 무기력·메가 캥카의 부모덕 등은 반영되지 않으며, 속임수·사이코브레이크도 게임 계산 그대로(시전자 공격/특수 공격) 계산합니다.
+
+### 검증
+- `node --check` — 변경된 JS 전부 통과(`type-top5.js`, 사용자스크립트, 확장 JS).
+- `tmp/pokecatch/test_v0462_exclude_friend.js`, `test_v0458_collect.js`, `test_v0460_fill.js`, `test_friend_patch.js` 재실행 및 버전 기대값 0.4.62 갱신.
+- `tmp/pokecatch/audit_type_top5.js`(Node.js)로 v0.6.311 실번들에서 18타입 랭킹·90개 대조 재현.
+- `downloads/pokecatch-guide-extension.zip`(extension/ 275개 파일 + 최상위 폴더, manifest 0.4.62) 재빌드·`zipfile.testzip` 통과.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.61 · 영물폼 일반 포획 시뮬 수정 + 직접 편성 빈 자리 조합 탐색
 
 **볼트로스 (영물폼)** 등 영물폼 3종의 **일반 포획** 시뮬레이터가 "시뮬레이션을 마치지 못했어요"로 멈추던 문제를 고쳤습니다. 또 **직접 편성**에서 일부 자리만 고정해 두고 나머지 자리를 자동으로 채워 여러 조합을 찾을 수 있습니다.
