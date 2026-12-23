@@ -346,6 +346,9 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 .supplemental-settings summary { cursor: pointer; padding: 8px 0; color: var(--ink); font-weight: 650; }
 .supplemental-settings label { display: flex; gap: 9px; align-items: center; min-height: 32px; cursor: pointer; }
 .supplemental-settings label[hidden], .supplemental-settings [data-mobile-only] { display: none; }
+.supplemental-settings .supplemental-group { margin: 0; padding: 0; border: 0; min-width: 0; }
+.supplemental-settings .supplemental-group legend { padding: 4px 0 0; color: var(--ink); font-weight: 650; }
+.supplemental-settings .supplemental-group label { padding-left: 14px; }
 .supplemental-settings input[role="switch"] {
   appearance: none; flex: 0 0 32px; width: 32px; height: 18px; margin: 0; border: 1px solid var(--line);
   border-radius: 999px; background: var(--surface); cursor: pointer;

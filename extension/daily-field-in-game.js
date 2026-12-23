@@ -1,7 +1,11 @@
 "use strict";
 
-function watchDailyField(doc) {
+function watchDailyField(doc, options) {
   const {larvesta, weather, rotom} = dailyFieldData;
+  const currentOptions = () => {
+    const value = typeof options === "function" ? options() : options || {};
+    return {larvesta: value.larvesta !== false, honey: value.honey !== false, rotom: value.rotom !== false};
+  };
   const formatTime = new Intl.DateTimeFormat("ko-KR", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
   const formatDay = new Intl.DateTimeFormat("ko-KR", {month: "numeric", day: "numeric"});
   const hourAt = at => new Date(at).getHours();
@@ -69,7 +73,7 @@ function watchDailyField(doc) {
     };
   }
 
-  function rows(now, state) {
+  function rows(now, state, settings) {
     const tree = dailyField.honeyForDay(dailyField.serverDay(now));
     const sunny = dailyField.desertWeather(now, hourAt, state) === "sun";
     const nextSlot = (Math.floor(now / weather.slotMs) + 1) * weather.slotMs;
@@ -78,26 +82,31 @@ function watchDailyField(doc) {
     const collected = Boolean(state.adv?.gifts?.["egg:636"]);
     const quest = collected ? "알 획득 완료 · 쾌청에 야생 등장"
       : state.adv?.badges?.includes(larvesta.badge) ? "쾌청에 챕터 시작 후 아이템 칸에서 알 획득" : "알 조건 · 하나 리그 클리어";
-    const entries = [
-      {region: "unova", chapter: larvesta.index, route: larvesta.place, title: "활화르바", short: sunny ? "활화르바 · 지금 쾌청" : "활화르바 · " + (nextSun ? when(nextSun[0], now) : "쾌청 대기"),
+    const entries = [];
+    if (settings.larvesta) {
+      entries.push({region: "unova", chapter: larvesta.index, route: larvesta.place, title: "활화르바", short: sunny ? "활화르바 · 지금 쾌청" : "활화르바 · " + (nextSun ? when(nextSun[0], now) : "쾌청 대기"),
         place: "하나 · " + larvesta.chapter + " → " + larvesta.place, detail: sunStatus + " · " + quest,
-        image: "assets/pokemon/636.png"},
-      {region: "sinnoh", chapter: tree.index, route: tree.place, title: "달콤한꿀 나무", short: "꿀나무 · " + tree.cloak,
+        image: "assets/pokemon/636.png"});
+    }
+    if (settings.honey) {
+      entries.push({region: "sinnoh", chapter: tree.index, route: tree.place, title: "달콤한꿀 나무", short: "꿀나무 · " + tree.cloak,
         place: "신오 · " + tree.chapter + " → " + tree.place,
         detail: "도롱충이 " + tree.cloak + (dailyFieldData.honey.when?.sun?.[42101] ? " · 쾌청이면 체리꼬 포지폼" : "") +
           " · 다음 위치 교체 " + when(dailyField.nextReset(now), now),
-        image: "assets/items/honey.png"},
-      ...rotom.forms.map(form => rotomRow(form, now, state)),
-    ];
-    const base = rotom.forms.find(form => form.key === "base");
-    if (state.adv?.gifts?.[base.quest]) {
-      const hotel = base.wilds[1];
-      entries.push({
-        kind: "rotom", form: "base", region: rotom.chapters[String(hotel.ch)].region, chapter: hotel.ch, route: hotel.place,
-        title: base.name, short: "로토무 상시", shortName: "로토무", live: true, mapOnly: true,
-        place: "칼로스 · " + hotel.chapter + " → " + hotel.place,
-        detail: "야생 " + hotel.weight + "(" + hotel.share + ") · 상시", image: base.image, next: null,
-      });
+        image: "assets/items/honey.png"});
+    }
+    if (settings.rotom) {
+      entries.push(...rotom.forms.map(form => rotomRow(form, now, state)));
+      const base = rotom.forms.find(form => form.key === "base");
+      if (state.adv?.gifts?.[base.quest]) {
+        const hotel = base.wilds[1];
+        entries.push({
+          kind: "rotom", form: "base", region: rotom.chapters[String(hotel.ch)].region, chapter: hotel.ch, route: hotel.place,
+          title: base.name, short: "로토무 상시", shortName: "로토무", live: true, mapOnly: true,
+          place: "칼로스 · " + hotel.chapter + " → " + hotel.place,
+          detail: "야생 " + hotel.weight + "(" + hotel.share + ") · 상시", image: base.image, next: null,
+        });
+      }
     }
     return entries;
   }
@@ -118,11 +127,16 @@ function watchDailyField(doc) {
   }
 
   function showPanel(anchor, entries) {
+    const visible = entries.filter(entry => !entry.mapOnly);
+    if (!visible.length) {
+      panel?.details.remove();
+      panel = undefined;
+      return;
+    }
     if (panel?.details.parentNode !== anchor) {
       panel?.details.remove();
       panel = createPanel(anchor);
     }
-    const visible = entries.filter(entry => !entry.mapOnly);
     const signature = JSON.stringify(visible);
     if (panel.signature === signature) return;
     panel.signature = signature;
@@ -228,7 +242,7 @@ function watchDailyField(doc) {
       doc.head.append(style);
     }
     const now = Math.max(Date.now(), Number(localStorage.getItem("pokecatch.clock")) || 0);
-    const entries = rows(now, save);
+    const entries = rows(now, save, currentOptions());
     if (adventure) showPanel(adventure, entries);
     if (map) showMap(map, entries, now);
   }
