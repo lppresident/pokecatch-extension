@@ -45,8 +45,13 @@ function recommendationHintGroups(groups) {
       const uid = mon?.guideUid;
       if (typeof uid !== "string" || !uid || seen.has(uid)) return [];
       seen.add(uid);
-      return [{uid, name: String(mon.name ?? mon.profile?.name ?? `도감 #${mon.id}`),
-        shiny: Boolean(mon.shiny), level: Number(mon.level) || null, rank: Number(mon.rank) || 0}];
+      // id/friend*/lent let the in-game highlighter match a friend-lent tile by
+      // friend + species when its data-uid differs from the saved copy uid.
+      return [{uid, id: Number(mon.id) || null, name: String(mon.name ?? mon.profile?.name ?? `도감 #${mon.id}`),
+        shiny: Boolean(mon.shiny), level: Number(mon.level) || null, rank: Number(mon.rank) || 0,
+        lent: Boolean(mon.lent),
+        friendUid: typeof mon.lentFrom === "string" ? mon.lentFrom : typeof mon.friendUid === "string" ? mon.friendUid : "",
+        friendName: typeof mon.friendName === "string" ? mon.friendName : ""}];
     })};
   }).filter(group => group.members.length);
 }
@@ -109,7 +114,8 @@ function createRecommendationHints(doc, {compact = false} = {}) {
       const expected = screen.mode === "daily-raid" || (screen.mode === "capture" && screen.encounter === "raid") ? 2 : screen.mode === "bloc" ? 10 :
         screen.mode === "expedition" ? 3 : 6;
       if (header && slots.length === expected) return {anchor: team, slots,
-        cells: [...picker.querySelectorAll("#evt-pc .pc-cell[data-uid]")]};
+        cells: [...picker.querySelectorAll("#evt-pc .pc-cell[data-uid]")],
+        lendCells: [...picker.querySelectorAll("#evt-lend .pc-cell[data-uid]")]};
     }
     if (screen?.mode === "farm" && !picker) {
       const team = doc.querySelector("#screen-team.active #team-slots");
@@ -214,6 +220,45 @@ function createRecommendationHints(doc, {compact = false} = {}) {
       panel.append(list);
     }
   }
+  function lendCellInfo(cell) {
+    const uid = String(cell.dataset?.uid ?? "");
+    const parts = uid.split(":");
+    const friendUid = parts.length >= 3 && parts[0] === "f" ? parts[1] : "";
+    const image = cell.querySelector?.(".sprbox img") || cell.querySelector?.("img[data-id]");
+    const source = image?.getAttribute?.("src") ?? "";
+    const sprite = source.match(/(?:^|\/)pokemon\/(?:art\/|anim\/)?(shiny\/)?(?:still\/)?(\d+)\.(?:png|gif|webp)(?:[?#].*)?$/);
+    const id = Number(image?.dataset?.id) || (sprite ? Number(sprite[2]) : 0);
+    const shiny = Boolean(sprite?.[1]) || Boolean(cell.querySelector?.(".mon-sh, .shiny-ico"));
+    const title = cell.getAttribute?.("title") ?? "";
+    const tail = title.includes(" · ") ? title.slice(title.indexOf(" · ") + 3).trim() : "";
+    const nameMatch = tail.match(/^(.+?)\s*의\s*대여$/) ||
+      tail.match(/^(?:Lent by|Prêté par|Prestado por|Geliehen von|Verliehen von)\s+(.+)$/i);
+    return {friendUid, friendName: nameMatch ? nameMatch[1].trim() : "", id, shiny,
+      species: title.split(/\s*(?:Lv\.?|Nv\.?)\s*\d+/i)[0].trim()};
+  }
+  function lendCellTag(cell, plan) {
+    const info = lendCellInfo(cell);
+    const members = plan.rows.flatMap(row => row.members.map(mon => ({mon, tag: plan.tags.get(mon.uid)})));
+    const sameSpecies = mon => (mon.id && info.id ? Number(mon.id) === info.id :
+      Boolean(mon.name && info.species && String(mon.name) === info.species)) && Boolean(mon.shiny) === info.shiny;
+    const friendUidOf = mon => typeof mon.friendUid === "string" && mon.friendUid ? mon.friendUid :
+      typeof mon.uid === "string" && mon.uid.startsWith("f:") ? mon.uid.split(":")[1] ?? "" : "";
+    const friendNameOf = mon => String(mon.friendName ?? "").split("#")[0].trim();
+    const sameFriend = mon => {
+      const friendUid = friendUidOf(mon);
+      if (friendUid && info.friendUid && friendUid === info.friendUid) return true;
+      const friendName = friendNameOf(mon);
+      return Boolean(friendName && info.friendName && friendName === info.friendName);
+    };
+    const exact = members.find(({mon}) => sameSpecies(mon) && sameFriend(mon));
+    if (exact) return exact.tag;
+    // A lent hint with no friend identity still matches when every species+shiny
+    // candidate agrees on one tag.
+    const loose = members.filter(({mon}) => sameSpecies(mon) && (mon.lent || String(mon.uid ?? "").startsWith("f:")) &&
+      !friendUidOf(mon) && !friendNameOf(mon));
+    const tags = new Set(loose.map(entry => entry.tag));
+    return loose.length && tags.size === 1 && members.filter(({mon}) => sameSpecies(mon)).length === loose.length ? loose[0].tag : null;
+  }
   function sync(screen, result) {
     const key = recommendationDisplayKey(screen);
     const picker = key && result && recommendationScopeKey(result.key) === recommendationScopeKey(key) ? pickerFor(screen) : null;
@@ -227,9 +272,7 @@ function createRecommendationHints(doc, {compact = false} = {}) {
     const plan = recommendationHintPlan(groups, picker.slots.map(uidOf).filter(Boolean));
     ensureStyle();
     const next = new Set();
-    for (const cell of picker.cells) {
-      const tag = plan.tags.get(uidOf(cell));
-      if (!tag) continue;
+    const markCell = (cell, tag) => {
       next.add(cell);
       if (cell.getAttribute("data-pkc-rec-hint") !== tag) cell.setAttribute("data-pkc-rec-hint", tag);
       let badge = [...cell.children].find(child => child.hasAttribute("data-pkc-rec-badge"));
@@ -243,6 +286,17 @@ function createRecommendationHints(doc, {compact = false} = {}) {
       if (compact && !cell.hasAttribute("data-pkc-rec-compact")) cell.setAttribute("data-pkc-rec-compact", "");
       if (badge.textContent !== badgeText) badge.textContent = badgeText;
       if (doc.defaultView?.getComputedStyle(cell).position === "static") cell.setAttribute("data-pkc-rec-static", "");
+    };
+    for (const cell of picker.cells) {
+      const tag = plan.tags.get(uidOf(cell));
+      if (tag) markCell(cell, tag);
+    }
+    // v0.4.59: the friend-lend tab (#evt-lend) lists borrowed offers with the same
+    // .pc-cell tiles. Match by uid first, then by friend + species for offers whose
+    // data-uid differs from the saved copy uid (or a DOM-scraped friend/species pair).
+    for (const cell of picker.lendCells ?? []) {
+      const tag = plan.tags.get(uidOf(cell)) || lendCellTag(cell, plan);
+      if (tag) markCell(cell, tag);
     }
     // Mark only actually occupied, identifiable team slots, never empty
     // slots or unrecommended Pokémon in the storage grid.
