@@ -40,6 +40,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
   }).formatToParts().map(({type, value}) => [type, value]));
   const today = `${parts.year}-${parts.month}-${parts.day}`;
+  const friendLendClock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date()).split(":").map(Number);
+  const friendLendResetMinutes = Math.max(0, 24 * 60 - (friendLendClock[0] * 60 + friendLendClock[1]));
 
   // Friend & friend-lend state (game: a.FriendLend / a.FriendGifts, save key S.fl).
   // The friends list itself only lives in the game's cloud session; the save keeps
@@ -90,18 +94,181 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const friendLendSteps = rawFriendLend?.steps && typeof rawFriendLend.steps === "object" ? rawFriendLend.steps : {};
   const friendLendFp = rawFriendLend?.fp && typeof rawFriendLend.fp === "object" ? rawFriendLend.fp : {};
   const friendLendRaidDone = friendLendDayFresh && Number(rawFriendLend.raid) > 0;
-  // The in-game lend tab groups offers by friendship level (.fg-g1..4); use it when visible.
-  const friendLendDomLevel = new Map();
-  for (const group of document.querySelectorAll?.("#evt-lend .evt-lend-lv") ?? []) {
-    const level = Number(group.querySelector(".fg-g")?.className.match(/fg-g(\d)/)?.[1]) || 0;
-    for (const cell of group.querySelectorAll(".pc-cell[data-uid]")) {
-      const friendUid = String(cell.dataset?.uid ?? "").split(":")[1];
-      if (friendUid && level > 0) friendLendDomLevel.set(friendUid, level);
+  // ---- Live friend-lend roster collection (v0.4.58) ---------------------------------
+  // S.fl.copies only keeps copies already placed into a team. The full list of
+  // friends' lent Pokémon (levels, ranks, friendship level, cooldown state) lives
+  // in the cloud friends list and in the "친구가 빌려준 포켓몬" picker DOM. Collect it
+  // read-only whenever that picker (or the friends tab) is visible, persist it in
+  // localStorage and merge it with the saved copies.
+  const FRIEND_LEND_CACHE_KEY = "pkcg-friend-lend-v1";
+  const friendLendRankNames = ["", "I", "II", "III", "IV", "V"];
+  function friendLendReadCache() {
+    try {
+      const raw = localStorage.getItem(FRIEND_LEND_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || parsed.v !== 1) return null;
+      return {
+        v: 1, updatedAt: Number(parsed.updatedAt) || 0, source: String(parsed.source ?? ""),
+        offers: Array.isArray(parsed.offers) ? parsed.offers.filter((entry) => entry && typeof entry === "object" && typeof entry.uid === "string") : [],
+        friends: parsed.friends && typeof parsed.friends === "object" ? parsed.friends : {},
+      };
+    } catch { return null; }
+  }
+  function friendLendWriteCache(cache) {
+    try { localStorage.setItem(FRIEND_LEND_CACHE_KEY, JSON.stringify(cache)); } catch {}
+  }
+  function friendLendGroupLevel(element) {
+    const className = String(element?.className ?? "");
+    if (/(?:^|\s)fg-g(?:\s|$)/.test(className) && /(?:^|\s)max(?:\s|$)/.test(className)) return friendLendRules.LEVELS.length;
+    const match = className.match(/fg-g(\d)/);
+    return match ? Math.min(friendLendRules.LEVELS.length, Number(match[1])) : 0;
+  }
+  function friendLendScrapeDom() {
+    const offers = [], friends = {};
+    let pickerFound = false;
+    const spriteOf = (image) => {
+      const source = image?.getAttribute?.("src") ?? "";
+      const match = source.match(/(?:^|\/)pokemon\/(?:art\/|anim\/)?(shiny\/)?(?:still\/)?(\d+)\.(?:png|gif|webp)(?:[?#].*)?$/);
+      return {id: Number(image?.dataset?.id) || (match ? Number(match[2]) : 0), shiny: Boolean(match && match[1])};
+    };
+    const lend = document.querySelector?.("#evt-lend");
+    if (lend && !lend.hidden) {
+      for (const head of lend.querySelectorAll?.(".evt-lend-lv") ?? []) {
+        const next = head.nextElementSibling;
+        const grid = next && /(?:^|\s)evt-lend-grid(?:\s|$)/.test(String(next.className ?? "")) ? next : null;
+        if (!grid) continue;
+        const groupLevel = friendLendGroupLevel(head.querySelector(".fg-g"));
+        const levelName = head.querySelector("b")?.textContent?.trim() ?? "";
+        const percentMatch = (head.querySelector("em")?.textContent ?? "").match(/(\d+(?:[.,]\d+)?)\s*%/);
+        const lootHint = percentMatch ? Number(percentMatch[1].replace(",", ".")) / 100 : null;
+        for (const cell of grid.querySelectorAll?.(".pc-cell[data-uid]") ?? []) {
+          const uid = String(cell.dataset?.uid ?? "");
+          const parts = uid.split(":");
+          if (parts.length < 3 || parts[0] !== "f") continue;
+          const friendUid = parts[1], monUid = parts.slice(2).join(":");
+          if (!friendUid || !monUid || monUid === "undefined") continue;
+          const title = cell.getAttribute?.("title") ?? "";
+          const tail = title.includes(" · ") ? title.slice(title.indexOf(" · ") + 3).trim() : "";
+          const levelMatch = title.match(/(?:Lv\.?|Nv\.?)\s*(\d+)/i);
+          const levelValue = Number(levelMatch?.[1]) || Number(cell.querySelector(".lvl:not(.evt-cd)")?.textContent?.match(/\d+/)?.[0]) || 0;
+          if (!Number.isSafeInteger(levelValue) || levelValue < 1 || levelValue > 100) continue;
+          let nameMatch = tail.match(/^(.+?)\s*의\s*대여$/);
+          if (!nameMatch) nameMatch = tail.match(/^(?:Lent by|Prêté par|Prestado por|Geliehen von|Verliehen von)\s+(.+)$/i);
+          const friendName = nameMatch ? nameMatch[1].trim() : "";
+          const img = cell.querySelector(".sprbox img") ?? cell.querySelector("img[data-id]");
+          const sprite = spriteOf(img);
+          const id = sprite.id;
+          if (!Number.isSafeInteger(id) || id < 1) continue;
+          const shiny = sprite.shiny || Boolean(cell.querySelector(".mon-sh, .shiny-ico"));
+          const rank = Math.max(0, friendLendRankNames.indexOf(cell.querySelector(".rk-n")?.textContent?.trim() ?? ""));
+          const entry = friends[friendUid] ?? (friends[friendUid] = {name: "", level: 0, levelName: "", lootHint: null, points: null});
+          if (friendName && !entry.name) entry.name = friendName;
+          if (groupLevel > entry.level) entry.level = groupLevel;
+          if (levelName) entry.levelName = levelName;
+          if (lootHint != null) entry.lootHint = lootHint;
+          offers.push({uid, monUid, id, level: levelValue, shiny, rank, taste: null, friendUid,
+            friendName: friendName || entry.name || "", source: "picker"});
+          pickerFound = true;
+        }
+      }
     }
+    for (const tile of document.querySelectorAll?.("#screen-friends.active .fr-tile[data-fr-open], #friends-root .fr-tile[data-fr-open]") ?? []) {
+      const friendUid = String(tile.dataset?.frOpen ?? "");
+      if (!friendUid) continue;
+      const name = tile.querySelector(".fr-nm")?.textContent?.trim() ?? "";
+      const gauge = tile.querySelector(".fr-fl .fg-g") ?? tile.querySelector(".fg-g");
+      const level = friendLendGroupLevel(gauge);
+      const levelName = gauge?.querySelector?.(".fg-nm")?.textContent?.trim() ?? "";
+      const entry = friends[friendUid] ?? (friends[friendUid] = {name: "", level: 0, levelName: "", lootHint: null, points: null});
+      if (name) entry.name = name;
+      if (level > entry.level) entry.level = level;
+      if (levelName) entry.levelName = levelName;
+    }
+    return {offers, friends, pickerFound};
+  }
+  const friendLendScraped = friendLendScrapeDom();
+  const friendLendDomLevel = new Map();
+  const friendLendCached = friendLendReadCache() ?? {v: 1, updatedAt: 0, source: "", offers: [], friends: {}};
+  const friendLendCacheFriends = {};
+  for (const [friendUid, info] of Object.entries(friendLendCached.friends)) {
+    if (!friendUid || !info || typeof info !== "object") continue;
+    friendLendCacheFriends[friendUid] = {
+      name: String(info.name ?? ""), level: Math.max(0, Math.floor(Number(info.level) || 0)),
+      levelName: String(info.levelName ?? ""),
+      lootHint: info.lootHint != null && Number.isFinite(Number(info.lootHint)) ? Number(info.lootHint) : null,
+      points: info.points != null && Number.isFinite(Number(info.points)) ? Math.max(0, Math.floor(Number(info.points))) : null,
+    };
+  }
+  for (const [friendUid, info] of Object.entries(friendLendScraped.friends)) {
+    const prev = friendLendCacheFriends[friendUid] ?? {name: "", level: 0, levelName: "", lootHint: null, points: null};
+    friendLendCacheFriends[friendUid] = {
+      name: info.name || prev.name || "", level: Math.max(Number(info.level) || 0, Number(prev.level) || 0),
+      levelName: info.levelName || prev.levelName || "", lootHint: info.lootHint ?? prev.lootHint ?? null, points: prev.points ?? null,
+    };
+  }
+  for (const [friendUid, info] of Object.entries(friendLendCacheFriends)) {
+    if (info.level > 0) friendLendDomLevel.set(friendUid, info.level);
+  }
+  const friendLendCachedByUid = new Map(friendLendCached.offers.map((offer) => [offer.uid, offer]));
+  const friendLendSearch = String(document.querySelector?.("#evt-search")?.value ?? "").trim();
+  let friendLendCachedOffers = friendLendCached.offers.slice();
+  if (friendLendScraped.pickerFound && !friendLendSearch) {
+    friendLendCachedOffers = friendLendScraped.offers.map((offer) => {
+      const prev = friendLendCachedByUid.get(offer.uid);
+      return {
+        uid: offer.uid, monUid: offer.monUid, id: offer.id, level: offer.level, shiny: offer.shiny, rank: offer.rank,
+        taste: prev?.taste ?? null, friendUid: offer.friendUid,
+        friendName: offer.friendName || friendLendCacheFriends[offer.friendUid]?.name || prev?.friendName || "",
+        source: prev?.source === "bridge" ? "bridge" : "picker",
+        points: prev?.points ?? friendLendCacheFriends[offer.friendUid]?.points ?? null,
+      };
+    });
+  }
+  for (const offer of friendLendCachedOffers) {
+    if (!offer.friendName && friendLendCacheFriends[offer.friendUid]?.name) offer.friendName = friendLendCacheFriends[offer.friendUid].name;
+  }
+  const friendLendCachePrevious = JSON.stringify([friendLendCached.offers, friendLendCached.friends]);
+  const friendLendCacheNext = JSON.stringify([friendLendCachedOffers, friendLendCacheFriends]);
+  let friendLendCacheUpdatedAt = friendLendCached.updatedAt;
+  let friendLendCacheSource = friendLendCached.source;
+  if (friendLendCacheNext !== friendLendCachePrevious) {
+    friendLendCacheUpdatedAt = Date.now();
+    friendLendCacheSource = friendLendScraped.pickerFound && !friendLendSearch ? "picker-dom"
+      : Object.keys(friendLendScraped.friends).length ? "friends-dom" : friendLendCached.source;
+    friendLendWriteCache({v: 1, updatedAt: friendLendCacheUpdatedAt, source: friendLendCacheSource,
+      offers: friendLendCachedOffers, friends: friendLendCacheFriends});
   }
   const friendLendCopies = [];
   const friendLendSeen = new Set();
   const friendLendTasteKeys = ["atk", "def", "spa", "spd", "spe"];
+  const friendLendPointRow = (friendUid) => {
+    const row = Array.isArray(friendLendFp[friendUid]) ? friendLendFp[friendUid] : null;
+    return row ? Math.max(0, Math.floor(Number(row[0]) || 0)) : 0;
+  };
+  const friendLendMakeCopy = ({uid, id, level, shiny, rank, taste, friendUid, friendName, points, live, source}) => {
+    const exactPoints = points != null && Number.isFinite(Number(points)) ? Math.max(0, Math.floor(Number(points))) : null;
+    const knownPoints = exactPoints != null ? exactPoints : friendLendPointRow(friendUid);
+    const savedLevel = friendLendLevel(knownPoints);
+    const levelIndex = Math.min(friendLendRules.LEVELS.length, Math.max(savedLevel, friendLendDomLevel.get(friendUid) ?? 0));
+    const lentRegion = friendLendRegionOf(id);
+    const tasteKey = taste && friendLendTasteKeys.includes(taste.h) ? taste.h : null;
+    return {
+      uid, id, level, shiny: Boolean(shiny),
+      rank: Math.max(0, Math.min(5, Math.floor(Number(rank) || 0))),
+      taste: tasteKey ? {h: tasteKey, up: Object.fromEntries(friendLendTasteKeys.map((key) => [key, Number(taste.up?.[key]) || 0]))} : null,
+      friendUid, friendName: friendName || friendLendCacheFriends[friendUid]?.name || "",
+      points: knownPoints, levelIndex,
+      levelName: friendLendCacheFriends[friendUid]?.levelName ?? "",
+      bonus: levelIndex ? friendLendRules.BONUS[levelIndex - 1] : 1,
+      loot: levelIndex ? friendLendRules.LOOT[levelIndex - 1] : 0,
+      region: lentRegion,
+      regionOk: Boolean(lentRegion && friendLendRegionDone(lentRegion)),
+      legendary: friendLendLegendary.has(friendLendBaseOf(id)),
+      usedToday: Boolean(friendLendUsed[uid]),
+      live: Boolean(live), source: source ?? "copy", collectedAt: live ? (friendLendCacheUpdatedAt || null) : null,
+    };
+  };
   if (rawFriendLend?.copies && typeof rawFriendLend.copies === "object") {
     for (const copy of Object.values(rawFriendLend.copies)) {
       const uid = copy?.uid;
@@ -111,32 +278,38 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const friendUid = String(copy.lent?.from ?? uid.split(":")[1] ?? "");
       if (!friendUid) continue;
       friendLendSeen.add(uid);
-      const fpRow = Array.isArray(friendLendFp[friendUid]) ? friendLendFp[friendUid] : null;
-      const points = Math.max(0, Math.floor(Number(fpRow?.[0]) || 0));
-      const savedLevel = friendLendLevel(points);
-      const levelIndex = Math.min(friendLendRules.LEVELS.length, Math.max(savedLevel, friendLendDomLevel.get(friendUid) ?? 0));
-      const lentRegion = friendLendRegionOf(id);
-      const tasteKey = copy.taste && friendLendTasteKeys.includes(copy.taste.h) ? copy.taste.h : null;
-      friendLendCopies.push({
-        uid, id, level, shiny: Boolean(copy.shiny),
-        rank: Math.max(0, Math.min(5, Math.floor(Number(copy.rank) || 0))),
-        taste: tasteKey ? {h: tasteKey, up: Object.fromEntries(friendLendTasteKeys.map((key) => [key, Number(copy.taste.up?.[key]) || 0]))} : null,
-        friendUid, friendName: String(copy.lent?.name ?? "").split("#")[0],
-        points, levelIndex,
-        bonus: levelIndex ? friendLendRules.BONUS[levelIndex - 1] : 1,
-        loot: levelIndex ? friendLendRules.LOOT[levelIndex - 1] : 0,
-        region: lentRegion,
-        regionOk: Boolean(lentRegion && friendLendRegionDone(lentRegion)),
-        legendary: friendLendLegendary.has(friendLendBaseOf(id)),
-        usedToday: Boolean(friendLendUsed[uid]),
-      });
+      friendLendCopies.push(friendLendMakeCopy({
+        uid, id, level, shiny: copy.shiny, rank: copy.rank, taste: copy.taste,
+        friendUid, friendName: String(copy.lent?.name ?? "").split("#")[0], points: null,
+        live: false, source: "copy",
+      }));
     }
   }
+  for (const offer of friendLendCachedOffers) {
+    const uid = String(offer?.uid ?? "");
+    const parts = uid.split(":");
+    if (parts.length < 3 || parts[0] !== "f" || friendLendSeen.has(uid)) continue;
+    const id = Number(offer.id), level = Number(offer.level);
+    if (!Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) continue;
+    const friendUid = String(offer.friendUid ?? parts[1] ?? "");
+    if (!friendUid) continue;
+    if (friendLendLegendary.has(friendLendBaseOf(id))) continue;
+    friendLendSeen.add(uid);
+    friendLendCopies.push(friendLendMakeCopy({
+      uid, id, level, shiny: offer.shiny, rank: offer.rank, taste: offer.taste,
+      friendUid, friendName: String(offer.friendName ?? "").split("#")[0],
+      points: offer.points ?? null, live: true, source: offer.source === "bridge" ? "bridge" : "live",
+    }));
+  }
+  const friendLendCacheOffersCount = friendLendCachedOffers.length;
   const friendLendKey = JSON.stringify([rawFriendLend?.day ?? null, friendLendRaidDone,
     Object.keys(friendLendUsed).sort(), Object.keys(friendLendUnder).sort(), Object.keys(friendLendSteps).sort(),
-    friendLendCopies.map((copy) => [copy.uid, copy.id, copy.level, copy.shiny ? 1 : 0, copy.rank, copy.points, copy.levelIndex, copy.usedToday ? 1 : 0, copy.legendary ? 1 : 0]),
+    friendLendCopies.map((copy) => [copy.uid, copy.id, copy.level, copy.shiny ? 1 : 0, copy.rank, copy.points, copy.levelIndex, copy.usedToday ? 1 : 0, copy.legendary ? 1 : 0, copy.live ? 1 : 0]),
     Object.entries(friendLendFp).map(([uid, row]) => [uid, Array.isArray(row) ? Number(row[0]) || 0 : 0]).sort(),
-    [...friendLendDomLevel.entries()].sort()]);
+    [...friendLendDomLevel.entries()].sort(),
+    friendLendCacheUpdatedAt,
+    friendLendCachedOffers.map((offer) => [offer.uid, offer.id, offer.level, offer.shiny ? 1 : 0, offer.rank, offer.friendName, offer.points ?? null]),
+    Object.entries(friendLendCacheFriends).map(([uid, info]) => [uid, info.name, info.level, info.levelName]).sort()]);
   function readBattleSprite(image) {
     const source = image?.getAttribute("src") ?? "";
     const match = source.match(/(?:^|\/)pokemon\/(?:art\/|anim\/)?(shiny\/)?(?:still\/)?(\d+)\.(?:png|gif|webp)(?:[?#].*)?$/);
@@ -365,7 +538,8 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       .slice(0, friendLendRules.RAID_LENT)
       .map((copy) => ({id: copy.id, level: Math.min(100, copy.level), shiny: copy.shiny, rank: copy.rank,
         taste: copy.taste, statMult: copy.bonus, bannedMoves: [], uid: copy.uid, friendUid: copy.friendUid,
-        friendName: copy.friendName, friendLevel: copy.levelIndex, selected: raidLentTeam.includes(copy.uid), lent: true}));
+        friendName: copy.friendName, friendLevel: copy.levelIndex, friendLevelName: copy.levelName || "",
+        liveLent: Boolean(copy.live), selected: raidLentTeam.includes(copy.uid), lent: true}));
     screen.lentSlots = {own: friendLendRules.RAID_OWN, lent: friendLendRules.RAID_LENT};
     screen.lentCount = raidLentAvailable.length;
     selectedTeam = state.eventTeams?.[`raid:${region}`] ?? [];
@@ -1192,7 +1366,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const captureRegionOk = !captureRegion || friendLendRegionDone(captureRegion);
     const expeditionRegionOk = friendLendRegionDone("sinnoh");
     const leagueRegionOk = !screen?.region || friendLendRegionDone(screen.region);
-    const captureBorrow = !raidMode && screen?.encounter !== "raid" && available && captureRegionOk;
+    // a.FriendLend.stepBorrow is offered by the live game for every zone/elite/mega-raid
+    // team (only the Arceus world boss `Et.wb` has no borrow) and for the elite league;
+    // the daily shiny raid keeps its own 4 lent slots (screen.lentMons, `raidMode`).
+    const captureBorrow = !raidMode && !screen?.worldBoss && available && captureRegionOk;
     if (Array.isArray(selectedTeam) && selectedTeam.includes(copy.uid)) comparison.set(copy.uid, captured.length);
     if (reserved.has(copy.uid)) expeditionMembers.set(copy.uid, captured.length);
     captured.push({
@@ -1207,9 +1384,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       eliteProjection: false,
       eventEligible: false,
       captureEligible: captureBorrow,
-      lent: true, lentFrom: copy.friendUid, friendName: copy.friendName,
+      shinyBonus: copy.shiny ? 0.1 : undefined, // SHINY_STAT_BONUS .1 for borrowed shiny copies
+      lent: true, lentFrom: copy.friendUid, friendName: copy.friendName, friendLevelName: copy.levelName || "",
       friendPoints: copy.points, friendLevel: copy.levelIndex, friendBonus: copy.bonus, raidStatMult: copy.bonus, lootBonus: copy.loot,
       lentRegion: copy.region, lentRegionOk: copy.regionOk,
+      liveLent: Boolean(copy.live), lentSource: copy.source, collectedAt: copy.collectedAt,
     });
   }
 
@@ -1305,12 +1484,15 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     expeditionUsed, usedCount, remaining,
     unlocked: Array.isArray(state.adv?.badges) && state.adv.badges.includes("Forêt"),
     friendLend: {
-      available: Boolean(rawFriendLend), day: rawFriendLend?.day ?? null, today,
+      available: Boolean(rawFriendLend) || friendLendCacheOffersCount > 0, day: rawFriendLend?.day ?? null, today,
       stale: Boolean(rawFriendLend) && rawFriendLend.day !== today, raidDone: friendLendRaidDone,
       used: {...friendLendUsed}, under: {...friendLendUnder}, steps: {...friendLendSteps},
       fp: Object.fromEntries(Object.entries(friendLendFp).flatMap(([uid, row]) =>
         Array.isArray(row) ? [[uid, [Number(row[0]) || 0, row[1] ?? null]]] : [])),
       copies: friendLendCopies,
+      liveCount: friendLendCopies.filter((copy) => copy.live).length,
+      cacheCount: friendLendCacheOffersCount, cacheUpdatedAt: friendLendCacheUpdatedAt, cacheSource: friendLendCacheSource,
+      resetMinutes: friendLendResetMinutes,
     },
     screen, liveScreen,
   };

@@ -665,7 +665,7 @@ function simulationTeamLine(parent, title, team) {
 
 function simulationName(id, roster = candidates) {
   const mon = roster.find((entry) => entry.rosterIndex === id);
-  return `${mon.shiny ? "✦ " : ""}${mon.profile.name}${mon.lent ? " · 대여" : ""}`;
+  return `${mon.shiny ? "✦ " : ""}${mon.profile.name}${mon.lent ? " · 대여" + (mon.friendName ? `(${mon.friendName})` : "") : ""}`;
 }
 
 function raidFormAction(formFrom) {

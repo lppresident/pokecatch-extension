@@ -15,7 +15,7 @@ function setupDexView(data) {
   const breedMissingButton = get("dex-breed-missing");
   const completionButton = get("dex-completion");
   const help = get("dex-completion-help");
-  const searchUrl = "https://pokecatch-guide.lppresident91.chatgpt.site/";
+  const searchUrl = "https://lppresident.github.io/pokecatch-extension/";
   const query = get("dex-query");
   const region = get("dex-region");
   const copies = get("dex-copies");

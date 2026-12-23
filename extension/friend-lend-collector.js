@@ -1,0 +1,232 @@
+"use strict";
+
+// v0.4.58 · Poke'Catch friend-lend auto collector (Chrome, world MAIN, read-only).
+// Passively observes the game's own friends_list / friend_* RPC responses and the
+// "친구가 빌려준 포켓몬" picker / friends tab DOM. No game actions, no extra RPCs.
+// Persists the collected roster into localStorage["pkcg-friend-lend-v1"] on the game
+// origin, where the roster reader (roster.js) merges it with S.fl.copies.
+(() => {
+  const CACHE_KEY = "pkcg-friend-lend-v1";
+  const SAVE_KEY = "gachamon-save-v1";
+  const LEVELS = [1, 15, 40, 80];
+  const RANK_NAMES = ["", "I", "II", "III", "IV", "V"];
+  const RPC_PATTERN = /\/rest\/v1\/rpc\/(friends_list|friend_request|friend_respond|friend_remove|friend_gift|friend_gift_open)(\?|$)/;
+
+  const parisDay = (time = Date.now()) => new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(time);
+
+  function readCache() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+      if (parsed && typeof parsed === "object" && parsed.v === 1) {
+        return {
+          v: 1, updatedAt: Number(parsed.updatedAt) || 0, source: String(parsed.source || ""),
+          offers: Array.isArray(parsed.offers) ? parsed.offers.filter((entry) => entry && typeof entry.uid === "string") : [],
+          friends: parsed.friends && typeof parsed.friends === "object" ? parsed.friends : {},
+        };
+      }
+    } catch {}
+    return {v: 1, updatedAt: 0, source: "", offers: [], friends: {}};
+  }
+  function normalizeFriends(raw) {
+    const out = {};
+    for (const [uid, info] of Object.entries(raw || {})) {
+      if (!uid || !info || typeof info !== "object") continue;
+      out[uid] = {
+        name: String(info.name || ""), level: Math.max(0, Math.floor(Number(info.level) || 0)),
+        levelName: String(info.levelName || ""),
+        lootHint: info.lootHint != null && Number.isFinite(Number(info.lootHint)) ? Number(info.lootHint) : null,
+        points: info.points != null && Number.isFinite(Number(info.points)) ? Math.max(0, Math.floor(Number(info.points))) : null,
+      };
+    }
+    return out;
+  }
+  function saveMerged(offers, newFriends, source, replaceOffers) {
+    const cache = readCache();
+    const friends = normalizeFriends(cache.friends);
+    for (const [uid, info] of Object.entries(normalizeFriends(newFriends))) {
+      const prev = friends[uid] || {name: "", level: 0, levelName: "", lootHint: null, points: null};
+      friends[uid] = {
+        name: info.name || prev.name || "", level: Math.max(info.level, prev.level),
+        levelName: info.levelName || prev.levelName || "", lootHint: info.lootHint != null ? info.lootHint : prev.lootHint,
+        points: info.points != null ? info.points : prev.points,
+      };
+    }
+    let nextOffers = cache.offers;
+    if (replaceOffers) {
+      nextOffers = offers.map((offer) => ({...offer, friendName: offer.friendName || friends[offer.friendUid]?.name || ""}));
+    }
+    for (const offer of nextOffers) {
+      if (!offer.friendName && friends[offer.friendUid]?.name) offer.friendName = friends[offer.friendUid].name;
+    }
+    const previous = JSON.stringify([cache.offers, cache.friends]);
+    const next = JSON.stringify([nextOffers, friends]);
+    if (previous === next) return false;
+    const payload = {v: 1, updatedAt: Date.now(), source, offers: nextOffers, friends};
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(payload)); } catch {}
+    return true;
+  }
+
+  // ---- 1. Passive friends_list RPC observer (own game requests only) --------------------
+  function applyFriendsPayload(body) {
+    const list = Array.isArray(body) ? body : Array.isArray(body?.list) ? body.list : null;
+    if (!Array.isArray(list) || !list.length) return false;
+    if (!list.some((friend) => friend && typeof friend === "object" && typeof friend.uid === "string" && typeof friend.status === "string")) return false;
+    let fl = null;
+    try { fl = JSON.parse(localStorage.getItem(SAVE_KEY) || "null")?.fl || null; } catch {}
+    const fresh = Boolean(fl) && fl.day === parisDay();
+    const fp = fresh && fl.fp && typeof fl.fp === "object" ? fl.fp : {};
+    const friends = {}, offers = [];
+    for (const friend of list) {
+      if (!friend || friend.status !== "accepted" || typeof friend.uid !== "string") continue;
+      const localRow = Array.isArray(fp[friend.uid]) && fp[friend.uid][1] === friend.since ? Math.max(0, Math.floor(Number(fp[friend.uid][0]) || 0)) : 0;
+      const incoming = Array.isArray(friend.fpIn) && friend.fpIn[1] === friend.since ? Math.max(0, Math.floor(Number(friend.fpIn[0]) || 0)) : 0;
+      const points = Math.max(0, Math.floor((Number(friend.pts) || 0) + (friend.since ? localRow + incoming : 0)));
+      const level = LEVELS.filter((need) => points >= need).length;
+      const name = String(friend.name || "").split("#")[0];
+      friends[friend.uid] = {name, level, levelName: "", lootHint: null, points};
+      for (const mon of Array.isArray(friend.lend) ? friend.lend : []) {
+        const id = Number(mon?.id), lvl = Number(mon?.level);
+        if (!mon || mon.u == null || !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(lvl) || lvl < 1 || lvl > 100) continue;
+        offers.push({
+          uid: `f:${friend.uid}:${mon.u}`, monUid: String(mon.u), id, level: lvl, shiny: Boolean(mon.shiny),
+          rank: Math.max(0, Math.min(5, Number(mon.rank) || 0)),
+          taste: mon.taste && typeof mon.taste === "object" ? mon.taste : null,
+          friendUid: friend.uid, friendName: name, source: "bridge", points,
+        });
+      }
+    }
+    return saveMerged(offers, friends, "bridge-rpc", true);
+  }
+  try {
+    const originalFetch = window.fetch;
+    if (typeof originalFetch === "function") {
+      window.fetch = function pkcFriendLendFetch(input, init) {
+        const pending = originalFetch.apply(this, arguments);
+        try {
+          const url = typeof input === "string" ? input : String(input?.url ?? input ?? "");
+          if (RPC_PATTERN.test(url) && pending && typeof pending.then === "function") {
+            pending.then((response) => {
+              try {
+                if (response && typeof response.clone === "function") {
+                  response.clone().json().then(applyFriendsPayload, () => {});
+                }
+              } catch {}
+            }, () => {});
+          }
+        } catch {}
+        return pending;
+      };
+    }
+  } catch {}
+
+  // ---- 2. DOM observer: "친구가 빌려준 포켓몬" picker tab + 친구 tab ------------------------
+  function groupLevel(element) {
+    const className = String(element?.className ?? "");
+    if (/(?:^|\s)fg-g(?:\s|$)/.test(className) && /(?:^|\s)max(?:\s|$)/.test(className)) return LEVELS.length;
+    const match = className.match(/fg-g(\d)/);
+    return match ? Math.min(LEVELS.length, Number(match[1])) : 0;
+  }
+  function scrapeDom() {
+    const offers = [], friends = {};
+    let pickerFound = false;
+    const spriteOf = (image) => {
+      const source = image?.getAttribute?.("src") ?? "";
+      const match = source.match(/(?:^|\/)pokemon\/(?:art\/|anim\/)?(shiny\/)?(?:still\/)?(\d+)\.(?:png|gif|webp)(?:[?#].*)?$/);
+      return {id: Number(image?.dataset?.id) || (match ? Number(match[2]) : 0), shiny: Boolean(match && match[1])};
+    };
+    const lend = document.querySelector("#evt-lend");
+    if (lend && !lend.hidden) {
+      for (const head of lend.querySelectorAll(".evt-lend-lv")) {
+        const next = head.nextElementSibling;
+        const grid = next && /(?:^|\s)evt-lend-grid(?:\s|$)/.test(String(next.className ?? "")) ? next : null;
+        if (!grid) continue;
+        const level = groupLevel(head.querySelector(".fg-g"));
+        const levelName = head.querySelector("b")?.textContent?.trim() ?? "";
+        const percentMatch = (head.querySelector("em")?.textContent ?? "").match(/(\d+(?:[.,]\d+)?)\s*%/);
+        const lootHint = percentMatch ? Number(percentMatch[1].replace(",", ".")) / 100 : null;
+        for (const cell of grid.querySelectorAll(".pc-cell[data-uid]")) {
+          const uid = String(cell.dataset?.uid ?? "");
+          const parts = uid.split(":");
+          if (parts.length < 3 || parts[0] !== "f") continue;
+          const friendUid = parts[1], monUid = parts.slice(2).join(":");
+          if (!friendUid || !monUid || monUid === "undefined") continue;
+          const title = cell.getAttribute("title") ?? "";
+          const tail = title.includes(" · ") ? title.slice(title.indexOf(" · ") + 3).trim() : "";
+          const levelMatch = title.match(/(?:Lv\.?|Nv\.?)\s*(\d+)/i);
+          const levelValue = Number(levelMatch?.[1]) || Number(cell.querySelector(".lvl:not(.evt-cd)")?.textContent?.match(/\d+/)?.[0]) || 0;
+          if (!Number.isSafeInteger(levelValue) || levelValue < 1 || levelValue > 100) continue;
+          let nameMatch = tail.match(/^(.+?)\s*의\s*대여$/);
+          if (!nameMatch) nameMatch = tail.match(/^(?:Lent by|Prêté par|Prestado por|Geliehen von|Verliehen von)\s+(.+)$/i);
+          const friendName = nameMatch ? nameMatch[1].trim() : "";
+          const img = cell.querySelector(".sprbox img") || cell.querySelector("img[data-id]");
+          const sprite = spriteOf(img);
+          const id = sprite.id;
+          if (!Number.isSafeInteger(id) || id < 1) continue;
+          const shiny = sprite.shiny || Boolean(cell.querySelector(".mon-sh, .shiny-ico"));
+          const rank = Math.max(0, RANK_NAMES.indexOf(cell.querySelector(".rk-n")?.textContent?.trim() ?? ""));
+          const entry = friends[friendUid] || (friends[friendUid] = {name: "", level: 0, levelName: "", lootHint: null, points: null});
+          if (friendName && !entry.name) entry.name = friendName;
+          if (level > entry.level) entry.level = level;
+          if (levelName) entry.levelName = levelName;
+          if (lootHint != null) entry.lootHint = lootHint;
+          offers.push({uid, monUid, id, level: levelValue, shiny, rank, taste: null, friendUid,
+            friendName: friendName || entry.name || "", source: "picker"});
+          pickerFound = true;
+        }
+      }
+    }
+    for (const tile of document.querySelectorAll("#screen-friends.active .fr-tile[data-fr-open], #friends-root .fr-tile[data-fr-open]")) {
+      const friendUid = String(tile.dataset?.frOpen ?? "");
+      if (!friendUid) continue;
+      const name = tile.querySelector(".fr-nm")?.textContent?.trim() ?? "";
+      const gauge = tile.querySelector(".fr-fl .fg-g") || tile.querySelector(".fg-g");
+      const level = groupLevel(gauge);
+      const levelName = gauge?.querySelector?.(".fg-nm")?.textContent?.trim() ?? "";
+      const entry = friends[friendUid] || (friends[friendUid] = {name: "", level: 0, levelName: "", lootHint: null, points: null});
+      if (name) entry.name = name;
+      if (level > entry.level) entry.level = level;
+      if (levelName) entry.levelName = levelName;
+    }
+    return {offers, friends, pickerFound};
+  }
+  let scheduled = 0;
+  function collectDom() {
+    scheduled = 0;
+    try {
+      const scraped = scrapeDom();
+      if (!scraped.pickerFound && !Object.keys(scraped.friends).length) return;
+      const search = String(document.querySelector("#evt-search")?.value ?? "").trim();
+      if (scraped.pickerFound && !search) {
+        const cache = readCache();
+        const byUid = new Map(cache.offers.map((offer) => [offer.uid, offer]));
+        const offers = scraped.offers.map((offer) => {
+          const prev = byUid.get(offer.uid);
+          return {...offer, taste: prev?.taste ?? null, source: prev?.source === "bridge" ? "bridge" : "picker",
+            points: prev?.points ?? null, friendName: offer.friendName || prev?.friendName || ""};
+        });
+        saveMerged(offers, scraped.friends, "picker-dom", true);
+      } else {
+        saveMerged([], scraped.friends, "friends-dom", false);
+      }
+    } catch {}
+  }
+  function relevant() {
+    try {
+      const lend = document.querySelector("#evt-lend");
+      if (lend && !lend.hidden && lend.querySelector(".pc-cell[data-uid]")) return true;
+      if (document.querySelector("#screen-friends.active .fr-tile[data-fr-open]")) return true;
+    } catch {}
+    return false;
+  }
+  function schedule() {
+    if (scheduled || !relevant()) return;
+    scheduled = setTimeout(collectDom, 350);
+  }
+  try {
+    const observer = new MutationObserver(() => schedule());
+    observer.observe(document, {childList: true, subtree: true});
+    schedule();
+  } catch {}
+})();

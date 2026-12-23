@@ -707,8 +707,9 @@ function raidBenchmarks(kind, candidates, threat, screen, level100, growthSettin
     const hpPower = screen.raidHpPower ?? config.HP * ratio ** config.HP_EXP * adjustment;
     const power = screen.raidPower ?? config.POWER * ratio ** config.POWER_EXP * adjustment;
     boss.hp = Math.floor(boss.stats.hp * raidLevelHp(cap) * 1.1 * 4.5 * hpPower);
+    // app.js f.raid: boss HP x raid aura only; power stays f.power (no aura^2).
     battleOptions = {power, weather: screen.raidWeather ?? weather,
-      alternateCounter: true};
+      alternateCounter: true, aura: "hp", auraOwn: screen.size ?? 2};
   } else {
     const modifiers = zone.formKnobs?.[screen.target] ?? zone;
     boss.hp = boss.stats.hp * raidLevelHp(cap) * 4.5 * (modifiers.hp ?? zone.hp);

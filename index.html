@@ -36,7 +36,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 모음</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.57</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.58</span></a>
       </nav>
     </div>
   </header>
@@ -1111,24 +1111,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.57</span>
+        <span class="version-badge" title="최신 버전">v0.4.58</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.57</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.58</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.57</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.58</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.57</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.58</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -1152,7 +1152,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.57</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.58</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -1209,6 +1209,17 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.58 · 친구 대여 목록 자동 수집 + 라이브 규칙 대조 수정</summary>
+        <p>게임에서 <strong>친구가 빌려준 포켓몬</strong> 탭이나 <strong>친구</strong> 탭을 한 번 열면 친구가 빌려준 전체 목록(레벨·랭크·이로치·우정 등급·쿨타임)을 자동으로 모아 시뮬레이터에 바로 반영합니다. 세이브(<code>S.fl.copies</code>)에 아직 없는 대여 포켓몬도 지하통로·오늘의 레이드·엘리트·포획·메가 레이드 후보에 나옵니다.</p>
+        <ul>
+          <li><strong>대여 목록 자동 수집</strong> — 게임 화면을 읽기만 하고 대여·귀환·요청은 하지 않습니다. 수집한 목록은 게임 탭에만 저장되며, 수집 전에는 게임에서 탭을 한 번 열라는 안내가 표시됩니다.</li>
+          <li><strong>시뮬레이터 반영</strong> — 지하통로 후보에 친구 이름·랭크·이로치·레벨·쿨타임·전리품 보너스(+3/6/10/15%)를 표시하고, 오늘의 레이드는 대여 슬롯 최대 4칸, 그 외 팀은 1마리 제한과 당일 사용 잠금을 지킵니다.</li>
+          <li><strong>라이브 app.js(v0.6.311) 대조 수정</strong> — 이로치 데일리 레이드 보스 HP에만 레이드 오라 보정 적용(공격력은 보정 없음), 전설존 보스 분노 게이지 <code>6 / 출전 인원</code> 스케일(RAGE_TEAM), 성스러운불꽃 위력 100, 알려진 메가스톤 메가피죤투 레이드 수치 보정, 대여 이로치 능력치 보너스 <code>+10%</code> 명시, 월드보스(아르세우스) 대여 불가 반영, 레이드·메가 레이드 팀의 대여 1마리 허용 수정.</li>
+          <li><strong>주소 정리</strong> — 남아 있던 구 <code>chatgpt.site</code> 주소를 모두 GitHub Pages(<code>https://lppresident.github.io/pokecatch-extension/</code>)로 교체했습니다.</li>
+        </ul>
+        <p class="muted">사파리 유저스크립트는 게임 화면(대여 탭·친구 탭)에서 목록을 읽고, 크롬 확장은 게임의 <code>friends_list</code> 응답과 화면을 함께 읽습니다. 대여 탭의 검색어로 목록이 걸러져 있을 때는 저장된 전체 목록을 덮어쓰지 않습니다. <a href="https://github.com/lppresident/pokecatch-extension/releases/tag/v0.4.58" target="_blank" rel="noopener">v0.4.58 릴리스 노트</a></p>
+      </details>
+      <details>
         <summary>v0.4.57 · 친구·대여 기능 시뮬레이터 반영</summary>
         <p>게임 v0.6.311의 친구·친구 대여 규칙을 사파리 유저스크립트와 크롬 확장 시뮬레이터에 반영했습니다. 우정 레벨 <code>[1, 15, 40, 80]</code>, 레이드 능력치 배수 <code>[1.03, 1.06, 1.10, 1.15]</code>, 지하탐험 전리품 보너스 <code>[+3%, +6%, +10%, +15%]</code>를 적용합니다.</p>
         <ul>

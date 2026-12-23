@@ -13,6 +13,15 @@ const friendLendRules = Object.freeze({
 const friendLendDayKey = (time = Date.now()) => new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
 }).format(time);
+// Live friend-lend roster collected read-only from the game (v0.4.58).
+// localStorage["pkcg-friend-lend-v1"] = {v:1, updatedAt, source, offers:[...], friends:{uid:{name,level,levelName,lootHint,points}}}
+const friendLendCacheKey = "pkcg-friend-lend-v1";
+const friendLendResetMinutes = (time = Date.now()) => {
+  const clock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(time).split(":").map(Number);
+  return Math.max(0, 24 * 60 - (clock[0] * 60 + clock[1]));
+};
 function friendLendLevel(points) {
   const value = Math.max(0, Math.floor(Number(points) || 0));
   let level = 0;

@@ -118,6 +118,84 @@ function renderEventRules() {
   line.textContent = detail;
 }
 
+function friendLendResetLabel(minutes) {
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  const hours = Math.floor(total / 60), mins = total % 60;
+  return hours ? `${hours}시간 ${String(mins).padStart(2, "0")}분` : `${mins}분`;
+}
+
+// v0.4.58: collected friend-lent Pokémon (live picker / friends list + saved copies).
+// Lists friend name, rank, shiny, level, cooldown state and friendship loot bonus.
+function renderFriendLendSummary() {
+  const host = $("#simulation"), anchor = $("#sim-results");
+  if (!host || !anchor) return;
+  let section = $("#friend-lend-summary");
+  if (!section) {
+    section = document.createElement("section");
+    section.id = "friend-lend-summary";
+    section.setAttribute("aria-label", "친구 대여 포켓몬");
+    host.insertBefore(section, anchor);
+  }
+  section.replaceChildren();
+  const lend = game?.friendLend;
+  if (!lend) { section.hidden = true; return; }
+  section.hidden = false;
+  const copies = Array.isArray(lend.copies) ? lend.copies : [];
+  const liveCount = copies.filter((copy) => copy.live).length;
+  const heading = document.createElement("h2");
+  heading.textContent = `친구 대여 포켓몬 · ${copies.length}마리` + (liveCount ? ` (자동 수집 ${liveCount}마리)` : "");
+  section.append(heading);
+  const emptyHint = "게임에서 '친구가 빌려준 포켓몬' 탭을 한 번 열면 전체 목록이 자동 반영돼요.";
+  if (!copies.length || !liveCount) {
+    const hint = document.createElement("p");
+    hint.className = "detail";
+    hint.id = "friend-lend-hint";
+    hint.textContent = emptyHint;
+    section.append(hint);
+  }
+  if (!copies.length) return;
+  const resetLabel = friendLendResetLabel(lend.resetMinutes);
+  const modeNames = {expedition: "지하통로", "daily-raid": "오늘의 레이드", elite: "엘리트", capture: "포획", "elite-league": "엘리트 리그"};
+  const usableForMode = (copy) => {
+    if (copy.legendary || copy.usedToday || !copy.regionOk) return false;
+    const candidate = (candidates ?? []).find((entry) => entry.lent && entry.guideUid === copy.uid);
+    if (mode === "expedition") return Boolean(candidate?.expedition);
+    if (mode === "daily-raid") return Boolean(game.screen?.lentMons?.some((mon) => mon.uid === copy.uid));
+    if (mode === "elite") return Boolean(candidate?.elite);
+    if (mode === "elite-league") return Boolean(candidate?.eliteLeague);
+    if (mode === "capture") return Boolean(candidate?.captureEligible);
+    return true;
+  };
+  const statusText = (copy) => {
+    if (copy.legendary) return "전설은 대여 불가";
+    if (copy.usedToday) return `오늘 이미 사용함 · ${resetLabel} 후 복귀`;
+    if (!copy.regionOk) return "지역 리그 미클리어";
+    const label = modeNames[mode];
+    if (!label) return "사용 가능";
+    return usableForMode(copy) ? `${label} 대여 가능` : `${label}에는 사용 불가`;
+  };
+  const list = document.createElement("ul");
+  list.id = "friend-lend-list";
+  list.style.listStyle = "none";
+  list.style.padding = "0";
+  list.style.margin = "0";
+  const ordered = copies.slice().sort((a, b) => Number(usableForMode(b)) - Number(usableForMode(a)) ||
+    b.loot - a.loot || b.level - a.level || a.id - b.id);
+  for (const copy of ordered) {
+    const item = document.createElement("li");
+    const rank = copy.rank ? ` · 랭크 ${["", "I", "II", "III", "IV", "V"][copy.rank]}` : "";
+    const levelName = copy.levelName ? ` · ${copy.levelName}` : "";
+    const loot = copy.loot > 0 ? ` · 전리품 +${Math.round(copy.loot * 100)}%` : "";
+    const bonus = copy.bonus > 1 ? ` · 레이드 능력치 +${Math.round((copy.bonus - 1) * 100)}%` : "";
+    const text = `${copy.shiny ? "✦ " : ""}${gameData.dex[copy.id]?.name ?? `도감 #${copy.id}`} Lv.${copy.level}${rank}` +
+      ` · ${copy.friendName || "친구"}의 대여${levelName}${loot}${bonus} — ${statusText(copy)}`;
+    if (globalThis.pokemonIcons?.label) globalThis.pokemonIcons.label(item, copy.id, text, Boolean(copy.shiny));
+    else item.textContent = text;
+    list.append(item);
+  }
+  section.append(list);
+}
+
 function render() {
   updateInGameSettingsForMode(mode, optimizationModes);
   const expedition = mode === "expedition";
@@ -156,6 +234,7 @@ function render() {
   renderExpeditionPreview(expedition ? game.expeditionPreview : null);
   renderAdventureRewards(game.adventureRewards);
   renderEventRules();
+  renderFriendLendSummary();
 
   if (mode === "legends") return renderLegendHistory();
   if (fixedSimulationActive && !fixedBoss) return message("고정할 보스를 선택해 주세요.");
@@ -210,6 +289,8 @@ function disconnectGame(message) {
   renderExpeditionPreview(null);
   renderAdventureRewards(null);
   megaRotation.render(null);
+  const friendLendSummary = $("#friend-lend-summary");
+  if (friendLendSummary) { friendLendSummary.hidden = true; friendLendSummary.replaceChildren(); }
 }
 
 // Every chapter in a regular league uses the same full-run simulation context.

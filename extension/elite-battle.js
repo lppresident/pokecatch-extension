@@ -82,10 +82,25 @@ function makeEliteBattle(boss, zone, tier, night, options) {
     return cache.get(main);
   }
 
-  return function run(team, count, report) {
-    const aura = options.aura ? team.reduce((sum, member) => sum + member.aura, 0) / Math.max(1, team.length) : 1;
-    const bossPower = options.power * aura ** 2;
-    const enemy = options.aura ? {...boss, maxHp: Math.floor(boss.maxHp * aura)} : boss;
+  return function run(team, count, report, auraContext = null) {
+    // Live app.js (v0.6.311) aura rules:
+    //  - legendary zone / mega chapter raid: power x aura^2, HP x aura (LEGEND_ZONE.AURA = 1)
+    //  - daily shiny raid (f.raid): HP x raid aura ONLY, power is f.power (no aura^2);
+    //    raid aura = average of the own raid mons, allies count as 1 each (Raids.team()).
+    const auraMode = auraContext?.mode ?? options.aura;
+    let aura = 1;
+    if (auraMode === "hp") {
+      const ownCount = Math.max(0, Math.min(team.length, auraContext?.own ?? options.auraOwn ?? team.length));
+      const allyCount = Math.max(0, auraContext?.allies ?? team.length - ownCount);
+      const total = ownCount + allyCount;
+      if (total) aura = (team.slice(0, ownCount).reduce((sum, member) => sum + member.aura, 0) + allyCount) / total;
+    } else if (auraMode) {
+      aura = team.reduce((sum, member) => sum + member.aura, 0) / Math.max(1, team.length);
+    }
+    const bossPower = auraMode === "hp" ? options.power : options.power * aura ** 2;
+    const enemy = auraMode ? {...boss, maxHp: Math.floor(boss.maxHp * aura)} : boss;
+    // a.CONFIG.LEGEND_ZONE.RAGE_TEAM: each hit adds TEAM_SIZE / brought rage (brought <= 6).
+    const rageStep = 6 / Math.max(1, Math.min(6, team.length));
     let wins = 0, winningActions = 0, losingActions = 0, totalDamage = 0;
     for (let trial = 0; trial < count; trial++) {
       const random = dice((trial + 1) * 362436069 + 20261209);
@@ -211,7 +226,8 @@ function makeEliteBattle(boss, zone, tier, night, options) {
             (foe.status === "paralysis" && random() < .2)) return;
         const alive = living();
         if (!alive.length) return;
-        if (++charge === 8) {
+        charge += rageStep;
+        if (charge >= 8 - 1e-9) {
           charge = 0;
           const shared = bestMove(foe, alive);
           for (const target of alive) {

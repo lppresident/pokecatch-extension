@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "포케캐치 가이드",
-  "version": "0.4.57",
+  "version": "0.4.58",
   "description": "포케캐치 공략과 편성 추천, 이로치 교환 경로, 레벨업과 메가스톤 부가정보.",
   "permissions": [
     "scripting",
@@ -26,7 +26,7 @@
     }
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://pokecatch-guide.lppresident91.chatgpt.site; form-action 'none'; base-uri 'none'"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://lppresident.github.io; form-action 'none'; base-uri 'none'"
   },
   "options_ui": {
     "page": "guide/index.html",
@@ -38,12 +38,23 @@
     "192": "icons/pokecatch-192.png"
   },
   "host_permissions": [
-    "https://pokecatch-guide.lppresident91.chatgpt.site/*",
+    "https://lppresident.github.io/pokecatch-extension/*",
     "https://pokecatch-online.app/*",
     "https://pokecatch-online.netlify.app/*"
   ],
   "minimum_chrome_version": "114",
   "content_scripts": [
+    {
+      "matches": [
+        "https://pokecatch-online.app/*",
+        "https://pokecatch-online.netlify.app/*"
+      ],
+      "js": [
+        "friend-lend-collector.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
     {
       "matches": [
         "https://pokecatch-online.app/*",

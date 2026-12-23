@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.57 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.58 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
 ├── data.js, app.js, navigation.js, briefing.js, location-index.js, location-search.js,
@@ -95,17 +95,17 @@ git add -A && git commit -m "설명" && git push -u origin feature/설명
 
 > 워크플로우 파일 없이 바로 켜고 싶다면 **Source: Deploy from a branch → `main` / `(root)`**를 선택해도 됩니다. 이 경우에도 `main` 푸시마다 자동 배포되며, `index.html`·`downloads/`가 그대로 서빙됩니다. (단, 이 상태에서는 `.github/workflows/deploy-pages.yml`의 Actions 배포 작업은 실행하지 않도록 두거나, Source를 GitHub Actions로 바꿔 주세요.)
 
-## 알려진 이전 주소(`chatgpt.site`) 참조
+## 이전 `chatgpt.site` 주소 정리 (v0.4.58)
 
-배포는 GitHub Pages로 옮겼지만, 아래 항목은 아직 이전 ChatGPT Sites 주소(`https://pokecatch-guide.lppresident91.chatgpt.site`)를 문자열로 참조합니다. 구 사이트가 내려가면 링크가 깨지므로 **다음 버전 빌드 시** 아래를 함께 교체하는 것을 권장합니다.
+v0.4.57 이관 직후까지 남아 있던 구 ChatGPT Sites 주소(`https://pokecatch-guide.lppresident91.chatgpt.site`)는 v0.4.58에서 모두 GitHub Pages 주소(`https://lppresident.github.io/pokecatch-extension/`)로 교체했습니다.
 
 - `extension/manifest.json` — `content_security_policy`의 `connect-src`, `host_permissions`
-- `extension/update.js` — `const site = '...'` (업데이트 확인·다운로드 주소)
+- `extension/update.js` — 업데이트 확인·다운로드 주소
 - `extension/popup.html`, `extension/dex-view.js` — 업데이트 기록·다운로드·교환 규칙 링크
 - `extension/guide/index.html` — 가이드 이미지 원본 링크
-- `downloads/pokecatch-guide-safari.user.js` 본문 — 게임 탭에 띄우는 가이드 바로가기(`#briefing`, `#locations`, `#shiny-trade-guide`)와 도감 검색 URL, 그리고 헤더의 `@namespace`(식별자라 일부러 유지)
+- `downloads/pokecatch-guide-safari.user.js` 본문 — 게임 탭 가이드 바로가기(`#briefing`, `#locations`, `#shiny-trade-guide`), 도감 검색 URL, 헤더 `@namespace`
 
-> `extension/`은 v0.4.57 ZIP과 바이트 단위로 같은 상태를 유지하기 위해 이번 배포에서는 손대지 않았습니다.
+> `extension/`은 `downloads/pokecatch-guide-extension.zip`과 같은 내용을 유지합니다. v0.4.58에는 세계관 데이터 테이블 일부(`daily-field-data.js`, `adventure-item-data.js`, `guide/location-index.js`)의 게임 빌드 주석이 `0f1c482e35`로 남아 있습니다(동작에는 영향 없음).
 
 ## 문의·라이선스
 

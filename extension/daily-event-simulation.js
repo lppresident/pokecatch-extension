@@ -335,8 +335,11 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
       b.damage - a.damage || (b.lossSeconds ?? 0) - (a.lossSeconds ?? 0);
   }
   function run(team, support, count) {
-    const units = [...team.map(({combatant}) => combatant), ...support.flatMap(({units}) => units)];
-    const result = battle(units, count);
+    const own = team.map(({combatant}) => combatant);
+    const allyCount = support.filter((helper) => !helper.lent).flatMap(({units}) => units).length;
+    const units = [...own, ...support.flatMap(({units}) => units)];
+    // Raid aura (app.js wa()): own raid mons + 1 per non-lent ally mon.
+    const result = battle(units, count, null, {mode: "hp", own: own.length, allies: allyCount});
     const expectedSeconds = result.wins
       ? result.clearSeconds + (result.lossSeconds ?? 0) * (count - result.wins) / result.wins : null;
     return {team, support, expectedSeconds, ...result};

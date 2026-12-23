@@ -1,6 +1,6 @@
 (() => {
   if (new URLSearchParams(location.search).has("inlineRun")) return;
-  const site = 'https://pokecatch-guide.lppresident91.chatgpt.site';
+  const site = 'https://lppresident.github.io/pokecatch-extension';
   const installed = chrome.runtime.getManifest().version;
   const status = document.querySelector('#update-status');
   const check = document.querySelector('#check-update');
