@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>포케캐치 가이드 · Poke'Catch Guide</title>
+  <meta name="description" content="포케캐치(포케캐치 온라인) 편성 추천·미등록 도감·교환 경로·시뮬레이터를 제공하는 사파리 유저스크립트와 크롬 확장 다운로드 페이지.">
+  <meta name="theme-color" content="#12141c">
+  <style>
+    :root {
+      --bg: #12141c;
+      --bg-soft: #191c28;
+      --bg-card: #1e2231;
+      --line: #2c3145;
+      --text: #eef1fb;
+      --muted: #9aa3bd;
+      --accent: #ffcb05;
+      --accent-ink: #1b1600;
+      --safari: #3ea8ff;
+      --chrome: #34d399;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 600px at 50% -200px, #262b45 0%, var(--bg) 60%) no-repeat, var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--safari); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      background: #0e1017;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 1px 6px;
+      color: #d7dcf1;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+
+    header.site {
+      position: sticky; top: 0; z-index: 10;
+      backdrop-filter: blur(12px);
+      background: rgba(18, 20, 28, 0.82);
+      border-bottom: 1px solid var(--line);
+    }
+    header.site .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -0.01em; color: var(--text); }
+    .brand:hover { text-decoration: none; }
+    .ball {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: linear-gradient(180deg, #e5484d 0 45%, #1a1d29 45% 55%, #f5f7ff 55% 100%);
+      border: 2px solid #0b0d13;
+      box-shadow: inset 0 0 0 2px #f5f7ff, 0 0 0 1px #0b0d13;
+      position: relative; flex: none;
+    }
+    .ball::after {
+      content: ""; position: absolute; left: 50%; top: 50%;
+      width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px;
+      background: #f5f7ff; border: 2px solid #0b0d13; border-radius: 50%;
+    }
+    nav.links { display: flex; gap: 18px; font-size: 0.92rem; }
+    nav.links a { color: var(--muted); }
+    nav.links a:hover { color: var(--text); text-decoration: none; }
+    @media (max-width: 620px) { nav.links { display: none; } }
+
+    .hero { padding: 64px 0 36px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.8rem; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--bg-soft); color: var(--muted);
+    }
+    .badge.ver { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    h1 { margin: 0 0 12px; font-size: clamp(1.9rem, 4.4vw, 2.9rem); line-height: 1.2; letter-spacing: -0.03em; }
+    h1 span { color: var(--accent); }
+    .lead { margin: 0; max-width: 720px; color: var(--muted); font-size: 1.05rem; }
+
+    section { padding: 26px 0; }
+    h2 { font-size: 1.3rem; margin: 0 0 16px; letter-spacing: -0.02em; }
+    h3 { font-size: 1.02rem; margin: 0 0 8px; }
+
+    .dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 720px) { .dl-grid { grid-template-columns: 1fr; } }
+    .card {
+      background: linear-gradient(180deg, var(--bg-card), var(--bg-soft));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+    .card .tag { display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .dot.safari { background: var(--safari); }
+    .dot.chrome { background: var(--chrome); }
+    .card p { color: var(--muted); margin: 0 0 18px; font-size: 0.94rem; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 13px 16px;
+      border-radius: 12px; font-weight: 800; font-size: 0.98rem;
+      background: var(--accent); color: var(--accent-ink);
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn:hover { text-decoration: none; filter: brightness(1.06); transform: translateY(-1px); }
+    .btn.secondary { background: var(--bg-soft); color: var(--text); border-color: var(--line); }
+    .btn.secondary:hover { border-color: #3d445e; }
+    .meta { margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
+    .meta code { font-size: 0.78em; }
+
+    .steps { display: grid; gap: 14px; }
+    .step { display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: start; }
+    .num {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--bg-card); border: 1px solid var(--line);
+      font-weight: 800; font-size: 0.86rem; color: var(--accent);
+    }
+    .step p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+
+    details { border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-soft); margin-bottom: 12px; overflow: hidden; }
+    summary {
+      cursor: pointer; list-style: none; padding: 16px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-weight: 800;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; color: var(--muted); font-weight: 700; }
+    details[open] summary::after { content: "−"; }
+    .details-body { padding: 0 20px 18px; }
+
+    ul.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    ul.checks li { position: relative; padding-left: 24px; color: var(--muted); font-size: 0.94rem; }
+    ul.checks li::before { content: "✔"; position: absolute; left: 0; top: 0; color: var(--chrome); font-size: 0.86rem; }
+    ul.checks li strong { color: var(--text); }
+    ul.notes { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 0.92rem; display: grid; gap: 6px; }
+    ul.notes strong { color: var(--text); }
+
+    .callout {
+      border: 1px dashed #4a516d; border-radius: 12px;
+      padding: 12px 14px; margin-top: 12px; font-size: 0.88rem; color: var(--muted);
+      background: rgba(255, 203, 5, 0.04);
+    }
+    .callout strong { color: var(--accent); }
+
+    .repo-links { display: flex; flex-wrap: wrap; gap: 12px; }
+    .repo-links .btn { width: auto; }
+
+    footer { margin-top: 28px; padding: 26px 0 44px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./"><span class="ball" aria-hidden="true"></span>포케캐치 가이드</a>
+      <nav class="links" aria-label="페이지 이동">
+        <a href="#download">다운로드</a>
+        <a href="#install">설치 방법</a>
+        <a href="#changelog">변경사항</a>
+        <a href="#repo">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="badges">
+        <span class="badge ver">v0.4.57</span>
+        <span class="badge">Safari 유저스크립트</span>
+        <span class="badge">Chrome 확장</span>
+        <span class="badge">GitHub Pages 자동 배포</span>
+      </div>
+      <h1>포케캐치 <span>가이드</span></h1>
+      <p class="lead">
+        모바일 포케캐치(<code>pokecatch-online.app</code>) 탭에서 편성 추천·미등록 도감·이로치 교환 경로·지하탐험·레이드 시뮬레이터를 바로 확인하는 도구입니다.
+        사파리용은 유저스크립트 하나로, 크롬용은 확장 프로그램으로 설치합니다.
+      </p>
+    </section>
+
+    <section id="download">
+      <h2>다운로드</h2>
+      <div class="dl-grid">
+        <article class="card">
+          <div class="tag"><span class="dot safari" aria-hidden="true"></span>Safari · iOS / macOS</div>
+          <h3>포케캐치 가이드 · Safari (v0.4.57)</h3>
+          <p>Userscripts 또는 Stay 확장에서 실행하는 <code>.user.js</code> 하나짜리 스크립트입니다. 게임 탭 위에 추천·도감·교환 UI를 띄웁니다.</p>
+          <a class="btn" href="./downloads/pokecatch-guide-safari.user.js" download>사파리 유저스크립트 받기</a>
+          <div class="meta">파일: <code>downloads/pokecatch-guide-safari.user.js</code> · 약 4.2&nbsp;MB · <code>@version 0.4.57</code></div>
+        </article>
+
+        <article class="card">
+          <div class="tag"><span class="dot chrome" aria-hidden="true"></span>Chrome · Edge · 웨일</div>
+          <h3>포케캐치 가이드 확장 (v0.4.57)</h3>
+          <p>사이드 패널(단축키 <code>Alt+Shift+P</code>)과 게임 내 계산 버튼을 제공하는 Manifest V3 확장입니다. 압축을 풀어 개발자 모드로 불러옵니다.</p>
+          <a class="btn" href="./downloads/pokecatch-guide-extension.zip" download>크롬 확장 ZIP 받기</a>
+          <div class="meta">파일: <code>downloads/pokecatch-guide-extension.zip</code> · 약 1.2&nbsp;MB · <code>manifest version 0.4.57</code></div>
+        </article>
+      </div>
+      <div class="callout">
+        <strong>이전 버전이 필요할 때:</strong> 버전별 파일은 <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a>에 첨부됩니다.
+        사파리 스크립트는 설치한 뒤 <code>@updateURL</code>(이 페이지의 <code>downloads/pokecatch-guide-safari.user.js</code>)로 자동 업데이트를 확인합니다.
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>설치 방법</h2>
+      <details open>
+        <summary>🍎 Safari (iPhone · iPad · Mac)</summary>
+        <div class="details-body steps">
+          <div class="step"><span class="num">1</span><p>App Store에서 <strong>Userscripts</strong>(무료) 또는 <strong>Stay for Safari</strong> 확장을 설치하고, Safari 설정 → 확장 프로그램에서 허용해 주세요.</p></div>
+          <div class="step"><span class="num">2</span><p>이 페이지의 <strong>사파리 유저스크립트 받기</strong>를 눌러 <code>.user.js</code> 파일을 엽니다. Userscripts 앱이 뜨면 <strong>Allow / Install</strong>로 저장합니다.</p></div>
+          <div class="step"><span class="num">3</span><p>주소창의 <strong>확장 프로그램 아이콘</strong>을 눌러 유저스크립트가 <code>pokecatch-online.app</code>에 활성화돼 있는지 확인한 뒤, 게임 탭을 새로고침합니다.</p></div>
+          <div class="step"><span class="num">4</span><p>이미 예전 버전을 설치했다면 스크립트를 지우지 말고, 새 파일을 설치하거나 Userscripts의 <strong>Check for Updates</strong>를 눌러 주세요.</p></div>
+        </div>
+      </details>
+
+      <details>
+        <summary>🌐 Chrome · Edge · 웨일 (데스크톱)</summary>
+        <div class="details-body steps">
+          <div class="step"><span class="num">1</span><p>위의 <strong>크롬 확장 ZIP 받기</strong>로 받은 압축 파일을 원하는 폴더에 <strong>압축 해제</strong>합니다. (<code>manifest.json</code>이 들어 있는 폴더가 기준입니다.)</p></div>
+          <div class="step"><span class="num">2</span><p>주소창에 <code>chrome://extensions</code>를 열고 오른쪽 위 <strong>개발자 모드</strong>를 켭니다.</p></div>
+          <div class="step"><span class="num">3</span><p><strong>압축해제된 확장 프로그램을 로드합니다</strong>를 누르고, 1번에서 푼 폴더를 선택합니다.</p></div>
+          <div class="step"><span class="num">4</span><p>게임 탭에서 <code>Alt+Shift+P</code> 또는 툴바의 확장 아이콘으로 사이드 패널을 엽니다. 업데이트할 때는 새 ZIP을 같은 폴더에 덮어쓴 뒤 확장 목록에서 <strong>새로고침</strong>을 누르세요.</p></div>
+        </div>
+      </details>
+    </section>
+
+    <section id="changelog">
+      <h2>변경사항</h2>
+      <details open>
+        <summary>v0.4.57 · 친구·대여 기능 시뮬레이터 반영</summary>
+        <div class="details-body">
+          <ul class="checks">
+            <li><strong>공통 규칙 (<code>friend-lend.js</code>)</strong> — 게임 <code>app.js</code> v0.6.311의 <code>CONFIG.FRIENDS</code>를 그대로 반영했습니다. 우정 레벨 <code>[1, 15, 40, 80]</code>, 레이드 능력치 배수 <code>[1.03, 1.06, 1.10, 1.15]</code>, 지하탐험 전리품 보너스 <code>[+3%, +6%, +10%, +15%]</code>.</li>
+            <li><strong>이로치 레이드 (오늘의 레이드)</strong> — 내 포켓몬 2마리 + 친구 대여 최대 4칸. 대여·친구 유닛에 우정 <code>statMult</code>가 적용됩니다. (검증: <code>statMult 1 → 0/100승·피해 63.4%</code> vs <code>1.15 → 1/100승·피해 80.1%</code>)</li>
+            <li><strong>지하탐험</strong> — 한 팀에 대여 1마리 제한. 팀 전리품 보너스는 합산이 아니라 팀 내 <strong>최댓값</strong>(<code>Math.max</code>) 하나만 적용됩니다.</li>
+            <li><strong>엘리트 · 포획 존 · 메가 레이드</strong> — <code>stepBorrow</code> 기준으로 대여 1마리 제한(능력치 보너스 없음, 승리 시 우정 +1). 지역 클리어 여부·전설 제외·당일 사용 여부 잠금을 반영합니다.</li>
+            <li><strong>일일 리셋</strong> — 대여 쿨타임·일일 우정 포인트는 파리 자정(KST 오전 08:00, 서머타임 기간 07:00)에 초기화됩니다.</li>
+          </ul>
+          <div class="callout" style="margin-top:16px">
+            <strong>알려진 한계</strong>
+            <ul class="notes">
+              <li>게임이 <code>window.PokeCatch</code>·<code>window.Game</code>을 외부에 노출하지 않아, 세이브(<code>S.fl.copies</code>)와 <strong>대여 탭 DOM</strong>에서만 읽습니다. 친구 대여 탭을 한 번 연 상태에서 시뮬을 돌리면 우정 등급이 정확해집니다.</li>
+              <li>아직 팀에 넣지 않은 친구 대여 목록(<code>friends.list[].lend</code>)과 클라우드 우정 포인트 세부값(<code>friend.pts</code>)은 세이브에 없어 과소평가될 수 있습니다.</li>
+              <li>오늘의 레이드에서 빈 대여 슬롯을 채우는 NPC 봇은 모델링하지 않았습니다.</li>
+              <li>실제 로그인 브라우저 UI 테스트는 하지 못했고, Node.js VM(모의 DOM)과 게임 번들 v0.6.311 대조로 검증했습니다.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>v0.4.56 이전 주요 변경</summary>
+        <div class="details-body">
+          <ul class="notes">
+            <li><strong>v0.4.55</strong> — Safari 테마 제외 설정 표시 수정.</li>
+            <li><strong>v0.4.54</strong> — 지하탐험 테마 제외 및 보유 개체 기준 배정 비교.</li>
+            <li><strong>v0.4.52</strong> — 지하탐험 레이드 종료를 고려한 최적 배정.</li>
+            <li><strong>v0.4.51</strong> — 전설 메가 레이드 상대 단계 독립 선택.</li>
+            <li><strong>v0.4.50</strong> — 배틀타워 실제 출전 규칙 보정.</li>
+          </ul>
+          <p class="meta">전체 변경 기록은 확장 소스의 <code>extension/README.md</code>와 <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">Releases</a>에서 확인할 수 있습니다.</p>
+        </div>
+      </details>
+    </section>
+
+    <section id="repo">
+      <h2>저장소 · 수정 · 배포</h2>
+      <p class="lead" style="margin-bottom:16px">
+        소스와 다운로드 파일은 모두 <code>lppresident/pokecatch-extension</code> 저장소에 있습니다. <strong>main 브랜치에 푸시</strong>하면 GitHub Actions가 이 페이지를 자동으로 다시 배포합니다.
+      </p>
+      <div class="repo-links">
+        <a class="btn secondary" href="https://github.com/lppresident/pokecatch-extension" target="_blank" rel="noopener">GitHub 저장소</a>
+        <a class="btn secondary" href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">Releases</a>
+        <a class="btn secondary" href="https://github.com/lppresident/pokecatch-extension#readme" target="_blank" rel="noopener">수정·배포 가이드 (README)</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      비영리 팬 프로젝트 · 포케캐치(Poke'Catch Online) 및 포켓몬 관련 상표는 각 권리자에게 있습니다. · GitHub Pages로 제공됩니다.
+    </div>
+  </footer>
+</body>
+</html>

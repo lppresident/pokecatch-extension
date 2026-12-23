@@ -1,0 +1,496 @@
+"use strict";
+
+const shinyTradeGrades = ["흔함", "조금 드묾", "드묾"];
+const shinyTradeDemand = ["수요 매우 낮음", "수요 낮음", "수요 있음", "수요 높음"];
+const tradeBase = id => dexSpeciesData.formBase[id] ?? id;
+const tradeGrade = id => shinyTradeData.rarity[id] ?? shinyTradeData.rarity[tradeBase(id)];
+const tradeFamily = id => dexSpeciesData.family[tradeBase(id)] ?? tradeBase(id);
+
+function shinyTradeQuota(snapshot) {
+  const rules = shinyTradeData;
+  const caps = [rules.commonBase + rules.bonusBadges.filter(badge => snapshot.badges.includes(badge)).length,
+    rules.uncommon, rules.rare];
+  const pending = [0, 0, 0];
+  for (const id of snapshot.pending) {
+    const grade = tradeGrade(id);
+    if (grade >= 0 && grade < pending.length) pending[grade]++;
+  }
+  const used = caps.map((_, grade) => Math.max(0, Number(snapshot.used[grade]) || 0));
+  return {caps, used, pending, left: caps.map((cap, grade) => Math.max(0, cap - used[grade] - pending[grade]))};
+}
+
+function worldTradeDelay(give, take) {
+  const weight = id => shinyTradeData.demand[tradeBase(id)] ?? 1;
+  const {min, max, base, exponent} = shinyTradeData.delay;
+  const ratio = weight(take) / (weight(give.id) * (.9 + .2 * give.iv));
+  const delay = Math.max(min, base * ratio ** exponent);
+  return delay <= max ? delay : null;
+}
+
+function worldTradeDemandLevel(wait) {
+  return wait === null ? 0 : wait <= 5 ? 3 : wait <= 20 ? 2 : 1;
+}
+
+function compareTradeCoverage(a, b) {
+  return b.gain.length - a.gain.length || a.tradeCount - b.tradeCount ||
+    a.prep - b.prep || a.wait - b.wait;
+}
+
+function combineShinyTradePaths(paths, stock, left, includeMissingItems) {
+  const budgetKey = plan => plan.spend.join(",");
+  const groups = new Map();
+  for (const path of paths) {
+    if (!groups.has(path.start)) groups.set(path.start, new Map());
+    const group = groups.get(path.start);
+    const key = budgetKey(path);
+    if (!group.has(key)) group.set(key, []);
+    const choices = group.get(key);
+    if (choices.length < 8) choices.push(path);
+  }
+
+  let plans = [{paths: [], gain: [], visited: new Set(), spend: [0, 0, 0], items: {},
+    tradeCount: 0, prep: 0, wait: 0}];
+  for (const routes of groups.values()) {
+    const next = new Map();
+    function retain(plan) {
+      const key = budgetKey(plan);
+      if (!next.has(key)) next.set(key, []);
+      const bucket = next.get(key);
+      const index = bucket.findIndex(other => compareTradeCoverage(plan, other) < 0);
+      if (index < 0) {
+        if (bucket.length < 6) bucket.push(plan);
+      } else {
+        bucket.splice(index, 0, plan);
+        if (bucket.length > 6) bucket.pop();
+      }
+    }
+    const choices = [...routes.values()].flat();
+    for (const plan of plans) {
+      retain(plan);
+      for (const path of choices) {
+        const spend = plan.spend.map((count, grade) => count + path.spend[grade]);
+        if (spend.some((count, grade) => count > left[grade]) || path.visited.some(id => plan.visited.has(id))) continue;
+        const gain = path.gain.filter(id => !plan.gain.includes(id));
+        if (!gain.length) continue;
+        const items = {...plan.items};
+        for (const [id, needed] of Object.entries(path.items)) items[id] = (items[id] ?? 0) + needed;
+        if (!includeMissingItems && Object.entries(items).some(([id, count]) => count > (Number(stock[id]) || 0))) continue;
+        retain({paths: [...plan.paths, path], gain: [...plan.gain, ...gain], visited: new Set([...plan.visited, ...path.visited]),
+          spend, items, tradeCount: plan.tradeCount + path.tradeCount,
+          prep: plan.prep + path.prep, wait: plan.wait + path.wait});
+      }
+    }
+    plans = [...next.values()].flat();
+  }
+  return plans.filter(plan => plan.gain.length).sort(compareTradeCoverage).map(({visited, ...plan}) => ({
+    ...plan, missingItems: Object.fromEntries(Object.entries(plan.items)
+      .map(([id, count]) => [id, count - (Number(stock[id]) || 0)]).filter(([, count]) => count > 0)),
+  }));
+}
+
+function shinyTradeAlternatives(sorted, maximize, limit) {
+  const best = [];
+  const offered = new Set();
+  const firstTargets = new Set();
+  const firstSources = new Set();
+  for (const requireDistinct of [true, false]) {
+    for (const option of sorted) {
+      if (best.length >= (requireDistinct ? Math.min(limit, 5) : limit)) break;
+      const paths = option.paths ?? [option];
+      const trades = paths.flatMap(path => path.steps.filter(step => step.type === "trade"));
+      const first = trades[0];
+      const from = tradeFamily(first?.from ?? paths[0].start);
+      const to = first?.to ?? paths[0].id;
+      const key = maximize
+        ? (trades.length ? trades.map(step => step.from + ":" + step.to) : paths.map(path => path.start + ":" + path.id)).sort().join("|")
+        : to + ":" + from;
+      if (offered.has(key) || requireDistinct && firstTargets.has(to) && firstSources.has(from)) continue;
+      offered.add(key);
+      firstTargets.add(to);
+      firstSources.add(from);
+      best.push(option);
+    }
+  }
+  return sorted.filter(option => best.includes(option));
+}
+
+// An active offer is not a completed registration. Exclude just the
+// requested species and its automatic trade evolution from new trade gains;
+// optional evolutions and unrelated forms are still eligible.
+function shinyTradeReservedTargets(snapshot) {
+  const reserved = new Set();
+  for (const id of snapshot.pendingTargets ?? []) {
+    if (!gameData.dex[id]) continue;
+    reserved.add(tradeBase(Number(id)));
+    const automatic = shinyTradeData.evolutions[id]?.find(rule => rule.item === "link-cable");
+    if (automatic) reserved.add(tradeBase(automatic.to));
+  }
+  return reserved;
+}
+
+function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}, report = () => {}) {
+  const {left} = shinyTradeQuota(snapshot);
+  const maxTrades = left.reduce((sum, count) => sum + count, 0);
+  const maximize = objective === "max";
+  const focus = maximize ? region : "";
+  const {evolutions, quests, questFlags, oneOnly, noShiny, wildRegions} = shinyTradeData;
+  const normal = new Set(snapshot.normalDex);
+  const registered = new Set(snapshot.shinyDex.filter(id => !gameData.dex[id]?.mega).map(tradeBase));
+  const held = new Set(snapshot.held);
+  const reserved = shinyTradeReservedTargets(snapshot);
+  const gifts = new Set(snapshot.gifts);
+  const stops = [[151, "kanto"], [251, "johto"], [386, "hoenn"], [493, "sinnoh"], [649, "unova"], [721, "kalos"]];
+  const regionOf = id => stops.find(([max]) => tradeBase(id) <= max)?.[1];
+  const inFocus = id => !focus || regionOf(id) === focus;
+  const onSide = id => {
+    if (!snapshot.link) return true;
+    const {region, side} = snapshot.link;
+    return [regionOf(id), ...Object.entries(wildRegions[tradeBase(id)] ?? {})
+      .filter(([, chapter]) => chapter <= snapshot.unlocked).map(([key]) => key)]
+      .some(key => key && (key === region) === (side === "to"));
+  };
+  const blocked = id => {
+    const base = tradeBase(id);
+    const pokemon = gameData.dex[id];
+    return !pokemon || pokemon.legendary || pokemon.mega || !(tradeGrade(id) >= 0 && tradeGrade(id) <= 2) ||
+      noShiny.includes(base) || oneOnly.includes(id) ||
+      quests.includes(id) && !normal.has(id) && !gifts.has(questFlags[id] ?? questFlags[tradeFamily(id)]) || !onSide(id);
+  };
+  for (const id of held) {
+    if (!gameData.dex[id]?.mega) registered.add(tradeBase(id));
+  }
+
+  const term = maximize ? "" : query.trim().normalize("NFKC").toLowerCase().replace(/\s/g, "");
+  const normalize = name => name.normalize("NFKC").toLowerCase().replace(/\s/g, "");
+  const targets = new Set();
+  let queuedTargetCount = 0;
+  if (term) {
+    const exact = [];
+    const similar = [];
+    for (const [idText, mon] of Object.entries(gameData.dex)) {
+      const id = tradeBase(Number(idText));
+      if (id > snapshot.dexEnd || registered.has(id)) continue;
+      const names = [mon.name, ...(mon.aliases ?? [])].map(normalize);
+      if (names.includes(term)) exact.push(id);
+      else if (names.some(name => name.includes(term))) similar.push(id);
+    }
+    const matched = new Set(exact.length ? exact : similar);
+    queuedTargetCount = [...matched].filter(id => reserved.has(id)).length;
+    for (const id of matched) if (!reserved.has(id)) targets.add(id);
+    if (!targets.size) return {best: [], efficient: [], targetCount: 0, queuedTargetCount};
+  }
+  const hitsTarget = gain => !term || gain.some(id => targets.has(id));
+  const targetLikelihood = path => Number(targets.has(path.id) || path.gain.some(id => targets.has(id)));
+  const empty = {spend: [0, 0, 0], items: {}, gain: [], visited: [], steps: [], wait: 0, prep: 0, tradeCount: 0};
+
+  function withRegistration(path, id) {
+    const base = tradeBase(id);
+    if (!inFocus(base) || registered.has(base) || reserved.has(base) || path.gain.includes(base)) return path;
+    return {...path, gain: [...path.gain, base]};
+  }
+
+  function evolve(path, rule, automatic = false) {
+    if ((!automatic && path.rank) || tradeBase(rule.to) > snapshot.dexEnd ||
+        held.has(rule.to) || path.visited.includes(rule.to) || !gameData.dex[rule.to]) return null;
+    // Evolution level and item stock are not planning constraints. Preserve
+    // the actual evolution edge, but give every possible evolution equal cost.
+    const next = {...path, id: rule.to, visited: [...path.visited, rule.to],
+      steps: [...path.steps, {type:"evolve", from:path.id, to:rule.to,
+        time:rule.time, weather:rule.weather, party:rule.party, flip:rule.flip, automatic}]};
+    return withRegistration(next, rule.to);
+  }
+
+  function prepare(path) {
+    const result = [path];
+    for (let index = 0; index < result.length; index++) {
+      const parent = result[index];
+      for (const rule of evolutions[parent.id] ?? []) {
+        const next = evolve(parent, rule);
+        if (next) result.push(next);
+      }
+    }
+    return result;
+  }
+
+  const candidates = [[], [], []];
+  for (let id = 1; id <= snapshot.dexEnd; id++) {
+    const grade = tradeGrade(id);
+    if (!normal.has(id) || blocked(id) || held.has(id) || reserved.has(tradeBase(id))) continue;
+    const direct = withRegistration({...empty, id, level: 100, rank: 0, visited: [id]}, id);
+    const forms = prepare(direct);
+    const potential = Math.max(...forms.map(path => path.gain.length));
+    const matching = forms.some(path => targetLikelihood(path));
+    const climbs = forms.some(path => tradeGrade(path.id) > grade);
+    if (potential || climbs || matching || focus) candidates[grade].push({id, potential, matching, climbs});
+  }
+
+  const bySpecies = new Map();
+  for (const mon of snapshot.pool) {
+    if (!maximize && startId && mon.id !== startId || blocked(mon.id)) continue;
+    const prior = bySpecies.get(mon.id);
+    const score = entry => entry.iv * 5 - Number(entry.inCare) * 10 - (entry.rank ? 200 : 0);
+    if (!prior || score(mon) > score(prior)) {
+      bySpecies.set(mon.id, mon);
+    }
+  }
+  const start = [...bySpecies.values()].map(mon => ({...empty, ...mon, start: mon.id, startLevel: mon.level,
+    seedInCare: mon.inCare, seedRank: mon.rank, visited: [mon.id], prep: mon.inCare ? .5 : 0}));
+  const outcomes = new Map();
+  const comparePlan = (a, b) => (term ? a.tradeCount - b.tradeCount : 0) || compareTradeCoverage(a, b);
+  function remember(path) {
+    if (!path.tradeCount || !path.gain.length || !hitsTarget(path.gain)) return;
+    const first = path.steps.find(step => step.type === "trade");
+    const key = [path.tradeCount, path.gain.length, first?.to ?? path.start, path.id,
+      maximize ? path.start + "/" + path.spend.join(",") : ""].join(":");
+    const previous = outcomes.get(key);
+    if (!previous || comparePlan(path, previous) < 0) outcomes.set(key, path);
+  }
+
+  let beam = start;
+  for (let depth = 0; depth <= maxTrades && beam.length; depth++) {
+    report(depth, maxTrades + 1);
+    const next = [];
+    for (const path of beam) {
+      for (const ready of prepare(path)) {
+        remember(ready);
+        const grade = tradeGrade(ready.id);
+        if (!(left[grade] > ready.spend[grade]) || blocked(ready.id)) continue;
+        const choices = [];
+        for (const candidate of candidates[grade]) {
+          if (ready.visited.includes(candidate.id)) continue;
+          const wait = worldTradeDelay(ready, candidate.id);
+          if (wait === null) continue;
+          const stillNeeded = inFocus(candidate.id) && !ready.gain.includes(candidate.id) && !registered.has(candidate.id) && !reserved.has(tradeBase(candidate.id));
+          const priority = candidate.potential + Number(stillNeeded) * .5 + Number(candidate.climbs) * .4 +
+            Number(candidate.matching && !hitsTarget(ready.gain)) * 3 - wait / 170;
+          choices.push({candidate, wait, priority});
+        }
+        choices.sort((a, b) => b.priority - a.priority);
+        for (const {candidate, wait, priority} of choices.slice(0, depth ? 12 : 7)) {
+          const spend = ready.spend.map((used, index) => used + Number(index === grade));
+          const received = withRegistration({...ready, id: candidate.id, rank: 0, iv: .5, spend, tradeCount: depth + 1,
+            wait: ready.wait + wait, visited: [...ready.visited, candidate.id],
+            firstTarget: ready.firstTarget ?? candidate.id,
+            steps: [...ready.steps, {type: "trade", from: ready.id, to: candidate.id, grade, wait}]}, candidate.id);
+          const automatic = evolutions[candidate.id]?.find(rule => rule.item === "link-cable");
+          const after = automatic ? evolve(received, automatic, true) ?? received : received;
+          next.push({path: after, score: after.gain.length * 3 + priority - after.prep * .35 - after.wait / 150 +
+            Number(term && hitsTarget(after.gain)) * 6});
+        }
+      }
+    }
+    next.sort((a, b) => b.score - a.score || comparePlan(a.path, b.path));
+    const kept = new Map();
+    const diversity = new Map();
+    let beamSize = 0;
+    for (const {path} of next) {
+      if (beamSize >= 100) break;
+      const key = [path.id, path.spend.join(""), path.gain.slice().sort((a, b) => a - b).join(","),
+        maximize ? path.start : ""].join("|");
+      const stream = path.firstTarget;
+      const streams = diversity.get(stream) ?? 0;
+      if (kept.has(key) || streams >= 5) continue;
+      kept.set(key, path);
+      diversity.set(stream, streams + 1);
+      beamSize++;
+    }
+    beam = [...kept.values()];
+  }
+
+  const paths = [...outcomes.values()].sort(comparePlan);
+  const sorted = maximize ? combineShinyTradePaths(paths, {}, left, true) : paths;
+  const best = shinyTradeAlternatives(sorted, maximize, 8);
+  const efficient = [];
+  let previousGain = 0;
+  for (let n = 0; n <= maxTrades; n++) {
+    const option = sorted.find(path => path.tradeCount === n);
+    if (option && option.gain.length > previousGain) {
+      efficient.push({tradeCount: n, count: option.gain.length});
+      previousGain = option.gain.length;
+    }
+  }
+  return {best, efficient, targetCount: targets.size, queuedTargetCount, region:focus};
+}
+
+function levelTradeMapScope(game) {
+  const chapter = game?.tradeGuide?.chapter ?? game?.screen?.chapter;
+  return Number.isInteger(chapter) ? shinyTradeData.wildChapters?.[chapter] ?? [] : null;
+}
+
+function isLocalTradeSpecies(game, id) {
+  return levelTradeMapScope(game)?.includes(tradeBase(id)) ?? false;
+}
+
+function levelTradeDonors(game, {localOnly = true} = {}) {
+  const local = localOnly ? levelTradeMapScope(game) : null;
+  const scope = local && new Set(local);
+  return (game?.tradeGuide?.send ?? []).filter(mon => mon.level === 100 && !mon.shiny &&
+    (!scope || scope.has(tradeBase(mon.id))) && !gameData.dex[mon.id]?.legendary &&
+    !gameData.dex[mon.id]?.mythical && !gameData.dex[mon.id]?.mega && !gameData.dex[mon.id]?.unique &&
+    !shinyTradeData.quests.includes(mon.id) && !shinyTradeData.oneOnly.includes(mon.id) &&
+    tradeGrade(mon.id) >= 0 && tradeGrade(mon.id) <= 2);
+}
+
+function levelTradeEvolutionSources(game, target = 0) {
+  const focus = tradeBase(Number(target));
+  const owned = new Map();
+  for (const row of game?.tradeGuide?.rows ?? []) {
+    const mon = gameData.dex[row.id];
+    if (!mon || mon.mega || mon.legendary || mon.mythical || mon.unique) continue;
+    const id = tradeBase(row.id);
+    const group = owned.get(id) ?? {maxed: 0, replaceable: 0};
+    const normalCount = row.normalCount ?? row.count - (row.shinyCount ?? 0);
+    const maxed = row.normalLevel100Count ?? (row.shinyCount ? 0 : row.level100Count ?? Number(row.maxLevel === 100));
+    group.maxed += maxed;
+    group.replaceable += row.normalReplaceableCount ?? Math.max(0, normalCount - maxed);
+    owned.set(id, group);
+  }
+
+  const dexEnd = game?.dexEnd ?? game?.shinyTrade?.dexEnd ?? Infinity;
+  const sources = new Map();
+  for (const [key, rules] of Object.entries(shinyTradeData.evolutions)) {
+    const id = tradeBase(Number(key));
+    const mon = gameData.dex[id];
+    if (!mon || mon.mega || mon.legendary || mon.mythical || mon.unique || id > dexEnd) continue;
+    for (const rule of rules) {
+      const evolved = tradeBase(rule.to);
+      if (id === evolved || evolved > dexEnd || focus && focus !== id && focus !== evolved) continue;
+      const current = owned.get(evolved);
+      if (current?.maxed) continue;
+      const count = (owned.get(id)?.replaceable ?? 0) + (current?.replaceable ?? 0);
+      if (count > 0) sources.set(id + ":" + evolved, {id, target: evolved, count});
+    }
+  }
+  return [...sources.values()];
+}
+
+function levelTradeRoutes(game, {region = "", target = 0, localOnly = true} = {}) {
+  const guide = game?.tradeGuide;
+  if (!guide?.send?.length) return [];
+
+  const {evolutions, quests, oneOnly, wildRegions} = shinyTradeData;
+  const progression = game.shinyTrade ?? {};
+  const dexEnd = game.dexEnd ?? progression.dexEnd ?? 0;
+  const regions = [[151, "kanto"], [251, "johto"], [386, "hoenn"], [493, "sinnoh"], [649, "unova"], [721, "kalos"]];
+  const regionOf = id => regions.find(([end]) => tradeBase(id) <= end)?.[1];
+  const onSide = id => {
+    if (!progression.link) return true;
+    const {region: split, side} = progression.link;
+    const available = [regionOf(id), ...Object.entries(wildRegions[tradeBase(id)] ?? {})
+      .filter(([, chapter]) => chapter <= progression.unlocked).map(([key]) => key)];
+    return available.some(key => key && (key === split) === (side === "to"));
+  };
+  const valid = id => {
+    const mon = gameData.dex[id];
+    const grade = tradeGrade(id);
+    return mon && tradeBase(id) <= dexEnd && !mon.legendary && !mon.mythical && !mon.unique && !mon.mega &&
+      !oneOnly.includes(id) && grade >= 0 && grade <= 2;
+  };
+  const tradable = id => valid(id) && !quests.includes(id) && onSide(id);
+  const rows = new Map((guide.rows ?? []).map(row => [row.id, row]));
+  const normalCount = id => {
+    const row = rows.get(id);
+    return row ? row.normalCount ?? row.count - (row.shinyCount ?? 0) : 0;
+  };
+  const ownsNormal = id => normalCount(id) > 0;
+  const keepDup = new Set(guide.keepDup ?? []);
+  const retainable = id => !ownsNormal(id) || tradeFamily(id) === id && keepDup.has(id) && normalCount(id) === 1;
+  const owned100 = new Set([...rows.values()].filter(row => (row.normalMaxLevel ?? (row.shinyCount ? 0 : row.maxLevel)) >= 100).map(row => tradeBase(row.id)));
+  const needs100 = id => !owned100.has(tradeBase(id));
+  const requested = Number(target);
+  const hitsTarget = id => (!requested || tradeBase(id) === tradeBase(requested)) &&
+    (!region || regionOf(id) === region);
+
+  const compare = (a, b) => a.transient.length - b.transient.length || a.tradeCount - b.tradeCount ||
+    a.steps.length - b.steps.length || a.wait - b.wait || b.iv - a.iv;
+  const outcomes = new Map();
+
+  function remember(path) {
+    const grade = tradeGrade(path.id);
+    if (!path.steps.length || !requested && grade < 1 || !needs100(path.id) || !hitsTarget(path.id)) return;
+    const key = [path.id, Boolean(path.tradeCount)].join(":");
+    const previous = outcomes.get(key);
+    if (!previous || compare(path, previous) < 0) outcomes.set(key, {...path, grade});
+  }
+
+  function stepTo(path, step) {
+    const {to, type, wait} = step;
+    const consumesFirstLv100 = path.steps.length > 0 && needs100(path.id) && !path.steps.at(-1).disappears;
+    return {...path, id: to, visited: [...path.visited, to], wait: path.wait + (wait ?? 0),
+      transient: consumesFirstLv100 ? [...path.transient, path.id] : path.transient,
+      steps: [...path.steps, {...step, consumesFirstLv100}],
+      tradeCount: path.tradeCount + Number(type === "trade"),
+      estimatedIv: type === "trade" || path.estimatedIv, iv: type === "trade" ? .5 : path.iv};
+  }
+
+  function evolveTo(path, rule, automatic = false) {
+    return stepTo(path, {...rule, type: "evolve", from: path.id, grade: tradeGrade(rule.to),
+      wait: 0, item: automatic ? undefined : rule.item, automatic});
+  }
+
+  const candidates = [[], [], []];
+  for (let id = 1; id <= dexEnd; id++) {
+    if (!tradable(id) || tradeBase(id) !== id) continue;
+    const automatic = evolutions[id]?.find(rule => rule.item === "link-cable" && tradeBase(rule.to) <= dexEnd);
+    // A duplicate normal can become XP instead of joining the roster.
+    // An owned trade evolution makes the automatic-evolution outcome uncertain.
+    if (automatic ? !valid(automatic.to) || ownsNormal(automatic.to) : !retainable(id)) continue;
+    candidates[tradeGrade(id)].push({id, automatic});
+  }
+
+  const seeds = new Map();
+  for (const mon of levelTradeDonors(game, {localOnly})) {
+    if (tradeGrade(mon.id) !== 0 || !tradable(mon.id)) continue;
+    const seed = {...mon, start: mon.id, startLevel: 100, iv: Number.isFinite(mon.iv) ? mon.iv : .5,
+      estimatedIv: !Number.isFinite(mon.iv), visited: [mon.id], steps: [], transient: [], tradeCount: 0, wait: 0};
+    const previous = seeds.get(seed.id);
+    if (!previous || Number(previous.estimatedIv) > Number(seed.estimatedIv) ||
+      previous.estimatedIv === seed.estimatedIv && seed.iv > previous.iv) seeds.set(seed.id, seed);
+  }
+
+  let frontier = [...seeds.values()];
+  // An uncommon trade can reach a rare evolution, then a rare trade can
+  // match that evolution to the final target.
+  for (let depth = 0; depth <= 2 && frontier.length; depth++) {
+    const next = new Map();
+    function visit(path) {
+      remember(path);
+      for (const rule of evolutions[path.id] ?? []) {
+        if (!valid(rule.to) || ownsNormal(rule.to) || path.visited.includes(rule.to)) continue;
+        visit(evolveTo(path, rule));
+      }
+
+      if (depth === 2 || path.steps.at(-1)?.type !== "evolve" || !tradable(path.id)) return;
+      const grade = tradeGrade(path.id);
+      const choices = grade === 0 ? candidates[0].filter(candidate => candidate.id === requested) : candidates[grade];
+      for (const {id, automatic} of choices) {
+        if (path.visited.some(visited => tradeBase(visited) === id) ||
+          automatic && path.visited.includes(automatic.to)) continue;
+        const wait = worldTradeDelay(path, id);
+        const demand = worldTradeDemandLevel(wait);
+        if (demand < 2) continue;
+        const received = stepTo(path, {type: "trade", from: path.id, to: id, grade, wait,
+          demand, iv: path.iv, estimatedIv: path.estimatedIv, disappears: Boolean(automatic)});
+        const result = automatic ? evolveTo(received, automatic, true) : received;
+        remember(result);
+        if (depth > 0 || grade === 2 || !(evolutions[result.id]?.length) && !automatic) continue;
+        const key = [result.id, Boolean(automatic)].join(":");
+        const previous = next.get(key);
+        if (!previous || compare(result, previous) < 0) next.set(key, result);
+      }
+    }
+
+    for (const path of frontier) visit(path);
+    frontier = [...next.values()];
+  }
+
+  const sorted = [...outcomes.values()].sort(compare);
+  if (requested) return sorted;
+  const choices = [];
+  for (const grade of [1, 2]) {
+    for (const hasTrade of [false, true]) {
+      choices.push(...sorted.filter(path => path.grade === grade && Boolean(path.tradeCount) === hasTrade).slice(0, 5));
+    }
+  }
+  return choices;
+}

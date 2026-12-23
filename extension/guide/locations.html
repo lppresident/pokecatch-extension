@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>맵·포켓몬 찾기 · 포케캐치 가이드</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="location-search.css">
+  <link rel="stylesheet" href="../pokemon-icons.css">
+  <script src="../pokemon-icon-data.js" defer></script>
+  <script src="../pokemon-icons.js" defer></script>
+  <script src="../guide-art.js" defer></script>
+  <script src="location-index.js" defer></script>
+  <script src="location-search.js" defer></script>
+</head>
+<body>
+  <main class="wrap">
+    <p><a href="index.html">포케캐치 가이드</a></p>
+    <section id="locations" class="location-search" data-location-search aria-labelledby="locations-title">
+      <div class="section-head"><h2 id="locations-title">맵·포켓몬 찾기</h2></div>
+      <form role="search" aria-label="모험 위치 검색">
+        <input type="search" name="q" aria-label="맵 또는 포켓몬 이름" placeholder="천관산, 이상해씨" autocomplete="off">
+        <select aria-label="검색 대상">
+          <option value="all">전체</option>
+          <option value="map">맵</option>
+          <option value="pokemon">포켓몬</option>
+        </select>
+        <button type="submit">검색</button>
+      </form>
+      <div class="location-season muted">
+        <span data-location-season></span>
+        <label><input type="checkbox" data-location-current-season> 현재 계절만</label>
+      </div>
+      <p class="muted">게임 계절은 기기 날짜 기준으로 3일마다 바뀝니다. 맵 순서는 배지·챕터 안의 이동 구간 기준입니다.</p>
+      <p role="status" class="muted"></p>
+      <ul class="location-results"></ul>
+      <button type="button" data-location-more hidden>결과 더 보기</button>
+      <p class="muted footnote">스토리 챕터의 출현표·고정 조우·선택 보상 기준입니다. 배회·기간 한정 이벤트의 실시간 위치는 제외합니다. <span data-location-build></span> · <a href="https://play.pokemonshowdown.com/sprites/" target="_blank" rel="noopener">아이콘 출처</a></p>
+    </section>
+  </main>
+</body>
+</html>

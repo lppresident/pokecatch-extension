@@ -1,0 +1,597 @@
+"use strict";
+
+// One saved theme per slot. Only an idle slot's displayed theme is actionable.
+// A busy slot's saved next theme can be redrawn if it conflicts when opened.
+function dailyExpeditionRequests(bays, remaining) {
+  const slots = [], conflicts = expeditionThemeConflicts(bays);
+  for (const {bay, busy, theme, nextTheme} of bays ?? []) {
+    const saved = busy ? nextTheme : theme;
+    if (!Object.hasOwn(themes,saved)) continue;
+    const conflict = conflicts.get(bay);
+    slots.push(conflict ? {...conflict,stage:"reserve",theme:null}
+      : {stage:busy?"next":"now",theme:saved,bay});
+  }
+  slots.sort((a,b) => (a.stage==="now"?0:a.stage==="next"?1:2)-(b.stage==="now"?0:b.stage==="next"?1:2) || a.bay-b.bay);
+  const unknown = Math.max(0, remaining - slots.length);
+  for (let i=0;i<unknown;i++) slots.push({stage:"reserve",theme:null,bay:null});
+  return slots;
+}
+
+function dailyExpeditionPlan(data, level100, report = () => {}) {
+  const excludedThemes = excludedExpeditionThemes(data.excludedThemes);
+  const keys = allowedExpeditionThemes(excludedThemes);
+  const allThemes = data.kind === "expedition-themes";
+  const remaining = allThemes ? keys.length : Math.max(0, Math.min(10, Math.trunc(data.remaining) || 0));
+  // All expedition recommendation options use the same floor-one battle
+  // forecast and project loot for every unlocked starting floor.
+  const from = 1;
+  const starts = unlockedExpeditionStarts(data.undergroundBest);
+  const requests = allThemes ? keys.map(theme=>({stage:"theme",theme,bay:null})) : dailyExpeditionRequests(data.bays, remaining);
+  const unique = new Map(data.candidates.filter(mon => mon.expedition && !mon.usedToday && !mon.away)
+    .map(mon => [mon.rosterIndex, mon]));
+  const entries = [...unique.values()].map(mon => ({
+    mon, unit: fighter(mon, level100 && isPriorityCandidate(mon)), profiles: {},
+  }));
+  if (allThemes && entries.length < 3) return {plans: [], remaining, from, trials, excludedThemes};
+
+  // Precompute real matchup coverage for each available theme.
+  const coverage = {};
+  for (const [i, theme] of keys.entries()) {
+    report(0, i, keys.length);
+    const themeEntries = entries.map(entry => {
+      const profile = {mon: entry.mon, unit: entry.unit};
+      entry.profiles[theme] = profile;
+      return profile;
+    });
+    coverage[theme] = expeditionMatchups(theme, data.dexEnd, from, themeEntries);
+  }
+  const groupKeys = request => request.theme ? [request.theme] : keys;
+  function score(request, team) {
+    const scenarios = groupKeys(request);
+    return scenarios.reduce((sum, theme) => sum + coverage[theme](team.map(entry => entry.profiles[theme])), 0) / scenarios.length;
+  }
+  const ranked = new Map(keys.map(theme => [theme,
+    entries.map(entry => ({entry, value: score({theme}, [entry])})).sort((a, b) => b.value - a.value)
+      .map(({entry}) => entry)]));
+  const compatible = (team, entry) => team.every(member => expeditionCompatible(member.mon, entry.mon));
+  const id = entry => entry.mon.rosterIndex;
+  const legal = team => team.every((entry, index) => compatible(team.slice(0, index), entry));
+
+  if (!allThemes) return adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100});
+
+  function recommend(request, taken) {
+    const available = ranked.get(request.theme).filter(entry => !taken.has(id(entry)));
+    let best = null;
+    // Different leads and complementary counters, using the full remaining
+    // pool as a fallback if the short list contains incompatible forms.
+    for (const lead of available.slice(0, 5)) {
+      const team = [lead];
+      while (team.length < 3) {
+        const pool = available.filter(entry => !team.includes(entry) && compatible(team, entry));
+        if (!pool.length) break;
+        let chosen = pool[0], max = -1;
+        for (const entry of pool.slice(0, 18)) {
+          const value = score(request, [...team, entry]);
+          if (value > max) { chosen = entry; max = value; }
+        }
+        team.push(chosen);
+      }
+      if (team.length !== 3) continue;
+      const value = score(request, team);
+      if (!best || value > best.value) best = {request, team, value};
+    }
+    if (best) return best;
+    const fallback = firstExpeditionTeam(available);
+    return fallback && {request, team: fallback, value: score(request, fallback)};
+  }
+  function assign(order) {
+    const taken = new Set();
+    const plans = [];
+    for (const request of order) {
+      if (plans.length === remaining) break;
+      const plan = recommend(request, taken);
+      if (!plan) continue;
+      plan.team.forEach(entry => taken.add(id(entry)));
+      plans.push(plan);
+    }
+    return plans;
+  }
+  const stages = ["theme"];
+  const byStage = stages.map(stage => requests.filter(row => row.stage === stage));
+  const orders = [
+    byStage.flat(),
+    byStage.flatMap(group => [...group].reverse()),
+    byStage.flatMap(group => [...group.slice(1), ...group.slice(0, 1)]),
+  ];
+  if (allThemes) {
+    for(let i=2;i<requests.length;i++) orders.push([...requests.slice(i),...requests.slice(0,i)]);
+    orders.push([...requests].sort((a,b)=>ranked.get(a.theme).slice(0,3).reduce((n,entry)=>n+score(a,[entry]),0)-ranked.get(b.theme).slice(0,3).reduce((n,entry)=>n+score(b,[entry]),0)));
+  }
+  const metrics = plans => [plans.length, plans.filter(({request}) => request.stage === "now").length,
+    plans.filter(({request}) => request.stage === "next").length, plans.reduce((sum, plan) => sum + plan.value, 0)];
+  function better(a, b) {
+    const left = metrics(a), right = metrics(b);
+    for (let i = 0; i < left.length; i++) {
+      if (Math.abs(left[i] - right[i]) > 1e-9) return left[i] > right[i];
+    }
+    return false;
+  }
+  let best = [];
+  const allocations = [];
+  orders.forEach((order, i) => {
+    report(1, i, orders.length);
+    const plans = assign(order);
+    if (allThemes) allocations.push(plans);
+    if (better(plans, best)) best = plans;
+  });
+
+  // Improve the total by exchanging individuals across disjoint teams, then
+  // consider strong unused individuals; never consume a used individual twice.
+  for (let a = 0; a < best.length; a++) {
+    report(2, a, best.length);
+    for (let b = a + 1; b < best.length; b++) {
+      const first = best[a], second = best[b];
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+        const left = [...first.team], right = [...second.team];
+        [left[i], right[j]] = [right[j], left[i]];
+        if (!legal(left) || !legal(right)) continue;
+        const leftValue = score(first.request, left), rightValue = score(second.request, right);
+        if (leftValue + rightValue <= first.value + second.value + 1e-9) continue;
+        first.team = left; first.value = leftValue;
+        second.team = right; second.value = rightValue;
+      }
+    }
+    const plan = best[a];
+    const used = new Set(best.flatMap(row => row.team.map(id)));
+    for (const spare of ranked.get(plan.request.theme).filter(entry => !used.has(id(entry))).slice(0, 12)) {
+      for (let i = 0; i < 3; i++) {
+        const team = [...plan.team];
+        team[i] = spare;
+        if (!legal(team) || used.has(id(spare))) continue;
+        const value = score(plan.request, team);
+        if (value <= plan.value + 1e-9) continue;
+        used.delete(id(plan.team[i])); used.add(id(spare));
+        plan.team = team; plan.value = value;
+      }
+    }
+  }
+
+  // Run actual independent battle samples for every allocated team.
+  const routes = Object.fromEntries(keys.map(theme => [theme, undergroundRoute(theme, data.dexEnd, from, data.autoSwitch)]));
+  if (allThemes && best.length) {
+    // Matchup coverage is a fast heuristic, not an actual floor forecast.
+    // Compare a handful of complete, disjoint assignments using real route
+    // samples, so the chosen six teams prioritize combined reachable floors.
+    const options = new Map();
+    const planKey = plan => plan.request.theme+":"+plan.team.map(id).sort((a,b)=>a-b).join(",");
+    const add = plans => {
+      if (plans.length === best.length) options.set(plans.map(planKey).sort().join("/"),plans);
+    };
+    add(best);
+    allocations.sort((a,b)=>better(a,b)?-1:better(b,a)?1:0).forEach(plans=>{if(options.size<(data.quickRefresh?2:4))add(plans);});
+    const previews = new Map();
+    const average = plan => {
+      const key=planKey(plan);
+      if (!previews.has(key)) previews.set(key,estimate(routes[plan.request.theme],plan.team.map(entry=>entry.unit),12,4000).mean);
+      return previews.get(key);
+    };
+    let peak=-Infinity;
+    for(const [i,plans] of [...options.values()].entries()) {
+      report(2,i,options.size);
+      const total=plans.reduce((sum,plan)=>sum+average(plan),0);
+      if(total>peak){peak=total;best=plans;}
+    }
+  }
+  const totals = expeditionLootTotals(data.undergroundPlates);
+  best.sort((a, b) => stages.indexOf(a.request.stage) - stages.indexOf(b.request.stage)
+    || (allThemes ? keys.indexOf(a.request.theme)-keys.indexOf(b.request.theme) : (a.request.bay ?? 0) - (b.request.bay ?? 0)));
+  const totalScenarios = best.reduce((sum, {request}) => sum + groupKeys(request).length, 0);
+  let completed = 0;
+  const plans = best.map(({request, team}) => {
+    const lootBonus = friendLootBonus(team.map(entry => entry.mon));
+    const scenarios = groupKeys(request).map(theme => {
+      report(3, completed++, totalScenarios);
+      const {clearedFloors, ...result} = estimate(routes[theme], team.map(entry => entry.unit), trials, 0, true);
+      return {theme, ...result, loot: expeditionLootForecast(clearedFloors, starts, totals, lootBonus)};
+    });
+    return {...request, team: team.map(id), scenarios, loot:averageExpeditionLoot(scenarios.map(row=>row.loot)),
+      lootBonus, mean: scenarios.reduce((sum, row) => sum + row.mean, 0) / scenarios.length};
+  });
+  return {plans, remaining, from, trials, excludedThemes};
+}
+
+// Equal weights are a planning assumption, not a prediction of the game's
+// draws. Each block of six covers each possible theme once per turn. For
+// two or more turns, cover all 36 ordered first pairs (including repeats).
+function dailyExpeditionPaths(keys, count) {
+  if (!count) return [];
+  const n = keys.length, paths = [], random = dice(89621);
+  for (let block = 0; block < (count === 1 ? 1 : n); block++) {
+    const rows = keys.map((key, i) => count === 1 ? [key] : [key, keys[(i + block + 1) % n]]);
+    for (let turn = 2; turn < count; turn++) {
+      const column = [...keys];
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [column[i], column[j]] = [column[j], column[i]];
+      }
+      rows.forEach((path, i) => path.push(column[i]));
+    }
+    paths.push(...rows);
+  }
+  return paths;
+}
+
+// Model the first pending wave under the same exclusion priorities as the
+// game. The player may collect finished bays in a different order, so compare
+// multiple orders; later unknown cycles retain the balanced theme assumption.
+function dailyCollisionPaths(keys,count,bays,requests,excluded = new Set()) {
+  const pending=requests.filter(row=>row.savedTheme);
+  if (!count || !pending.length) return dailyExpeditionPaths(keys,count);
+  const random=dice(19871), paths=[];
+  const baseline=dailyExpeditionPaths(keys,Math.max(2,count));
+  for(const [i,base] of baseline.entries()) {
+    const state=(bays??[]).map(bay=>({...bay}));
+    const draw=(groups)=>{
+      for(let n=groups.length;n>=0;n--){
+        const blocked=new Set(groups.slice(0,n).flat());
+        const available=keys.filter(key=>!blocked.has(key));
+        if(available.length)return available[Math.min(available.length-1,Math.floor(random()*available.length))];
+      }
+    };
+    const others=bay=>state.filter(other=>other.bay!==bay.bay);
+    const shown=bay=>others(bay).map(other=>other.theme).filter(Boolean);
+    const saved=bay=>others(bay).map(other=>other.busy?other.nextTheme:other.theme).filter(Boolean);
+    const dispatch=bay=>{
+      bay.busy=true;
+      bay.nextTheme=draw([[bay.theme],shown(bay),saved(bay)]);
+    };
+    // Confirmed idle slots are used now. Conflicting idle snapshots get
+    // resolved before any later releases, just as the game's opening does.
+    for(const req of requests.filter(row=>row.stage==="now")){
+      const bay=state.find(row=>row.bay===req.bay); if(bay)dispatch(bay);
+    }
+    const resolve=bay=>{
+      const value=bay.busy?bay.nextTheme:bay.theme;
+      bay.busy=false;
+      const collision=others(bay).some(other=>other.theme===value&&(other.busy||other.bay<bay.bay));
+      bay.theme=!value||collision?draw([shown(bay),saved(bay)]):value;
+      bay.nextTheme=null;
+      const theme=bay.theme;if(!excluded.has(theme))dispatch(bay);return theme;
+    };
+    const unsettled = requests.filter(req=>req.savedTheme || req.stage==="next").sort((a,b)=>a.bay-b.bay);
+    const idle=unsettled.filter(req=>!state.find(bay=>bay.bay===req.bay)?.busy);
+    const active=unsettled.filter(req=>state.find(bay=>bay.bay===req.bay)?.busy);
+    // Uniform permutations of pending completed slots; a duplicate is
+    // retained only if still legal at its opening, otherwise redrawn.
+    for(let j=active.length-1;j>0;j--){const k=Math.floor(random()*(j+1));[active[j],active[k]]=[active[k],active[j]];}
+    const path=[];
+    for(const req of [...idle,...active]){
+      if(path.length===count)break;
+      const bay=state.find(row=>row.bay===req.bay);
+      if(bay){const theme=resolve(bay);if(req.savedTheme)path.push(theme);}
+    }
+    // Repeats in later independent cycles are legal, unlike simultaneous bays.
+    while(path.length<count)path.push(base[path.length%base.length]);
+    paths.push(path);
+  }
+  return paths;
+}
+
+function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100}) {
+  const grades = ["uncommon", "rare", "legendary"];
+  const objective = [...grades, "totalLoot"].includes(data.dailyObjective) ? data.dailyObjective : "floors";
+  const excludedThemes=excludedExpeditionThemes(data.excludedThemes);
+  const excluded=new Set(excludedThemes);
+  const skippedBays=requests.filter(row=>excluded.has(row.theme));
+  const activeRequests=requests.filter(row=>!excluded.has(row.theme));
+  const known=activeRequests.filter(row=>row.theme).slice(0,remaining);
+  const skippedCount=Math.min(skippedBays.length, Math.max(0,remaining-known.length));
+  // A skipped known bay is not an automatic reroll. Unknown draw paths
+  // retain every possible theme, and excluded draws consume no Pokémon.
+  const noOpenPath=skippedBays.length && !activeRequests.some(row=>row.bay!=null);
+  const count=noOpenPath ? 0 : Math.max(0,remaining-known.length-skippedCount);
+  const conflicts = requests.filter(row=>row.savedTheme).map(({bay,savedTheme,withBays})=>({bay,theme:savedTheme,withBays}));
+  const paths = dailyCollisionPaths(Object.keys(themes),count,data.bays,activeRequests,excluded);
+  const totals = expeditionLootTotals(data.undergroundPlates);
+  const routes = Object.fromEntries(keys.map(theme => [theme, undergroundRoute(theme, data.dexEnd, from, data.autoSwitch)]));
+  function evaluate(theme, team, n, seed) {
+    const {clearedFloors, ...sample} = estimate(routes[theme], team.map(entry => entry.unit), n, seed, true);
+    // FriendLend: team max loot bonus (max, not sum) multiplies the expedition loot.
+    const lootBonus = friendLootBonus(team.map(entry => entry.mon));
+    const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus);
+    if (objective === "floors") return {theme, ...sample, loot, value: sample.mean, lootBonus};
+    const amount = row => objective === "totalLoot" ? grades.reduce((sum, grade) => sum + row[grade], 0) : row[objective];
+    const best = loot.reduce((a, b) => amount(b) > amount(a) ? b : a);
+    return {theme, ...sample, loot, value: amount(best), bestFrom: best.from, lootBonus};
+  }
+
+  // Build only the teams encountered by this policy. The choice at a turn
+  // depends on the current theme and the unused roster, never later draws.
+  const choices = new Map(), teams = new Map();
+  function register(theme, team) {
+    const teamKey = theme + ":" + team.map(id).join(",");
+    if (!teams.has(teamKey)) teams.set(teamKey, {theme, team, teamKey});
+    return teams.get(teamKey);
+  }
+  function pick(theme, taken) {
+    const pool = ranked.get(theme);
+    const leaders = [];
+    for (const entry of pool) {
+      if (!taken.has(id(entry))) leaders.push(entry);
+      if (leaders.length === 9) break;
+    }
+    if (leaders.length < 3) return null;
+    const key = theme + ":" + leaders.map(id).join(",");
+    if (choices.has(key)) return choices.get(key);
+    let team = [leaders[0]];
+    while (team.length < 3) {
+      let best, peak = -Infinity;
+      for (const entry of leaders) {
+        if (team.includes(entry) || !compatible(team, entry)) continue;
+        const value = score({theme}, [...team, entry]);
+        if (value > peak) { peak = value; best = entry; }
+      }
+      if (!best) break;
+      team.push(best);
+    }
+    // When the shortlist contains conflicting forms or Megas, allow any
+    // eligible replacement. Such a fallback is not keyed by leaders alone.
+    const fallback = team.length < 3;
+    if (fallback) team = firstExpeditionTeam(pool.filter(entry => !taken.has(id(entry))));
+    if (!team) return null;
+    const selected = register(theme, team);
+    if (!fallback) choices.set(key, selected);
+    return selected;
+  }
+  const take = (taken, row) => row.team.forEach(entry => taken.add(id(entry)));
+  const options = new Map();
+  const raidAware = data.kind === "expedition-raid";
+  const raidIds = new Set(raidAware ? entries.filter(entry=>entry.mon.raidActive).map(id) : []);
+  const raidPlanning = raidIds.size > 0;
+  const waitsForRaid = choice => choice.team.some(entry => raidIds.has(id(entry)));
+  const immediate = ({request,choice}) => request.stage === "now" && !waitsForRaid(choice);
+  function propose(order, omit = [], fixed = [], immediateBays = null) {
+    const taken = new Set(omit), assigned = [...fixed];
+    for (const {choice} of fixed) take(taken, choice);
+    for (const request of order) {
+      if (assigned.length >= remaining) break;
+      const blocked = raidPlanning && immediateBays?.has(request.bay) && request.stage === "now"
+        ? new Set([...taken,...raidIds]) : taken;
+      const choice = pick(request.theme, blocked);
+      if (!choice) { if (raidPlanning) continue; break; }
+      take(taken, choice);
+      assigned.push({request, choice});
+    }
+    assigned.sort((a,b) => known.indexOf(a.request) - known.indexOf(b.request));
+    const key = assigned.map(({request, choice}) => known.indexOf(request) + "/" + choice.teamKey).join("|");
+    if (!options.has(key)) options.set(key, {assigned, future: []});
+    return options.get(key);
+  }
+
+  // In addition to changing which bay picks first, explicitly try leaving
+  // each individual out. Omissions constrain known assignments only. Every
+  // omitted individual is immediately available again on every future path.
+  const base = propose(known);
+  const now = known.filter(row => row.stage === "now"), next = known.filter(row => row.stage === "next");
+  const rotate = (rows, i) => rows.slice(i).concat(rows.slice(0, i));
+  for (let i = 1; i < known.length; i++) {
+    propose([...rotate(now, i % (now.length || 1)), ...rotate(next, i % (next.length || 1))]);
+    if (known.length <= remaining) propose(rotate(known, i));
+  }
+  // Explore both waiting and immediately dispatchable assignments. The
+  // raid members remain in the shared pool for later slots and unknown draws.
+  if (raidPlanning && now.length) {
+    const allNow = new Set(now.map(row=>row.bay));
+    propose(known,[],[],allNow);
+    for (const request of now) {
+      const first = [request,...known.filter(row=>row!==request)];
+      propose(first,[],[],new Set([request.bay]));
+      propose(first,[],[],new Set([...allNow].filter(bay=>bay!==request.bay)));
+    }
+  }
+  if (count && entries.length > base.assigned.length * 3) {
+    for (const {choice} of base.assigned) for (const entry of choice.team) propose(known, [id(entry)]);
+    for (const theme of keys) {
+      const choice = pick(theme, new Set());
+      if (choice) propose(known, choice.team.map(id));
+    }
+  }
+
+  // Build and verify an independent current-only assignment. Coverage-only
+  // greedy selection can miss entire high-performing teams (e.g. saved teams).
+  // Mix actual optimizer leaders, coverage counters, and existing teams.
+  const byId = new Map(entries.map(entry => [id(entry), entry]));
+  const currentSlots = now.map((request, index) => {
+    report(0, index, now.length);
+    const coverageOrder = ranked.get(request.theme);
+    let optimizerOrder = coverageOrder;
+    try {
+      const scoreMon = expeditionScorer(request.theme, "optimizer", level100);
+      optimizerOrder = entries.map(entry => ({entry, score: scoreMon(entry.mon)}))
+        .sort((a,b) => b.score-a.score).map(({entry})=>entry);
+    } catch {}
+    const shortlist = [...new Set([...optimizerOrder.slice(0, 10), ...coverageOrder.slice(0, 10)])];
+    const all = [];
+    for (let a=0; a<shortlist.length-2; a++) for (let b=a+1; b<shortlist.length-1; b++) {
+      if (!compatible([shortlist[a]],shortlist[b])) continue;
+      for (let c=b+1;c<shortlist.length;c++) {
+        const team=[shortlist[a],shortlist[b],shortlist[c]];
+        if (!compatible(team.slice(0,2),team[2])) continue;
+        all.push({team,coverage:score(request,team),
+          optimizer:team.reduce((total,entry)=>total+optimizerOrder.indexOf(entry),0)});
+      }
+    }
+    const probe=new Map();
+    const add=team=>{
+      if (team.length!==3 || new Set(team).size!==3 || !team.every((entry,i)=>compatible(team.slice(0,i),entry))) return;
+      const key=team.map(id).sort((a,b)=>a-b).join(",");
+      if(!probe.has(key))probe.set(key,register(request.theme,team));
+    };
+    const saved=(data.bays?.find(row=>row.bay===request.bay)?.team??[]).map(value=>byId.get(value));
+    if(saved.length===3&&saved.every(Boolean))add(saved);
+    all.sort((a,b)=>b.coverage-a.coverage);
+    all.slice(0,32).forEach(({team})=>add(team));
+    all.slice().sort((a,b)=>a.optimizer-b.optimizer).slice(0,24).forEach(({team})=>add(team));
+    // Ensure alternatives do not all share the same strongest individuals.
+    for(const lead of shortlist.slice(0,6)){
+      all.filter(({team})=>!team.includes(lead)).slice(0,4).forEach(({team})=>add(team));
+    }
+    const fallback=pick(request.theme,new Set());if(fallback)add(fallback.team);
+    const sampled=[...probe.values()].map(choice=>({choice, sample:evaluate(request.theme,choice.team,5,1000)}))
+      .sort((a,b)=>b.sample.value-a.sample.value||b.sample.mean-a.sample.mean);
+    const finalists=new Set(sampled.slice(0,12).map(row=>row.choice));
+    if(saved.length===3&&saved.every(Boolean)){
+      const incumbent=[...probe.values()].find(choice=>choice.team.every(entry=>saved.includes(entry)));
+      if(incumbent)finalists.add(incumbent);
+    }
+    for(const lead of sampled[0]?.choice.team??[]){
+      sampled.filter(({choice})=>!choice.team.includes(lead)).slice(0,3).forEach(({choice})=>finalists.add(choice));
+    }
+    const verified=[...finalists].map(choice=>{
+      const sample=evaluate(request.theme,choice.team,Math.min(32,trials),2000);
+      return {team:choice.team.map(id),mean:sample.value,choice};
+    }).sort((a,b)=>b.mean-a.mean);
+    return {request, teams:verified};
+  });
+  const anchorCurrent=assignSlots(currentSlots,Math.min(remaining,now.length),"sum")
+    .flatMap(slot=>slot.plan?[{request:slot.request,choice:slot.plan.choice}]:[]);
+  const anchor=propose(next,[],anchorCurrent);
+
+  function rollout(option, path) {
+    const taken = new Set(), rows = [];
+    for (const {choice} of option.assigned) take(taken, choice);
+    for (const theme of path) {
+      if (excluded.has(theme)) continue;
+      const choice = pick(theme, taken);
+      if (!choice) break;
+      rows.push(choice);
+      take(taken, choice);
+    }
+    return rows;
+  }
+  const sum = (rows, fn) => rows.reduce((total, row) => total + fn(row), 0);
+  function compare(a, b) {
+    if (raidPlanning) return b.assigned.length-a.assigned.length ||
+      Number(b.now>0)-Number(a.now>0) || b.value-a.value || b.now-a.now || b.runs-a.runs;
+    return b.now - a.now || b.assigned.length - a.assigned.length ||
+      b.value - a.value || b.currentValue - a.currentValue || b.floors - a.floors || b.runs - a.runs;
+  }
+  // Screen against one balanced block, then replay the finalists against
+  // the full set. Use common battle seeds, share identical team previews,
+  // and spend extra samples on teams used on many different paths.
+  function screen(candidates, pathCount, phase, budget) {
+    const weights = new Map();
+    const add = (choice, weight) => weights.set(choice, (weights.get(choice) ?? 0) + weight);
+    const divisor = Math.max(1, pathCount);
+    for (const option of candidates) {
+      for (const {choice} of option.assigned) add(choice, divisor);
+      while (option.future.length < pathCount) option.future.push(rollout(option, paths[option.future.length]));
+      for (const rows of option.future) for (const choice of rows) add(choice, 1);
+    }
+    const scale = Math.max(0, budget - weights.size) / (sum([...weights.values()], Math.sqrt) || 1);
+    let done = 0;
+    for (const [choice, weight] of weights) {
+      if (done++ % 5 === 0) report(phase, done, weights.size);
+      const n = Math.min(phase === 1 ? 10 : 24, 1 + Math.floor(scale * Math.sqrt(weight)));
+      if (!choice.preview || choice.preview.trials < n) choice.preview = evaluate(choice.theme, choice.team, n, 4000);
+    }
+    for (const option of candidates) {
+      option.now = option.assigned.filter(immediate).length;
+      option.runs = sum(option.future, rows => rows.length) / divisor;
+      const total = key => sum(option.assigned, ({choice}) => choice.preview[key]) +
+        sum(option.future, rows => sum(rows, choice => choice.preview[key])) / divisor;
+      option.value = total("value");
+      option.floors = total("mean");
+      option.currentValue = sum(option.assigned.filter(({request})=>request.stage==="now"),({choice})=>choice.preview.value);
+      option.currentFloors = sum(option.assigned.filter(({request})=>request.stage==="now"),({choice})=>choice.preview.mean);
+    }
+    return candidates.sort(compare);
+  }
+  const screened = screen([...options.values()], Math.min(paths.length, Object.keys(themes).length), 1, data.quickRefresh ? 160 : 420);
+  const readyAnchor = raidPlanning ? screened.find(option=>option.now>0) : null;
+  const finalOptions = screen([...new Set([anchor, ...(readyAnchor?[readyAnchor]:[]), ...screened.slice(0,data.quickRefresh?2:4)])], paths.length, 2, data.quickRefresh?300:650);
+  // Recheck current assignments on identical final seeds before exchanging
+  // today's guaranteed performance for uncertain future benefits.
+  const confirmed=new Map();
+  const verify=choice=>{
+    if(!confirmed.has(choice))confirmed.set(choice,evaluate(choice.theme,choice.team,trials,0));
+    return confirmed.get(choice);
+  };
+  for(const option of finalOptions){
+    const current=option.assigned.filter(({request})=>request.stage==="now");
+    option.currentValue=sum(current,({choice})=>verify(choice).value);
+    option.currentFloors=sum(current,({choice})=>verify(choice).mean);
+    option.futureValue=sum(option.assigned.filter(({request})=>request.stage!=="now"),({choice})=>choice.preview.value)
+      +sum(option.future,rows=>sum(rows,choice=>choice.preview.value))/Math.max(1,paths.length);
+  }
+  const strongest=[...finalOptions].sort((a,b)=>b.now-a.now||b.currentValue-a.currentValue||b.currentFloors-a.currentFloors)[0];
+  function worthwhile(option){
+    if(option.now!==strongest.now)return false;
+    const loss=Math.max(0,strongest.currentValue-option.currentValue);
+    const futureGain=option.futureValue-strongest.futureValue;
+    const cap=objective==="floors"?Math.max(10*strongest.now,.05*strongest.currentValue):Math.max(.05*strongest.currentValue,.05);
+    const margin=objective==="floors"?5:.05;
+    return !loss || (loss<=cap && futureGain>=1.5*loss && futureGain-loss>=margin);
+  }
+  const best=raidPlanning ? finalOptions.sort((a,b)=>b.assigned.length-a.assigned.length ||
+    Number(b.now>0)-Number(a.now>0) ||
+    (b.currentValue+b.futureValue)-(a.currentValue+a.futureValue)||b.now-a.now||b.runs-a.runs)[0] :
+    finalOptions.filter(worthwhile).sort((a,b)=>b.now-a.now||
+    (b.currentValue+b.futureValue)-(a.currentValue+a.futureValue)||b.currentValue-a.currentValue||b.runs-a.runs)[0]??strongest;
+
+  const plans = best.assigned.map(({request, choice}, i) => {
+    report(3, i, best.assigned.length);
+    const result = verify(choice);
+    return {...request, ...(raidAware?{waitRaid:waitsForRaid(choice)}:{}), team: choice.team.map(id), scenarios: [result], mean: result.mean,
+      loot: result.loot, lootBonus: result.lootBonus, bestFrom: result.bestFrom, expectedValue: result.value};
+  });
+  const assignedIds = new Set(plans.flatMap(plan => plan.team));
+  const candidateIds = entries.map(id).filter(key => !assignedIds.has(key));
+  const future = best.future.flat();
+  const uses = new Map();
+  for (const choice of future) for (const entry of choice.team) uses.set(id(entry), (uses.get(id(entry)) ?? 0) + 1);
+  const shortlistIds = [...uses].sort((a, b) => b[1] - a[1]).slice(0, 9).map(([key]) => key);
+  const divisor = Math.max(1, paths.length);
+  const lootTotals = (rows, divisor = 1) => starts.map((from, i) => ({from,
+    ...Object.fromEntries(grades.map(grade => [grade, sum(rows, row => row.loot[i][grade]) / divisor])),
+  }));
+  const nextByTheme = keys.flatMap(theme=>{
+    const matching=best.future.filter((rows,i)=>paths[i]?.[0]===theme);
+    if(!matching.length)return [];
+    return [{theme,mean:sum(matching,rows=>rows[0]?.preview.mean??0)/matching.length}];
+  });
+  const reserve = {count, conflicts, candidateIds, shortlistIds, nextByTheme, scenarioCount: paths.length,
+    expectedRuns: best.runs, expectedFloors: sum(future, row => row.preview.mean) / divisor,
+    expectedValue: sum(future, row => row.preview.value) / divisor,
+    loot: lootTotals(future.map(row => row.preview), divisor)};
+  return {plans, reserve, remaining, from, trials, objective, excludedThemes, skippedBays, ...(raidAware?{raidAware:true,raidCount:raidIds.size}:{}), loot: lootTotals([...plans, reserve]),
+    expectedFloors: reserve.expectedFloors + sum(plans, plan => plan.mean),
+    expectedValue: reserve.expectedValue + sum(plans, plan => plan.expectedValue)};
+}
+
+// Audit reoptimizes the entire remaining team allocation for each single
+// exclusion, rather than subtracting a weak team's score from a fixed result.
+function expeditionThemeAudit(data, level100, report=()=>{}) {
+  const excludedThemes=excludedExpeditionThemes(data.excludedThemes);
+  const keys=allowedExpeditionThemes(excludedThemes);
+  const summarize=(plan,targetCount)=>{
+    const total=plan.plans.reduce((sum,row)=>sum+row.mean,0);
+    return {plans:plan.plans,targetCount,teamCount:plan.plans.length,total,
+      average:plan.plans.length?total/plan.plans.length:0};
+  };
+  const scenarios=[null,...(keys.length>1?keys:[])];
+  const results=scenarios.map((theme,i)=>{
+    const excluded=theme?[...excludedThemes,theme]:excludedThemes;
+    return {...summarize(dailyExpeditionPlan({...data,kind:"expedition-themes",excludedThemes:excluded,quickRefresh:true},level100,
+      (stage,done,total)=>report(i,scenarios.length,stage,done,total)),keys.length-(theme?1:0)),theme};
+  });
+  const baseline=results[0];
+  const alternatives=results.slice(1).map(row=>({...row,delta:row.average-baseline.average,totalDelta:row.total-baseline.total}))
+    .sort((a,b)=>Number(b.teamCount===b.targetCount)-Number(a.teamCount===a.targetCount)||b.delta-a.delta||b.total-a.total);
+  // Require the proposed reduced allocation to be complete. A baseline
+  // missing a team is still comparable if at least as many teams are retained.
+  const recommendation=baseline.teamCount
+    ? alternatives.find(row=>row.teamCount===row.targetCount && row.delta>0 &&
+      (baseline.teamCount===baseline.targetCount || row.teamCount>=baseline.teamCount))??null : null;
+  return {baseline,alternatives,recommendation,excludedThemes,trials};
+}

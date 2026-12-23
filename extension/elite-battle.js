@@ -1,0 +1,258 @@
+"use strict";
+
+function eliteCombatant(mon, stats, hp, fallbackMoves = []) {
+  const learned = (eliteRulesData.learned[mon.id] ?? []).filter(([level]) => level <= mon.level);
+  const allowed = learned.filter(([, key]) => !mon.bannedMoves?.includes(key));
+  const selected = (allowed.some(([, key]) => eliteRulesData.moves[key].power) ? allowed : learned)
+    .map(([, key]) => eliteRulesData.moves[key]);
+  const moves = selected.length ? selected : fallbackMoves.map(([type, stat, power, accuracy]) =>
+    ({type, stat, power, accuracy})).filter((move) => move.power > 0);
+  return {
+    stats, maxHp: hp, level: mon.level, types: mon.profile.types,
+    aura: mon.shiny ? 1 : Math.max(1, (mon.auraLevel ?? mon.level) / 100 * 1.15 ** mon.rank),
+    attacks: [...new Set(moves.filter((move) => move.power))],
+    supports: [...new Set(moves.filter((move) => !move.power))].reverse(),
+  };
+}
+
+function makeEliteBattle(boss, zone, tier, night, options) {
+  const arena = eliteRulesData.zones[zone];
+  const burst = eliteRulesData.moves[options.burst ?? arena?.burst];
+  const counter = eliteRulesData.moves[options.counter ?? arena?.counter];
+  const weather = options.weather ?? eliteRulesData.weather[arena?.weather];
+  const stabMoves = boss.attacks.filter((move) => boss.types.includes(move.type))
+    .sort((a, b) => a.power - b.power);
+  const statusResist = statusData.eliteResist[tier] ?? 1;
+  const divisor = statusData.eliteDivisor[tier] ?? statusData.defaultDivisor;
+  const lockStatuses = ["sleep", "freeze", "paralysis"];
+  const fallback = {power: 50, stat: "atk", accuracy: 1 - .2 * 10 / 110};
+  const weatherFactor = (type) => (weather?.[type] ?? 1) * (night ? eliteRulesData.night?.[type] ?? 1 : 1);
+  const effectiveness = (move, unit) => move.type ? matchup(move.type, unit.types) : 1;
+  const allowedStatus = (move, target) => move?.status && (move.status === "confusion" ? !target.confusion : !target.status) &&
+    (!(target.lockCooldown > 0) || !["sleep", "freeze"].includes(move.status)) &&
+    canApplyStatus(move.status, move.type, target.unit.types);
+
+  function damageFor(move, attacker, defender, hitPower = move.power) {
+    const physical = move.stat === "atk";
+    const reducedAttack = attacker.status === (physical ? "burn" : "poison");
+    const reducedDefense = defender.status === (physical ? "sleep" : "freeze");
+    const attackStat = attacker.unit.stats[move.stat] * (reducedAttack ? .75 : 1);
+    const defenseStat = defender.unit.stats[physical ? "def" : "spd"] * (reducedDefense ? .75 : 1);
+    const stab = attacker.unit.types.includes(move.type) ? 1.5 : 1;
+    const base = (2 * attacker.unit.level / 5 + 2) * hitPower * attackStat / Math.max(1, defenseStat) / 50 + 2;
+    return base * stab * Math.min(4, effectiveness(move, defender.unit)) * weatherFactor(move.type);
+  }
+
+  function bestMove(attacker, defenders) {
+    let best = fallback;
+    let value = 0;
+    for (const move of attacker.unit.attacks) {
+      const score = defenders.reduce((sum, target) => sum + damageFor(move, attacker, target), 0) * move.accuracy;
+      if (score > value) {
+        best = move;
+        value = score;
+      }
+    }
+    return best;
+  }
+
+  const matchups = new WeakMap();
+  function pairMove(attacker, target) {
+    let defenders = matchups.get(attacker.unit);
+    if (!defenders) matchups.set(attacker.unit, defenders = new WeakMap());
+    let states = defenders.get(target.unit);
+    if (!states) defenders.set(target.unit, states = new Map());
+    const key = `${attacker.status ?? ""}:${target.status ?? ""}`;
+    if (!states.has(key)) states.set(key, bestMove(attacker, [target]));
+    return states.get(key);
+  }
+
+  const ripostes = new WeakMap();
+  function counterMove(foe, target) {
+    if (counter && effectiveness(counter, target.unit)) return counter;
+    const main = pairMove(foe, target);
+    let cache = ripostes.get(target.unit);
+    if (!cache) ripostes.set(target.unit, cache = new Map());
+    if (!cache.has(main)) {
+      const matches = counter || options.alternateCounter ? [] : stabMoves.filter((move) => effectiveness(move, target.unit));
+      const alternate = foe.unit.attacks.filter((move) => move !== main && effectiveness(move, target.unit))
+        .sort((a, b) => Number(foe.unit.types.includes(a.type)) - Number(foe.unit.types.includes(b.type)) || a.power - b.power)[0];
+      cache.set(main, matches[Math.floor((matches.length - 1) / 2)] ?? alternate ?? main);
+    }
+    return cache.get(main);
+  }
+
+  return function run(team, count, report) {
+    const aura = options.aura ? team.reduce((sum, member) => sum + member.aura, 0) / Math.max(1, team.length) : 1;
+    const bossPower = options.power * aura ** 2;
+    const enemy = options.aura ? {...boss, maxHp: Math.floor(boss.maxHp * aura)} : boss;
+    let wins = 0, winningActions = 0, losingActions = 0, totalDamage = 0;
+    for (let trial = 0; trial < count; trial++) {
+      const random = dice((trial + 1) * 362436069 + 20261209);
+      const newFighter = (unit) => ({unit, hp: unit.maxHp, status: null, duration: 0, resistance: 0, lockCooldown: 0, confusion: 0, missed: false});
+      const foe = newFighter(enemy);
+      const party = team.map(newFighter);
+      let charge = 0, rounds = 0, actions = 0, quietRounds = 0, activity = false;
+      const living = () => party.filter(({hp}) => hp > 0);
+      const pick = (alive) => alive[Math.floor(random() * alive.length)];
+      const clear = (fighter) => {
+        if (fighter === foe && (fighter.status === "sleep" || fighter.status === "freeze")) fighter.lockCooldown = 3;
+        fighter.status = null;
+      };
+      function inflict(move, target) {
+        if (move.status === "tri") {
+          const status = ["burn", "paralysis", "freeze"][Math.floor(random() * 3)];
+          move = {...move, status};
+        }
+        if (!allowedStatus(move, target)) return;
+        const lock = lockStatuses.includes(move.status);
+        const chance = move.chance * (target === foe ? statusResist : 1) *
+          (lock ? Math.max(.25, .6 ** target.resistance) : 1);
+        if (random() >= chance) return;
+        activity = true;
+        if (move.status === "confusion") {
+          target.confusion = 2 + Math.floor(random() * 4);
+          return;
+        }
+        target.status = move.status;
+        if (lock) target.resistance++;
+        const fatigue = Math.max(0, target.resistance - 1);
+        const bossLock = Math.max(1, 2 - fatigue);
+        const paralysis = target === foe ? Math.max(1, 3 - fatigue) : 3;
+        target.duration = {paralysis, sleep: 1 + Math.floor(random() * (target === foe ? bossLock : 3)),
+          freeze: target === foe ? bossLock : Infinity,
+          burn: target === foe ? 4 : 5, poison: target === foe ? 4 : 5}[target.status];
+      }
+      function strike(attacker, defender, move, scale, applyStatus) {
+        const missed = attacker.missed;
+        attacker.missed = false;
+        if (!missed && random() >= move.accuracy) {
+          attacker.missed = true;
+          return 0;
+        }
+        if (!effectiveness(move, defender.unit)) return 0;
+        let power = move.hits ?? [move.power];
+        if (power === "2-5") {
+          let roll = random();
+          const odds = eliteRulesData.multiHitOdds;
+          let hits = 2;
+          while (hits < 5 && (roll -= odds[hits - 2]) > 0) hits++;
+          power = Array(hits).fill(move.hitPower);
+        } else if (Number.isInteger(power)) {
+          power = Array(power).fill(move.hitPower);
+        }
+        let dealt = 0;
+        for (const part of power) {
+          const crit = random() < 1 / 24 ? 1.5 : 1;
+          const spread = .85 + random() * .15;
+          const base = damageFor(move, attacker, defender, part);
+          const level = 1.06 ** (attacker.unit.level - defender.unit.level);
+          const hit = Math.max(1, Math.round(Math.max(1, Math.floor(base * level * crit * spread)) * scale));
+          defender.hp -= hit;
+          dealt += hit;
+          if (defender.hp <= 0) break;
+        }
+        activity = true;
+        if (applyStatus && defender.hp > 0) {
+          if (defender.status === "freeze" && move.type === "fire") clear(defender);
+          inflict(move, defender);
+        }
+        return dealt;
+      }
+      function canAct(fighter) {
+        switch (fighter.status) {
+          case "paralysis":
+            if (random() < .25) return false;
+            break;
+          case "sleep":
+          case "freeze":
+            if (fighter.duration-- > 0 && (fighter.status === "sleep" || random() >= .2)) return false;
+            clear(fighter);
+            break;
+        }
+        if (fighter.confusion > 0 && --fighter.confusion > 0 && random() < .33) {
+          const {stats, level} = fighter.unit;
+          fighter.hp -= Math.max(1, Math.floor((2 * level / 5 + 2) * 40 * stats.atk / stats.def / 50 + 2));
+          activity = true;
+          return false;
+        }
+        return true;
+      }
+      function tick(fighter) {
+        if (fighter.status === "burn" || fighter.status === "poison") {
+          fighter.hp -= Math.max(1, Math.floor(fighter.unit.maxHp / (fighter === foe ? divisor : 8)));
+          activity = true;
+        } else if (fighter.status !== "paralysis") return;
+        if (--fighter.duration <= 0) clear(fighter);
+      }
+      function turn(attacker, target) {
+        const best = pairMove(attacker, target);
+        const scale = attacker === foe ? bossPower * (options.wild ? .85 : 1) : 1;
+        const level = 1.06 ** (attacker.unit.level - target.unit.level);
+        let finisher = null;
+        for (const move of attacker.unit.attacks) {
+          if (!effectiveness(move, target.unit)) continue;
+          const minPower = move.hits === "2-5" ? move.hitPower * 2 : move.power;
+          const minimum = Math.max(1, Math.round(Math.max(1,
+            Math.floor(damageFor(move, attacker, target, minPower) * level * .85)) * scale));
+          if (minimum >= target.hp && (!finisher || move.accuracy > finisher.accuracy ||
+              (move.accuracy === finisher.accuracy && move.power > finisher.power))) finisher = move;
+        }
+        if (finisher) return strike(attacker, target, finisher, scale, true);
+        const support = attacker.unit.supports.find((move) => allowedStatus(move, target));
+        if (support && (best === fallback || random() < eliteRulesData.supportChance)) {
+          inflict(support, target);
+          return 0;
+        }
+        return strike(attacker, target, best, scale, true);
+      }
+      function retaliation() {
+        if (foe.status === "sleep" || foe.status === "freeze" ||
+            (foe.status === "paralysis" && random() < .2)) return;
+        const alive = living();
+        if (!alive.length) return;
+        if (++charge === 8) {
+          charge = 0;
+          const shared = bestMove(foe, alive);
+          for (const target of alive) {
+            const move = burst ? (effectiveness(burst, target.unit) ? burst : pairMove(foe, target)) : shared;
+            strike(foe, target, move, bossPower, false);
+          }
+          return;
+        }
+        const target = pick(alive);
+        const move = counterMove(foe, target);
+        strike(foe, target, move, .3 * bossPower, false);
+      }
+      while (rounds < 200 && quietRounds < 8 && foe.hp > 0 && living().length) {
+        rounds++;
+        activity = false;
+        if (foe.lockCooldown > 0) foe.lockCooldown--;
+        const speed = ({unit, status}) => unit.stats.spe * (status === "paralysis" ? .25 : 1);
+        const order = [...living(), foe].map((unit) => [unit, random()])
+          .sort(([a, tieA], [b, tieB]) => speed(b) - speed(a) || tieA - tieB);
+        for (const [actor] of order) {
+          if (foe.hp <= 0 || !living().length) break;
+          if (actor.hp <= 0) continue;
+          actions++;
+          const target = actor === foe ? pick(living()) : foe;
+          const hit = canAct(actor) && turn(actor, target);
+          if (actor.hp > 0) tick(actor);
+          if (actor !== foe && hit && foe.hp > 0) retaliation();
+        }
+        quietRounds = activity ? 0 : quietRounds + 1;
+      }
+      const endedByLimit = rounds >= 200 || quietRounds >= 8;
+      const wonOnStall = !tier && endedByLimit && living().length > 0 &&
+        party.reduce((sum, fighter) => sum + Math.max(0, fighter.hp), 0) /
+        party.reduce((sum, fighter) => sum + fighter.unit.maxHp, 0) > foe.hp / enemy.maxHp;
+      if (foe.hp <= 0 || wonOnStall) {
+        wins++;
+        winningActions += actions;
+      } else losingActions += actions;
+      totalDamage += Math.min(1, (enemy.maxHp - foe.hp) / enemy.maxHp);
+      if (report && ((trial + 1) % 500 === 0 || trial + 1 === count)) report(trial + 1, count);
+    }
+    return {...raidResult(wins, winningActions, losingActions, totalDamage, count), bossHp: enemy.maxHp};
+  };
+}

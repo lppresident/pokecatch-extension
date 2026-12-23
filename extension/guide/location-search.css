@@ -1,0 +1,45 @@
+.location-search form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: .5rem;
+}
+.location-search input, .location-search select, .location-search button {
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  border: 1px solid #385273;
+  border-radius: .55rem;
+  background: #1d273a;
+  padding: .55rem .7rem;
+}
+.location-search button { cursor: pointer; color: #aae2fa; }
+.location-search input:focus-visible, .location-search select:focus-visible, .location-search button:focus-visible {
+  outline: 2px solid #aae2fa;
+  outline-offset: 2px;
+}
+.location-results { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.location-results li {
+  display: grid;
+  gap: .2rem;
+  padding: .65rem .8rem;
+  border: 1px solid #30425f;
+  border-radius: .6rem;
+  background: #1b2537;
+  overflow-wrap: anywhere;
+}
+.location-results small { color: #bac7dc; }
+@media (max-width: 390px) {
+  .location-search form { grid-template-columns: minmax(0, 1fr) auto; }
+  .location-search input { grid-column: 1 / -1; }
+}
+.location-search .pokemon-preview button { padding: 0; display: inline-flex; }
+.location-results strong .pokemon-icon { margin-right: .15rem; }
+.location-season, .location-seasonal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin-top: .55rem;
+}
+.location-season label { display: inline-flex; align-items: center; gap: .35rem; }
+.location-seasonal button { text-align: left; }

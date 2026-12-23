@@ -1,0 +1,114 @@
+{
+  "manifest_version": 3,
+  "name": "포케캐치 가이드",
+  "version": "0.4.57",
+  "description": "포케캐치 공략과 편성 추천, 이로치 교환 경로, 레벨업과 메가스톤 부가정보.",
+  "permissions": [
+    "scripting",
+    "sidePanel",
+    "contextMenus",
+    "storage"
+  ],
+  "action": {
+    "default_title": "포케캐치 가이드 열기",
+    "default_icon": {
+      "48": "icons/pokecatch-48.png",
+      "96": "icons/pokecatch-96.png",
+      "192": "icons/pokecatch-192.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
+      "description": "포케캐치 편성 추천 열기"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://pokecatch-guide.lppresident91.chatgpt.site; form-action 'none'; base-uri 'none'"
+  },
+  "options_ui": {
+    "page": "guide/index.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "48": "icons/pokecatch-48.png",
+    "96": "icons/pokecatch-96.png",
+    "192": "icons/pokecatch-192.png"
+  },
+  "host_permissions": [
+    "https://pokecatch-guide.lppresident91.chatgpt.site/*",
+    "https://pokecatch-online.app/*",
+    "https://pokecatch-online.netlify.app/*"
+  ],
+  "minimum_chrome_version": "114",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pokecatch-online.app/*",
+        "https://pokecatch-online.netlify.app/*"
+      ],
+      "js": [
+        "trade-live-state.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://pokecatch-online.app/*",
+        "https://pokecatch-online.netlify.app/*"
+      ],
+      "js": [
+        "roster.js",
+        "elite-data.js",
+        "shiny-dex-data.js",
+        "shiny-trade-data.js",
+        "adventure-item-data.js",
+        "farm-meter-items.js",
+        "mega-map-badges.js",
+        "daily-field-data.js",
+        "daily-field.js",
+        "daily-field-in-game.js",
+        "expedition-detail.js",
+        "team-xp-progress.js",
+        "dex-registration.js",
+        "supplemental-info.js",
+        "adventure-reset-shortcut.js",
+        "in-game-preferences.js",
+        "field-guide-content.js",
+        "recommendation-hints.js",
+        "recommendation-hints-content.js",
+        "expedition-reward-display.js",
+        "in-game-calculator.js",
+        "dex-species-data.js",
+        "shiny-trade-plan.js",
+        "trade-marks.js",
+        "trade-marks-content.js",
+        "trade-offer-status.js",
+        "trade-offer-status-content.js",
+        "shiny-market-marks.js",
+        "shiny-market-marks-content.js"
+      ]
+    }
+  ],
+  "background": {
+    "service_worker": "panel-launcher.js"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "popup.html",
+        "assets/expedition-rewards/*.png"
+      ],
+      "matches": [
+        "https://pokecatch-online.app/*",
+        "https://pokecatch-online.netlify.app/*"
+      ]
+    }
+  ]
+}

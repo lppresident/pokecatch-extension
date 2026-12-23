@@ -1,0 +1,101 @@
+# 포케캐치 가이드 (Poke'Catch Guide)
+
+포케캐치 온라인(`pokecatch-online.app`)에서 편성 추천·미등록 도감·이로치 교환 경로·시뮬레이터를 제공하는 **사파리 유저스크립트**와 **크롬 확장**의 배포 저장소입니다.
+
+| 항목 | 주소 |
+| --- | --- |
+| 배포 페이지 (GitHub Pages) | https://lppresident.github.io/pokecatch-extension/ |
+| 사파리 유저스크립트 (최신) | https://lppresident.github.io/pokecatch-extension/downloads/pokecatch-guide-safari.user.js |
+| 크롬 확장 ZIP (최신) | https://lppresident.github.io/pokecatch-extension/downloads/pokecatch-guide-extension.zip |
+| 버전 확인 JSON | https://lppresident.github.io/pokecatch-extension/downloads/extension-version.json |
+| Releases (버전별 백업) | https://github.com/lppresident/pokecatch-extension/releases |
+
+`main` 브랜치에 푸시하면 GitHub Actions(`.github/workflows/deploy-pages.yml`)가 사이트를 자동으로 다시 배포합니다.
+
+## 저장소 구조
+
+```
+.
+├── index.html                         # 배포 페이지 (다운로드·설치 안내·변경사항)
+├── downloads/
+│   ├── pokecatch-guide-safari.user.js # 사파리 유저스크립트 최신본 (항상 이 파일명 유지)
+│   ├── pokecatch-guide-extension.zip  # 크롬 확장 빌드 최신본 (manifest.json은 압축 안 최상위 폴더 안)
+│   └── extension-version.json         # 확장 업데이트 확인용 {"version":"x.y.z"}
+├── extension/                         # 크롬 확장 압축 해제 소스 (ZIP과 바이트 단위 동일)
+├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
+└── README.md
+```
+
+- `downloads/pokecatch-guide-safari.user.js`는 버전별 파일명으로 나누지 **않습니다**. 유저스크립트의 `@updateURL`이 이 고정 주소를 가리키기 때문입니다. 버전별 백업은 Releases 첨부 파일로 남깁니다.
+- `extension/`은 `downloads/pokecatch-guide-extension.zip`을 압축 해제한 것과 **같은 내용**으로 유지합니다. 소스는 `extension/`에서 고치고, 빌드한 ZIP을 `downloads/`에 둡니다.
+
+## 설치 (사용자 안내)
+
+- **Safari**: App Store의 Userscripts(또는 Stay for Safari) 설치 → 위 `.user.js` 주소를 열어 설치. 이미 설치한 경우 Userscripts의 *Check for Updates*로 갱신됩니다.
+- **Chrome / Edge / 웨일**: `downloads/pokecatch-guide-extension.zip` 압축 해제 → `chrome://extensions` → 개발자 모드 ON → *압축해제된 확장 프로그램을 로드합니다*로 `manifest.json`이 있는 폴더 선택. 업데이트 시 새 ZIP을 같은 폴더에 덮어쓰고 확장 목록에서 새로고침.
+
+## 버전 올리기 (릴리즈 절차)
+
+1. **사파리 유저스크립트**
+   - `downloads/pokecatch-guide-safari.user.js`를 새 빌드로 교체하고 헤더의 `@version`을 올립니다.
+   - `@downloadURL`·`@updateURL`은 아래 고정 주소를 유지합니다: `https://lppresident.github.io/pokecatch-extension/downloads/pokecatch-guide-safari.user.js`
+   - `@namespace`는 기존 값 그대로 둡니다(유저스크립트 관리자가 같은 스크립트로 인식해 업데이트·중복 설치 방지).
+   - `node --check downloads/pokecatch-guide-safari.user.js`로 문법 확인.
+2. **크롬 확장**
+   - `extension/` 소스 수정 → `extension/manifest.json`의 `version`을 올림 → `extension/README.md` 맨 위에 새 버전 변경사항 추가.
+   - 폴더를 다시 ZIP으로 묶어 `downloads/pokecatch-guide-extension.zip`을 교체합니다. 압축 안 최상위에 `pokecatch-guide-extension/` 폴더가 있고 그 안에 `manifest.json`이 오게 합니다.
+   - `downloads/extension-version.json`을 `{"version":"새 버전"}`으로 갱신합니다.
+   - 모든 JS 파일 `node --check` 통과 확인.
+3. **페이지** — `index.html`의 버전 배지와 `변경사항` 절을 새 버전으로 갱신합니다.
+4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
+5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
+   ```bash
+   gh release create v0.4.58 \
+     downloads/pokecatch-guide-safari.user.js \
+     downloads/pokecatch-guide-extension.zip \
+     --title "v0.4.58" --notes-file RELEASE_NOTES.md
+   ```
+6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
+
+## 협업자(`hyungrae-cho`) 배포 방법
+
+저장소 Collaborator(쓰기 권한)면 별도 설정 없이 배포할 수 있습니다.
+
+```bash
+git clone https://github.com/lppresident/pokecatch-extension.git
+cd pokecatch-extension
+
+# 1) 수정 (예: extension/ 소스, userscript, index.html)
+git checkout -b feature/설명
+# ... 수정 후 ...
+git add -A && git commit -m "설명" && git push -u origin feature/설명
+# → GitHub에서 Pull Request 생성, 리뷰 후 main에 머지
+```
+
+- **`main`에 머지(또는 직접 푸시)되는 순간** `.github/workflows/deploy-pages.yml`이 실행되어 GitHub Pages가 자동으로 갱신됩니다. 별도 빌드 서버나 토큰이 필요 없습니다.
+- 브랜치에서 바로 미리 보려면 Actions 탭에서 *Deploy GitHub Pages*를 수동 실행할 수 있지만, 기본은 `main` 푸시입니다.
+- Pages를 처음 켤 때만 저장소 설정이 필요합니다: **Settings → Pages → Build and deployment → Source: GitHub Actions** (아래 "Pages 설정" 참고).
+- 릴리즈를 낼 때는 위 5번의 `gh release create` 명령을 그대로 쓰면 됩니다.
+
+## Pages 설정 (저장소 관리자)
+
+- **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 선택합니다.
+- 한 번만 켜 두면 이후에는 `main` 푸시마다 자동 배포됩니다.
+- 배포 URL: https://lppresident.github.io/pokecatch-extension/
+
+## 알려진 이전 주소(`chatgpt.site`) 참조
+
+배포는 GitHub Pages로 옮겼지만, 아래 항목은 아직 이전 ChatGPT Sites 주소(`https://pokecatch-guide.lppresident91.chatgpt.site`)를 문자열로 참조합니다. 구 사이트가 내려가면 링크가 깨지므로 **다음 버전 빌드 시** 아래를 함께 교체하는 것을 권장합니다.
+
+- `extension/manifest.json` — `content_security_policy`의 `connect-src`, `host_permissions`
+- `extension/update.js` — `const site = '...'` (업데이트 확인·다운로드 주소)
+- `extension/popup.html`, `extension/dex-view.js` — 업데이트 기록·다운로드·교환 규칙 링크
+- `extension/guide/index.html` — 가이드 이미지 원본 링크
+- `downloads/pokecatch-guide-safari.user.js` 본문 — 게임 탭에 띄우는 가이드 바로가기(`#briefing`, `#locations`, `#shiny-trade-guide`)와 도감 검색 URL, 그리고 헤더의 `@namespace`(식별자라 일부러 유지)
+
+> `extension/`은 v0.4.57 ZIP과 바이트 단위로 같은 상태를 유지하기 위해 이번 배포에서는 손대지 않았습니다.
+
+## 문의·라이선스
+
+- 비영리 팬 프로젝트입니다. 포케캐치(Poke'Catch Online) 및 포켓몬 관련 상표는 각 권리자에게 있습니다.
+- 저장소: https://github.com/lppresident/pokecatch-extension

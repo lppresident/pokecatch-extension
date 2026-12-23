@@ -1,0 +1,46 @@
+"use strict";
+
+function captureRaidPlan(candidates, screen, threat, assumeLevel100) {
+  const bossId = screen.target;
+  const boss = expeditionFighter({...expeditionBaselineMon(bossId), level: screen.level}, false);
+  const zone = eliteData.zones[bossId];
+  const forceMove = (move) => ({...boss, moves: move ? [move] : []});
+  const moveFor = (key) => boss.moves.find((move) => move[4] === key);
+
+  const entries = candidates.filter((mon) => mon.captureEligible).map((mon) => {
+    const projected = {...mon, level: Math.min(screen.level, assumeLevel100 ? 100 : mon.level)};
+    const fighter = expeditionFighter(projected, false);
+    const hitting = boss.moves.filter(([type]) => matchup(type, fighter.types) > 0);
+    const main = hitting.reduce((best, move) => expeditionDamage(forceMove(move), fighter) >
+      expeditionDamage(forceMove(best), fighter) ? move : best, null);
+    const other = hitting.filter((move) => move !== main).sort((a, b) => a[2] - b[2]);
+    const counter = moveFor(threat.fixedCounter?.key ?? zone?.counter) ??
+      other.find(([type]) => !boss.types.includes(type)) ?? other[0] ?? main;
+    const rage = moveFor(threat.rage?.key ?? zone?.rage) ?? main;
+    const incoming = expeditionDamage(boss, fighter) / 6 +
+      0.3 * expeditionDamage(forceMove(counter), fighter) +
+      0.75 * expeditionDamage(forceMove(rage), fighter);
+    return {
+      mon,
+      value: expeditionDamage(fighter, boss) * fighter.hp / Math.max(1, incoming),
+      odds: statusOdds(projected, threat.foeTypes, false, threat),
+    };
+  });
+
+  const selected = [];
+  while (selected.length < screen.size) {
+    let best = null;
+    let bestScore = -Infinity;
+    for (const entry of entries) {
+      if (selected.includes(entry) || !selected.every(({mon}) => expeditionCompatible(entry.mon, mon))) continue;
+      const score = entry.value + statusTeamValue([...selected, entry], threat).value;
+      if (score > bestScore) {
+        best = entry;
+        bestScore = score;
+      }
+    }
+    if (!best) break;
+    selected.push(best);
+  }
+  return {team: selected.map(({mon}) => mon), odds: new Map(entries.map(({mon, odds}) => [mon, odds]))};
+}
