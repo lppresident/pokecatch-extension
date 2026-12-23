@@ -299,8 +299,26 @@ function candyFactoryBenchmarks(entries, current, screen, deep) {
     (a, b) => b.median - a.median || b.lower - a.lower || b.mean - a.mean, screen.restrictCandidates), ceiling};
 }
 
+function raidTeamCompatible(first, second) {
+  if (!first || !second || first === second) return false;
+  const a = first.mon ?? first, b = second.mon ?? second;
+  if (a === b) return false;
+  const pa = a.profile ?? gameData.dex[a.id], pb = b.profile ?? gameData.dex[b.id];
+  if (!pa || !pb) return false;
+  // Live raid team rules (app.js Game.beingOf / teamApart / EventTeam rule checks):
+  //  - same species + same shiny state cannot be duplicated (shiny + normal of one
+  //    species is allowed), and regional/special forms share their dex group;
+  //  - at most one Mega (beingOf(mega) === "mega");
+  //  - TEAM_APART pairs cannot share a team.
+  // Unlike expeditionCompatible, a raid fields RAID.LENT = 4 friend-lent copies,
+  // so lent + lent is allowed here.
+  const duplicate = pa.group === pb.group && (a.id !== b.id || Boolean(a.shiny) === Boolean(b.shiny));
+  return !duplicate && !(pa.mega && pb.mega) && !(expeditionOptimizerData.teamApart ?? []).some(([id, others]) =>
+    (a.id === id && others.includes(b.id)) || (b.id === id && others.includes(a.id)));
+}
+
 function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, battle) {
-  const report = searchProgress(["내 포켓몬 편성 탐색", "레이드 동료 조합 탐색", "유력 조합 재검증", `최종 조합 ${trials}회 비교`], 0, 1, "오늘의 레이드");
+  const report = searchProgress(["내 포켓몬 편성 탐색", "레이드 대여 조합 탐색", "유력 조합 재검증", `최종 조합 ${trials}회 비교`], 0, 1, "오늘의 레이드");
   function helperEntry(helper) {
     const units = helper.mons.filter(({id}) => gameData.dex[id]).map((mon) =>
       makeEntry({...mon, profile: gameData.dex[mon.id], level: Math.min(100, mon.level)}).combatant);
@@ -312,22 +330,39 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   for (const helper of [...selected, ...screen.availableHelpers.map(helperEntry).filter(Boolean)]) {
     helpers.set(helperKey(helper), helper);
   }
-  // Friend-lent raid slots (RAID.LENT = 4) come from S.fl.copies (already lock-checked
-  // in the roster reader); each borrow uses FriendGifts.bonus(points) as statMult.
-  const lentMons = (screen.lentMons ?? []).filter((mon) => gameData.dex[mon.id]);
-  const lentHelper = lentMons.length ? helperEntry({key: "lent", name: "대여", bot: false, lent: true,
-    mons: lentMons.map(({id, level, shiny, rank, taste, statMult, bannedMoves, uid, friendName, friendUid, friendLevel}) => ({
-      id, level, shiny: Boolean(shiny), rank: rank ?? 0, taste, statMult, bannedMoves: bannedMoves ?? [],
-      uid, friendName, friendUid, friendLevel, lent: true}))}) : null;
   const score = (entry) => {
     const hit = bestAttack(entry.unit, boss);
     const counter = bestAttack(boss, entry.unit);
     return hit.damage * hit.accuracy * Math.sqrt(entry.unit.hp / Math.max(1, counter.damage));
   };
+  // Friend-lent raid slots (app.js CONFIG.RAID.LENT = 4). FriendLend.Ne never
+  // offers legendaries and roster.js already dropped locked copies; each lent
+  // mon is scored against the boss on its own so the matchup (not the roster's
+  // friend-bonus/level order) decides which 4 are fielded.
+  const raidSlots = friendLendRules.RAID_LENT;
+  const lentEntries = (screen.lentMons ?? []).filter((mon) => gameData.dex[mon.id] && mon.legendary !== true)
+    .flatMap((mon, index) => {
+      const spec = {id: mon.id, level: Math.min(100, mon.level), shiny: Boolean(mon.shiny), rank: mon.rank ?? 0,
+        taste: mon.taste, statMult: mon.statMult, bannedMoves: mon.bannedMoves ?? [],
+        uid: mon.uid, guideUid: mon.guideUid ?? mon.uid, friendName: mon.friendName,
+        friendUid: mon.friendUid, friendLevel: mon.friendLevel, lent: true, selected: Boolean(mon.selected)};
+      const entry = makeEntry({...spec, profile: gameData.dex[spec.id]});
+      if (!entry?.combatant) return [];
+      const key = typeof spec.uid === "string" && spec.uid ? spec.uid : `lent:${spec.id}:${index}`;
+      return [{key, name: "대여", bot: false, lent: true, mons: [spec], units: [entry.combatant],
+        entry, mon: spec, score: score(entry)}];
+    });
+  const lentSupport = (picks) => picks.length ? {key: "lent:" + picks.map((pick) => pick.key).join("|"),
+    name: "대여", bot: false, lent: true, mons: picks.map((pick) => pick.mons[0]),
+    units: picks.map((pick) => pick.units[0])} : null;
+  const selectedLent = lentEntries.filter((pick) => pick.mons[0].selected).slice(0, raidSlots);
+  const initialSupport = [...selected, ...(selectedLent.length ? [lentSupport(selectedLent)] : [])];
   const searchTeam = filteredEventTeam(entries, current, screen.restrictCandidates);
   const ranked = [...new Set([...entries, ...searchTeam])].map((entry) => ({entry, score: score(entry)}))
     .sort((a, b) => b.score - a.score).map(({entry}) => entry);
-  const teams = eventLineups(ranked, searchTeam, screen.size, deep);
+  const legendCount = (team) => team.filter(({mon}) => mon?.profile?.legendary || mon?.profile?.mythical).length;
+  const teams = eventLineups(ranked, searchTeam, screen.size, deep).filter((team) => legendCount(team) <= 1);
+  if (!teams.length && searchTeam.length) teams.push(searchTeam);
   function compare(a, b) {
     const timeA = a.expectedSeconds ?? Infinity;
     const timeB = b.expectedSeconds ?? Infinity;
@@ -336,9 +371,11 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   }
   function run(team, support, count) {
     const own = team.map(({combatant}) => combatant);
-    const allyCount = support.filter((helper) => !helper.lent).flatMap(({units}) => units).length;
-    const units = [...own, ...support.flatMap(({units}) => units)];
-    // Raid aura (app.js wa()): own raid mons + 1 per non-lent ally mon.
+    const allyUnits = support.flatMap(({units}) => units ?? []);
+    const allyCount = allyUnits.length;
+    const units = [...own, ...allyUnits];
+    // Raid aura (app.js wa()): own raid mons keep their aura; every ally slot
+    // (lent copy, friend or NPC helper) counts as 1. Boss HP scales by aura only.
     const result = battle(units, count, null, {mode: "hp", own: own.length, allies: allyCount});
     const expectedSeconds = result.wins
       ? result.clearSeconds + (result.lossSeconds ?? 0) * (count - result.wins) / result.wins : null;
@@ -346,60 +383,124 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   }
   const bestTeams = teams.map((team, i) => {
     if (i % 5 === 0) report(0, i, teams.length);
-    return run(team, selected, deep ? 16 : 10);
+    return run(team, initialSupport, deep ? 16 : 10);
   }).sort(compare).slice(0, deep ? 22 : 12);
   if (searchTeam.length && !bestTeams.some(({team}) => team === searchTeam)) bestTeams.push({team: searchTeam});
 
   const supportPool = [...helpers.values()];
   const supportUnits = (support) => (support ?? []).reduce((sum, helper) => sum + (helper.units?.length ?? 0), 0);
-  const raidSlots = friendLendRules.RAID_LENT;
   const choices = [];
-  if (!supportPool.length && !lentHelper) choices.push([]);
-  if (supportPool.length === 1) choices.push(supportPool);
-  for (let a = 0; a < supportPool.length; a++) {
-    for (let b = a + 1; b < supportPool.length; b++) choices.push([supportPool[a], supportPool[b]]);
+  const choiceKeys = new Set();
+  function addChoice(support) {
+    if (!support) return;
+    const key = JSON.stringify(support.map((helper) => helper.key).sort());
+    if (choiceKeys.has(key)) return;
+    choiceKeys.add(key);
+    choices.push(support);
   }
-  if (lentHelper) {
-    choices.push([lentHelper]);
-    for (const helper of supportPool) {
-      if (lentHelper.units.length + helper.units.length <= raidSlots) choices.push([helper, lentHelper]);
+  if (!lentEntries.length) {
+    if (!supportPool.length) addChoice([]);
+    if (supportPool.length === 1) addChoice(supportPool);
+    for (let a = 0; a < supportPool.length; a++) {
+      for (let b = a + 1; b < supportPool.length; b++) addChoice([supportPool[a], supportPool[b]]);
+    }
+  } else {
+    const rankedLent = lentEntries.slice().sort((a, b) => b.score - a.score);
+    const maxLent = Math.min(raidSlots, rankedLent.length);
+    const conflictsWithTeam = (team, pick) => team.some(({mon}) => !raidTeamCompatible(mon, pick.mon));
+    const greedyPicks = (team = []) => {
+      const picks = [];
+      for (const pick of rankedLent) {
+        if (picks.length >= maxLent) break;
+        if (conflictsWithTeam(team, pick)) continue;
+        if (!picks.every((other) => raidTeamCompatible(other.mon, pick.mon))) continue;
+        picks.push(pick);
+      }
+      return picks;
+    };
+    const combos = new Map();
+    const addCombo = (picks) => {
+      if (picks.length !== maxLent) return;
+      const key = picks.map((pick) => pick.key).join("|");
+      if (!combos.has(key)) combos.set(key, {picks, sum: picks.reduce((sum, pick) => sum + pick.score, 0)});
+    };
+    const shortlist = rankedLent.slice(0, Math.min(rankedLent.length, deep ? 12 : 8));
+    const chosen = [];
+    const enumerate = (start) => {
+      if (chosen.length === maxLent) { addCombo(chosen.slice()); return; }
+      for (let i = start; i <= shortlist.length - (maxLent - chosen.length); i++) {
+        const pick = shortlist[i];
+        if (!chosen.every((other) => raidTeamCompatible(other.mon, pick.mon))) continue;
+        chosen.push(pick);
+        enumerate(i + 1);
+        chosen.pop();
+      }
+    };
+    if (maxLent > 0) enumerate(0);
+    const pickedCombos = [...combos.values()].sort((a, b) => b.sum - a.sum).slice(0, deep ? 28 : 14);
+    const pickedKeys = new Set(pickedCombos.map(({picks}) => picks.map((pick) => pick.key).join("|")));
+    const keepCombo = (picks) => {
+      if (!picks.length) return;
+      const key = picks.map((pick) => pick.key).join("|");
+      if (pickedKeys.has(key)) return;
+      pickedKeys.add(key);
+      pickedCombos.push(combos.get(key) ?? {picks, sum: picks.reduce((sum, pick) => sum + pick.score, 0)});
+    };
+    // Always keep the best boss-matchup set (and one that fits each own team),
+    // even when compatibility pushes it out of the shortlist combinations.
+    keepCombo(greedyPicks([]));
+    for (const {team} of bestTeams.slice(0, deep ? 9 : 4)) keepCombo(greedyPicks(team));
+    for (const {picks} of pickedCombos) {
+      const lent = lentSupport(picks);
+      addChoice([lent]);
+      for (const helper of supportPool) {
+        if (picks.length + helper.units.length <= raidSlots) addChoice([lent, helper]);
+      }
+    }
+    if (supportPool.length === 1) addChoice(supportPool);
+    for (let a = 0; a < supportPool.length; a++) {
+      for (let b = a + 1; b < supportPool.length; b++) addChoice([supportPool[a], supportPool[b]]);
     }
   }
-  // Evaluate each pair with multiple own teams before refining shortlisted pairs.
+  const supportCompatible = (team, support) => support.every((helper) => !helper.lent ||
+    helper.mons.every((mon) => team.every(({mon: ownMon}) => raidTeamCompatible(ownMon, mon))));
+  // Evaluate each support against several own teams before refining shortlisted ones.
   const sampled = [];
-  const total = choices.length * Math.min(bestTeams.length, deep ? 9 : 4);
+  const previewTeams = bestTeams.slice(0, deep ? 9 : 4);
+  const total = choices.length * previewTeams.length;
   let done = 0;
   for (const support of choices) {
-    for (const {team} of bestTeams.slice(0, deep ? 9 : 4)) {
+    for (const {team} of previewTeams) {
       if (done % 10 === 0) report(1, done, total);
       done++;
+      if (!supportCompatible(team, support)) continue;
       sampled.push(run(team, support, deep ? 10 : 6));
     }
   }
   sampled.sort(compare);
   const bestForPair = new Map();
   for (const row of sampled) {
-    const key = JSON.stringify(row.support.map(helperKey));
+    const key = JSON.stringify(row.support.map(helperKey).sort());
     if (!bestForPair.has(key)) bestForPair.set(key, row);
   }
   const finalChoices = [...bestForPair.values()].slice(0, deep ? 12 : 6).map(({support}) => support);
+  const refined = [];
   let completed = 0;
   for (const support of finalChoices) {
     for (const {team} of bestTeams) {
       if (completed % 10 === 0) report(2, completed, finalChoices.length * bestTeams.length);
       completed++;
-      sampled.push(run(team, support, deep ? 22 : 14));
+      if (!supportCompatible(team, support)) continue;
+      refined.push(run(team, support, deep ? 22 : 14));
     }
   }
-  // Keep the final sample size uniform and include the actual current team separately.
-  const finalCount = finalChoices.length * bestTeams.length;
-  const refined = sampled.slice(sampled.length - finalCount).sort(compare);
+  refined.sort(compare);
   const finalists = refined.slice(0, deep ? 24 : 12);
   for (const support of finalChoices) {
     const row = refined.find((entry) => entry.support === support);
     if (row && !finalists.includes(row)) finalists.push(row);
   }
-  if (current.length) finalists.push({team: current, support: selected, baseline: true});
+  if (current.length) finalists.push({team: current, support: initialSupport, baseline: true});
   const rows = finalists.map(({team, support, baseline}, i) => {
     report(3, i, finalists.length);
     return {...run(team, support, trials), baseline};
@@ -407,16 +508,16 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   const baseline = rows.find((row) => row.baseline);
   const targetUnits = Math.max(0, ...choices.map(supportUnits));
   const fullSupport = (row) => Boolean(row) && supportUnits(row.support) === targetUnits;
-  const supportComplete = (row) => fullSupport(row) && (Boolean(lentHelper) || supportPool.length >= 2);
+  const supportComplete = (row) => fullSupport(row) && (Boolean(lentEntries.length) || supportPool.length >= 2);
   const recommended = rows.filter((row) => fullSupport(row) && (!row.baseline || searchTeam === current));
-  const best = searchTeam === current && fullSupport(baseline) && compare(baseline, recommended[0]) <= 0
-    ? baseline : recommended[0];
+  const best = searchTeam === current && fullSupport(baseline) && (!recommended.length || compare(baseline, recommended[0]) <= 0)
+    ? baseline : recommended[0] ?? (fullSupport(baseline) ? baseline : undefined);
   const summarize = (row) => row && {
     ...row, team: eventMembers(row.team), support: row.support.map(({key, name, bot, lent, mons}) => ({
       key, name, bot, lent: Boolean(lent),
-      mons: mons.map(({id, level, shiny, rank, taste, statMult, bannedMoves, uid, friendName, friendUid, friendLevel}) => ({
+      mons: mons.map(({id, level, shiny, rank, taste, statMult, bannedMoves, uid, guideUid, friendName, friendUid, friendLevel}) => ({
         id, level, shiny: Boolean(shiny), rank: rank ?? 0, taste, statMult: statMult ?? 1,
-        ...(lent ? {uid, friendName, friendUid, friendLevel, lent: true} : {})})),
+        ...(lent ? {uid, guideUid: guideUid ?? uid, friendName, friendUid, friendLevel, lent: true} : {})})),
     })),
   };
   const alternatives = [];
@@ -430,5 +531,5 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   }
   return {best: summarize(best), current: summarize(baseline), keepCurrent: Boolean(best && best === baseline && supportComplete(baseline)),
     alternatives, trials, compared: done + completed, supportCount: supportPool.length, pairCount: choices.length,
-    lentCount: (screen.lentMons ?? []).length, sawChooser: screen.sawChooser};
+    lentCount: lentEntries.length, sawChooser: screen.sawChooser};
 }

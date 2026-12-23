@@ -37,7 +37,7 @@ const renderAdventureRewards = (() => {
       rule.badge && ((badge?.name ?? rule.badge) + " 클리어"),
       rule.owns?.length && (pokemon(rule.owns) + " 보유"),
       rule.team?.length && (pokemon(rule.team) + " 팀에 넣기"),
-      rule.day && "오전·낮",
+      rule.day && weather("day"),
       rule.skies?.length && rule.skies.map(weather).join(" 또는 "),
       rule.eggs && ("리그 클리어 이후 알 " + rule.eggs + "개 부화"),
       rule.upTo && ("최대 " + rule.upTo + "개까지"),
@@ -69,7 +69,8 @@ const renderAdventureRewards = (() => {
       row(status, itemName(stone.key), text, variant);
       const criteria = ["지도 ?", stone.place, "칼로스 리그 클리어",
         stone.team.length && (pokemon(stone.team) + " 포함"), stone.when && weather(stone.when),
-        "챕터 시작 시 " + percent(stone.p), "판정 간격 전투 " + stone.gap + "회"];
+        "챕터 시작 시 " + percent(stone.p) + (stone.boosted ? " (연속 미획득 보정)" : ""),
+        "판정 간격 전투 " + stone.gap + "회"];
       row(results, itemName(stone.key), criteria.filter(Boolean).join(" · "));
     }
     for (const {key, count, have, need, place} of fixed) {
@@ -93,7 +94,8 @@ const renderAdventureRewards = (() => {
     }
     for (const reward of showMega ? drops : []) {
       row(results, names(reward.keys), [reward.place, pokemon(reward.pokemon) + " 격파", reward.when && weather(reward.when),
-        "격파당 " + percent(reward.p), reward.kalosDone === false && "칼로스 리그 클리어 필요"].filter(Boolean).join(" · "));
+        "격파당 " + percent(reward.p) + (reward.boosted ? " (연속 미획득 보정)" : ""),
+        reward.kalosDone === false && "칼로스 리그 클리어 필요"].filter(Boolean).join(" · "));
     }
     for (const raid of showMega ? timed : []) {
       row(results, itemName(raid.key), [raid.places.join("·"), "시간제 메가 레이드",

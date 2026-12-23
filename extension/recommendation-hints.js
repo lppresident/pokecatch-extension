@@ -42,8 +42,11 @@ function recommendationHintGroups(groups) {
   return (groups ?? []).map(({label, metric, bay, theme, members, partial, removeUids}) => {
     const seen = new Set();
     return {label: String(label ?? ""), metric: String(metric ?? ""), bay, theme, partial: Boolean(partial), removeUids: (removeUids ?? []).filter(uid=>typeof uid === "string" && uid), members: (members ?? []).flatMap(mon => {
-      const uid = mon?.guideUid;
-      if (typeof uid !== "string" || !uid || seen.has(uid)) return [];
+      // Friend-lent raid members may arrive with only their f: friend uid until
+      // the caller fills guideUid; keep them so #evt-lend and the lent slots match.
+      const uid = typeof mon?.guideUid === "string" && mon.guideUid ? mon.guideUid
+        : mon?.lent && typeof mon?.uid === "string" && mon.uid ? mon.uid : null;
+      if (!uid || seen.has(uid)) return [];
       seen.add(uid);
       // id/friend*/lent let the in-game highlighter match a friend-lent tile by
       // friend + species when its data-uid differs from the saved copy uid.
@@ -111,8 +114,10 @@ function createRecommendationHints(doc, {compact = false} = {}) {
       const team = picker.querySelector("#evt-team");
       const slots = [...(team?.querySelectorAll(".slot") ?? [])];
       // Do not decorate unrelated event pickers (e.g. friend support selection).
-      const expected = screen.mode === "daily-raid" || (screen.mode === "capture" && screen.encounter === "raid") ? 2 : screen.mode === "bloc" ? 10 :
-        screen.mode === "expedition" ? 3 : 6;
+      // Daily shiny raid: app.js EventTeam.open({size: RAID.MINE + RAID.LENT = 2 + 4}) → 6 slots.
+      // Regional/fete raid capture keeps its 2 own slots (app.js RAID.MINE).
+      const expected = screen.mode === "daily-raid" ? 6 : (screen.mode === "capture" && screen.encounter === "raid") ? 2 :
+        screen.mode === "bloc" ? 10 : screen.mode === "expedition" ? 3 : 6;
       if (header && slots.length === expected) return {anchor: team, slots,
         cells: [...picker.querySelectorAll("#evt-pc .pc-cell[data-uid]")],
         lendCells: [...picker.querySelectorAll("#evt-lend .pc-cell[data-uid]")]};
@@ -259,6 +264,28 @@ function createRecommendationHints(doc, {compact = false} = {}) {
     const tags = new Set(loose.map(entry => entry.tag));
     return loose.length && tags.size === 1 && members.filter(({mon}) => sameSpecies(mon)).length === loose.length ? loose[0].tag : null;
   }
+  // A team slot holding a lent copy whose data-uid differs from the saved copy
+  // still matches a lent hint by friend uid + species + shiny state.
+  function slotLendTag(slot, plan) {
+    const uid = String(slot.dataset?.uid ?? "");
+    const parts = uid.split(":");
+    const friendUid = parts.length >= 3 && parts[0] === "f" ? parts[1] : "";
+    if (!friendUid) return null;
+    const image = slot.querySelector?.(".sprbox img") || slot.querySelector?.("img[data-id]");
+    const source = image?.getAttribute?.("src") ?? "";
+    const sprite = source.match(/(?:^|\/)pokemon\/(?:art\/|anim\/)?(shiny\/)?(?:still\/)?(\d+)\.(?:png|gif|webp)(?:[?#].*)?$/);
+    const id = Number(image?.dataset?.id) || (sprite ? Number(sprite[2]) : 0);
+    const shiny = Boolean(sprite?.[1]) || Boolean(slot.querySelector?.(".mon-sh, .shiny-ico"));
+    if (!id) return null;
+    const members = plan.rows.flatMap(row => row.members.map(mon => ({mon, tag: plan.tags.get(mon.uid)})));
+    const match = members.find(({mon}) => {
+      if (!(mon.lent || String(mon.uid ?? "").startsWith("f:"))) return false;
+      const monFriendUid = typeof mon.friendUid === "string" && mon.friendUid ? mon.friendUid :
+        String(mon.uid ?? "").startsWith("f:") ? mon.uid.split(":")[1] ?? "" : "";
+      return Boolean(monFriendUid) && monFriendUid === friendUid && Number(mon.id) === id && Boolean(mon.shiny) === shiny;
+    });
+    return match?.tag ?? null;
+  }
   function sync(screen, result) {
     const key = recommendationDisplayKey(screen);
     const picker = key && result && recommendationScopeKey(result.key) === recommendationScopeKey(key) ? pickerFor(screen) : null;
@@ -270,6 +297,13 @@ function createRecommendationHints(doc, {compact = false} = {}) {
     const groups = recommendationPickerGroups(screen, result.groups);
     if (!groups.length) { clear(); return false; }
     const plan = recommendationHintPlan(groups, picker.slots.map(uidOf).filter(Boolean));
+    // v0.4.63: a recommended lent mon already standing in a #evt-team slot must
+    // not be painted as an extra “×” just because its slot uid differs from the
+    // saved copy uid (match friend uid + species + shiny instead).
+    for (const slot of picker.slots) {
+      const uid = uidOf(slot);
+      if (uid && plan.extras.has(uid) && slotLendTag(slot, plan)) plan.extras.delete(uid);
+    }
     ensureStyle();
     const next = new Set();
     const markCell = (cell, tag) => {
