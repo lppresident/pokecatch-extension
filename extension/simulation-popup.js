@@ -125,7 +125,7 @@ function simulationResultKey(kind = teamComparisonKind(), level100 = usingLevel1
 
 const maxSimulationCandidates = 300;
 const simulationFilterKey = "pokecatch-guide.simulation-filters";
-const simulationFilterDefaults = {rankedOnly: false, minimumsEnabled: false, minLevel: 100, minBst: 500};
+const simulationFilterDefaults = {rankedOnly: false, minimumsEnabled: false, minLevel: 100, minBst: 500, shinyOnly: false};
 let simulationFilters = {...simulationFilterDefaults};
 
 function bindSimulationFilters() {
@@ -135,30 +135,33 @@ function bindSimulationFilters() {
   const note = $("#candidate-minimums-note");
   const level = $("#candidate-level");
   const bst = $("#candidate-bst");
+  const shiny = $("#candidate-shiny-only");
   const bounded = (value, fallback, min, max) => value == null || value === "" || !Number.isFinite(Number(value))
     ? fallback : Math.max(min, Math.min(max, Math.trunc(Number(value))));
-  function normalize({rankedOnly, minimumsEnabled, minLevel, minBst}) {
+  function normalize({rankedOnly, minimumsEnabled, minLevel, minBst, shinyOnly}) {
     const level = bounded(minLevel, 100, 1, 100);
     const bst = bounded(minBst, 500, 0, 1000);
     return {rankedOnly: Boolean(rankedOnly), minimumsEnabled: minimumsEnabled ?? (level !== 100 || bst !== 500),
-      minLevel: level, minBst: bst};
+      minLevel: level, minBst: bst, shinyOnly: Boolean(shinyOnly)};
   }
   function sync() {
     ranked.checked = simulationFilters.rankedOnly;
     enabled.checked = simulationFilters.minimumsEnabled;
     enabled.disabled = ranked.checked;
+    if (shiny) shiny.checked = simulationFilters.shinyOnly;
     level.value = simulationFilters.minLevel;
     bst.value = simulationFilters.minBst;
     minimums.disabled = ranked.checked || !enabled.checked;
-    note.textContent = ranked.checked ? "랭크 I 이상만 후보에 포함돼요."
+    note.textContent = (ranked.checked ? "랭크 I 이상만 후보에 포함돼요."
       : enabled.checked ? "최소 레벨과 종족값은 랭크 0 일반 포켓몬에 적용돼요."
-      : "출전 가능한 포켓몬에서 추천해요.";
+      : "출전 가능한 포켓몬에서 추천해요.") + (simulationFilters.shinyOnly ? " 이로치 포켓몬만 후보에 포함돼요." : "");
   }
   try { simulationFilters = normalize(JSON.parse(localStorage.getItem(simulationFilterKey)) ?? {}); } catch {}
   sync();
-  for (const input of [ranked, enabled, level, bst]) input.addEventListener("change", () => {
+  const filterInputs = shiny ? [ranked, enabled, level, bst, shiny] : [ranked, enabled, level, bst];
+  for (const input of filterInputs) input.addEventListener("change", () => {
     simulationFilters = normalize({rankedOnly: ranked.checked, minimumsEnabled: enabled.checked,
-      minLevel: level.value, minBst: bst.value});
+      minLevel: level.value, minBst: bst.value, shinyOnly: shiny ? shiny.checked : simulationFilters.shinyOnly});
     sync();
     try { localStorage.setItem(simulationFilterKey, JSON.stringify(simulationFilters)); } catch {}
     if (game) resetSimulation();
@@ -172,11 +175,12 @@ function bindSimulationFilters() {
 }
 
 function hasSimulationRestrictions() {
-  return simulationFilters.rankedOnly || simulationFilters.minimumsEnabled || isFriendLendExcluded();
+  return simulationFilters.rankedOnly || simulationFilters.minimumsEnabled || simulationFilters.shinyOnly || isFriendLendExcluded();
 }
 
 function matchesSimulationFilters(mon) {
   if (isFriendLendExcluded() && mon.lent) return false;
+  if (simulationFilters.shinyOnly && !mon.shiny) return false;
   if (simulationFilters.rankedOnly) return mon.rank > 0;
   return !simulationFilters.minimumsEnabled || isPriorityCandidate(mon) || (mon.level >= simulationFilters.minLevel &&
     Object.values(mon.profile.stats).reduce((sum, stat) => sum + stat, 0) >= simulationFilters.minBst);
@@ -184,8 +188,9 @@ function matchesSimulationFilters(mon) {
 
 function rankFiveCandidatePool(roster) {
   const eligible = roster.filter(mon => mon.eliteProjection);
-  const pool = eligible.filter(({id, profile}) => projectionIsFinal(id, profile));
-  return {pool, excluded: eligible.length - pool.length};
+  const finalists = eligible.filter(({id, profile}) => projectionIsFinal(id, profile));
+  const pool = simulationFilters.shinyOnly ? finalists.filter(mon => mon.shiny) : finalists;
+  return {pool, excluded: eligible.length - finalists.length, shinyExcluded: finalists.length - pool.length};
 }
 
 function canChooseOpponentTier(forecast) {
@@ -400,6 +405,12 @@ function clearSimulation() {
   $("#growth-recommended").setAttribute("aria-pressed", String(!growthUseCurrent));
   $("#growth-current").setAttribute("aria-pressed", String(growthUseCurrent));
   $("#simulation-candidate-settings").hidden = farm || tower || forecast || growthView || !optimizationModes.includes(mode);
+  const excludeFriendRow = $("#candidate-exclude-friend-row");
+  if (excludeFriendRow) excludeFriendRow.hidden = !(typeof modeUsesFriendLend === "function" ? modeUsesFriendLend() : true);
+  const rankEntryLibraryPanel = $("#rank-entry-library");
+  if (rankEntryLibraryPanel) rankEntryLibraryPanel.hidden = !(["elite", "capture", "elite-league"].includes(mode) && !growthView);
+  const simActions = $("#sim-actions");
+  if (simActions) simActions.hidden = farm;
   $("#sim-eligibility").hidden = farm || growthView;
   for (const element of document.querySelectorAll(".growth-bay")) element.hidden = mode !== "expedition";
   if (mode === "expedition") {
@@ -421,21 +432,30 @@ function clearSimulation() {
   else if (!growthView && optimizationModes.includes(mode)) {
     const rankFive = forecast && rankProjectionSource === "owned" ? rankFiveCandidatePool(candidates) : null;
     const pool = forecast && rankProjectionSource !== "owned" ? rankProjectionMembers() : rankFive ? rankFive.pool
-      : tower ? candidates.filter(mon => mon.tower)
+      : tower ? candidates.filter(mon => mon.tower && (!simulationFilters.shinyOnly || mon.shiny))
       : dailyEventModes.includes(mode) ? candidates.filter(mon => mon.eventEligible && matchesSimulationFilters(mon))
       : eligibleSimulationCandidates(candidates, mode);
-    const filters = tower ? " · 전체 보유 대상 · 종별 선별" : rankFive ? ` · 진화 전 ${rankFive.excluded}마리 제외`
-      : forecast ? "" : simulationFilters.rankedOnly ? " · 랭크 I 이상"
-      : simulationFilters.minimumsEnabled ? ` · 일반 후보 Lv.${simulationFilters.minLevel} 이상 · 종족값 ${simulationFilters.minBst} 이상`
-      : " · 후보 제한 꺼짐";
+    const filters = tower ? " · 전체 보유 대상 · 종별 선별" + (simulationFilters.shinyOnly ? " · 이로치만" : "")
+      : rankFive ? ` · 진화 전 ${rankFive.excluded}마리 제외` + (simulationFilters.shinyOnly ? ` · 이로치만(비이로치 ${rankFive.shinyExcluded}마리 제외)` : "")
+      : forecast ? (simulationFilters.shinyOnly ? " · 이로치만" : "")
+      : simulationFilters.rankedOnly ? " · 랭크 I 이상" + (simulationFilters.shinyOnly ? " · 이로치만" : "")
+      : simulationFilters.minimumsEnabled ? ` · 일반 후보 Lv.${simulationFilters.minLevel} 이상 · 종족값 ${simulationFilters.minBst} 이상` + (simulationFilters.shinyOnly ? " · 이로치만" : "")
+      : simulationFilters.shinyOnly ? " · 이로치만" : " · 후보 제한 꺼짐";
     const opponentTier = chosenOpponentTier(forecast) ?? (forecast ? 5 : raidOpponentStage(game.screen, mode));
     const opponent = opponentTier && !game.screen.fixed ? " · 상대 " + (forecast && opponentTier === 5
       ? "엘리트 V + 이로치 V" : raidOpponentLabel(opponentTier, megaTeam)) : "";
     const levels = level100 ? forecast || simulationFilters.rankedOnly ? " · Lv.100 가정"
       : " · 랭크 I 이상과 메가·원시폼 Lv.100 가정" : "";
-    $("#sim-eligibility").textContent = forecast && rankProjectionSource === "custom"
+    const customProjectionView = forecast && rankProjectionSource === "custom";
+    const requiredSlots = {expedition: 3, elite: 6, capture: Number(game?.screen?.size) || 6, "elite-league": 6, "daily-raid": 2, bloc: 10, candy: 6}[mode] ?? (forecast ? 6 : 0);
+    const shinyNote = simulationFilters.shinyOnly && !customProjectionView
+      ? pool.length === 0
+        ? " · 이로치만 추천: 조건에 맞는 이로치 후보가 없어요. '⚙ 설정 → 추천 후보 제한'에서 이로치만 추천을 끄거나 조건을 낮춰 주세요."
+        : requiredSlots && pool.length < requiredSlots ? ` · 이로치 후보가 ${pool.length}마리뿐이라 최대 ${pool.length}자리까지만 채워질 수 있어요.` : ""
+      : "";
+    $("#sim-eligibility").textContent = customProjectionView
       ? `고정 ${pool.length}/6마리${pool.length > 0 && pool.length < 6 ? ` · 빈 자리 ${6 - pool.length}자리 자동 탐색 가능` : ""} · 개별 랭크·포록·이로치 적용${opponent}`
-      : `${forecast && rankProjectionSource==="all" ? "전체 도감 후보" : "출전 후보"} ${pool.length}마리${filters}${levels}${opponent}`;
+      : `${forecast && rankProjectionSource==="all" ? "전체 도감 후보" : "출전 후보"} ${pool.length}마리${filters}${levels}${opponent}${shinyNote}`;
   }
   for (const option of $("#sim-depth").options) option.textContent = option.value + "회";
   $("#simulate").textContent = simulationButtonLabel(mode);
@@ -514,9 +534,11 @@ function setSimulationLevel(level100) {
 
 function simulationInputs(growth = false) {
   if (mode === "tower") {
-    const pool = candidates.filter(mon => mon.tower);
+    const pool = candidates.filter(mon => mon.tower && (!simulationFilters.shinyOnly || mon.shiny));
     if (!pool.length) {
-      $("#sim-status").textContent = "타워에 출전할 보유 포켓몬을 찾지 못했어요.";
+      $("#sim-status").textContent = simulationFilters.shinyOnly
+        ? "이로치만 추천이 켜져 있어 타워에 출전할 이로치 포켓몬이 없어요. '⚙ 설정 → 추천 후보 제한'에서 이로치만 추천을 꺼 주세요."
+        : "타워에 출전할 보유 포켓몬을 찾지 못했어요.";
       return null;
     }
     return {kind: mode, candidates: pool, screen: {...game.screen, autoSwitch: game.autoSwitch}};
@@ -540,7 +562,7 @@ function simulationInputs(growth = false) {
       const cached = game.dailyOffers;
       return {kind: mode, candidates: pool, threat, screen: {...screen, encounter: "raid",
         currentTeam: readable, availableHelpers: screen.offersOpen ? screen.availableHelpers : cached ?? [],
-        lentMons: isFriendLendExcluded() ? [] : screen.lentMons,
+        lentMons: isFriendLendExcluded() ? [] : (simulationFilters.shinyOnly ? (screen.lentMons ?? []).filter(mon => mon.shiny) : screen.lentMons),
         sawChooser: screen.offersOpen || Boolean(cached), restrictCandidates: hasSimulationRestrictions()}};
     }
     return {kind: mode, candidates: pool, currentTeam: readable, screen: {...screen, dexEnd: game.dexEnd,
@@ -548,7 +570,7 @@ function simulationInputs(growth = false) {
   }
   const projection = !growth && rankFiveForecast();
   const pool = projection ? rankProjectionMembers()
-    : growth ? candidates.filter(mon => mon[simulatorEligibility(mode)] && !mon.lent) : eligibleSimulationCandidates(candidates, mode);
+    : growth ? candidates.filter(mon => mon[simulatorEligibility(mode)] && !mon.lent && (!simulationFilters.shinyOnly || mon.shiny)) : eligibleSimulationCandidates(candidates, mode);
   const fillProjection = projection && rankProjectionSource === "custom" && fillSearchRequested;
   if (projection && rankProjectionSource === "custom") {
     const pairError = projectionTeamError(pool, false);
@@ -1127,7 +1149,7 @@ function renderRankFillResult(result) {
   const fixedCount = result.fixedSlots?.length ?? 0;
   const count = result.trials ?? selectedSimulationTrials();
   $("#sim-status").textContent = `빈 자리 ${fillCount}자리 조합 탐색 · 고정 ${fixedCount}마리 · 조합당 ${Number(count).toLocaleString("ko-KR")}회 검증`;
-  simulationLine(parent, "직접 편성에서 채운 자리는 고정하고 빈 자리는 전체 도감 후보(랭크 V·Lv.100·기본 일반·포록 없음)에서 골라 조합을 찾았어요. 실제 보유 개체나 게임 편성은 변경하지 않아요.");
+  simulationLine(parent, `직접 편성에서 채운 자리는 고정하고 빈 자리는 전체 도감 후보(랭크 V·Lv.100·${simulationFilters.shinyOnly ? "이로치만" : "기본 일반"}·포록 없음)에서 골라 조합을 찾았어요. 실제 보유 개체나 게임 편성은 변경하지 않아요.`);
   if (rankFillExcluded.size) simulationLine(parent, `제외한 후보 ${rankFillExcluded.size}종은 다음 탐색부터 빠져요.`);
   const labelMember = (node, member) => {
     const mon = byId.get(member.id);
@@ -1135,7 +1157,7 @@ function renderRankFillResult(result) {
     const rank = ["0", "I", "II", "III", "IV", "V"][mon.rank];
     const text = mon.fixed
       ? `${mon.shiny ? "✦ " : ""}${gameData.dex[mon.id].name} · 랭크 ${rank}${mon.taste ? " · " + rankTasteSummary(mon.id, mon.taste) : ""} · 고정`
-      : `${gameData.dex[mon.id].name} · 랭크 ${rank} · 자동`;
+      : `${mon.shiny ? "✦ " : ""}${gameData.dex[mon.id].name} · 랭크 ${rank} · 자동`;
     globalThis.pokemonIcons.label(node, mon.id, text, mon.shiny);
     return node;
   };
@@ -1393,7 +1415,11 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   }
   if (!inputs.candidates.length && !inputs.screen?.currentTeam?.length && !inputs.currentTeam?.length &&
       !inputs.requests?.some(({currentTeams}) => currentTeams.some(({reason}) => !reason))) {
-    status.textContent = inputs.kind === "elite-rank-five" ? "출전 가능한 최종진화체나 진화가 없는 포켓몬이 없어요."
+    status.textContent = simulationFilters.shinyOnly
+      ? inputs.kind?.startsWith("elite-rank-five")
+        ? "이로치만 추천이 켜져 있어 랭크 V 이로치 최종진화체 후보가 없어요. '⚙ 설정 → 추천 후보 제한'에서 이로치만 추천을 끄거나 조건을 낮춰 주세요."
+        : "이로치만 추천이 켜져 있어 조건에 맞는 이로치 포켓몬이 없어요. '⚙ 설정 → 추천 후보 제한'에서 이로치만 추천을 끄거나 조건을 낮춰 주세요."
+      : inputs.kind === "elite-rank-five" ? "출전 가능한 최종진화체나 진화가 없는 포켓몬이 없어요."
       : "시뮬레이션에 넣을 수 있는 포켓몬이 없어요.";
     return;
   }

@@ -124,6 +124,17 @@ function friendLendResetLabel(minutes) {
   return hours ? `${hours}시간 ${String(mins).padStart(2, "0")}분` : `${mins}분`;
 }
 
+// v0.4.62 (local): friend lending is not part of every content mode.
+function modeUsesFriendLend() {
+  if (typeof mode === "undefined") return true;
+  if (["farm", "tower", "bloc", "candy"].includes(mode)) return false;
+  const screen = typeof game !== "undefined" ? game?.screen : null;
+  if (mode === "capture" && (screen?.worldBoss || screen?.encounter === "raid")) return false;
+  if (typeof showingGrowth === "function" && showingGrowth()) return false;
+  if (typeof rankFiveForecast === "function" && rankFiveForecast()) return false;
+  return true;
+}
+
 // v0.4.58: collected friend-lent Pokémon (live picker / friends list + saved copies).
 // Lists friend name, rank, shiny, level, cooldown state and friendship loot bonus.
 // v0.4.59: the list sits inside a <details> folded by default; the <summary> shows the
@@ -160,7 +171,7 @@ function renderFriendLendSummary() {
   }
   section.replaceChildren();
   const lend = game?.friendLend;
-  if (!lend) { section.hidden = true; return; }
+  if (!lend || !modeUsesFriendLend()) { section.hidden = true; return; }
   section.hidden = false;
   const copies = Array.isArray(lend.copies) ? lend.copies : [];
   const liveCount = copies.filter((copy) => copy.live).length;

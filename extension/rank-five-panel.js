@@ -10,6 +10,7 @@ const rankCustomStorage = "pokecatch-guide.custom-elite-v";
 let rankCustom = Array.from({length:6}, rankCustomEmpty);
 
 function rankNode(id) { return document.getElementById(id); }
+function shinyOnlyFilterEnabled() { return typeof simulationFilters !== "undefined" && Boolean(simulationFilters.shinyOnly); }
 function rankButton(text, onClick) {
   const button = document.createElement("button");
   button.type = "button"; button.textContent = text;
@@ -43,8 +44,12 @@ function rankCustomMembers() {
   return rankCustom.map((row, index) => projectionMember(row, index, game?.registeredShinyDex)).filter(Boolean);
 }
 function rankProjectionMembers() {
-  if (rankProjectionSource === "all") return projectionAllMembers({shiny:rankNode("rank-all-shiny").checked,
-    maxTaste:rankNode("rank-all-taste").checked, registered:game?.registeredShinyDex}).filter(mon=>!rankProjectionExcluded.has(mon.id));
+  if (rankProjectionSource === "all") {
+    const shinyOnly = shinyOnlyFilterEnabled();
+    return projectionAllMembers({shiny:shinyOnly || rankNode("rank-all-shiny").checked,
+      maxTaste:rankNode("rank-all-taste").checked, registered:game?.registeredShinyDex})
+      .filter(mon=>!rankProjectionExcluded.has(mon.id) && (!shinyOnly || mon.shiny));
+  }
   if (rankProjectionSource === "custom") return rankCustomMembers();
   return rankFiveCandidatePool(candidates).pool;
 }
@@ -75,8 +80,9 @@ function renderRankFillExclusions() {
 }
 function rankFillCandidates(fixed) {
   const used = new Set(fixed.map(mon => mon.id));
-  return projectionDex(true).filter(({id}) => !used.has(id) && !rankFillExcluded.has(id))
-    .map(({id}) => ({id, rank:5, shiny:false, taste:null}));
+  const shinyOnly = shinyOnlyFilterEnabled();
+  return projectionDex(true).filter(({id}) => !used.has(id) && !rankFillExcluded.has(id) && (!shinyOnly || projectionCanShiny(id)))
+    .map(({id}) => ({id, rank:5, shiny:shinyOnly, taste:null}));
 }
 function rankCustomChanged() {
   rankSaveCustom(); rankCustomSummary();
@@ -227,6 +233,18 @@ function renderRankFiveControls(forecast) {
   if (!forecast) return;
   for (const button of rankNode("rank-five-source").querySelectorAll("[data-rank-source]"))
     button.setAttribute("aria-pressed",String(button.dataset.rankSource===rankProjectionSource));
+  const shinyOnly = shinyOnlyFilterEnabled();
+  const allShiny = rankNode("rank-all-shiny");
+  if (allShiny) { allShiny.checked = shinyOnly || allShiny.checked; allShiny.disabled = shinyOnly; }
+  const shinyNote = rankNode("rank-shiny-only-note");
+  if (shinyNote) {
+    shinyNote.hidden = !shinyOnly;
+    shinyNote.textContent = shinyOnly
+      ? rankProjectionSource === "all" ? "이로치만 추천이 켜져 있어 이로치가 될 수 없는 종을 빼고 이로치로 가정해 비교해요."
+        : rankProjectionSource === "custom" ? "이로치만 추천이 켜져 있어 빈 자리 자동 탐색은 이로치로 가능한 종만 후보에 넣어요. 고정한 자리는 그대로 둬요."
+        : "이로치만 추천이 켜져 있어 보유한 이로치 개체만 후보에 넣어요."
+      : "";
+  }
   rankNode("rank-five-all-settings").hidden = rankProjectionSource!=="all";
   rankNode("rank-five-custom-settings").hidden = rankProjectionSource!=="custom";
   rankNode("rank-all-note").hidden = !rankNode("rank-all-taste").checked;

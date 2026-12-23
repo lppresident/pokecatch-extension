@@ -383,7 +383,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const missed = state.mega?.dry?.[key]?.[color ? "s" : "n"];
       const dry = Math.max(0, Math.floor(Number(missed ?? (color ? attempts * (pity?.shinyRate ?? .1) : attempts)) || 0));
       const rule = pity?.[color ? "shiny" : "normal"];
-      const chance = p < 1 && rule ? Math.min(1, p + Math.max(0, dry + 1 - rule.from) * rule.step) : p;
+      const chance = p < 1 && rule ? Math.min(1, p + Math.max(0, dry + 2 - rule.from) * rule.step) : p;
       return {shiny: color, p: chance, owned: owned(color), dry, boosted: chance > p};
     });
   }
@@ -817,9 +817,16 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const battleCount = Math.max(0, Math.floor(Number(state.stats?.battles) || 0));
     const last = Number(mega.qb?.[key]);
     const gap = adventureItems.spotGap ?? 15;
+    const attempts = Math.max(0, Math.floor(Number(mega.q?.[key]) || 0));
+    const storedDry = mega.qd?.[key];
+    const dry = Math.max(0, Math.floor(Number(storedDry !== undefined ? storedDry
+      : (hasMapStone(key, false) || hasMapStone(key, true) ? 0 : attempts)) || 0));
+    const baseRate = adventureItems.spotRate ?? .01;
+    const pity = adventureItems.spotPity;
+    const p = pity ? Math.min(1, baseRate + Math.max(0, dry + 2 - pity.from) * pity.step) : baseRate;
     return {pending: onRoute && shiny !== null, waiting: !onRoute && shiny !== null, shiny, gap,
-      attempts: Math.max(0, Math.floor(Number(mega.q?.[key]) || 0)),
-      p: adventureItems.spotRate ?? .01, normalFound: hasMapStone(key, false), shinyFound: hasMapStone(key, true),
+      attempts, dry, baseRate, boosted: pity ? p > baseRate : false, p,
+      normalFound: hasMapStone(key, false), shinyFound: hasMapStone(key, true),
       remainingBattles: Number.isFinite(last) && battleCount >= last ? Math.max(0, gap - (battleCount - last)) : 0,
     };
   }
@@ -1032,7 +1039,16 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
 
     const drops = (chapter.drops ?? []).flatMap(rule => {
       const keys = rule.keys.filter(key => !completedStone(key));
-      return keys.length ? [{...rule, keys, kalosDone}] : [];
+      if (!keys.length) return [];
+      const dropPity = adventureItems.dropPity;
+      const tag = rule.keys.includes("charizardite-x") || rule.keys.includes("charizardite-y") ? "charizardite" : keys[0];
+      const storedDry = state.mega?.nd?.[tag];
+      const attempts = Math.max(0, Math.floor(Number(state.mega?.n?.[tag]) || 0));
+      const anyFound = rule.keys.some(key => hasMapStone(key, false) || hasMapStone(key, true));
+      const dry = Math.max(0, Math.floor(Number(storedDry !== undefined ? storedDry : (anyFound ? 0 : attempts)) || 0));
+      const from = dropPity?.from?.[String(rule.p)] ?? Math.round(1.5 / rule.p);
+      const p = rule.p < 1 && dropPity ? Math.min(1, rule.p + Math.max(0, dry + 2 - from) * dropPity.step) : rule.p;
+      return [{...rule, keys, p, baseP: rule.p, dry, boosted: p > rule.p, kalosDone}];
     });
     const collections = [];
     const souls = adventureItems.souls;

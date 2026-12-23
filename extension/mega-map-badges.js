@@ -22,7 +22,8 @@ function mapStoneStatus(stop, pokemon, weather) {
     else if (stop.weatherKnown === false) parts.push(weather(stop.when) + " 여부 확인");
     else parts.push(weather(stop.when) + "에 시작");
   }
-  if (!parts.length) parts.push("다시 시작 시 " + Math.round(stop.p * 100) + "% 판정");
+  if (!parts.length) parts.push("다시 시작 시 " + new Intl.NumberFormat("ko-KR", {style: "percent", maximumFractionDigits: 2}).format(stop.p)
+    + " 판정" + (stop.boosted ? " (연속 미획득 보정)" : ""));
   parts.push("판정 누적 " + stop.attempts + "회");
   return [parts.join(" · "), canDrawMapStone(stop) ? "ready" : "waiting"];
 }
