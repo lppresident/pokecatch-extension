@@ -168,3 +168,7 @@ dd { margin: 0; font-weight: 720; }
   .raid-table th, .raid-table td { padding-inline: 7px; }
 }
 #brief-mega-next { margin-bottom: 10px; }
+
+.rotom-icon { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; vertical-align: middle; }
+#brief-rotom-rows th[scope="row"] { white-space: nowrap; }
+#brief-rotom-rows small { display: block; font-weight: 400; }

@@ -1,7 +1,7 @@
 "use strict";
 
 function watchDailyField(doc) {
-  const {larvesta, weather} = dailyFieldData;
+  const {larvesta, weather, rotom} = dailyFieldData;
   const formatTime = new Intl.DateTimeFormat("ko-KR", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
   const formatDay = new Intl.DateTimeFormat("ko-KR", {month: "numeric", day: "numeric"});
   const hourAt = at => new Date(at).getHours();
@@ -16,6 +16,59 @@ function watchDailyField(doc) {
     return (date === formatDay.format(now) ? "" : date + " ") + formatTime.format(at);
   }
 
+  function rotomLabels(keys) {
+    return keys.map(key => rotom.labels[key] || key).join("·");
+  }
+
+  function rotomCondition(form) {
+    const time = form.static.time.includes("night") ? "밤" : form.static.time.includes("day") ? "낮" : "";
+    return [time, rotomLabels(form.static.weather)].filter(Boolean).join(" ");
+  }
+
+  function rotomRow(form, now, state) {
+    const status = dailyField.rotomStatus(form.key, now, state, hourAt);
+    const {saved, current, windows} = status;
+    const cond = rotomCondition(form);
+    const wild = form.wilds[0];
+    const currentWindow = current.ok ? windows.find(([from, to]) => from <= now && now < to) : null;
+    const upcoming = windows.find(([from]) => from > now);
+    const until = currentWindow ? when(currentWindow[1], now) + "까지" : "";
+    const nextText = upcoming ? when(upcoming[0], now) : null;
+    const nowText = "지금 " + (form.static.weather.length ? rotomLabels([current.weather]) : current.night ? "밤" : "낮") +
+      (until ? " · " + until : "");
+    let detail;
+    let place = "신오 · " + form.static.chapter + " → " + (form.key === "base" ? "숲의 양옥집" : form.static.place);
+    if (form.key === "base") {
+      if (!saved.questDone) {
+        detail = current.ok
+          ? "지금 밤 · " + form.static.place + " 1회 조우 · 야생은 조우 후"
+          : nextText ? "다음 밤 " + nextText + " · " + form.static.place + " 1회 조우" : "7일 내 밤 없음";
+      } else {
+        const hotel = form.wilds[1];
+        const wildText = "야생 " + wild.share + " · 황폐해진 호텔 상시 " + hotel.share;
+        detail = current.ok ? "지금 밤 · " + wildText
+          : nextText ? "다음 밤 " + nextText + " · " + wildText : "7일 내 밤 없음 · 황폐해진 호텔 상시 " + hotel.share;
+      }
+    } else if (!saved.ready) {
+      detail = "선행 · 로토무 포획 필요";
+    } else if (!saved.questDone) {
+      detail = current.ok ? nowText + " · 정적 조우 25%"
+        : nextText ? "다음 " + cond + " " + nextText + " · 정적 조우 25%" : "7일 내 " + cond + " 없음";
+    } else {
+      const wildText = "야생 5(" + wild.share + ")";
+      detail = current.ok ? nowText + " · " + wildText
+        : nextText ? "다음 " + cond + " " + nextText + " · " + wildText : "7일 내 " + cond + " 없음";
+    }
+    const short = current.ok && (saved.ready || form.key === "base")
+      ? form.short + " 지금!" : form.short + " " + cond;
+    return {
+      kind: "rotom", form: form.key, region: rotom.chapters[String(form.static.ch)].region,
+      chapter: form.static.ch, route: form.key === "base" ? "숲의 양옥집" : form.static.place,
+      title: form.name, short, shortName: form.short, live: current.ok && (saved.ready || form.key === "base"),
+      detail, place, image: form.image, next: upcoming ? upcoming[0] : null,
+    };
+  }
+
   function rows(now, state) {
     const tree = dailyField.honeyForDay(dailyField.serverDay(now));
     const sunny = dailyField.desertWeather(now, hourAt, state) === "sun";
@@ -25,7 +78,7 @@ function watchDailyField(doc) {
     const collected = Boolean(state.adv?.gifts?.["egg:636"]);
     const quest = collected ? "알 획득 완료 · 쾌청에 야생 등장"
       : state.adv?.badges?.includes(larvesta.badge) ? "쾌청에 챕터 시작 후 아이템 칸에서 알 획득" : "알 조건 · 하나 리그 클리어";
-    return [
+    const entries = [
       {region: "unova", chapter: larvesta.index, route: larvesta.place, title: "활화르바", short: sunny ? "활화르바 · 지금 쾌청" : "활화르바 · " + (nextSun ? when(nextSun[0], now) : "쾌청 대기"),
         place: "하나 · " + larvesta.chapter + " → " + larvesta.place, detail: sunStatus + " · " + quest,
         image: "assets/pokemon/636.png"},
@@ -34,7 +87,19 @@ function watchDailyField(doc) {
         detail: "도롱충이 " + tree.cloak + (dailyFieldData.honey.when?.sun?.[42101] ? " · 쾌청이면 체리꼬 포지폼" : "") +
           " · 다음 위치 교체 " + when(dailyField.nextReset(now), now),
         image: "assets/items/honey.png"},
+      ...rotom.forms.map(form => rotomRow(form, now, state)),
     ];
+    const base = rotom.forms.find(form => form.key === "base");
+    if (state.adv?.gifts?.[base.quest]) {
+      const hotel = base.wilds[1];
+      entries.push({
+        kind: "rotom", form: "base", region: rotom.chapters[String(hotel.ch)].region, chapter: hotel.ch, route: hotel.place,
+        title: base.name, short: "로토무 상시", shortName: "로토무", live: true, mapOnly: true,
+        place: "칼로스 · " + hotel.chapter + " → " + hotel.place,
+        detail: "야생 " + hotel.weight + "(" + hotel.share + ") · 상시", image: base.image, next: null,
+      });
+    }
+    return entries;
   }
 
   function createPanel(anchor) {
@@ -57,10 +122,11 @@ function watchDailyField(doc) {
       panel?.details.remove();
       panel = createPanel(anchor);
     }
-    const signature = JSON.stringify(entries);
+    const visible = entries.filter(entry => !entry.mapOnly);
+    const signature = JSON.stringify(visible);
     if (panel.signature === signature) return;
     panel.signature = signature;
-    panel.list.replaceChildren(...entries.map(({image, title, detail, place}) => {
+    panel.list.replaceChildren(...visible.map(({image, title, detail, place}) => {
       const row = doc.createElement("p");
       const icon = doc.createElement("img");
       icon.src = image;
@@ -75,7 +141,7 @@ function watchDailyField(doc) {
     }));
   }
 
-  function showMap(map, entries) {
+  function showMap(map, entries, now) {
     const placed = new Set();
     function mark(anchor, text, title = text) {
       if (!anchor) return;
@@ -89,14 +155,46 @@ function watchDailyField(doc) {
       if (label.textContent !== text) label.textContent = text;
       if (label.title !== title) label.title = title;
     }
+    const grouped = new Map();
+    function add(anchor, text, title) {
+      if (!anchor) return;
+      const list = grouped.get(anchor) || [];
+      list.push({text, title});
+      grouped.set(anchor, list);
+    }
     for (const entry of entries) {
       const region = map.querySelector('.pg-regions .rg[data-rg="' + entry.region + '"]');
       const chapter = map.querySelector('.mp-list .mp-row[data-ch="' + entry.chapter + '"]');
-      mark(region, entry.region === "sinnoh" ? "꿀나무 · " + entry.route : entry.short, entry.detail);
-      mark(chapter?.querySelector(".t"), entry.short, entry.detail);
-      if (chapter?.classList.contains("sel")) {
-        mark(map.querySelector(".pg-info .ch-det .mp-chips"), entry.title + " · " + entry.route + " · " + entry.detail);
+      if (entry.kind === "rotom") {
+        add(chapter?.querySelector(".t"), entry.short, entry.place + " · " + entry.detail);
+        if (chapter?.classList.contains("sel")) {
+          add(map.querySelector(".pg-info .ch-det .mp-chips"), entry.title + " · " + entry.route + " · " + entry.detail, entry.detail);
+        }
+      } else {
+        add(region, entry.region === "sinnoh" ? "꿀나무 · " + entry.route : entry.short, entry.detail);
+        add(chapter?.querySelector(".t"), entry.short, entry.detail);
+        if (chapter?.classList.contains("sel")) {
+          add(map.querySelector(".pg-info .ch-det .mp-chips"), entry.title + " · " + entry.route + " · " + entry.detail, entry.detail);
+        }
       }
+    }
+    const rotomEntries = entries.filter(entry => entry.kind === "rotom");
+    const rotomRegions = new Set();
+    for (const entry of rotomEntries) {
+      const region = map.querySelector('.pg-regions .rg[data-rg="' + entry.region + '"]');
+      if (!region || rotomRegions.has(region)) continue;
+      rotomRegions.add(region);
+      const list = rotomEntries.filter(item => item.region === entry.region);
+      const live = list.filter(item => item.live);
+      const next = list.map(item => item.next).filter(Boolean).sort((a, b) => a - b)[0];
+      const text = live.length ? "로토무 지금 " + live.length + "곳"
+        : next ? "로토무 다음 " + when(next, now) : "로토무 대기";
+      add(region, text, list.map(item => item.place + " · " + item.detail).join("\n"));
+    }
+    for (const [anchor, list] of grouped) {
+      const texts = [...new Set(list.map(item => item.text).filter(Boolean))];
+      const titles = [...new Set(list.map(item => item.title).filter(Boolean))];
+      mark(anchor, texts.join(" · "), titles.join("\n"));
     }
     for (const label of map.querySelectorAll("[data-pkc-daily-field]")) if (!placed.has(label)) label.remove();
   }
@@ -132,7 +230,7 @@ function watchDailyField(doc) {
     const now = Math.max(Date.now(), Number(localStorage.getItem("pokecatch.clock")) || 0);
     const entries = rows(now, save);
     if (adventure) showPanel(adventure, entries);
-    if (map) showMap(map, entries);
+    if (map) showMap(map, entries, now);
   }
 
   function afterClick(event) {

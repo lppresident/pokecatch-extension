@@ -71,6 +71,12 @@
           <div id="brief-mega-next"></div>
           <p class="muted">칼로스 리그 클리어 후 열립니다.</p>
         </article>
+        <article class="brief-card" id="brief-rotom-card">
+          <h3>신오 · 로토무 6종</h3>
+          <p class="brief-value" id="brief-rotom-now">조건 계산 중</p>
+          <p id="brief-rotom-next"></p>
+          <p class="muted">숲의 양옥집 TV는 밤에 1회, 가전 5종은 로토무를 잡은 뒤 해당 장소에서 25% 확률로 한 번 만납니다. 조건이 맞으면 야생 조우에도 추가됩니다.</p>
+        </article>
       </div>
       <details class="fold">
         <summary>메가 레이드 타임테이블 · 24시간</summary>
@@ -93,6 +99,23 @@
         </div>
         <p class="muted" id="brief-honey-rates"></p>
         <p class="muted">꿀나무 풀에는 도롱충이 외에 세꿀버리 25%, 체리버 20%, 개무소 10%, 에이팜 8%, 헤라크로스 5%, 먹고자 2%가 포함됩니다. 쾌청이면 체리꼬 포지폼 가중치 10이 추가돼 전용 풀 안의 비율도 달라집니다.</p>
+      </details>
+      <details class="fold" id="brief-rotom">
+        <summary>로토무 6종 장소·조건과 다음 창</summary>
+        <p>기본 로토무는 밤에 <strong>숲의 양옥집 TV</strong>에서 1회 확정으로 만납니다. 잡으면 야생 조우가 열려 숲의 양옥집 밤(가중치 5)과 칼로스 황폐해진 호텔(가중치 1, 상시)에 추가됩니다.</p>
+        <p>가전 5종은 <strong>로토무를 포획한 뒤</strong> 해당 장소에서 시간·날씨가 맞을 때 25% 확률로 한 번 등장하고, 잡으면 그 장소의 야생 조우에 가중치 5가 추가됩니다. 야생 확률은 조건에 맞는 풀 구성을 반영한 값입니다.</p>
+        <div class="table-shell" tabindex="0" role="region" aria-label="로토무 6종 조건과 다음 창">
+          <table>
+            <thead><tr><th scope="col">로토무</th><th scope="col">장소 · 챕터</th><th scope="col">조건</th><th scope="col">정적 조우</th><th scope="col">야생</th><th scope="col">다음 예상 창</th></tr></thead>
+            <tbody id="brief-rotom-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted">조건은 한국시간 기준입니다. 신오 지역 날씨는 쾌청 확률 ×0.5·설산 눈 확률 ×2 보정을 반영했습니다. 칼로스 리그를 깬 뒤에는 217번도로의 자연 눈보라가 눈으로 바뀌고, 메가눈설왕 레이드 시간에만 눈보라가 됩니다.</p>
+      </details>
+      <details class="fold">
+        <summary>7일치 로토무 예상 창</summary>
+        <p>표는 한국시간입니다. 날씨는 매 정각에 바뀌고, 밤은 20:00~08:00, 낮은 08:00~20:00입니다.</p>
+        <div id="brief-rotom-schedule" class="brief-days"></div>
       </details>
       <p class="muted footnote">활화르바·꿀나무는 게임의 기본 날씨와 날짜별 위치 규칙을 따릅니다. 확장 프로그램의 게임 모험 브리핑에서는 현재 세이브의 알 획득과 배회 날씨도 확인할 수 있습니다. <a href="https://pokecatch-online.app/bundle/app.0f1c482e35.js" target="_blank" rel="noopener">게임 클라이언트 코드</a></p>
     </section>

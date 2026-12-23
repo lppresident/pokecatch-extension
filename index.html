@@ -16,9 +16,9 @@
   <script src="pokemon-icon-data.js" defer></script>
   <script src="pokemon-icons.js?v=0.2.98" defer></script>
   <script src="guide-art.js" defer></script>
-  <script src="daily-field-data.js?v=0.2.125" defer></script>
-  <script src="daily-field.js" defer></script>
-  <script src="briefing.js?v=0.2.125" defer></script>
+  <script src="daily-field-data.js?v=0.4.64" defer></script>
+  <script src="daily-field.js?v=0.4.64" defer></script>
+  <script src="briefing.js?v=0.4.64" defer></script>
   <script src="location-index.js?v=0.2.125" defer></script>
   <script src="location-search.js?v=0.2.125" defer></script>
   <script src="visit.js" defer></script>
@@ -26,8 +26,8 @@
   <link rel="stylesheet" href="guide-board.css">
   <link rel="stylesheet" href="site-improvements.css">
   <script src="guide-board.js" defer></script>
-  <link rel="stylesheet" href="type-top5.css?v=0.4.63">
-  <script src="type-top5.js?v=0.4.63" defer></script>
+  <link rel="stylesheet" href="type-top5.css?v=0.4.64">
+  <script src="type-top5.js?v=0.4.64" defer></script>
 </head>
 <body>
   <header class="top" id="top">
@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 모음</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.63</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.64</span></a>
       </nav>
     </div>
   </header>
@@ -102,6 +102,12 @@
           <div id="brief-mega-next"></div>
           <p class="muted">칼로스 리그 클리어 후 열립니다.</p>
         </article>
+        <article class="brief-card" id="brief-rotom-card">
+          <h3>신오 · 로토무 6종</h3>
+          <p class="brief-value" id="brief-rotom-now">조건 계산 중</p>
+          <p id="brief-rotom-next"></p>
+          <p class="muted">숲의 양옥집 TV는 밤에 1회, 가전 5종은 로토무를 잡은 뒤 해당 장소에서 25% 확률로 한 번 만납니다. 조건이 맞으면 야생 조우에도 추가됩니다.</p>
+        </article>
       </div>
       <details class="fold">
         <summary>메가 레이드 타임테이블 · 24시간</summary>
@@ -124,6 +130,23 @@
         </div>
         <p class="muted" id="brief-honey-rates"></p>
         <p class="muted">꿀나무 풀에는 도롱충이 외에 세꿀버리 25%, 체리버 20%, 개무소 10%, 에이팜 8%, 헤라크로스 5%, 먹고자 2%가 포함됩니다. 쾌청이면 체리꼬 포지폼 가중치 10이 추가돼 전용 풀 안의 비율도 달라집니다.</p>
+      </details>
+      <details class="fold" id="brief-rotom">
+        <summary>로토무 6종 장소·조건과 다음 창</summary>
+        <p>기본 로토무는 밤에 <strong>숲의 양옥집 TV</strong>에서 1회 확정으로 만납니다. 잡으면 야생 조우가 열려 숲의 양옥집 밤(가중치 5)과 칼로스 황폐해진 호텔(가중치 1, 상시)에 추가됩니다.</p>
+        <p>가전 5종은 <strong>로토무를 포획한 뒤</strong> 해당 장소에서 시간·날씨가 맞을 때 25% 확률로 한 번 등장하고, 잡으면 그 장소의 야생 조우에 가중치 5가 추가됩니다. 야생 확률은 조건에 맞는 풀 구성을 반영한 값입니다.</p>
+        <div class="table-shell" tabindex="0" role="region" aria-label="로토무 6종 조건과 다음 창">
+          <table>
+            <thead><tr><th scope="col">로토무</th><th scope="col">장소 · 챕터</th><th scope="col">조건</th><th scope="col">정적 조우</th><th scope="col">야생</th><th scope="col">다음 예상 창</th></tr></thead>
+            <tbody id="brief-rotom-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted">조건은 한국시간 기준입니다. 신오 지역 날씨는 쾌청 확률 ×0.5·설산 눈 확률 ×2 보정을 반영했습니다. 칼로스 리그를 깬 뒤에는 217번도로의 자연 눈보라가 눈으로 바뀌고, 메가눈설왕 레이드 시간에만 눈보라가 됩니다.</p>
+      </details>
+      <details class="fold">
+        <summary>7일치 로토무 예상 창</summary>
+        <p>표는 한국시간입니다. 날씨는 매 정각에 바뀌고, 밤은 20:00~08:00, 낮은 08:00~20:00입니다.</p>
+        <div id="brief-rotom-schedule" class="brief-days"></div>
       </details>
       <p class="muted footnote">활화르바·꿀나무는 게임의 기본 날씨와 날짜별 위치 규칙을 따릅니다. 확장 프로그램의 게임 모험 브리핑에서는 현재 세이브의 알 획득과 배회 날씨도 확인할 수 있습니다. <a href="https://pokecatch-online.app/bundle/app.0f1c482e35.js" target="_blank" rel="noopener">게임 클라이언트 코드</a></p>
     </section>
@@ -426,6 +449,159 @@
         <a href="#game-patch">이전 패치 및 교환 규칙 (12/15 기준)</a>
       </div>
       <div class="gb-posts">
+        <details class="gb-post" id="guide-patch-notes" data-guide-category="patch">
+          <summary>
+            <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
+            <span class="gb-summary">
+              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-23">12/23</time></span>
+              <strong>게임 공식 업데이트 내역 (개발자 패치노트)</strong><span class="gb-sub">인게임 변경 기록 130건 · v0.6.311(12/23) 기준 · 최신순 한국어 정리</span>
+            </span>
+            <span class="gb-impact">v0.6.311</span><span class="gb-expand" aria-hidden="true"></span>
+          </summary>
+          <div class="gb-body">
+            <p class="gb-version">기준 v0.6.311 · 2026-12-23 · 인게임 설정 → 변경 기록(Changelog) 원문</p>
+            <p>개발자(Julien / SireChaussette)가 게임 안 <strong>설정 → 변경 기록</strong>에 직접 남긴 공식 패치노트를 프랑스어 원문에서 옮겨 정리했습니다. 앱(v0.6.311)에 들어 있는 기록은 <strong>130건 · 2026-10-10 ~ 2026-12-23</strong>입니다. 원문에 없는 내용은 넣지 않았고 최신 버전부터 이어집니다. 최근 3개 버전(v0.6.30~v0.6.311)은 자세히, 그 앞은 버전별 한 줄 요약입니다.</p>
+            <h4>최신 · v0.6.30 ~ v0.6.311 (12/22~23)</h4>
+            <div class="gb-patch-grid">
+              <div><h4>v0.6.311 · 버그 수정 (12/23)</h4><p>이로치(색이 다른) 레이드 보스 HP가 팀 랭크에 맞춰 재조정됩니다. 몇 초 만에 끝나던 레이드를 막기 위해서고 공격력은 그대로입니다. 팀이 6마리 미만일 때 보스 분노 게이지가 덜 차던 문제도 고쳤습니다(6마리 풀팀은 그대로). 휴대폰은 상단 막대에서 돈이 도감 숫자 아래·아바타 옆으로 내려가고 접속 중 트레이너 수가 한 줄로 돌아오며, 돈을 누르면 전체 금액이 보입니다. 지하탐험에서 전투 중인 팀(챕터·전설 구역·엘리트)을 원정 보내면 이제 확인 창이 뜹니다. 세계 트레이너와 교환할 때 받을 포켓몬이 들어올 수 없으면 내놓은 포켓몬과 수수료가 내게 돌아옵니다. 오프라인 중 파리 자정을 넘겨 끝난 전설 메가 레이드 처리와 복귀 안내도 고쳤습니다.</p></div>
+              <div><h4>v0.6.31 · 이로치 레이드 친구 대여 (12/22)</h4><p>이로치 레이드도 친구에게 빌린 포켓몬으로 함께 칠 수 있습니다. 내 2마리 + 친구 4마리 = 6슬롯이고 일반 팀 규칙(전설 1, 메가 1)을 따르며 빈자리는 그날의 트레이너가 채웁니다. 최적화는 대여 포켓몬도 후보에 넣고(내 것 먼저) 레이드 화면은 트레이너와 포켓몬을 모두 보여주며 친구는 분홍 테두리로 표시합니다. 대여 포켓몬은 다음 날까지 반환되지 않습니다. 레이드에서 포획하면 동행한 친구당 하루 1점의 우정 포인트를 받습니다. 친구 화면에는 다음 선물 가능 시각·빌린 포켓몬 반환 시각 타이머가 붙고, 친구 트레이너 카드의 기록은 아직 받지 못한 항목에 “—”를 보여줍니다. 가이드에 친구 페이지가 추가됐습니다.</p></div>
+              <div><h4>v0.6.30 · 친구·빌려주기·트레이너 카드 (12/22)</h4><p><strong>친구</strong>: 매일 친구에게 선물(경험사탕·열매·이상한사탕)을 보냅니다. 우정이 높을수록 좋은 선물이고 절친 선물은 1% 확률로 이로치 알이 들어 있어 바로 부화합니다. 우정은 좋은 친구 / 슈퍼 친구 / 아주 좋은 친구 / 절친 4단계이며 게이지로 보입니다. 포인트는 선물 개봉, 그 친구와 이로치 레이드 포획, 그 친구에게 포켓몬을 빌리는 것으로 쌓고 등급이 오르면 알림이 옵니다. 보상은 아바타 3종·프레임 2종(절친 3명이면 추가 프레임)이고 이로치 레이드에서 친구 동행 스탯 보너스가 등급에 비례해 붙습니다. <strong>빌려주기</strong>: ‘내 빌려준 포켓몬’에 최대 3마리를 등록합니다(전설 불가). 팀 선택기의 ‘친구가 빌려준’ 탭은 우정 순이고 팀당 한 마리만 씁니다. 지하탐험(우정에 따라 전리품 추가), 전설 구역과 엘리트, 엘리트 리그, 전설 메가 레이드에서 쓸 수 있고, 그 지역 리그와 포켓몬의 고향 지역 리그를 깼어야 하며 자기 레벨로 싸웁니다. 우정 포인트를 준 대여 포켓몬은 다음 날까지(지하탐험은 원정 출발부터) 반환되지 않고, 대여는 로그인 상태에서만 됩니다. <strong>트레이너 카드</strong>: 이제 카드가 따로 편집됩니다. 초상화·이름·프레임·앞에 표시할 스탯 3개·카드 색(기본 + 18타입)을 고르고, 포켓몬을 끌어다 앞뒤·뒤집기로 배치합니다. 뒷면은 전체 스탯을 테마별로 보여줍니다. <strong>전투·보스</strong>: 전투 요약 개편(물리·특수·화상/독 피해 분리, 받은 피해 게이지), 전설 구역·전설 메가 레이드·챕터 메가 레이드에 ‘기록’ 탭(팀·승리·최고 기록·마지막 전투, ‘선택’으로 팀 복원, 기기 저장이라 세이브 밖). 배틀타워는 적보다 10레벨 이상 높은 포켓몬이 층 레벨 이상 포켓몬이 충분하면 예비로 기다립니다. <strong>편의·밸런스</strong>: 사탕 ‘Max’(작은 것 먼저/큰 것 먼저, 이상한사탕 포함), 설정 › 알림의 종류별 스위치, 메가스톤 화면 상단 고정, 배틀타워 상점 ×1/×10/Max 구매. 챕터 메가 레이드 메가갸라도스 난이도 정상화, 전기 타입은 전기마비에 걸리지 않습니다. 중복 포획 XP, 챕터 메가 레이드 패배 시 추첨, 포록 보스, 교환 필터, 도감, iPhone 더블탭 확대·당겨서 새로고침 방지, 라이트 테마, 레이드 메모리 등도 수정됐습니다. 끝에 연말 인사가 붙어 있습니다 — 올해 마지막 큰 업데이트이니 연휴 동안 잠시 쉬어간다는 글입니다.</p></div>
+            </div>
+            <h4>12월 14일~21일 · v0.6.24 ~ v0.6.292</h4>
+            <div class="gb-thread"><time datetime="2026-12-21">12/21</time><strong>v0.6.292 · 버그 수정</strong> 저레벨 중복의 XP 과다 지급 수정, 전투가 더 진행되지 않을 때 남은 HP가 많은 쪽 승리(기절 포함), 배틀타워가 활동 메뉴의 지하탐험 앞으로 복귀.</div>
+            <div class="gb-thread"><time datetime="2026-12-20">12/20</time><strong>v0.6.291 · 버그 수정</strong> 전설 구역 이로치 레이드가 엘리트 V면 즉시 열리고 첫 승리부터 매 승리 후 볼 1개(1%)를 던지며 부재 중에도 진행, 메타몽 단독 키우미집 안내, 랭크 포켓몬 중복 XP, 비비용 20무늬 아이콘 복구, iPad 교환 말풍선 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-19">12/19</time><strong>v0.6.29 · 교환 시장 개편</strong> 거의 모든 포켓몬 아이콘 새로 그리기(일반·이로치), 메가 아이콘 크기 통일, 제르네아스 무지개 뿔. 교환 시장 오퍼 대폭 증가·온라인 유지 시간 증가, 인기 종 오퍼 2배, 이로치 오퍼 노출 증가, 오퍼 가치가 수요에 연동, ‘매우 수요’ 오퍼는 30분 안에 체결. 리그 보너스는 첫 클리어 1회만.</div>
+            <div class="gb-thread"><time datetime="2026-12-19">12/19</time><strong>v0.6.281 · 황금 시간</strong> 파리 16~17시 시장 활황 — 받을 수 있는 이로치 오퍼가 크게 늘고 내 오퍼도 빨리 체결. 전용 황금 시간 장면과 교환 애니메이션 조정.</div>
+            <div class="gb-thread"><time datetime="2026-12-19">12/19</time><strong>v0.6.28 · 시장 분위기·밸런스</strong> 교환 시장 분위기가 매시간 바뀌며(조용·보통·활기·활황) 전 세계 동일, 활기찰수록 이로치 오퍼↑. 이로치 오퍼 확률을 12/18 이전 밸런스로 되돌림(‘매우 수요’ 몇 분, 도감 완성도와 무관하게 수요만으로 체결, 안 팔리면 수수료 반환, ‘매우 수요’ 배지 부활). 저장: 구버전 기기가 최신 온라인 세이브를 덮어쓰던 문제 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-19">12/19</time><strong>v0.6.272 · 버그 수정</strong> 받을 수 있는 이로치 오퍼 수 증가, 이로치 도감이 작아도 오퍼가 더 보임, 받을 수 있는 오퍼는 항상 일반 보유 종을 제시. 등록 전 확인 창 정리.</div>
+            <div class="gb-thread"><time datetime="2026-12-19">12/19</time><strong>v0.6.271 · 버그 수정</strong> 올린 이로치 오퍼가 거부되던 버그 수정. 오퍼는 올린 날 기준으로 집계되고, 사과로 당일 이로치 교환 횟수를 초기화. 일일 제한을 두는 이유 설명.</div>
+            <div class="gb-thread"><time datetime="2026-12-18">12/18</time><strong>v0.6.27 · 밸런스·수정</strong> 이로치 오퍼를 올리기 전에 “가끔 수락/드물게 수락” 예고 표시. 전설 메가 레이드 엘리트 III 프레임 지급 수정, 키우미집 가격 표시(50,000 / 500,000 / 2,500,000) 수정, 칼로스 도감 색을 핑크로.</div>
+            <div class="gb-thread"><time datetime="2026-12-17">12/17</time><strong>v0.6.26 · 전설 메가 레이드 예고</strong> 수~월 이벤트 탭에서 다음 주 화요일 전설 메가 레이드 보스를 카운트다운·타입·기술·보유 조건과 함께 예고(미보유면 잠김). 보스별 추천 12마리로 확대. “AI가 알려준 레이드 정보 주의 — 메가디안시는 옛 테스트 파일”이라는 안내. 교환 이로치 오퍼 비율 조정, ‘원하는 것’에 폼별 칸(프로스트로토무 등), 레벨 100 랭크업 표시, 전기 기술 이펙트, 온라인 저장 ‘두 세이브’ 오류, 실내 조우 목록에서 밤·비 종 제외, iPhone 확대 방지 등 수정. 메가스톤 확률 상승 상세 설명.</div>
+            <div class="gb-thread"><time datetime="2026-12-16">12/16</time><strong>v0.6.252 · 버그 수정</strong> 야생·지하탐험 메가스톤도 장기 미획득 시 확률 상승(레이드처럼). 온라인 저장 전환 시 이 기기에서 2분 이내 변경이 없으면 ‘두 세이브’ 창을 띄우지 않음. 플라베베 계열 색별 기술 통일, 비비용 무늬와 암컷 켄호로우·화염레오 기술, 포록 보스, 교환 더블탭 방지, 지역별 교환 오퍼 정확도, ‘메가’ 검색, 친구가 보는 트레이너 카드 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-16">12/16</time><strong>v0.6.251 · 밸런스·수정</strong> 코인밀기 아이템 드롭 대폭 증가·초록 칸 확대. 악당 조무사가 자기 게임의 포켓몬으로 싸우고(레벨·야생 불변) 배틀타워·사탕공장 트레이너 외형과 팀이 일치, 칼로스 트레이너 등장. 크리스마스 알에 아마루스·꽁어름 계열 추가(칼로스 연결 후). 이벤트 탭 자정 직후 프리즈, 부재 시간 누락, 도디스 도감, 교환 메뉴, 프레임, 메가스톤 도감, 엘리트·메가 레이드 카드, 코인밀기 도움말 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-15">12/15</time><strong>v0.6.25 · 버그 수정</strong> 온라인 저장 ‘두 세이브 발견’ 창이 단일 기기에서 뜨던 문제 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-15">12/15</time><strong>v0.6.249 · 버그 수정</strong> 같은 기기에서 ‘두 세이브 발견’ 창(백그라운드 탭 닫힘·네트워크 끊김 등)이 뜨지 않게 수정. 진짜 두 기기일 때만 뜹니다.</div>
+            <div class="gb-thread"><time datetime="2026-12-15">12/15</time><strong>v0.6.248 · 밸런스·수정</strong> 세계 트레이너 이로치 오퍼 수가 이로치 도감에 연동, 챕터 메가 레이드 30승 이후 메가스톤 확률 +0.5%p. 접속자 수 표시 수정, 비비용 무늬 요청 정상 지급, ‘친구’ 필터 제거.</div>
+            <div class="gb-thread"><time datetime="2026-12-15">12/15</time><strong>v0.6.247 · 버그 수정</strong> 전설 메가 레이드 중 페이지를 새로 불러오면 포획이 챕터로 튕기던 문제 수정. 교환에 올린 이로치 오퍼도 당일 이로치 교환 횟수에 즉시 반영.</div>
+            <div class="gb-thread"><time datetime="2026-12-15">12/15</time><strong>v0.6.246 · 버그 수정</strong> 소원 5종(일반)과 5종(이로치) 분리 집계, 12/14 이전 고정한 비비용 무늬 소원 표시, 12/12 재채색 이로치 색상 복구, 전설 메가 레이드 부재 중 포획 진행, 원시가이오가 젬 반환 오류 수정, 메가 포켓몬 키우미집 XP.</div>
+            <div class="gb-thread"><time datetime="2026-12-15">12/15</time><strong>v0.6.245 · 버그 수정</strong> 전설 메가 레이드가 포획부터 시작(볼당 1%, 승리당 1볼) → 엘리트 I~V → 이로치 포획 순서로 변경, 엘리트 I에서 슈프림 젬 지급. 원시가이오가 보상 리셋, 자정 직후 “오늘 일정 준비 중” 안내, 닫힌 날 배너.</div>
+            <div class="gb-thread"><time datetime="2026-12-15">12/15</time><strong>v0.6.244 · 버그 수정</strong> 세계 트레이너 교환 창이 먼저 닫히던 문제, 챕터 날씨 ‘지금’ 표시 오류(217번도로 프로스트로토무가 호수 눈보라에 ‘지금’으로 표시되던 것), 휴대폰 아바타 프레임 잘림 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-14">12/14</time><strong>v0.6.243 · 조정·수정</strong> 소원 조정, 사탕공장 ‘최적화’ 버튼, 골든 스테이지 메가스톤 확률 상승, 교환 ‘찾는 종’에서 비비용 무늬 제외, 포록 보스 ‘내일 새 보스’ 표시, 카지노 지역 이름 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-14">12/14</time><strong>v0.6.242 · 밸런스</strong> 사탕공장 이상한사탕 조정(30층까지 10층마다 5개, 이후 50·70·90층처럼 20층마다 5개). 챕터 메가 레이드 메가스톤 확률이 예상보다 빨리 오르던 문제 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-14">12/14</time><strong>v0.6.241 · 밸런스</strong> 세계 트레이너 오퍼 수량을 더 일관되게 조정하고 각 오퍼의 온라인 유지 시간을 늘림. 요청·미스터리 이로치 오퍼도 같은 방향으로 조정(일일 이로치 교환 한도는 그대로). 휴대폰 컬렉션·활동 탭 이름 표시 복구.</div>
+            <div class="gb-thread"><time datetime="2026-12-14">12/14</time><strong>v0.6.24 · 세계 트레이너 교환(솔로 모드)</strong> 교환이 세계 트레이너와 이뤄집니다(로그인 불필요). 최대 3건 등록, 각 오퍼에 수요(매우 수요·수요·조금 수요·아무도 안 원함) 표시, ‘내 오퍼’ 탭, 소원(♥) 5종, 이로치 오퍼·미스터리 이로치, 폼 교환(비비용 18무늬 등), 퀘스트 포켓몬(스피릿톰·로토무 계열 등) 포획 후 교환 가능. 가족 이름 검색, 레이드·전설 구역 ‘추천 포켓몬’(6마리), 레이드 동료 랭크 I~III·페널티 삭제, 부재 중 레이드·전설 구역·메가 레이드·배틀타워 ×3 진행, 온라인 저장 약 2시간 간격. 메뉴 정리: 활동(키우미집·교환·카지노·지하탐험), 이벤트·친구 탭 분리, 컬렉션에 도감·업적·외형·프레임·메가스톤·컷신. ‘메가스톤 되돌리기’ 삭제(부작용 때문). 챕터 메가 레이드 확률 상승 표시, 일반 젬 획득 후 보스는 항상 이로치, 메가 레이드 지역 날씨(뇌우·눈보라)는 레이드 시간에만. 테오키스·게노세크트 이로치 레이드, 지하탐험 쾌청 체리꽃(체리꼬 포지폼), 사탕공장·포록 보스 일일 횟수 증가 등.</div>
+            <h4>12월 7일~13일 · v0.6.0 ~ v0.6.233</h4>
+            <div class="gb-thread"><time datetime="2026-12-13">12/13</time><strong>v0.6.233 · 버그 수정</strong> 프렌드사파리 18타입 모두 낮·밤 뇌우 조우 추가(빙/불꽃/고스트/강철/드래곤/페리/격투/바위 타입 보완, 일부는 비→뇌우로 이동). 챕터 날씨 ‘지금’은 실제 서식 루트 기준으로만 표시. 지하탐험 실패 횟수, 태블릿 레이드 패널 스크롤, 열매 지속 시간(같은 열매 최대 8시간) 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-13">12/13</time><strong>v0.6.232 · 버그 수정</strong> 새 기기에서 온라인 세이브를 못 읽으면 새 세이브로 덮어쓰지 않고 읽을 때까지 재시도. 레이드 중복, 능력치 표시 통일, iPhone 스크롤 잠금, Android 카지노 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-12">12/12</time><strong>v0.6.231 · 버그 수정</strong> 다른 폼으로만 보유한 종(비비용 등)도 도감 카운트, ‘어디서 만나나’ 레벨, ‘최근 포획’ 이로치 표시, 이로치 일러스트 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-11">12/11</time><strong>v0.6.23 · 부재 보상 개편</strong> 자리 비운 동안에도 화면과 같은 XP·아이템·레벨 제한을 적용하고 ×3 속도로 진행(최대 8시간).</div>
+            <div class="gb-thread"><time datetime="2026-12-11">12/11</time><strong>v0.6.221 · 버그 수정</strong> 휴대폰 레이드 패널 스크롤, 전설 구역 조건·누락 목록에 전 폼 반영, ‘최근 포획’ 중복 제외, 디옥시스 주간 폼, 열매 툴팁, 이로치 도감 체크 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-10">12/10</time><strong>v0.6.22 · 버그 수정·가이드</strong> 메가플래고스 스프라이트, iPhone 스크롤, 가이드 지하탐험 일일 횟수(8~10회), 아레나 없는 챕터 배경 수정. 가이드에 메가진화 페이지 추가.</div>
+            <div class="gb-thread"><time datetime="2026-12-09">12/09</time><strong>v0.6.21 · 버그 수정</strong> 온라인 저장 버튼 복귀, 칼로스 스타터 야생 출현, 메가 레이드 부재 중 진행, 도감 메가 배치, 이로치 도감 메가 지역, 키우미집 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-09">12/09</time><strong>v0.6.2 · 메가 개편</strong> 랭크 포켓몬 메가진화(랭크 유지, 해제 시 젬 반환), 메가 희귀도 신설, 전설 메가용 ‘슈프림’ 희귀도.</div>
+            <div class="gb-thread"><time datetime="2026-12-08">12/08</time><strong>v0.6.1 · 새 기능</strong> 암컷 폼(켄호로우·탱그릴·탱탱겔·화염레오), 지하탐험 오팔, 매일 타입이 바뀌는 프렌드사파리, 메가입치트·메가마기라스.</div>
+            <div class="gb-thread"><time datetime="2026-12-07">12/07</time><strong>v0.6.01 · 버그 수정</strong> 교수 연구소 중복 리자몽나이트, 메가 방생 시 젬 반환, 칼로스 리그 전 칼로스산 젬 제한, 지하탐험 전설 젬 3개→오팔 1개 등.</div>
+            <div class="gb-thread"><time datetime="2026-12-07">12/07</time><strong>v0.6.0 · 칼로스 개방</strong> 여섯 번째 지역 칼로스(72종·체육관 8·리그·리그 후). 메가진화: 메가스톤 84개(메가 42종 × 일반/이로치), 메가 레이드, 매주 화요일 전설 메가 레이드. 무리 조우(5마리), 새 전설·환상과 이로치 전설 포획, 컬렉션 메뉴(메가스톤·외형·프레임·컷신), 카지노 코인밀기, 지하탐험 1,000층, 희귀도·이로치 교환·부정행위 제재·엘리트·지하탐험 개편, 레이드 탭 → 이벤트.</div>
+            <h4>12월 5일 이전 · v0.5.0 ~ v0.5.22</h4>
+            <div class="gb-thread"><time datetime="2026-12-07">12/07</time><strong>v0.5.221 · 버그 수정</strong> 여러 기기에서 놀 때 열어 둔 크리스마스 선물이 사라지던 문제 수정(누락 선물 복구).</div>
+            <div class="gb-thread"><time datetime="2026-12-05">12/05</time><strong>v0.5.22 · 크리스마스 선물</strong> 12/6~25 매일 자정(파리) 선물 봉투, 놓친 날은 31일까지, 25일은 깜짝. 로그인 필요. 포록 보스 등 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-05">12/05</time><strong>v0.5.212 · 앱 설치·팀 카드</strong> 홈 화면에 앱으로 설치 버튼(전체 화면), 팀 카드 재디자인, 옵션·변경 기록 상단 고정, 교환 늦음 안내 + 6버그.</div>
+            <div class="gb-thread"><time datetime="2026-12-03">12/03</time><strong>v0.5.21 · 새 기능</strong> 두 종류 젬 혼합 랭크업, 퀘스트 포켓몬(스피릿톰·로토무 계열) 키우미집 번식, 로토무 계열 퀘스트 후 야생 등장률 1%→약 5%, ‘두 세이브’ 창 개선.</div>
+            <div class="gb-thread"><time datetime="2026-12-01">12/01</time><strong>v0.5.20 · 새 기능</strong> 새 트레이너 외형 2종, 키우미집 두 번째 메타몽, 퀘스트 이로치 교환 + 3버그.</div>
+            <div class="gb-thread"><time datetime="2026-12-01">12/01</time><strong>v0.5.1922 · 버그 수정</strong> 키우미집 알 부화 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-01">12/01</time><strong>v0.5.1921 · 버그 수정</strong> 이미지 표시 수정.</div>
+            <div class="gb-thread"><time datetime="2026-12-01">12/01</time><strong>v0.5.192 · 버그 수정</strong> 갤레이드 기술 등 3버그 수정, 알 부화 변경.</div>
+            <div class="gb-thread"><time datetime="2026-11-30">11/30</time><strong>v0.5.191 · 버그 수정</strong> 버그 다수 수정, 젬 식별 개선, 희귀 알.</div>
+            <div class="gb-thread"><time datetime="2026-11-29">11/29</time><strong>v0.5.19 · 새 기능</strong> 이로치 교환 24시간 대기 표시, 지하탐험 500층, 젬 재디자인, 전설 기술 복구.</div>
+            <div class="gb-thread"><time datetime="2026-11-27">11/27</time><strong>v0.5.1831 · 버그 수정</strong> 부재 귀환 표시 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-27">11/27</time><strong>v0.5.183 · 편의</strong> 15,000 트레이너 기념 마지막 지역 개방, 키우미집 가속, 서버 부하 대응.</div>
+            <div class="gb-thread"><time datetime="2026-11-27">11/27</time><strong>v0.5.182 · 편의</strong> 교환 개선, 애니메이션 경량화, 지하탐험 원정 가속.</div>
+            <div class="gb-thread"><time datetime="2026-11-26">11/26</time><strong>v0.5.181 · 버그 수정</strong> 휴대폰·백그라운드 성능, 리그 후 챕터 단축.</div>
+            <div class="gb-thread"><time datetime="2026-11-25">11/25</time><strong>v0.5.18 · 새 기능</strong> 지하탐험 더 깊이, PC 필터, 부재 중 획득 포켓몬 유실 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-25">11/25</time><strong>v0.5.17 · 새 기능</strong> 카지노 통계 탭, 교환 필터 버튼, 건의 반영.</div>
+            <div class="gb-thread"><time datetime="2026-11-24">11/24</time><strong>v0.5.161 · 버그 수정</strong> 15,000 이벤트 수정, 교환 2개 개선.</div>
+            <div class="gb-thread"><time datetime="2026-11-24">11/24</time><strong>v0.5.16 · 이벤트</strong> 15,000 트레이너 카운트다운 일주일 이벤트 시작.</div>
+            <div class="gb-thread"><time datetime="2026-11-24">11/24</time><strong>v0.5.151 · 버그 수정</strong> 새 주소 전환 후 저장 문제 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-24">11/24</time><strong>v0.5.15 · 이로치 레이드 달력</strong> 매일 모든 지역에 동급 보스, 요일마다 희귀도가 정해지는 새 일정.</div>
+            <div class="gb-thread"><time datetime="2026-11-23">11/23</time><strong>v0.5.142 · 새 주소</strong> pokecatch-online.app으로 이전, 이로치 교환 원상복구, 패밀리 중복 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-23">11/23</time><strong>v0.5.141 · 밸런스</strong> 흡수형 기술의 회복 삭제.</div>
+            <div class="gb-thread"><time datetime="2026-11-23">11/23</time><strong>v0.5.14 · 밸런스</strong> 배틀타워 개편 — 적 랭크 상승, 층 확장.</div>
+            <div class="gb-thread"><time datetime="2026-11-22">11/22</time><strong>v0.5.133 · 편의</strong> 이로치 실수 진화 방지.</div>
+            <div class="gb-thread"><time datetime="2026-11-22">11/22</time><strong>v0.5.132 · 편의</strong> 교환 목록 단순화.</div>
+            <div class="gb-thread"><time datetime="2026-11-22">11/22</time><strong>v0.5.131 · 버그 수정</strong> 교환 탭 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-22">11/22</time><strong>v0.5.13 · 밸런스</strong> 이로치 교환 변경, 상태이상·흡수 기술 밸런스, 포록 보스 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-22">11/22</time><strong>v0.5.12 · 새 기능</strong> 즐겨찾기, 기술 삭제, 교환 검색.</div>
+            <div class="gb-thread"><time datetime="2026-11-21">11/21</time><strong>v0.5.11 · 새 기능</strong> 옵션 재정리, 전투 요약 끄기, 사철록·바라철록 계절 폼, 낮은 PC 화면 대응.</div>
+            <div class="gb-thread"><time datetime="2026-11-21">11/21</time><strong>v0.5.10 · 새 기능</strong> 정렬·필터 2버튼 통합, 보스전 데미지 요약, 이로치 레이드 단축.</div>
+            <div class="gb-thread"><time datetime="2026-11-19">11/19</time><strong>v0.5.091 · 버그 수정</strong> 교환·지하탐험·레이드 문제 수정, 퀘스트 포켓몬 찾기 개선.</div>
+            <div class="gb-thread"><time datetime="2026-11-18">11/18</time><strong>v0.5.09 · 새 기능</strong> 지하탐험 젬 합성, 더 높은 레벨 중복 시 승급.</div>
+            <div class="gb-thread"><time datetime="2026-11-18">11/18</time><strong>v0.5.08 · 밸런스</strong> 팀 선택기에 PC 정렬·필터, 희귀 아이템, 전설 전용 기술.</div>
+            <div class="gb-thread"><time datetime="2026-11-18">11/18</time><strong>v0.5.07 · 새 기능</strong> 챕터 시간별 날씨, 새 지역 계절 종, 엘리트 모드 개편.</div>
+            <div class="gb-thread"><time datetime="2026-11-17">11/17</time><strong>v0.5.06 · 밸런스</strong> 새 지역 모험 밸런스(챕터 길이·센터·관장), 아바타.</div>
+            <div class="gb-thread"><time datetime="2026-11-17">11/17</time><strong>v0.5.05 · 이벤트</strong> 10,000 트레이너 기념 이벤트, 상태이상 기술 안정화.</div>
+            <div class="gb-thread"><time datetime="2026-11-17">11/17</time><strong>v0.5.04 · 밸런스</strong> 교환 보호, 새 지역 리그·전설 구역·키우미집·마비 밸런스.</div>
+            <div class="gb-thread"><time datetime="2026-11-16">11/16</time><strong>v0.5.03 · 버그 수정</strong> 새 지역 출시 후 대규모 수정·밸런스·새 기능.</div>
+            <div class="gb-thread"><time datetime="2026-11-16">11/16</time><strong>v0.5.02 · 버그 수정</strong> 표시·새 지역 교환 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-15">11/15</time><strong>v0.5.01 · 버그 수정</strong> 새 지역 접근 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-15">11/15</time><strong>v0.5.0 · 새 지역</strong> 다섯 번째 지역 개방, 전 세계 계정 개방, ‘맛 = 성격(Goûts)’ 부활, 일일 포록 보스, 이로치 교환 전면 개편(하루 1회, 24시간 대기, 3일·배지 8개 조건 등).</div>
+            <h4>11월 1일~15일 · v0.4.0 ~ v0.4.105</h4>
+            <div class="gb-thread"><time datetime="2026-11-15">11/15</time><strong>v0.4.105 · 편의</strong> 세이브 복사본 보관, 오프라인 포획 업로드 가속.</div>
+            <div class="gb-thread"><time datetime="2026-11-14">11/14</time><strong>v0.4.104 · 버그 수정</strong> 키우미집·지하탐험 결과 확정 처리.</div>
+            <div class="gb-thread"><time datetime="2026-11-13">11/13</time><strong>v0.4.103 · 버그 수정</strong> 버그 수정, PC에서 출전 중 포켓몬 위치 표시.</div>
+            <div class="gb-thread"><time datetime="2026-11-13">11/13</time><strong>v0.4.102 · 밸런스</strong> 키우미집 조정.</div>
+            <div class="gb-thread"><time datetime="2026-11-12">11/12</time><strong>v0.4.101 · 버그 수정</strong> 버그 수정, ₽ 획득 조정.</div>
+            <div class="gb-thread"><time datetime="2026-11-11">11/11</time><strong>v0.4.10 · 새 기능</strong> 교환 화면 개편, 전체 랭킹 제거, 배틀타워 보상 개편.</div>
+            <div class="gb-thread"><time datetime="2026-11-11">11/11</time><strong>v0.4.94 · 버그 수정</strong> 도시 이벤트 버그 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-10">11/10</time><strong>v0.4.93 · 버그 수정</strong> 교환 버그 수정, 엘리트 팀 종당 1마리 제한.</div>
+            <div class="gb-thread"><time datetime="2026-11-09">11/09</time><strong>v0.4.92 · 버그 수정</strong> 버그 10여 건 수정, 엘리트 전설 9구역 강화, 홈 배경.</div>
+            <div class="gb-thread"><time datetime="2026-11-09">11/09</time><strong>v0.4.91 · 편의</strong> 랭크별 정렬, 개체 출처 표시, 지하탐험 원정, 볼 던진 횟수만 시도로 집계.</div>
+            <div class="gb-thread"><time datetime="2026-11-08">11/08</time><strong>v0.4.9 · 엘리트 모드 개방</strong> 엘리트 모드 개방, 암시장 폐쇄, 전설 구역 시도 표시, 지하탐험 ‘최적화’ 복귀, 카지노 배팅 추가.</div>
+            <div class="gb-thread"><time datetime="2026-11-07">11/07</time><strong>v0.4.82 · 버그 수정</strong> 버그 20여 건 수정, 희귀도 조정, 지하탐험·포리곤.</div>
+            <div class="gb-thread"><time datetime="2026-11-05">11/05</time><strong>v0.4.81 · 밸런스</strong> 사탕공장을 고급 플레이어 중심으로 개편.</div>
+            <div class="gb-thread"><time datetime="2026-11-05">11/05</time><strong>v0.4.8 · 새 기능</strong> 사탕공장 추가, 이로치 레이드 하루 1회로, 월드보스 카운트다운.</div>
+            <div class="gb-thread"><time datetime="2026-11-03">11/03</time><strong>v0.4.72 · 밸런스</strong> 성격 삭제, 레이드 마스터볼 근접, 배틀타워 사탕.</div>
+            <div class="gb-thread"><time datetime="2026-11-03">11/03</time><strong>v0.4.71 · 밸런스</strong> 최대 속도 하향 테스트(임시).</div>
+            <div class="gb-thread"><time datetime="2026-11-03">11/03</time><strong>v0.4.7 · 새 기능</strong> 중복 선택 보관, 새 지역 교환 분리, 보상 추가.</div>
+            <div class="gb-thread"><time datetime="2026-11-03">11/03</time><strong>v0.4.61 · 밸런스</strong> 지하탐험 랭크 조정.</div>
+            <div class="gb-thread"><time datetime="2026-11-03">11/03</time><strong>v0.4.6 · 버그 수정</strong> 지하탐험 랭크 이득 표시, 원정 가독성.</div>
+            <div class="gb-thread"><time datetime="2026-11-02">11/02</time><strong>v0.4.5 · 밸런스</strong> 암시장 수수료, 챔피언 1:1전, 버그 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-02">11/02</time><strong>v0.4.4 · 버그 수정</strong> 버그 다수 수정, 레이드 보스 기술 표시.</div>
+            <div class="gb-thread"><time datetime="2026-11-02">11/02</time><strong>v0.4.3 · 로토무 폼 방식 변경</strong> 로토무 폼을 가전 아이템으로 얻는 방식으로 변경, 레이드·전설 구역 재조정.</div>
+            <div class="gb-thread"><time datetime="2026-11-02">11/02</time><strong>v0.4.2 · 버그 수정</strong> 옛 지역 가방으로 새 지역 육성 방지.</div>
+            <div class="gb-thread"><time datetime="2026-11-02">11/02</time><strong>v0.4.1 · 버그 수정</strong> 지하탐험·패밀리 중복·이로치 레이드·배틀타워 수정.</div>
+            <div class="gb-thread"><time datetime="2026-11-01">11/01</time><strong>v0.4.0 · 새 지역</strong> 네 번째 지역 개방(107종·체육관 8), 지하탐험·랭크·암시장 공개, 배틀타워 개편, 절전 모드.</div>
+            <h4>10월 10일~29일 · v0.3.2 ~ v0.3.17 및 버전 표기 이전 기록</h4>
+            <div class="gb-thread"><time datetime="2026-10-29">10/29</time><strong>v0.3.17 · 새 기능</strong> 언어 5종 추가, 게임 가이드, 할로윈 이로치 레이드 주말.</div>
+            <div class="gb-thread"><time datetime="2026-10-28">10/28</time><strong>v0.3.16 · 버그 수정</strong> 부재 시간, 자정 후 레이드, 기술 이펙트 깜빡임, 메모리 절감.</div>
+            <div class="gb-thread"><time datetime="2026-10-27">10/27</time><strong>v0.3.15 · 새 기능</strong> 중복 규칙 확정, 이로치 레이드 마스터볼 게이지, 휴대폰 정렬·필터 복원.</div>
+            <div class="gb-thread"><time datetime="2026-10-26">10/26</time><strong>v0.3.14 · 편의</strong> 이전 지역 카지노 개방.</div>
+            <div class="gb-thread"><time datetime="2026-10-26">10/26</time><strong>v0.3.13 · 새 기능</strong> 활동 탭에 카지노 개방, 날씨 예보, 이로치 보너스 개편.</div>
+            <div class="gb-thread"><time datetime="2026-10-26">10/26</time><strong>v0.3.12 · 버그 수정</strong> 칸토 레이드 변경 후속 수정.</div>
+            <div class="gb-thread"><time datetime="2026-10-26">10/26</time><strong>v0.3.11 · 밸런스</strong> 칸토 이로치 레이드 변경.</div>
+            <div class="gb-thread"><time datetime="2026-10-24">10/24</time><strong>v0.3.10 · 새 기능</strong> 리그 밸런스, 저장 버튼 추가.</div>
+            <div class="gb-thread"><time datetime="2026-10-23">10/23</time><strong>v0.3.9 · 밸런스</strong> 팀 인원과 무관하게 보스·체육관 전투 동일.</div>
+            <div class="gb-thread"><time datetime="2026-10-23">10/23</time><strong>v0.3.8 · 버그 수정</strong> 밀물·썰물(조수) 표시, 두 포켓몬 획득 가능.</div>
+            <div class="gb-thread"><time datetime="2026-10-22">10/22</time><strong>v0.3.7 · 버그 수정</strong> 휴대폰 성능 복구, 전설 인트로 복귀.</div>
+            <div class="gb-thread"><time datetime="2026-10-22">10/22</time><strong>v0.3.6 · 새 기능</strong> 이로치 깜짝 교환, 전투·은빛산.</div>
+            <div class="gb-thread"><time datetime="2026-10-21">10/21</time><strong>v0.3.5 · 버그 수정</strong> 사탕 한꺼번에 먹이기, 진화 포켓몬 볼 반환.</div>
+            <div class="gb-thread"><time datetime="2026-10-21">10/21</time><strong>v0.3.4 · 버그 수정</strong> 게임 시계가 실제보다 빨리 가던 문제 수정.</div>
+            <div class="gb-thread"><time datetime="2026-10-20">10/20</time><strong>v0.3.3 · 편의</strong> 부재 중에도 게임 진행, 키우미집, PC 2,000마리 성능.</div>
+            <div class="gb-thread"><time datetime="2026-10-20">10/20</time><strong>v0.3.2 · 버그 수정</strong> 알트탭 시 레이드 이탈 등 수정.</div>
+            <div class="gb-thread"><time datetime="2026-10-19">10/19</time><strong>중복 보관·전설 재조정·팀 선택</strong> 가족 중복 규칙, 전설 난이도 재조정, 레이드·이벤트·전설 구역 팀 선택.</div>
+            <div class="gb-thread"><time datetime="2026-10-19">10/19</time><strong>업적·진행 개편·전설·교환</strong> 업적 시스템, 진행 구조 개편, 전설, 온라인 교환.</div>
+            <div class="gb-thread"><time datetime="2026-10-18">10/18</time><strong>새 지역·성격·라이트 테마·컷신</strong> 새 지역 추가, 성격, 라이트 테마, 컷신.</div>
+            <div class="gb-thread"><time datetime="2026-10-15">10/15</time><strong>언어·보너스 열매·레이드 랭킹</strong> 다국어와 보너스 열매, 레이드 순위.</div>
+            <div class="gb-thread"><time datetime="2026-10-14">10/14</time><strong>타입·날씨 툴팁</strong> 타입과 날씨 툴팁 추가.</div>
+            <div class="gb-thread"><time datetime="2026-10-14">10/14</time><strong>이로치 레이드와 친구</strong> 이로치 레이드, 친구, 전설 구역, 부재 보상 등.</div>
+            <div class="gb-thread"><time datetime="2026-10-13">10/13</time><strong>전설 복귀</strong> 전설 포켓몬 복귀와 전투·교환 수정.</div>
+            <div class="gb-thread"><time datetime="2026-10-11">10/11</time><strong>낮·밤과 키우미집</strong> 낮·밤·날씨, 키우미집 알, 교환, 진화 아이템.</div>
+            <div class="gb-thread"><time datetime="2026-10-11">10/11</time><strong>버그 사냥 2회차</strong> 온라인 저장 동기화, 교환 보강, 리그·전투 조정.</div>
+            <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>버그 사냥</strong> 도시 교환 컷신, 전투, 챕터 루프, 모바일 수정.</div>
+            <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>교환 정상화</strong> 교환 접수 오류 긴급 수정과 메뉴 정리.</div>
+            <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>온라인 교환과 살아있는 도시</strong> 플레이어 간 온라인 교환, 도시 연출, 무지개시티 카지노, 가방.</div>
+            <p class="gb-source">원문: 게임 클라이언트 <code>app.js</code> v0.6.311의 CHANGELOG(설정 → 변경 기록) · 130건 전수 확인 · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">pokecatch-online.app</a></p>
+          </div>
+        </details>
         <details class="gb-post t5-post" id="guide-type-top5" data-guide-category="ranking">
           <summary>
             <span class="gb-art"><img class="" src="assets/item-icons/medal-gold.png" alt="" width="48" height="48"></span>
@@ -1156,24 +1332,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.63</span>
+        <span class="version-badge" title="최신 버전">v0.4.64</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.63</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.64</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.63</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.64</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.63</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.64</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -1197,7 +1373,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.63</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.64</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -1254,6 +1430,15 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.64 · 오늘의 파밍 브리핑 로토무 6종 + 공략 게시판 게임 공식 패치노트</summary>
+        <p><strong>오늘의 파밍 브리핑</strong>에 <strong>로토무 6종</strong>(기본 + 히트·워시·프로스트·스핀·커트로토무) 정보를 추가했고, 공략 게시판(<a href="#guides">공략 모음</a>)에 본 게임 개발자 공식 패치노트 정리 카드를 넣었습니다.</p>
+        <ul>
+          <li><strong>로토무 6종 브리핑</strong> — 게임 내 「오늘 브리핑」 패널과 지도 배지, 가이드 <code>#briefing</code>에 로토무 6종의 장소·조건·현재 가능 여부와 7일 예상 창을 표시합니다. 실게임 <strong>v0.6.311</strong> 기준으로 숲의 양옥집(밤)·227번도로(화산재·쾌청)·213번도로(비·뇌우)·217번도로(밤 눈보라)·골짜기 발전소(뇌우)·자랑의 뒷마당(오전·낮)과 칼로스 황폐해진 호텔 실내 출현지, 실게임 날씨 해시·칼로스 클리어 후 눈보라 보정을 반영했습니다.</li>
+          <li><strong>게임 공식 업데이트 내역</strong> — 공략 게시판 맨 위에 <code>#guide-patch-notes</code> 카드를 추가했습니다. 게임 클라이언트 <code>CHANGELOG</code>(v0.6.311) <strong>130건</strong>(2026-10-10 ~ 2026-12-23)을 한국어로 정리했고, 최신 3개 버전은 항목별 상세, 나머지는 버전별 한 줄 요약입니다.</li>
+        </ul>
+        <p class="muted"><a href="https://github.com/lppresident/pokecatch-extension/releases/tag/v0.4.64" target="_blank" rel="noopener">v0.4.64 릴리스 노트</a></p>
+      </details>
+      <details>
         <summary>v0.4.63 · 오늘의 이로치 레이드 6슬롯 추천 + 이로치만 추천 · 모드별 UI 정리 · 메가스톤 가이드 대조</summary>
         <p><strong>오늘의 색이 다른 레이드(이로치 레이드)</strong> 추천을 실게임 <strong>v0.6.311</strong> 기준으로 고쳤고, <strong>이로치만 추천</strong> 필터·모드별 불필요 UI 숨김·<strong>메가스톤 드롭 가이드</strong> 실게임 대조 수정을 함께 넣었습니다.</p>
         <ul>
