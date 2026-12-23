@@ -77,11 +77,14 @@ git add -A && git commit -m "설명" && git push -u origin feature/설명
 - Pages를 처음 켤 때만 저장소 설정이 필요합니다: **Settings → Pages → Build and deployment → Source: GitHub Actions** (아래 "Pages 설정" 참고).
 - 릴리즈를 낼 때는 위 5번의 `gh release create` 명령을 그대로 쓰면 됩니다.
 
-## Pages 설정 (저장소 관리자)
+## Pages 설정 (저장소 관리자, 최초 1회)
 
-- **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 선택합니다.
-- 한 번만 켜 두면 이후에는 `main` 푸시마다 자동 배포됩니다.
-- 배포 URL: https://lppresident.github.io/pokecatch-extension/
+1. **워크플로우 파일 추가** — 이 저장소의 `.github/workflows/deploy-pages.yml`이 `main`에 있는지 확인합니다. (GitHub App 연결 권한으로는 워크플로우 파일을 푸시할 수 없어, 비어 있다면 GitHub 웹에서 **Add file → Create new file**로 경로 `.github/workflows/deploy-pages.yml`에 파일 내용을 붙여 넣어 한 번만 추가합니다.)
+2. **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 선택합니다.
+3. 한 번만 켜 두면 이후에는 `main` 푸시마다 자동 배포됩니다.
+4. 배포 URL: https://lppresident.github.io/pokecatch-extension/
+
+> 워크플로우 파일 없이 바로 켜고 싶다면 **Source: Deploy from a branch → `main` / `(root)`**를 선택해도 됩니다. 이 경우에도 `main` 푸시마다 자동 배포되며, `index.html`·`downloads/`가 그대로 서빙됩니다. (단, 이 상태에서는 `.github/workflows/deploy-pages.yml`의 Actions 배포 작업은 실행하지 않도록 두거나, Source를 GitHub Actions로 바꿔 주세요.)
 
 ## 알려진 이전 주소(`chatgpt.site`) 참조
 
