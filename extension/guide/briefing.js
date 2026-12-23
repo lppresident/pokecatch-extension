@@ -104,6 +104,88 @@ function honeyCloakMarkup(id, label) {
 const timeRange = ([from, to]) => `${koreanHour.format(from)}–${koreanHour.format(to)}`;
 let shownHour;
 
+const rotom = dailyFieldData.rotom;
+const rotomDate = new Intl.DateTimeFormat("ko-KR", {timeZone: "Asia/Seoul", month: "numeric", day: "numeric"});
+const rotomTime = new Intl.DateTimeFormat("ko-KR", {timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+
+function rotomIconMarkup(form) {
+  const icon = form.id === 479 ? globalThis.pokemonIcons?.icon(form.id) : null;
+  if (icon) return icon.outerHTML;
+  return `<img class="rotom-icon" src="https://pokecatch-online.app/assets/pokemon/${form.id}.png" width="28" height="28" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+}
+
+function rotomConditionText(form) {
+  const time = form.static.time.includes("night") ? "밤" : form.static.time.includes("day") ? "오전·낮" : "";
+  const sky = form.static.weather.map(key => rotom.labels[key] || key).join("·");
+  return [time, sky].filter(Boolean).join(" + ") || "시간·날씨 무관";
+}
+
+function rotomPlaceText(form) {
+  const region = rotom.chapters[String(form.static.ch)].region === "sinnoh" ? "신오" : "칼로스";
+  if (form.key === "base") {
+    const hotel = form.wilds[1];
+    return `신오 · ${form.static.chapter} → 숲의 양옥집 TV<br><span class="muted">칼로스 · ${hotel.chapter} → ${hotel.place}</span>`;
+  }
+  return `${region} · ${form.static.chapter} → ${form.static.place}`;
+}
+
+function rotomStaticText(form) {
+  return form.key === "base" ? `밤 1회 확정 · Lv.${form.static.level}` : "25% · 선행 로토무 포획";
+}
+
+function rotomWildText(form) {
+  if (form.key === "base") {
+    const [vieux, hotel] = form.wilds;
+    return `숲의 양옥집 밤 5 (${vieux.share})<br><span class="muted">황폐해진 호텔 상시 1 (${hotel.share})</span>`;
+  }
+  return `가중치 5 (${form.wilds[0].share})`;
+}
+
+function rotomWindowText(status, now) {
+  if (status.current.ok) {
+    const current = status.windows.find(([from, to]) => from <= now && now < to);
+    return current ? "지금 · " + timeRange(current) : "지금";
+  }
+  return status.next ? `${rotomDate.format(status.next[0])} ${timeRange(status.next)}` : "7일 내 없음";
+}
+
+function rotomScheduleHtml(seoulToday) {
+  return Array.from({length: 7}, (_, index) => {
+    const start = seoulToday + index * dayMs;
+    const end = start + dayMs;
+    const rows = rotom.forms.map(form => {
+      const windows = dailyField.rotomWindows(form.key, start, end);
+      const text = windows.length
+        ? windows.map(([from, to]) => timeRange([Math.max(from, start), Math.min(to, end)])).join(" · ")
+        : "없음";
+      return `<div><dt>${form.name}</dt><dd>${text}</dd></div>`;
+    }).join("");
+    return `<article class="brief-day"><h3>${koreanDate.format(start)}</h3><dl>${rows}</dl></article>`;
+  }).join("");
+}
+
+function renderRotom(now, seoulToday) {
+  const statuses = rotom.forms.map(form => ({form, status: dailyField.rotomStatus(form.key, now)}));
+  const live = statuses.filter(({status}) => status.current.ok);
+  document.querySelector("#brief-rotom-now").textContent = live.length
+    ? "지금 조건 · " + live.map(({form}) => form.name).join(" · ")
+    : "지금 조건 맞는 로토무 없음";
+  const upcoming = statuses.filter(({status}) => !status.current.ok && status.next)
+    .sort((a, b) => a.status.next[0] - b.status.next[0])[0];
+  document.querySelector("#brief-rotom-next").textContent = upcoming
+    ? `다음 조건 · ${upcoming.form.name} ${rotomDate.format(upcoming.status.next[0])} ${rotomTime.format(upcoming.status.next[0])}`
+    : "7일 내 추가 조건 없음";
+  document.querySelector("#brief-rotom-rows").innerHTML = statuses.map(({form, status}) => `<tr>
+    <th scope="row">${rotomIconMarkup(form)} ${form.name}${form.appliance ? `<small class="muted">${form.appliance}</small>` : ""}</th>
+    <td>${rotomPlaceText(form)}</td>
+    <td>${rotomConditionText(form)}</td>
+    <td>${rotomStaticText(form)}</td>
+    <td>${rotomWildText(form)}</td>
+    <td>${rotomWindowText(status, now)}</td>
+  </tr>`).join("");
+  document.querySelector("#brief-rotom-schedule").innerHTML = rotomScheduleHtml(seoulToday);
+}
+
 function renderBriefing(now = Date.now()) {
   const hour = Math.floor(now / hourMs);
   if (hour === shownHour) return;
@@ -113,6 +195,7 @@ function renderBriefing(now = Date.now()) {
   const day = serverDay(now);
   const rotation = nextReset(now);
   const seoulToday = Math.floor((now + seoulOffset) / dayMs) * dayMs - seoulOffset;
+  renderRotom(now, seoulToday);
   const {place, chapter, cloak, id} = honeyForDay(day);
   const currentDayWindows = sunWindows(seoulToday, seoulToday + dayMs);
   const remaining = currentDayWindows.filter(([, end]) => end > now);

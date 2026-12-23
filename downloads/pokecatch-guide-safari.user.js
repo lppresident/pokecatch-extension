@@ -2898,14 +2898,15 @@ function mobileInlineWidgets(doc, content, css) {
 
 "use strict";
 
-const dailyFieldData = {"build":"0f1c482e35","weather":{"slotMs":3600000,"chance":0.54,"translate":{"rain":["snow"],"storm":["rain","snow"],"snow":["rain","blizzard"],"sun":[],"sand":[],"ash":[],"fog":[],"blizzard":["snow","rain"],"breeze":[],"gale":[]},"daylight":["sun"],"raidChance":0.075,"roaming":{"GROUPS":[{"ids":[243,244,245],"unlock":"Maître Johto","regions":["johto"]},{"ids":[380,381],"unlock":"Maître Hoenn","regions":["hoenn"]},{"ids":[481],"unlock":"Maître Sinnoh","regions":["sinnoh"]},{"ids":[641,642],"unlock":"Maître Unys","regions":["unova"]}],"STAY_MIN":15,"CATCH":0.04,"MIN_LEVEL":100,"WEATHER":{"243":"storm","244":"sun","245":"rain","380":"breeze","381":"breeze","641":"gale","642":"storm"}}},"labels":{"day":"오전·낮","night":"밤","morning":"오전","rain":"비","storm":"뇌우","sun":"쾌청","snow":"눈","blizzard":"눈보라","fog":"안개","gale":"돌풍","breeze":"산들바람","sandstorm":"모래바람","spring":"봄","summer":"여름","autumn":"가을","winter":"겨울"},"safari":["grass","fire","water","bug","electric","rock","fairy","ground","ghost","flying","ice","fighting","psychic","poison","dragon","normal","steel","dark"],"honey":{"locations":[{"raw":"Route 205 (sud)","place":"205번도로 (남쪽)","chapter":"포리스트배지","index":49,"cloak":"초목도롱","id":412},{"raw":"Route 206","place":"206번도로","chapter":"레릭배지","index":50,"cloak":"모래땅도롱","id":41201},{"raw":"Route 208","place":"208번도로","chapter":"레릭배지","index":50,"cloak":"초목도롱","id":412},{"raw":"Route 209","place":"209번도로","chapter":"코블배지","index":51,"cloak":"초목도롱","id":412},{"raw":"Route 210 (sud)","place":"210번도로 (남쪽)","chapter":"코블배지","index":51,"cloak":"초목도롱","id":412},{"raw":"Route 211","place":"211번도로","chapter":"마인배지","index":53,"cloak":"모래땅도롱","id":41201},{"raw":"Route 212 (nord)","place":"212번도로 (북쪽)","chapter":"펜배지","index":52,"cloak":"초목도롱","id":412},{"raw":"Route 214","place":"214번도로","chapter":"펜배지","index":52,"cloak":"초목도롱","id":412},{"raw":"Route 215","place":"215번도로","chapter":"코블배지","index":51,"cloak":"초목도롱","id":412},{"raw":"Route 218","place":"218번도로","chapter":"마인배지","index":53,"cloak":"초목도롱","id":412},{"raw":"Pré de Floraville","place":"꽃향기의 꽃밭","chapter":"포리스트배지","index":49,"cloak":"초목도롱","id":412},{"raw":"Les Éoliennes","place":"골짜기 발전소","chapter":"포리스트배지","index":49,"cloak":"초목도롱","id":412},{"raw":"Forêt Vestigion","place":"영원의숲","chapter":"포리스트배지","index":49,"cloak":"초목도롱","id":412},{"raw":"Square Paisible","place":"상호교류광장","chapter":"레릭배지","index":50,"cloak":"슈레도롱","id":41202}],"rare":[[13],[1,5]],"gap":[7,14],"from":"2026-11-02","share":0.15,"pool":{"190":8,"214":5,"265":10,"412":30,"415":25,"420":20,"446":2},"when":{"sun":{"42101":10}}},"larvesta":{"index":69,"place":"리조트데저트","raw":"Désert Délassant","chapter":"고대의 성","badge":"Maître Unys","guaranteed":true,"climate":{"sand":5,"sun":1},"weights":{"sand":9,"sun":2}}};
+const dailyFieldData = {"build":"0f1c482e35","weather":{"slotMs":3600000,"chance":0.54,"translate":{"rain":["snow"],"storm":["rain","snow"],"snow":["rain","blizzard"],"sun":[],"sand":[],"ash":[],"fog":[],"blizzard":["snow","rain"],"breeze":[],"gale":[]},"daylight":["sun"],"raidChance":0.075,"roaming":{"GROUPS":[{"ids":[243,244,245],"unlock":"Maître Johto","regions":["johto"]},{"ids":[380,381],"unlock":"Maître Hoenn","regions":["hoenn"]},{"ids":[481],"unlock":"Maître Sinnoh","regions":["sinnoh"]},{"ids":[641,642],"unlock":"Maître Unys","regions":["unova"]}],"STAY_MIN":15,"CATCH":0.04,"MIN_LEVEL":100,"WEATHER":{"243":"storm","244":"sun","245":"rain","380":"breeze","381":"breeze","641":"gale","642":"storm"}}},"labels":{"day":"오전·낮","night":"밤","morning":"오전","rain":"비","storm":"뇌우","sun":"쾌청","snow":"눈","blizzard":"눈보라","fog":"안개","gale":"돌풍","breeze":"산들바람","sandstorm":"모래바람","spring":"봄","summer":"여름","autumn":"가을","winter":"겨울"},"safari":["grass","fire","water","bug","electric","rock","fairy","ground","ghost","flying","ice","fighting","psychic","poison","dragon","normal","steel","dark"],"honey":{"locations":[{"raw":"Route 205 (sud)","place":"205번도로 (남쪽)","chapter":"포리스트배지","index":49,"cloak":"초목도롱","id":412},{"raw":"Route 206","place":"206번도로","chapter":"레릭배지","index":50,"cloak":"모래땅도롱","id":41201},{"raw":"Route 208","place":"208번도로","chapter":"레릭배지","index":50,"cloak":"초목도롱","id":412},{"raw":"Route 209","place":"209번도로","chapter":"코블배지","index":51,"cloak":"초목도롱","id":412},{"raw":"Route 210 (sud)","place":"210번도로 (남쪽)","chapter":"코블배지","index":51,"cloak":"초목도롱","id":412},{"raw":"Route 211","place":"211번도로","chapter":"마인배지","index":53,"cloak":"모래땅도롱","id":41201},{"raw":"Route 212 (nord)","place":"212번도로 (북쪽)","chapter":"펜배지","index":52,"cloak":"초목도롱","id":412},{"raw":"Route 214","place":"214번도로","chapter":"펜배지","index":52,"cloak":"초목도롱","id":412},{"raw":"Route 215","place":"215번도로","chapter":"코블배지","index":51,"cloak":"초목도롱","id":412},{"raw":"Route 218","place":"218번도로","chapter":"마인배지","index":53,"cloak":"초목도롱","id":412},{"raw":"Pré de Floraville","place":"꽃향기의 꽃밭","chapter":"포리스트배지","index":49,"cloak":"초목도롱","id":412},{"raw":"Les Éoliennes","place":"골짜기 발전소","chapter":"포리스트배지","index":49,"cloak":"초목도롱","id":412},{"raw":"Forêt Vestigion","place":"영원의숲","chapter":"포리스트배지","index":49,"cloak":"초목도롱","id":412},{"raw":"Square Paisible","place":"상호교류광장","chapter":"레릭배지","index":50,"cloak":"슈레도롱","id":41202}],"rare":[[13],[1,5]],"gap":[7,14],"from":"2026-11-02","share":0.15,"pool":{"190":8,"214":5,"265":10,"412":30,"415":25,"420":20,"446":2},"when":{"sun":{"42101":10}}},"larvesta":{"index":69,"place":"리조트데저트","raw":"Désert Délassant","chapter":"고대의 성","badge":"Maître Unys","guaranteed":true,"climate":{"sand":5,"sun":1},"weights":{"sand":9,"sun":2}},"rotom":{"chance":0.25,"rate":13,"labels":{"sun":"쾌청","ash":"화산재","rain":"비","storm":"뇌우","blizzard":"눈보라","night":"밤","day":"오전·낮"},"chapters":{"49":{"name":"포리스트배지","region":"sinnoh","climate":{"rain":16,"sun":4.75,"storm":5}},"52":{"name":"펜배지","region":"sinnoh","climate":{"rain":20,"sun":5.5,"storm":3,"fog":2}},"55":{"name":"글레이셔배지","region":"sinnoh","climate":{"snow":16,"blizzard":17},"megaCalm":{"key":"abomasite","when":"blizzard","calm":"snow","places":["Route 216","Route 217"]}},"65":{"name":"하드마운틴","region":"sinnoh","climate":{"rain":5,"sun":2.5,"snow":2,"storm":1.5,"ash":3,"sand":4}},"92":{"name":"사이킥배지","region":"kalos","climate":{"rain":9,"sun":5,"storm":1,"snow":4,"blizzard":1}}},"nodes":{"Vieux Château":{"ch":49,"climate":null},"Hôtel Désolation":{"ch":92,"climate":null,"indoor":true},"Route 227":{"ch":65,"climate":{"ash":3,"sun":0.5}},"Route 213":{"ch":52,"climate":{"sun":1.5,"rain":1,"storm":0.5}},"Route 217":{"ch":55,"climate":{"blizzard":6,"snow":2}},"Les Éoliennes":{"ch":49,"climate":{"storm":2,"rain":2,"sun":0.25}},"Jardin Trophée":{"ch":52,"climate":{"rain":2,"sun":1,"storm":0.5}}},"forms":[{"key":"base","id":479,"name":"로토무","short":"로토무","form":"","appliance":"","image":"assets/pokemon/479.png","quest":"rotom-tv","requires":[],"static":{"place":"숲의 양옥집 TV","raw":"Télé du Vieux Château","ch":49,"chapter":"포리스트배지","node":"Vieux Château","level":20,"time":["night"],"weather":[],"chance":1,"once":"rotom-tv","flavor":"숲의 양옥집 TV가 저절로 켜졌다… 로토무가 튀어나왔다!"},"wilds":[{"place":"숲의 양옥집","raw":"Vieux Château","ch":49,"chapter":"포리스트배지","node":"Vieux Château","time":["night"],"weather":[],"weight":5,"share":"약 4.5%"},{"place":"황폐해진 호텔","raw":"Hôtel Désolation","ch":92,"chapter":"사이킥배지","node":"Hôtel Désolation","time":[],"weather":[],"weight":1,"share":"약 1.7%","indoor":true}]},{"key":"heat","id":47901,"name":"히트로토무","short":"히트","form":"히트폼","appliance":"전자레인지","image":"assets/pokemon/47901.png","quest":"rotom-heat","requires":[479],"static":{"place":"227번도로","raw":"Route 227","ch":65,"chapter":"하드마운틴","node":"Route 227","level":null,"time":[],"weather":["ash","sun"],"chance":0.25,"once":"rotom-heat","flavor":"뜨거운 재 속에서 히트로토무가 튀어나왔다!"},"wilds":[{"place":"227번도로","raw":"Route 227","ch":65,"chapter":"하드마운틴","node":"Route 227","time":[],"weather":["ash","sun"],"weight":5,"share":"약 4~5%"}]},{"key":"wash","id":47902,"name":"워시로토무","short":"워시","form":"워시폼","appliance":"세탁기","image":"assets/pokemon/47902.png","quest":"rotom-wash","requires":[479],"static":{"place":"213번도로","raw":"Route 213","ch":52,"chapter":"펜배지","node":"Route 213","level":null,"time":[],"weather":["rain","storm"],"chance":0.25,"once":"rotom-wash","flavor":"빗속에서 호텔 그랜드레이크의 세탁실에서 워시로토무가 빠져나왔다!"},"wilds":[{"place":"213번도로","raw":"Route 213","ch":52,"chapter":"펜배지","node":"Route 213","time":[],"weather":["rain","storm"],"weight":5,"share":"약 4.6~7.4%"}]},{"key":"frost","id":47903,"name":"프로스트로토무","short":"프로스트","form":"프로스트폼","appliance":"냉장고","image":"assets/pokemon/47903.png","quest":"rotom-frost","requires":[479],"static":{"place":"217번도로","raw":"Route 217","ch":55,"chapter":"글레이셔배지","node":"Route 217","level":null,"time":["night"],"weather":["blizzard"],"chance":0.25,"once":"rotom-frost","flavor":"한밤의 눈보라 속에서 프로스트로토무가 튀어나왔다!"},"wilds":[{"place":"217번도로","raw":"Route 217","ch":55,"chapter":"글레이셔배지","node":"Route 217","time":["night"],"weather":["blizzard"],"weight":5,"share":"약 3.4%"}]},{"key":"fan","id":47904,"name":"스핀로토무","short":"스핀","form":"스핀폼","appliance":"선풍기","image":"assets/pokemon/47904.png","quest":"rotom-fan","requires":[479],"static":{"place":"골짜기 발전소","raw":"Les Éoliennes","ch":49,"chapter":"포리스트배지","node":"Les Éoliennes","level":null,"time":[],"weather":["storm"],"chance":0.25,"once":"rotom-fan","flavor":"폭풍 속에서 풍차가 미친 듯이 돈다… 스핀로토무가 튀어나왔다!"},"wilds":[{"place":"골짜기 발전소","raw":"Les Éoliennes","ch":49,"chapter":"포리스트배지","node":"Les Éoliennes","time":[],"weather":["storm"],"weight":5,"share":"약 3.6~3.8%"}]},{"key":"mow","id":47905,"name":"커트로토무","short":"커트","form":"커트폼","appliance":"잔디깎기","image":"assets/pokemon/47905.png","quest":"rotom-mow","requires":[479],"static":{"place":"자랑의 뒷마당","raw":"Jardin Trophée","ch":52,"chapter":"펜배지","node":"Jardin Trophée","level":null,"time":["day"],"weather":[],"chance":0.25,"once":"rotom-mow","flavor":"자랑의 뒷마당 화단 사이로 커트로토무가 쌩 지나간다!"},"wilds":[{"place":"자랑의 뒷마당","raw":"Jardin Trophée","ch":52,"chapter":"펜배지","node":"Jardin Trophée","time":["day"],"weather":[],"weight":5,"share":"약 5.2%"}]}]}};
 
 "use strict";
 
 const dailyField = (() => {
   const hourMs = dailyFieldData.weather.slotMs;
   const dayMs = 86_400_000;
-  const {honey, larvesta, weather} = dailyFieldData;
+  const {honey, larvesta, weather, rotom} = dailyFieldData;
+  const kstHour = at => new Date(at + 9 * 3_600_000).getUTCHours();
   const startDay = Date.parse(honey.from) / dayMs;
   const calendar = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
@@ -3009,13 +3010,109 @@ const dailyField = (() => {
     return windows;
   }
 
-  return {serverDay, nextReset, locationIndex, honeyForDay, desertWeather, sunWindows, weatherRoll};
+  function isNightHour(hour) {
+    return hour >= 20 || hour < 8;
+  }
+
+  // MegaChapters.y(key, slot): "mraid:<key>" roll streak (CONFIG.MEGA_CHAPTER.EVENT = 0.075).
+  function megaRaidActive(key, slot) {
+    const rolled = index => weatherRoll("mraid:" + key + "|" + index) < weather.raidChance;
+    let streak = 0;
+    while (streak < 16 && rolled(slot - streak)) streak++;
+    return streak % 2 === 1;
+  }
+
+  // WEATHER.current(node) for the Sinnoh/Kalos rotom habitats (app.js v0.6.311).
+  // P = chapter-wide aggregate climate (WEATHER._(ch)), D = node climate after REGION_WEIGHTS.
+  function rotomWeather(slot, nodeName, hourAt = kstHour, options = {}) {
+    const node = rotom.nodes[nodeName];
+    if (!node || !node.climate) return null;
+    const chapter = rotom.chapters[String(node.ch)];
+    const calm = chapter.megaCalm;
+    const calmOn = Boolean(calm && options.megaOpen && options.chapterUnlocked !== false);
+    if (calmOn && megaRaidActive(calm.key, slot)) return calm.when;
+    const salt = "ch" + node.ch;
+    let streak = 0;
+    while (streak < 64 && weatherRoll(salt + "|" + (slot - streak)) < weather.chance) streak++;
+    if (streak % 2 === 0) return null;
+    const night = isNightHour(hourAt(slot * hourMs));
+    const entries = Object.entries(chapter.climate).filter(([key]) => !(night && weather.daylight.includes(key)));
+    if (!entries.length) return null;
+    const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+    let draw = weatherRoll(slot + "|" + salt) * total;
+    let selected = entries[0][0];
+    for (const [key, weight] of entries) if ((draw -= weight) <= 0) { selected = key; break; }
+    const valid = key => node.climate[key] > 0 && !(night && weather.daylight.includes(key));
+    let result = valid(selected) ? selected : (weather.translate[selected] || []).find(valid) || null;
+    if (result && calmOn && result === calm.when && calm.places.includes(nodeName)) result = calm.calm;
+    return result;
+  }
+
+  function rotomSlot(form, slot, hourAt = kstHour, options = {}) {
+    const night = isNightHour(hourAt(slot * hourMs));
+    const phase = night ? "night" : "day";
+    const current = rotomWeather(slot, form.static.node, hourAt, options);
+    const timeOk = !form.static.time.length || form.static.time.includes(phase);
+    const weatherOk = !form.static.weather.length || form.static.weather.includes(current);
+    return {ok: timeOk && weatherOk, phase, night, weather: current};
+  }
+
+  function rotomForm(key) {
+    return rotom.forms.find(form => form.key === key) || null;
+  }
+
+  function rotomWindows(key, start, end, hourAt = kstHour, options = {}) {
+    const form = rotomForm(key);
+    const windows = [];
+    if (!form) return windows;
+    const first = Math.floor(start / hourMs);
+    const last = Math.ceil(end / hourMs);
+    for (let slot = first; slot < last; slot++) {
+      if (!rotomSlot(form, slot, hourAt, options).ok) continue;
+      const from = slot * hourMs;
+      const lastWindow = windows.at(-1);
+      if (lastWindow && lastWindow[1] === from) lastWindow[1] = from + hourMs;
+      else windows.push([from, from + hourMs]);
+    }
+    return windows;
+  }
+
+  // Save-state reading: state.adv.gifts holds the once-flags ("rotom-tv"…"rotom-mow"), state.dex the caught dex.
+  function rotomSave(form, state) {
+    const gifts = state?.adv?.gifts || {};
+    const dex = state?.dex || {};
+    const unlocked = state?.adv?.unlocked ?? 0;
+    const badges = state?.adv?.badges || [];
+    const megaOpen = unlocked > 100 || badges.includes("Maître Kalos");
+    return {
+      questDone: Boolean(gifts[form.quest]),
+      caughtBase: Boolean(dex[479]),
+      caughtForm: Boolean(dex[form.id]),
+      ready: (form.requires || []).every(id => Boolean(dex[id])),
+      megaOpen: megaOpen && unlocked >= form.static.ch,
+    };
+  }
+
+  // Status for one form at `now`: current condition, next 7-day window, save flags.
+  function rotomStatus(key, now, state = null, hourAt = kstHour) {
+    const form = rotomForm(key);
+    if (!form) return null;
+    const saved = state ? rotomSave(form, state) : null;
+    const options = saved ? {megaOpen: saved.megaOpen} : {};
+    const slot = Math.floor(now / hourMs);
+    const current = rotomSlot(form, slot, hourAt, options);
+    const windows = rotomWindows(key, slot * hourMs, slot * hourMs + 7 * dayMs, hourAt, options);
+    return {key, form, saved, current, windows, next: windows[0] || null};
+  }
+
+  return {serverDay, nextReset, locationIndex, honeyForDay, desertWeather, sunWindows, weatherRoll,
+    isNightHour, megaRaidActive, rotomWeather, rotomSlot, rotomWindows, rotomStatus};
 })();
 
 "use strict";
 
 function watchDailyField(doc) {
-  const {larvesta, weather} = dailyFieldData;
+  const {larvesta, weather, rotom} = dailyFieldData;
   const formatTime = new Intl.DateTimeFormat("ko-KR", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
   const formatDay = new Intl.DateTimeFormat("ko-KR", {month: "numeric", day: "numeric"});
   const hourAt = at => new Date(at).getHours();
@@ -3030,6 +3127,59 @@ function watchDailyField(doc) {
     return (date === formatDay.format(now) ? "" : date + " ") + formatTime.format(at);
   }
 
+  function rotomLabels(keys) {
+    return keys.map(key => rotom.labels[key] || key).join("·");
+  }
+
+  function rotomCondition(form) {
+    const time = form.static.time.includes("night") ? "밤" : form.static.time.includes("day") ? "낮" : "";
+    return [time, rotomLabels(form.static.weather)].filter(Boolean).join(" ");
+  }
+
+  function rotomRow(form, now, state) {
+    const status = dailyField.rotomStatus(form.key, now, state, hourAt);
+    const {saved, current, windows} = status;
+    const cond = rotomCondition(form);
+    const wild = form.wilds[0];
+    const currentWindow = current.ok ? windows.find(([from, to]) => from <= now && now < to) : null;
+    const upcoming = windows.find(([from]) => from > now);
+    const until = currentWindow ? when(currentWindow[1], now) + "까지" : "";
+    const nextText = upcoming ? when(upcoming[0], now) : null;
+    const nowText = "지금 " + (form.static.weather.length ? rotomLabels([current.weather]) : current.night ? "밤" : "낮") +
+      (until ? " · " + until : "");
+    let detail;
+    let place = "신오 · " + form.static.chapter + " → " + (form.key === "base" ? "숲의 양옥집" : form.static.place);
+    if (form.key === "base") {
+      if (!saved.questDone) {
+        detail = current.ok
+          ? "지금 밤 · " + form.static.place + " 1회 조우 · 야생은 조우 후"
+          : nextText ? "다음 밤 " + nextText + " · " + form.static.place + " 1회 조우" : "7일 내 밤 없음";
+      } else {
+        const hotel = form.wilds[1];
+        const wildText = "야생 " + wild.share + " · 황폐해진 호텔 상시 " + hotel.share;
+        detail = current.ok ? "지금 밤 · " + wildText
+          : nextText ? "다음 밤 " + nextText + " · " + wildText : "7일 내 밤 없음 · 황폐해진 호텔 상시 " + hotel.share;
+      }
+    } else if (!saved.ready) {
+      detail = "선행 · 로토무 포획 필요";
+    } else if (!saved.questDone) {
+      detail = current.ok ? nowText + " · 정적 조우 25%"
+        : nextText ? "다음 " + cond + " " + nextText + " · 정적 조우 25%" : "7일 내 " + cond + " 없음";
+    } else {
+      const wildText = "야생 5(" + wild.share + ")";
+      detail = current.ok ? nowText + " · " + wildText
+        : nextText ? "다음 " + cond + " " + nextText + " · " + wildText : "7일 내 " + cond + " 없음";
+    }
+    const short = current.ok && (saved.ready || form.key === "base")
+      ? form.short + " 지금!" : form.short + " " + cond;
+    return {
+      kind: "rotom", form: form.key, region: rotom.chapters[String(form.static.ch)].region,
+      chapter: form.static.ch, route: form.key === "base" ? "숲의 양옥집" : form.static.place,
+      title: form.name, short, shortName: form.short, live: current.ok && (saved.ready || form.key === "base"),
+      detail, place, image: form.image, next: upcoming ? upcoming[0] : null,
+    };
+  }
+
   function rows(now, state) {
     const tree = dailyField.honeyForDay(dailyField.serverDay(now));
     const sunny = dailyField.desertWeather(now, hourAt, state) === "sun";
@@ -3039,7 +3189,7 @@ function watchDailyField(doc) {
     const collected = Boolean(state.adv?.gifts?.["egg:636"]);
     const quest = collected ? "알 획득 완료 · 쾌청에 야생 등장"
       : state.adv?.badges?.includes(larvesta.badge) ? "쾌청에 챕터 시작 후 아이템 칸에서 알 획득" : "알 조건 · 하나 리그 클리어";
-    return [
+    const entries = [
       {region: "unova", chapter: larvesta.index, route: larvesta.place, title: "활화르바", short: sunny ? "활화르바 · 지금 쾌청" : "활화르바 · " + (nextSun ? when(nextSun[0], now) : "쾌청 대기"),
         place: "하나 · " + larvesta.chapter + " → " + larvesta.place, detail: sunStatus + " · " + quest,
         image: "assets/pokemon/636.png"},
@@ -3048,7 +3198,19 @@ function watchDailyField(doc) {
         detail: "도롱충이 " + tree.cloak + (dailyFieldData.honey.when?.sun?.[42101] ? " · 쾌청이면 체리꼬 포지폼" : "") +
           " · 다음 위치 교체 " + when(dailyField.nextReset(now), now),
         image: "assets/items/honey.png"},
+      ...rotom.forms.map(form => rotomRow(form, now, state)),
     ];
+    const base = rotom.forms.find(form => form.key === "base");
+    if (state.adv?.gifts?.[base.quest]) {
+      const hotel = base.wilds[1];
+      entries.push({
+        kind: "rotom", form: "base", region: rotom.chapters[String(hotel.ch)].region, chapter: hotel.ch, route: hotel.place,
+        title: base.name, short: "로토무 상시", shortName: "로토무", live: true, mapOnly: true,
+        place: "칼로스 · " + hotel.chapter + " → " + hotel.place,
+        detail: "야생 " + hotel.weight + "(" + hotel.share + ") · 상시", image: base.image, next: null,
+      });
+    }
+    return entries;
   }
 
   function createPanel(anchor) {
@@ -3071,10 +3233,11 @@ function watchDailyField(doc) {
       panel?.details.remove();
       panel = createPanel(anchor);
     }
-    const signature = JSON.stringify(entries);
+    const visible = entries.filter(entry => !entry.mapOnly);
+    const signature = JSON.stringify(visible);
     if (panel.signature === signature) return;
     panel.signature = signature;
-    panel.list.replaceChildren(...entries.map(({image, title, detail, place}) => {
+    panel.list.replaceChildren(...visible.map(({image, title, detail, place}) => {
       const row = doc.createElement("p");
       const icon = doc.createElement("img");
       icon.src = image;
@@ -3089,7 +3252,7 @@ function watchDailyField(doc) {
     }));
   }
 
-  function showMap(map, entries) {
+  function showMap(map, entries, now) {
     const placed = new Set();
     function mark(anchor, text, title = text) {
       if (!anchor) return;
@@ -3103,14 +3266,46 @@ function watchDailyField(doc) {
       if (label.textContent !== text) label.textContent = text;
       if (label.title !== title) label.title = title;
     }
+    const grouped = new Map();
+    function add(anchor, text, title) {
+      if (!anchor) return;
+      const list = grouped.get(anchor) || [];
+      list.push({text, title});
+      grouped.set(anchor, list);
+    }
     for (const entry of entries) {
       const region = map.querySelector('.pg-regions .rg[data-rg="' + entry.region + '"]');
       const chapter = map.querySelector('.mp-list .mp-row[data-ch="' + entry.chapter + '"]');
-      mark(region, entry.region === "sinnoh" ? "꿀나무 · " + entry.route : entry.short, entry.detail);
-      mark(chapter?.querySelector(".t"), entry.short, entry.detail);
-      if (chapter?.classList.contains("sel")) {
-        mark(map.querySelector(".pg-info .ch-det .mp-chips"), entry.title + " · " + entry.route + " · " + entry.detail);
+      if (entry.kind === "rotom") {
+        add(chapter?.querySelector(".t"), entry.short, entry.place + " · " + entry.detail);
+        if (chapter?.classList.contains("sel")) {
+          add(map.querySelector(".pg-info .ch-det .mp-chips"), entry.title + " · " + entry.route + " · " + entry.detail, entry.detail);
+        }
+      } else {
+        add(region, entry.region === "sinnoh" ? "꿀나무 · " + entry.route : entry.short, entry.detail);
+        add(chapter?.querySelector(".t"), entry.short, entry.detail);
+        if (chapter?.classList.contains("sel")) {
+          add(map.querySelector(".pg-info .ch-det .mp-chips"), entry.title + " · " + entry.route + " · " + entry.detail, entry.detail);
+        }
       }
+    }
+    const rotomEntries = entries.filter(entry => entry.kind === "rotom");
+    const rotomRegions = new Set();
+    for (const entry of rotomEntries) {
+      const region = map.querySelector('.pg-regions .rg[data-rg="' + entry.region + '"]');
+      if (!region || rotomRegions.has(region)) continue;
+      rotomRegions.add(region);
+      const list = rotomEntries.filter(item => item.region === entry.region);
+      const live = list.filter(item => item.live);
+      const next = list.map(item => item.next).filter(Boolean).sort((a, b) => a - b)[0];
+      const text = live.length ? "로토무 지금 " + live.length + "곳"
+        : next ? "로토무 다음 " + when(next, now) : "로토무 대기";
+      add(region, text, list.map(item => item.place + " · " + item.detail).join("\n"));
+    }
+    for (const [anchor, list] of grouped) {
+      const texts = [...new Set(list.map(item => item.text).filter(Boolean))];
+      const titles = [...new Set(list.map(item => item.title).filter(Boolean))];
+      mark(anchor, texts.join(" · "), titles.join("\n"));
     }
     for (const label of map.querySelectorAll("[data-pkc-daily-field]")) if (!placed.has(label)) label.remove();
   }
@@ -3146,7 +3341,7 @@ function watchDailyField(doc) {
     const now = Math.max(Date.now(), Number(localStorage.getItem("pokecatch.clock")) || 0);
     const entries = rows(now, save);
     if (adventure) showPanel(adventure, entries);
-    if (map) showMap(map, entries);
+    if (map) showMap(map, entries, now);
   }
 
   function afterClick(event) {

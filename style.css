@@ -180,3 +180,7 @@ dd { margin: 0; font-weight: 720; }
 @media (max-width: 580px) {
   .guide-table th, .guide-table td { padding: 9px 7px; }
 }
+
+.rotom-icon { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; vertical-align: middle; }
+#brief-rotom-rows th[scope="row"] { white-space: nowrap; }
+#brief-rotom-rows small { display: block; font-weight: 400; }

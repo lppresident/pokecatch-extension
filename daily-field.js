@@ -3,7 +3,8 @@
 const dailyField = (() => {
   const hourMs = dailyFieldData.weather.slotMs;
   const dayMs = 86_400_000;
-  const {honey, larvesta, weather} = dailyFieldData;
+  const {honey, larvesta, weather, rotom} = dailyFieldData;
+  const kstHour = at => new Date(at + 9 * 3_600_000).getUTCHours();
   const startDay = Date.parse(honey.from) / dayMs;
   const calendar = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
@@ -107,5 +108,101 @@ const dailyField = (() => {
     return windows;
   }
 
-  return {serverDay, nextReset, locationIndex, honeyForDay, desertWeather, sunWindows, weatherRoll};
+  function isNightHour(hour) {
+    return hour >= 20 || hour < 8;
+  }
+
+  // MegaChapters.y(key, slot): "mraid:<key>" roll streak (CONFIG.MEGA_CHAPTER.EVENT = 0.075).
+  function megaRaidActive(key, slot) {
+    const rolled = index => weatherRoll("mraid:" + key + "|" + index) < weather.raidChance;
+    let streak = 0;
+    while (streak < 16 && rolled(slot - streak)) streak++;
+    return streak % 2 === 1;
+  }
+
+  // WEATHER.current(node) for the Sinnoh/Kalos rotom habitats (app.js v0.6.311).
+  // P = chapter-wide aggregate climate (WEATHER._(ch)), D = node climate after REGION_WEIGHTS.
+  function rotomWeather(slot, nodeName, hourAt = kstHour, options = {}) {
+    const node = rotom.nodes[nodeName];
+    if (!node || !node.climate) return null;
+    const chapter = rotom.chapters[String(node.ch)];
+    const calm = chapter.megaCalm;
+    const calmOn = Boolean(calm && options.megaOpen && options.chapterUnlocked !== false);
+    if (calmOn && megaRaidActive(calm.key, slot)) return calm.when;
+    const salt = "ch" + node.ch;
+    let streak = 0;
+    while (streak < 64 && weatherRoll(salt + "|" + (slot - streak)) < weather.chance) streak++;
+    if (streak % 2 === 0) return null;
+    const night = isNightHour(hourAt(slot * hourMs));
+    const entries = Object.entries(chapter.climate).filter(([key]) => !(night && weather.daylight.includes(key)));
+    if (!entries.length) return null;
+    const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+    let draw = weatherRoll(slot + "|" + salt) * total;
+    let selected = entries[0][0];
+    for (const [key, weight] of entries) if ((draw -= weight) <= 0) { selected = key; break; }
+    const valid = key => node.climate[key] > 0 && !(night && weather.daylight.includes(key));
+    let result = valid(selected) ? selected : (weather.translate[selected] || []).find(valid) || null;
+    if (result && calmOn && result === calm.when && calm.places.includes(nodeName)) result = calm.calm;
+    return result;
+  }
+
+  function rotomSlot(form, slot, hourAt = kstHour, options = {}) {
+    const night = isNightHour(hourAt(slot * hourMs));
+    const phase = night ? "night" : "day";
+    const current = rotomWeather(slot, form.static.node, hourAt, options);
+    const timeOk = !form.static.time.length || form.static.time.includes(phase);
+    const weatherOk = !form.static.weather.length || form.static.weather.includes(current);
+    return {ok: timeOk && weatherOk, phase, night, weather: current};
+  }
+
+  function rotomForm(key) {
+    return rotom.forms.find(form => form.key === key) || null;
+  }
+
+  function rotomWindows(key, start, end, hourAt = kstHour, options = {}) {
+    const form = rotomForm(key);
+    const windows = [];
+    if (!form) return windows;
+    const first = Math.floor(start / hourMs);
+    const last = Math.ceil(end / hourMs);
+    for (let slot = first; slot < last; slot++) {
+      if (!rotomSlot(form, slot, hourAt, options).ok) continue;
+      const from = slot * hourMs;
+      const lastWindow = windows.at(-1);
+      if (lastWindow && lastWindow[1] === from) lastWindow[1] = from + hourMs;
+      else windows.push([from, from + hourMs]);
+    }
+    return windows;
+  }
+
+  // Save-state reading: state.adv.gifts holds the once-flags ("rotom-tv"…"rotom-mow"), state.dex the caught dex.
+  function rotomSave(form, state) {
+    const gifts = state?.adv?.gifts || {};
+    const dex = state?.dex || {};
+    const unlocked = state?.adv?.unlocked ?? 0;
+    const badges = state?.adv?.badges || [];
+    const megaOpen = unlocked > 100 || badges.includes("Maître Kalos");
+    return {
+      questDone: Boolean(gifts[form.quest]),
+      caughtBase: Boolean(dex[479]),
+      caughtForm: Boolean(dex[form.id]),
+      ready: (form.requires || []).every(id => Boolean(dex[id])),
+      megaOpen: megaOpen && unlocked >= form.static.ch,
+    };
+  }
+
+  // Status for one form at `now`: current condition, next 7-day window, save flags.
+  function rotomStatus(key, now, state = null, hourAt = kstHour) {
+    const form = rotomForm(key);
+    if (!form) return null;
+    const saved = state ? rotomSave(form, state) : null;
+    const options = saved ? {megaOpen: saved.megaOpen} : {};
+    const slot = Math.floor(now / hourMs);
+    const current = rotomSlot(form, slot, hourAt, options);
+    const windows = rotomWindows(key, slot * hourMs, slot * hourMs + 7 * dayMs, hourAt, options);
+    return {key, form, saved, current, windows, next: windows[0] || null};
+  }
+
+  return {serverDay, nextReset, locationIndex, honeyForDay, desertWeather, sunWindows, weatherRoll,
+    isNightHour, megaRaidActive, rotomWeather, rotomSlot, rotomWindows, rotomStatus};
 })();
