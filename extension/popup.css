@@ -521,3 +521,38 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 .sim-opponent-control > summary { cursor: pointer; padding: 6px 0; }
 .sim-opponent-control label { margin-top: 3px; }
 /* End fixed boss controls */
+
+/* v0.4.59: collapsible friend-lend summary */
+#friend-lend-summary { margin: 8px 0; }
+#friend-lend-summary > details {
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+#friend-lend-summary > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  cursor: pointer;
+  color: var(--blue);
+  font-size: .9rem;
+  font-weight: 650;
+  line-height: 1.4;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+#friend-lend-summary > details > summary::-webkit-details-marker { display: none; }
+#friend-lend-summary > details > summary::before {
+  content: "▸";
+  flex: none;
+  color: var(--muted);
+  font-size: .78rem;
+}
+#friend-lend-summary > details[open] > summary::before { content: "▾"; }
+#friend-lend-summary > details > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+#friend-lend-summary > details > .detail { margin: 4px 0 2px; }
+#friend-lend-summary > details > #friend-lend-list { margin-top: 5px !important; }
+#friend-lend-list > li { padding: 4px 0; border-top: 1px solid var(--line); font-size: .86rem; overflow-wrap: anywhere; }
+#friend-lend-list > li:first-child { border-top: 0; }

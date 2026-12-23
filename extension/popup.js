@@ -126,6 +126,10 @@ function friendLendResetLabel(minutes) {
 
 // v0.4.58: collected friend-lent Pokémon (live picker / friends list + saved copies).
 // Lists friend name, rank, shiny, level, cooldown state and friendship loot bonus.
+// v0.4.59: the list sits inside a <details> folded by default; the <summary> shows the
+// usable/total count and the best friendship loot bonus. The user's expand choice is
+// kept in friendLendOpen so the next render() does not snap it shut.
+let friendLendOpen = false;
 function renderFriendLendSummary() {
   const host = $("#simulation"), anchor = $("#sim-results");
   if (!host || !anchor) return;
@@ -142,18 +146,15 @@ function renderFriendLendSummary() {
   section.hidden = false;
   const copies = Array.isArray(lend.copies) ? lend.copies : [];
   const liveCount = copies.filter((copy) => copy.live).length;
-  const heading = document.createElement("h2");
-  heading.textContent = `친구 대여 포켓몬 · ${copies.length}마리` + (liveCount ? ` (자동 수집 ${liveCount}마리)` : "");
-  section.append(heading);
   const emptyHint = "게임에서 '친구가 빌려준 포켓몬' 탭을 한 번 열면 전체 목록이 자동 반영돼요.";
-  if (!copies.length || !liveCount) {
+  if (!copies.length) {
     const hint = document.createElement("p");
     hint.className = "detail";
     hint.id = "friend-lend-hint";
     hint.textContent = emptyHint;
     section.append(hint);
+    return;
   }
-  if (!copies.length) return;
   const resetLabel = friendLendResetLabel(lend.resetMinutes);
   const modeNames = {expedition: "지하통로", "daily-raid": "오늘의 레이드", elite: "엘리트", capture: "포획", "elite-league": "엘리트 리그"};
   const usableForMode = (copy) => {
@@ -174,6 +175,24 @@ function renderFriendLendSummary() {
     if (!label) return "사용 가능";
     return usableForMode(copy) ? `${label} 대여 가능` : `${label}에는 사용 불가`;
   };
+  const details = document.createElement("details");
+  details.id = "friend-lend-details";
+  details.open = friendLendOpen;
+  details.addEventListener("toggle", () => { friendLendOpen = details.open; });
+  const summary = document.createElement("summary");
+  summary.id = "friend-lend-toggle";
+  const usableCount = copies.filter((copy) => usableForMode(copy)).length;
+  const maxLoot = copies.reduce((best, copy) => Math.max(best, Number(copy.loot) || 0), 0);
+  summary.textContent = `친구 대여 후보 · 사용 가능 ${usableCount} / 전체 ${copies.length}마리` +
+    (maxLoot > 0 ? ` · 전리품 +${Math.round(maxLoot * 100)}%` : "");
+  details.append(summary);
+  if (!liveCount) {
+    const hint = document.createElement("p");
+    hint.className = "detail";
+    hint.id = "friend-lend-hint";
+    hint.textContent = emptyHint;
+    details.append(hint);
+  }
   const list = document.createElement("ul");
   list.id = "friend-lend-list";
   list.style.listStyle = "none";
@@ -193,7 +212,8 @@ function renderFriendLendSummary() {
     else item.textContent = text;
     list.append(item);
   }
-  section.append(list);
+  details.append(list);
+  section.append(details);
 }
 
 function render() {
