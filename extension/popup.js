@@ -130,6 +130,24 @@ function friendLendResetLabel(minutes) {
 // usable/total count and the best friendship loot bonus. The user's expand choice is
 // kept in friendLendOpen so the next render() does not snap it shut.
 let friendLendOpen = false;
+// v0.4.62 (local): keep friend-lent copies out of simulation/recommendation pools.
+const friendLendExcludePreference = "pokecatch-guide.exclude-friend-lend";
+let friendLendExcluded = false;
+try { friendLendExcluded = typeof localStorage !== "undefined" && localStorage.getItem(friendLendExcludePreference) === "true"; } catch {}
+function isFriendLendExcluded() { return friendLendExcluded; }
+function syncFriendLendExclusionUi() {
+  const box = $("#candidate-exclude-friend");
+  if (box) box.checked = friendLendExcluded;
+}
+function setFriendLendExcluded(flag) {
+  friendLendExcluded = Boolean(flag);
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(friendLendExcludePreference, friendLendExcluded ? "true" : "false");
+  } catch {}
+  syncFriendLendExclusionUi();
+  renderFriendLendSummary();
+  if (game) resetSimulation();
+}
 function renderFriendLendSummary() {
   const host = $("#simulation"), anchor = $("#sim-results");
   if (!host || !anchor) return;
@@ -185,6 +203,7 @@ function renderFriendLendSummary() {
   const maxLoot = copies.reduce((best, copy) => Math.max(best, Number(copy.loot) || 0), 0);
   summary.textContent = `친구 대여 후보 · 사용 가능 ${usableCount} / 전체 ${copies.length}마리` +
     (maxLoot > 0 ? ` · 전리품 +${Math.round(maxLoot * 100)}%` : "");
+  if (isFriendLendExcluded()) summary.textContent = `친구 대여 후보 · 제외 중 (전체 ${copies.length}마리)`;
   details.append(summary);
   if (!liveCount) {
     const hint = document.createElement("p");
@@ -214,6 +233,15 @@ function renderFriendLendSummary() {
   }
   details.append(list);
   section.append(details);
+  // The toggle sits beside <summary> (not inside it), so pressing it never opens/closes <details>.
+  const excludeToggle = document.createElement("button");
+  excludeToggle.type = "button";
+  excludeToggle.id = "friend-lend-exclude-toggle";
+  excludeToggle.className = "friend-lend-exclude-toggle";
+  excludeToggle.setAttribute("aria-pressed", String(isFriendLendExcluded()));
+  excludeToggle.textContent = isFriendLendExcluded() ? "친구 다시 포함" : "친구 제안 제외";
+  excludeToggle.addEventListener("click", () => setFriendLendExcluded(!isFriendLendExcluded()));
+  section.append(excludeToggle);
 }
 
 function render() {

@@ -525,7 +525,14 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 /* End fixed boss controls */
 
 /* v0.4.59: collapsible friend-lend summary */
-#friend-lend-summary { margin: 8px 0; }
+#friend-lend-summary {
+  margin: 8px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+}
+#friend-lend-summary > #friend-lend-hint { grid-column: 1 / -1; }
 #friend-lend-summary > details {
   padding: 5px 9px;
   border: 1px solid var(--line);
@@ -558,3 +565,18 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #friend-lend-summary > details > #friend-lend-list { margin-top: 5px !important; }
 #friend-lend-list > li { padding: 4px 0; border-top: 1px solid var(--line); font-size: .86rem; overflow-wrap: anywhere; }
 #friend-lend-list > li:first-child { border-top: 0; }
+/* v0.4.62 (local): friend-lend exclusion pill beside the summary row */
+#friend-lend-exclude-toggle {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+#friend-lend-exclude-toggle[aria-pressed="true"] {
+  color: var(--bg);
+  border-color: var(--amber);
+  background: var(--amber);
+  font-weight: 740;
+}

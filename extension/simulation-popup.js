@@ -163,13 +163,20 @@ function bindSimulationFilters() {
     try { localStorage.setItem(simulationFilterKey, JSON.stringify(simulationFilters)); } catch {}
     if (game) resetSimulation();
   });
+  // v0.4.62 (local): settings switch synced with the quick toggle on #friend-lend-summary.
+  const excludeFriend = $("#candidate-exclude-friend");
+  if (excludeFriend) {
+    excludeFriend.checked = isFriendLendExcluded();
+    excludeFriend.addEventListener("change", () => setFriendLendExcluded(excludeFriend.checked));
+  }
 }
 
 function hasSimulationRestrictions() {
-  return simulationFilters.rankedOnly || simulationFilters.minimumsEnabled;
+  return simulationFilters.rankedOnly || simulationFilters.minimumsEnabled || isFriendLendExcluded();
 }
 
 function matchesSimulationFilters(mon) {
+  if (isFriendLendExcluded() && mon.lent) return false;
   if (simulationFilters.rankedOnly) return mon.rank > 0;
   return !simulationFilters.minimumsEnabled || isPriorityCandidate(mon) || (mon.level >= simulationFilters.minLevel &&
     Object.values(mon.profile.stats).reduce((sum, stat) => sum + stat, 0) >= simulationFilters.minBst);
@@ -269,6 +276,7 @@ function eligibleSimulationCandidates(roster, kind) {
   const priority = [];
   const regular = [];
   for (const mon of roster) {
+    if (isFriendLendExcluded() && mon.lent) continue;
     if (!mon[eligibility] || !matchesSimulationFilters(mon)) continue;
     if (isPriorityCandidate(mon)) {
       priority.push(mon);
@@ -532,6 +540,7 @@ function simulationInputs(growth = false) {
       const cached = game.dailyOffers;
       return {kind: mode, candidates: pool, threat, screen: {...screen, encounter: "raid",
         currentTeam: readable, availableHelpers: screen.offersOpen ? screen.availableHelpers : cached ?? [],
+        lentMons: isFriendLendExcluded() ? [] : screen.lentMons,
         sawChooser: screen.offersOpen || Boolean(cached), restrictCandidates: hasSimulationRestrictions()}};
     }
     return {kind: mode, candidates: pool, currentTeam: readable, screen: {...screen, dexEnd: game.dexEnd,
