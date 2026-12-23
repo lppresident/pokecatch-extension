@@ -23,7 +23,7 @@ function simulatorTrials(kind, requested) {
   // Farming has its own sample-time control. Battle modes share the selected
   // validation count and retain short samples during candidate search.
   const count = Number(requested);
-  if (kind === "elite-rank-five-custom") {
+  if (kind === "elite-rank-five-custom" || kind === "elite-rank-five-fill") {
     return [100,200,300,400,500,2000,5000,10000,20000].includes(count) ? count : directProjectionTrials;
   }
   return [100,200,300,400,500].includes(count) ? count : finalSimulationTrials;

@@ -450,9 +450,11 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #fixed-simulator-settings p { margin: 5px 0 0; }
 .fixed-stage-row { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 7px; margin-top: 5px; }
 .fixed-stage-row label { margin: 0; }
-#rank-exclusion-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-#rank-exclusion-chips button,.rank-exclude-button { font-size: .78rem; padding: 3px 6px; }
+:is(#rank-exclusion-chips, #rank-fill-exclusion-chips) { display: flex; flex-wrap: wrap; gap: 4px; }
+:is(#rank-exclusion-chips, #rank-fill-exclusion-chips) button,.rank-exclude-button { font-size: .78rem; padding: 3px 6px; }
 .rank-exclude-button { margin-left: 5px; }
+#rank-fill-exclusion-panel { margin-top: 4px; }
+.rank-alternatives-title { font-weight: 700; }
 .rank-result-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .rank-result-actions button { padding: 5px 7px; font-size: .85rem; }
 

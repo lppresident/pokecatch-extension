@@ -666,6 +666,140 @@ function raidEntryAlternatives(team, ranked, compatible, preview, run, compare) 
   return result.sort(compare);
 }
 
+// Direct projection with only some slots fixed: keep the fixed entries in their
+// slots and search the empty slots from the full-dex candidate specs.
+// Fixed members always keep the user's rank/shiny/taste; auto-filled members are
+// rank V, Lv.100, non-shiny, no taste, and every combination passes the same
+// projectionTeamError rules the exact custom projection uses.
+const rankFiveFillResultLimit = 8;
+const rankFiveFillVerifyCap = 500;
+function rankFiveFillBenchmark({fixedEntries, fillEntries, emptySlots, foeTypes, threat, elite, compare, run, trials, deep, progress}) {
+  const size = 6;
+  const emptyCount = emptySlots.length;
+  if (emptyCount < 1 || emptyCount > 5 || fixedEntries.length + emptyCount !== size) {
+    return {combos: [], compared: 0, fillMembers: []};
+  }
+  const compatible = (a, b) => a.mon.rosterIndex !== b.mon.rosterIndex && a.mon.id !== b.mon.id &&
+    !projectionTeamError([a.mon, b.mon], false);
+  const fixedLegal = fixedEntries.every((entry, index) => fixedEntries.slice(0, index).every((other) => compatible(entry, other)));
+  if (!fixedLegal) return {combos: [], compared: 0, fillMembers: []};
+  const pool = fillEntries.filter((entry) => fixedEntries.every((fixed) => compatible(entry, fixed)));
+  if (!pool.length) return {combos: [], compared: 0, fillMembers: []};
+
+  const byRoster = (a, b) => a.mon.rosterIndex - b.mon.rosterIndex;
+  const sortFills = (fills) => fills.slice().sort(byRoster);
+  const keyOf = (fills) => fills.map((entry) => entry.mon.rosterIndex).join(",");
+  const assemble = (fills) => {
+    const team = new Array(size).fill(null);
+    for (const entry of fixedEntries) team[-entry.mon.rosterIndex - 1] = entry;
+    fills.forEach((entry, index) => { team[emptySlots[index]] = entry; });
+    return team;
+  };
+  const legalFills = (fills) => fills.every((entry, index) => fills.slice(0, index).every((other) => compatible(entry, other)));
+
+  // 1) Individual screen: the same clone test the full-dex search uses, plus the
+  //    elite score heuristic so support Pokémon near the top are not missed.
+  const screenTrials = 8;
+  const scored = pool.map((entry, index) => {
+    if (index % 12 === 0) progress(0, index, pool.length);
+    return {entry, clone: run(Array(size).fill(entry), screenTrials),
+      heuristic: scoreCandidate({...entry.mon, rank: eliteEffectiveRank(entry.mon.rank, threat.tier)}, [foeTypes], true, threat, elite)};
+  });
+  progress(0, pool.length, pool.length);
+  const cloneOrder = scored.slice().sort((a, b) => compare(b.clone, a.clone) || b.heuristic - a.heuristic);
+  const heuristicOrder = scored.slice().sort((a, b) => b.heuristic - a.heuristic);
+  const shortlistLimit = emptyCount === 1 ? 32 : 24;
+  const shortlist = [];
+  for (const row of [...cloneOrder.slice(0, 16), ...heuristicOrder.slice(0, 10)]) {
+    if (shortlist.length >= shortlistLimit) break;
+    if (!shortlist.includes(row.entry)) shortlist.push(row.entry);
+  }
+
+  const previewTrials = 8;
+  const evaluated = new Map();
+  function evaluate(fills) {
+    const sorted = sortFills(fills);
+    const key = keyOf(sorted);
+    if (evaluated.has(key)) return evaluated.get(key);
+    if (!legalFills(sorted)) return null;
+    const team = assemble(sorted);
+    if (team.some((entry) => !entry)) return null;
+    const row = {key, fills: sorted, team, result: run(team, previewTrials)};
+    evaluated.set(key, row);
+    return row;
+  }
+  const unique = (rows) => {
+    const seen = new Set();
+    return rows.filter((row) => row && !seen.has(row.key) && (seen.add(row.key), true));
+  };
+  const orderedRows = (rows) => unique(rows).sort((a, b) => compare(a.result, b.result));
+
+  // 2) Seeds: greedy picks in clone order and heuristic order.
+  function greedy(order) {
+    const picks = [];
+    for (const entry of order) {
+      if (picks.length === emptyCount) break;
+      if (picks.every((other) => compatible(entry, other))) picks.push(entry);
+    }
+    return picks.length === emptyCount ? picks : null;
+  }
+  const seeds = [greedy(cloneOrder.map((row) => row.entry)), greedy(heuristicOrder.map((row) => row.entry))]
+    .filter(Boolean).map(evaluate).filter(Boolean);
+  const beamWidth = 4;
+  let beam = orderedRows(seeds).slice(0, beamWidth);
+  if (!beam.length) return {combos: [], compared: 0, fillMembers: []};
+
+  // 3) Beam search: re-choose each empty slot from the shortlist while keeping the
+  //    fixed slots untouched. Two sweeps cover exchanges after earlier slot picks.
+  const rounds = emptyCount === 1 ? 1 : 2;
+  for (let round = 0; round < rounds; round++) {
+    for (let position = 0; position < emptyCount; position++) {
+      const next = [];
+      for (const row of beam) {
+        for (const entry of shortlist) {
+          if (row.fills.some((filled) => filled === entry || filled.mon.id === entry.mon.id)) continue;
+          const trial = row.fills.slice();
+          trial[position] = entry;
+          const found = evaluate(trial);
+          if (found) next.push(found);
+        }
+      }
+      if (next.length) beam = orderedRows([...beam, ...next]).slice(0, beamWidth);
+      progress(1, 0, 0);
+    }
+  }
+
+  // 4) Re-verify the best previews with a medium sample, then a capped sample so
+  //    every listed combo gets the same comparison budget.
+  const verifyTrials = Math.min(trials, rankFiveFillVerifyCap);
+  const all = orderedRows([...evaluated.values()]);
+  const middleTrials = Math.min(Math.max(verifyTrials, previewTrials), 48);
+  const middlePool = all.slice(0, deep ? 16 : 12).map((row) => {
+    if (middleTrials === previewTrials) return row;
+    return {...row, result: run(row.team, middleTrials)};
+  });
+  const middleRanked = middlePool.slice().sort((a, b) => compare(a.result, b.result));
+  progress(2, 0, 0);
+  const finalists = middleRanked.slice(0, rankFiveFillResultLimit);
+  const verified = finalists.map((row, index) => {
+    if (index % 2 === 0) progress(3, index, finalists.length);
+    return {...row, result: run(row.team, verifyTrials)};
+  });
+  progress(3, finalists.length, finalists.length);
+  verified.sort((a, b) => compare(a.result, b.result));
+  const fillMembers = [];
+  const seenMembers = new Set();
+  for (const row of verified) for (const entry of row.fills) {
+    if (seenMembers.has(entry.mon.rosterIndex)) continue;
+    seenMembers.add(entry.mon.rosterIndex);
+    const {id, rosterIndex, rank, shiny, shinyBonus, taste} = entry.mon;
+    fillMembers.push({id, rosterIndex, rank, shiny, shinyBonus, taste});
+  }
+  return {combos: verified.map((row, index) => ({rank: index + 1, team: row.team.map(raidMember),
+    fills: row.fills.map((entry) => entry.mon.rosterIndex), ...row.result})),
+    compared: evaluated.size, fillMembers, verifyTrials};
+}
+
 function raidBenchmarks(kind, candidates, threat, screen, level100, growthSettings, deep = false, progressContext = {}) {
   const {target, foeTypes, tier} = threat;
   const elite = kind === "elite" || screen.legendaryMega;
@@ -776,6 +910,22 @@ function raidBenchmarks(kind, candidates, threat, screen, level100, growthSettin
     b.damage - a.damage || (b.lossSeconds ?? 0) - (a.lossSeconds ?? 0);
   const progress = searchProgress(["개체별 전투", "교체 조합 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`, "적은 인원 검증", "메가 대안 비교"],
     progressContext.index, progressContext.total, progressContext.label);
+  if (screen.fillProjection) {
+    const fixedEntries = entries;
+    const fixedSlots = projected.map((mon) => -mon.rosterIndex - 1);
+    const validSlots = fixedSlots.every((slot) => Number.isInteger(slot) && slot >= 0 && slot < size) &&
+      new Set(fixedSlots).size === fixedSlots.length;
+    if (!validSlots) throw new Error("Invalid fixed slots");
+    const emptySlots = Array.from({length: size}, (_, slot) => slot).filter((slot) => !fixedSlots.includes(slot));
+    const fillEntries = (screen.fillCandidates ?? []).map((spec, index) => {
+      const mon = projectionMember(spec, 1000 + index);
+      return mon ? makeEntry(project(mon)) : null;
+    }).filter(Boolean);
+    return rankFiveFillBenchmark({fixedEntries, fillEntries, emptySlots, foeTypes, threat, elite,
+      compare, run, trials, deep,
+      progress: searchProgress(["빈 자리 후보 평가", "빈 자리 조합 탐색", "유력 조합 재검증", "최종 조합 비교"],
+        progressContext.index, progressContext.total, progressContext.label)});
+  }
   const formSources = new Map([...candidates, ...(screen.formCandidates ?? []), ...(screen.restrictCandidates ? [] : screen.currentTeam ?? [])]
     .map(mon => [mon.rosterIndex, mon]));
   const formEntries = raidFormEntries(formSources.values(), screen.megaInventory, mon => makeEntry(project(mon)));
@@ -967,10 +1117,11 @@ self.onmessage = ({data}) => {
       self.postMessage({result});
       return;
     }
-    if (["elite-rank-five", "elite-rank-five-all", "elite-rank-five-custom"].includes(kind)) {
+    if (["elite-rank-five", "elite-rank-five-all", "elite-rank-five-custom", "elite-rank-five-fill"].includes(kind)) {
       const custom = kind === "elite-rank-five-custom";
+      const fill = kind === "elite-rank-five-fill";
       const all = kind === "elite-rank-five-all";
-      const projected = candidates.map(mon => ({...mon, rank: custom ? mon.rank : 5, level:100}));
+      const projected = candidates.map(mon => ({...mon, rank: custom || fill ? mon.rank : 5, level:100}));
       const requestedStage = Number(data.opponentTier);
       const tier = eliteTierNames[requestedStage] ? requestedStage : 5;
       const threat = {...data.threat, tier};
@@ -979,11 +1130,29 @@ self.onmessage = ({data}) => {
       if (requestedStage !== 6 && tier === 5) scenarios.push({stage:6, label:eliteOpponentStageLabel(6), chroma:2});
       const result = scenarios.map(({stage, label, chroma}, index) => {
         const screen = {...data.screen, chroma, currentTeam:[], formCandidates:[], megaInventory:null,
-          fullDexProjection: all, exactProjection: custom, projectionAlternatives: !custom};
-        const {best,alternatives} = raidBenchmarks("elite", projected, threat, screen, true, undefined, deep,
+          fullDexProjection: all, exactProjection: custom, projectionAlternatives: !custom && !fill};
+        if (fill) Object.assign(screen, {fillProjection: true, fillCandidates: data.fillCandidates ?? []});
+        const outcome = raidBenchmarks("elite", projected, threat, screen, true, undefined, deep,
           {label, index, total:scenarios.length});
-        return {stage, label, best, alternatives};
+        return fill
+          ? {stage, label, combos: outcome.combos, compared: outcome.compared, fillMembers: outcome.fillMembers ?? []}
+          : {stage, label, best: outcome.best, alternatives: outcome.alternatives};
       });
+      if (fill) {
+        const members = projected.map(({id, rosterIndex, rank, shiny, shinyBonus, taste}) =>
+          ({id, rosterIndex, rank, shiny, shinyBonus, taste, fixed:true}));
+        const seenMembers = new Set(members.map((member) => member.rosterIndex));
+        for (const scenario of result) for (const member of scenario.fillMembers) {
+          if (seenMembers.has(member.rosterIndex)) continue;
+          seenMembers.add(member.rosterIndex);
+          members.push({...member, fixed:false});
+        }
+        const fixedSlots = projected.map((mon) => -mon.rosterIndex - 1);
+        const fillSlots = Array.from({length: 6}, (_, slot) => slot).filter((slot) => !fixedSlots.includes(slot));
+        self.postMessage({result: {scenarios: result.map(({fillMembers, ...scenario}) => scenario), source:"fill",
+          members, fixedSlots, fillSlots, count: projected.length, trials: Math.min(trials, rankFiveFillVerifyCap)}});
+        return;
+      }
       self.postMessage({result: all || custom ? {scenarios:result, source:all ? "all" : "custom",
         members:projected.map(({id, rosterIndex, rank, shiny, shinyBonus, taste}) => ({id, rosterIndex, rank, shiny, shinyBonus, taste})),
         count:projected.length, trials} : result});

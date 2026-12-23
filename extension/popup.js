@@ -472,6 +472,7 @@ $("#exp-objective").addEventListener("change", resetSimulation);
 $("#exp-keep-bays").addEventListener("change", resetSimulation);
 $("#sim-level-basis").addEventListener("change", ({target}) => setSimulationLevel(target.value === "100"));
 $("#simulate").addEventListener("click", () => simulateFromGame(showingGrowth()));
+$("#sim-fill-search").addEventListener("click", () => { void simulateFillSearch(); });
 for (const tab of document.querySelectorAll("[data-sim-view]")) {
   tab.addEventListener("click", () => activateSimulationControl(tab.dataset.simView));
 }

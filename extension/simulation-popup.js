@@ -15,6 +15,8 @@ try {
 }
 let growthUseCurrent = false;
 let growthResult;
+// Set only while the "빈 자리 조합 탐색" run reads its inputs.
+let fillSearchRequested = false;
 const opponentOverrides = new Map();
 let renderedOpponentControl;
 
@@ -302,6 +304,35 @@ function simulationButtonLabel(kind) {
   return simulationModes[kind]?.compare ?? "팀·개체 비교";
 }
 
+function updateFillSearchButton() {
+  const button = $("#sim-fill-search");
+  if (!button) return;
+  const custom = rankFiveForecast() && rankProjectionSource === "custom";
+  const members = custom ? rankCustomMembers() : [];
+  const fillable = custom && members.length >= 1 && members.length <= 5;
+  button.hidden = !fillable;
+  button.disabled = fillable && (Boolean(projectionTeamError(members, false)) || Boolean(simulationWorker));
+  if (fillable) button.textContent = `빈 자리 조합 탐색 · ${6 - members.length}자리`;
+}
+
+async function simulateFillSearch() {
+  if (simulationWorker || manualSimulationRequest) return;
+  if (!rankFiveForecast() || rankProjectionSource !== "custom") return;
+  const members = rankCustomMembers();
+  if (members.length < 1 || members.length > 5 || projectionTeamError(members, false)) return;
+  const requestedMode = mode;
+  const requestedView = activeSimulationView();
+  manualSimulationRequest = true;
+  fillSearchRequested = true;
+  try {
+    if (await refreshGame(true) && mode === requestedMode && activeSimulationView() === requestedView && !simulationWorker)
+      startSimulation(false);
+  } finally {
+    manualSimulationRequest = false;
+    fillSearchRequested = false;
+  }
+}
+
 function stopSimulation() {
   simulationWorker?.terminate();
   simulationWorker = null;
@@ -322,6 +353,7 @@ function clearSimulation() {
   const growthView = view === "growth";
   const forecast = view === "rank-five";
   renderRankFiveControls(forecast);
+  updateFillSearchButton();
   if (game?.screen?.fixed) $("#fixed-stage-row").hidden = forecast || Boolean(game.screen.worldBoss);
   const level100 = usingLevel100();
   const farm = mode === "farm";
@@ -394,7 +426,7 @@ function clearSimulation() {
     const levels = level100 ? forecast || simulationFilters.rankedOnly ? " · Lv.100 가정"
       : " · 랭크 I 이상과 메가·원시폼 Lv.100 가정" : "";
     $("#sim-eligibility").textContent = forecast && rankProjectionSource === "custom"
-      ? `직접 선택 ${pool.length}/6마리 · 개별 랭크·포록·이로치 적용${opponent}`
+      ? `고정 ${pool.length}/6마리${pool.length > 0 && pool.length < 6 ? ` · 빈 자리 ${6 - pool.length}자리 자동 탐색 가능` : ""} · 개별 랭크·포록·이로치 적용${opponent}`
       : `${forecast && rankProjectionSource==="all" ? "전체 도감 후보" : "출전 후보"} ${pool.length}마리${filters}${levels}${opponent}`;
   }
   for (const option of $("#sim-depth").options) option.textContent = option.value + "회";
@@ -508,9 +540,19 @@ function simulationInputs(growth = false) {
   const projection = !growth && rankFiveForecast();
   const pool = projection ? rankProjectionMembers()
     : growth ? candidates.filter(mon => mon[simulatorEligibility(mode)] && !mon.lent) : eligibleSimulationCandidates(candidates, mode);
+  const fillProjection = projection && rankProjectionSource === "custom" && fillSearchRequested;
   if (projection && rankProjectionSource === "custom") {
-    const error = projectionTeamError(pool);
-    if (error) { $("#sim-status").textContent = error; return null; }
+    const pairError = projectionTeamError(pool, false);
+    if (pairError) { $("#sim-status").textContent = pairError; return null; }
+    if (fillProjection) {
+      if (pool.length < 1 || pool.length > 5) {
+        $("#sim-status").textContent = "빈 자리 조합 탐색은 고정할 포켓몬을 1~5마리 채우면 사용할 수 있어요.";
+        return null;
+      }
+    } else {
+      const error = projectionTeamError(pool);
+      if (error) { $("#sim-status").textContent = error; return null; }
+    }
   }
   if (growth && mode === "expedition") {
     const bay = game.bays.find((bay) => String(bay.bay) === $("#sim-growth-bay").value && !bay.busy);
@@ -562,7 +604,8 @@ function simulationInputs(growth = false) {
     const formCandidates = growth || projection ? [] : candidates.filter(mon =>
       (mode === "elite" ? mon.elite : mon.captureEligible) && megaBases.has(mon.id) && !pooled.has(mon.rosterIndex) &&
       (!hasSimulationRestrictions() || matchesSimulationFilters(mon)));
-    return {kind: projection ? rankProjectionKind() : (growth ? mode : selectedRaidKind() ?? mode), candidates: pool, threat, opponentTier, currentTeam: projection ? [] : readableTeam,
+    return {kind: fillProjection ? "elite-rank-five-fill" : (projection ? rankProjectionKind() : (growth ? mode : selectedRaidKind() ?? mode)), candidates: pool, threat, opponentTier, currentTeam: projection ? [] : readableTeam,
+      ...(fillProjection ? {fillCandidates: rankFillCandidates(pool)} : {}),
       screen: {target, zone, level, size, night: game.screen.night,
       encounter: game.screen.encounter, worldBoss: game.screen.worldBoss, chroma: manualTier ? (opponentTier === 6 ? (game.screen.chroma || 2) : null) : game.screen.chroma,
       legendaryMega: game.screen.legendaryMega,
@@ -1014,18 +1057,20 @@ function renderExpeditionThemeAudit(result) {
 
 function renderProjectionAlternatives(card,list,lookup) {
   if(!list?.length)return;
-  const details=document.createElement("details");details.className="rank-alternatives";
-  const summary=document.createElement("summary");summary.textContent=`대체 추천 ${list.length}마리`;details.append(summary);
+  // v0.4.60: no longer folded — list every alternative lineup inline.
+  const section=document.createElement("div");section.className="rank-alternatives";
+  const heading=document.createElement("p");heading.className="rank-alternatives-title";
+  heading.textContent=`대체 추천 ${list.length}마리`;section.append(heading);
   for(const alt of list){
     const from=lookup(alt.from.id),to=lookup(alt.to.id);
     if(!from||!to)continue;
     const row=document.createElement("div");row.className="rank-alternative-row";
     const name=document.createElement("span");
     name.textContent=gameData.dex[from.id].name+" → "+gameData.dex[to.id].name;
-    row.append(name,rankButton("이 조합 편집",()=>rankImportTeam(alt.team,lookup)));details.append(row);
-    simulationLine(details,`승률 ${simulationWinRate(alt)}${clearTimeLabel(alt)} · ${alt.trials}회`);
+    row.append(name,rankButton("이 조합 편집",()=>rankImportTeam(alt.team,lookup)));section.append(row);
+    simulationLine(section,`승률 ${simulationWinRate(alt)}${clearTimeLabel(alt)} · ${alt.trials}회`);
   }
-  card.append(details);
+  card.append(section);
 }
 
 function renderHypotheticalRaid(result) {
@@ -1066,7 +1111,54 @@ function renderHypotheticalRaid(result) {
   }
 }
 
+function renderRankFillResult(result) {
+  const parent = $("#sim-results");
+  const byId = new Map(result.members.map(mon => [mon.rosterIndex, mon]));
+  const fillCount = result.fillSlots?.length ?? 0;
+  const fixedCount = result.fixedSlots?.length ?? 0;
+  const count = result.trials ?? selectedSimulationTrials();
+  $("#sim-status").textContent = `빈 자리 ${fillCount}자리 조합 탐색 · 고정 ${fixedCount}마리 · 조합당 ${Number(count).toLocaleString("ko-KR")}회 검증`;
+  simulationLine(parent, "직접 편성에서 채운 자리는 고정하고 빈 자리는 전체 도감 후보(랭크 V·Lv.100·기본 일반·포록 없음)에서 골라 조합을 찾았어요. 실제 보유 개체나 게임 편성은 변경하지 않아요.");
+  if (rankFillExcluded.size) simulationLine(parent, `제외한 후보 ${rankFillExcluded.size}종은 다음 탐색부터 빠져요.`);
+  const labelMember = (node, member) => {
+    const mon = byId.get(member.id);
+    if (!mon || !gameData.dex[mon.id]) return node;
+    const rank = ["0", "I", "II", "III", "IV", "V"][mon.rank];
+    const text = mon.fixed
+      ? `${mon.shiny ? "✦ " : ""}${gameData.dex[mon.id].name} · 랭크 ${rank}${mon.taste ? " · " + rankTasteSummary(mon.id, mon.taste) : ""} · 고정`
+      : `${gameData.dex[mon.id].name} · 랭크 ${rank} · 자동`;
+    globalThis.pokemonIcons.label(node, mon.id, text, mon.shiny);
+    return node;
+  };
+  for (const {label, stage, combos, compared} of result.scenarios) {
+    simulationLine(parent, `${label} · 조합 ${Number(compared ?? 0).toLocaleString("ko-KR")}개 비교 · 상위 ${combos.length}개`);
+    if (!combos.length) {
+      simulationLine(parent, "조건에 맞는 빈 자리 조합을 찾지 못했어요. 제외 목록을 초기화하거나 고정 포켓몬을 바꿔 보세요.");
+      continue;
+    }
+    for (const [index, combo] of combos.entries()) {
+      const card = renderRaidTeam(`${index + 1}순위 · 빈 자리 ${fillCount}자리 조합`, combo,
+        `${combo.trials.toLocaleString("ko-KR")}회 전투`, parent, labelMember);
+      const lookup = id => byId.get(id);
+      const actions = document.createElement("div"); actions.className = "rank-result-actions";
+      actions.append(rankButton("이 편성 불러오기", () => rankImportTeam(combo.team, lookup, stage)),
+        rankButton("이 조합 제외하고 다시 찾기", () => {
+          for (const member of combo.team) {
+            const mon = byId.get(member.id);
+            if (mon && !mon.fixed) rankFillExcluded.add(mon.id);
+          }
+          renderRankFillExclusions();
+          resetSimulation();
+          void simulateFillSearch();
+        }));
+      card.append(actions);
+    }
+  }
+  simulationLine(parent, "빈 자리 후보는 개별 평가와 조합 교체 탐색으로 고른 뒤 같은 횟수로 다시 검증한 결과예요. 모든 조합의 완전탐색은 아니에요. 순위에 든 편성은 '이 편성으로 시뮬레이션'에서 선택한 전투 횟수로 다시 확인할 수 있어요.");
+}
+
 function renderSimulation(kind, result) {
+  if (kind === "elite-rank-five-fill") return renderRankFillResult(result);
   if (kind === "elite-rank-five-all" || kind === "elite-rank-five-custom") return renderHypotheticalRaid(result);
   if (kind === "expedition-daily" || kind === "expedition-raid") return renderDailyExpedition(result);
   if (kind === "expedition-themes") return renderThemeExpedition(result);
@@ -1314,6 +1406,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     return;
   }
   simulationWorker = worker;
+  updateFillSearchButton();
   if (mode === "expedition" && !growth && !farmTask) { expeditionAutoArmed = true; frozenExpedition = null; }
   const calculationRoster = candidates;
   const startedAt = performance.now();
@@ -1338,7 +1431,8 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   function showElapsed() {
     const now = performance.now();
     const seconds = Math.floor((now - startedAt) / 1000);
-    const operation = automatic ? "자동 갱신" : inputs.kind === "elite-rank-five-custom" ? "직접 편성" : "심층 탐색";
+    const operation = automatic ? "자동 갱신" : inputs.kind === "elite-rank-five-fill" ? "빈 자리 조합 탐색"
+      : inputs.kind === "elite-rank-five-custom" ? "직접 편성" : "심층 탐색";
     const percent = progressFraction === null ? "" : "전체 약 " + Math.min(99, Math.floor(progressFraction * 100)) + "%";
     status.textContent = [opponentProgress || operation, progressLabel, percent, seconds + "초 경과"].filter(Boolean).join(" · ");
     if (typeof inlineRunToken !== "undefined" && inlineRunToken && now - lastInlineUpdate >= 350) {
@@ -1356,6 +1450,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     bar.hidden = true;
     if (farmTask) setFarmWorking(null);
     else $("#simulate").textContent = simulationButtonLabel(mode);
+    updateFillSearchButton();
   }
   function fail() {
     finish();

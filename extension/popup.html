@@ -349,7 +349,7 @@
         </div>
         <div id="rank-five-custom-settings" hidden>
           <div class="rank-five-custom-head">
-            <p class="detail" id="rank-custom-count">0/6 · Lv.100 고정</p>
+            <p class="detail" id="rank-custom-count">고정 0/6 · 남은 자리 6 · Lv.100</p>
             <button type="button" id="rank-custom-reset">초기화</button>
           </div>
           <div id="rank-custom-rows"></div>
@@ -362,6 +362,11 @@
             <div id="rank-custom-options" role="group" aria-label="포켓몬 검색 결과"></div>
           </div>
           <p id="rank-custom-error" class="detail" role="status"></p>
+          <div id="rank-fill-exclusion-panel" hidden>
+            <div class="rank-five-custom-head"><p class="detail" id="rank-fill-exclusion-count"></p><button id="rank-fill-exclusion-clear" type="button">제외 초기화</button></div>
+            <div id="rank-fill-exclusion-chips"></div>
+          </div>
+          <p class="detail">채운 자리는 고정이고 빈 자리만 전체 도감 후보(랭크 V·Lv.100·기본 일반·포록 없음)로 조합을 찾아요. 1~5마리를 채우면 <strong>빈 자리 조합 탐색</strong> 버튼이 나타나요.</p>
           <p class="detail">포록은 상승·감소 1개씩 선택해요. 실보유 편성을 가져오면 여러 능력치에 걸친 훈련은 가장 높은 상승 능력치만 남겨요.</p>
         </div>
       </div>
@@ -443,6 +448,7 @@
       </div>
       <div id="sim-actions">
         <button type="button" id="simulate">최적화</button>
+        <button type="button" id="sim-fill-search" hidden>빈 자리 조합 탐색</button>
         <button type="button" id="sim-view-growth" data-sim-view="growth" hidden>육성 효과 비교</button>
       </div>
       <p id="sim-status" class="detail" role="status"></p>

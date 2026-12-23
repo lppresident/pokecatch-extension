@@ -2,6 +2,8 @@
 
 let rankProjectionSource = "owned";
 const rankProjectionExcluded = new Set();
+// Auto-fill candidates left out of the next empty-slot search (the fixed slots stay).
+const rankFillExcluded = new Set();
 let rankPickerSlot = null;
 const rankCustomEmpty = () => ({id:null, rank:5, shiny:false, taste:null});
 const rankCustomStorage = "pokecatch-guide.custom-elite-v";
@@ -52,8 +54,29 @@ function rankProjectionKind() {
 }
 function rankCustomSummary() {
   const members = rankCustomMembers();
-  rankNode("rank-custom-count").textContent = `${members.length}/6 · 전설 ${members.filter(mon => mon.profile.legendary).length}/1 · 메가 ${members.filter(mon => mon.profile.mega).length}/1 · Lv.100`;
-  rankNode("rank-custom-error").textContent = projectionTeamError(members) ?? "";
+  rankNode("rank-custom-count").textContent = `고정 ${members.length}/6 · 남은 자리 ${6 - members.length} · 전설 ${members.filter(mon => mon.profile.legendary).length}/1 · 메가 ${members.filter(mon => mon.profile.mega).length}/1 · Lv.100`;
+  rankNode("rank-custom-error").textContent = projectionTeamError(members, false) ?? "";
+  renderRankFillExclusions();
+}
+function renderRankFillExclusions() {
+  const panel = rankNode("rank-fill-exclusion-panel");
+  if (!panel) return;
+  panel.hidden = !rankFillExcluded.size;
+  rankNode("rank-fill-exclusion-count").textContent = `빈 자리 탐색 제외 ${rankFillExcluded.size}종 · 다시 탐색 시 적용`;
+  const root = rankNode("rank-fill-exclusion-chips");
+  root.replaceChildren();
+  for (const id of rankFillExcluded) {
+    root.append(rankButton((gameData.dex[id]?.name ?? id) + " ×", () => {
+      rankFillExcluded.delete(id);
+      renderRankFillExclusions();
+      resetSimulation();
+    }));
+  }
+}
+function rankFillCandidates(fixed) {
+  const used = new Set(fixed.map(mon => mon.id));
+  return projectionDex(true).filter(({id}) => !used.has(id) && !rankFillExcluded.has(id))
+    .map(({id}) => ({id, rank:5, shiny:false, taste:null}));
 }
 function rankCustomChanged() {
   rankSaveCustom(); rankCustomSummary();
@@ -209,6 +232,7 @@ function renderRankFiveControls(forecast) {
   rankNode("rank-all-note").hidden = !rankNode("rank-all-taste").checked;
   renderRankExclusions();
   if (rankProjectionSource==="custom") rankCustomSummary();
+  else renderRankFillExclusions();
 }
 const rankEntryLibraryKey = "pokecatch-guide.saved-entries.v1";
 let rankEntryLibrary = [];
@@ -313,6 +337,7 @@ function toggleRankExclusion(id) {
 function bindRankProjectionPanel() {
   rankLoadCustom(); rankEntryHistoryLoad(); rankRenderEntryLibrary();
   rankNode("rank-exclusion-clear").addEventListener("click",()=>{rankProjectionExcluded.clear();renderRankExclusions();});
+  rankNode("rank-fill-exclusion-clear").addEventListener("click",()=>{rankFillExcluded.clear();renderRankFillExclusions();resetSimulation();});
   for (const button of rankNode("rank-five-source").querySelectorAll("[data-rank-source]"))
     button.addEventListener("click",()=>selectRankProjectionSource(button.dataset.rankSource));
   for (const id of ["rank-all-shiny","rank-all-taste"]) rankNode(id).addEventListener("change",resetSimulation);
@@ -320,6 +345,6 @@ function bindRankProjectionPanel() {
   rankNode("rank-custom-close").addEventListener("click",rankClosePicker);
   rankNode("rank-custom-reset").addEventListener("click",()=>{
     rankClosePicker(); rankNode("rank-five-custom-settings").append(rankNode("rank-custom-picker"));
-    rankCustom=Array.from({length:6},rankCustomEmpty); rankRenderSlots(); rankCustomChanged();
+    rankCustom=Array.from({length:6},rankCustomEmpty); rankFillExcluded.clear(); rankRenderSlots(); rankCustomChanged();
   });
 }
