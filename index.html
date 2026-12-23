@@ -2,290 +2,1953 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>포케캐치 가이드 · Poke'Catch Guide</title>
-  <meta name="description" content="포케캐치(포케캐치 온라인) 편성 추천·미등록 도감·교환 경로·시뮬레이터를 제공하는 사파리 유저스크립트와 크롬 확장 다운로드 페이지.">
-  <meta name="theme-color" content="#12141c">
-  <style>
-    :root {
-      --bg: #12141c;
-      --bg-soft: #191c28;
-      --bg-card: #1e2231;
-      --line: #2c3145;
-      --text: #eef1fb;
-      --muted: #9aa3bd;
-      --accent: #ffcb05;
-      --accent-ink: #1b1600;
-      --safari: #3ea8ff;
-      --chrome: #34d399;
-      --radius: 16px;
-    }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      margin: 0;
-      background: radial-gradient(1200px 600px at 50% -200px, #262b45 0%, var(--bg) 60%) no-repeat, var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
-      line-height: 1.65;
-      -webkit-font-smoothing: antialiased;
-    }
-    a { color: var(--safari); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.9em;
-      background: #0e1017;
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 1px 6px;
-      color: #d7dcf1;
-    }
-    .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
-
-    header.site {
-      position: sticky; top: 0; z-index: 10;
-      backdrop-filter: blur(12px);
-      background: rgba(18, 20, 28, 0.82);
-      border-bottom: 1px solid var(--line);
-    }
-    header.site .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -0.01em; color: var(--text); }
-    .brand:hover { text-decoration: none; }
-    .ball {
-      width: 26px; height: 26px; border-radius: 50%;
-      background: linear-gradient(180deg, #e5484d 0 45%, #1a1d29 45% 55%, #f5f7ff 55% 100%);
-      border: 2px solid #0b0d13;
-      box-shadow: inset 0 0 0 2px #f5f7ff, 0 0 0 1px #0b0d13;
-      position: relative; flex: none;
-    }
-    .ball::after {
-      content: ""; position: absolute; left: 50%; top: 50%;
-      width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px;
-      background: #f5f7ff; border: 2px solid #0b0d13; border-radius: 50%;
-    }
-    nav.links { display: flex; gap: 18px; font-size: 0.92rem; }
-    nav.links a { color: var(--muted); }
-    nav.links a:hover { color: var(--text); text-decoration: none; }
-    @media (max-width: 620px) { nav.links { display: none; } }
-
-    .hero { padding: 64px 0 36px; }
-    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 0.8rem; font-weight: 700;
-      padding: 4px 10px; border-radius: 999px;
-      border: 1px solid var(--line); background: var(--bg-soft); color: var(--muted);
-    }
-    .badge.ver { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-    h1 { margin: 0 0 12px; font-size: clamp(1.9rem, 4.4vw, 2.9rem); line-height: 1.2; letter-spacing: -0.03em; }
-    h1 span { color: var(--accent); }
-    .lead { margin: 0; max-width: 720px; color: var(--muted); font-size: 1.05rem; }
-
-    section { padding: 26px 0; }
-    h2 { font-size: 1.3rem; margin: 0 0 16px; letter-spacing: -0.02em; }
-    h3 { font-size: 1.02rem; margin: 0 0 8px; }
-
-    .dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    @media (max-width: 720px) { .dl-grid { grid-template-columns: 1fr; } }
-    .card {
-      background: linear-gradient(180deg, var(--bg-card), var(--bg-soft));
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 22px;
-    }
-    .card .tag { display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-    .dot.safari { background: var(--safari); }
-    .dot.chrome { background: var(--chrome); }
-    .card p { color: var(--muted); margin: 0 0 18px; font-size: 0.94rem; }
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      width: 100%; padding: 13px 16px;
-      border-radius: 12px; font-weight: 800; font-size: 0.98rem;
-      background: var(--accent); color: var(--accent-ink);
-      border: 1px solid transparent;
-      transition: transform 0.12s ease, filter 0.12s ease;
-    }
-    .btn:hover { text-decoration: none; filter: brightness(1.06); transform: translateY(-1px); }
-    .btn.secondary { background: var(--bg-soft); color: var(--text); border-color: var(--line); }
-    .btn.secondary:hover { border-color: #3d445e; }
-    .meta { margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
-    .meta code { font-size: 0.78em; }
-
-    .steps { display: grid; gap: 14px; }
-    .step { display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: start; }
-    .num {
-      width: 30px; height: 30px; border-radius: 50%;
-      display: inline-flex; align-items: center; justify-content: center;
-      background: var(--bg-card); border: 1px solid var(--line);
-      font-weight: 800; font-size: 0.86rem; color: var(--accent);
-    }
-    .step p { margin: 0; color: var(--muted); font-size: 0.94rem; }
-
-    details { border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-soft); margin-bottom: 12px; overflow: hidden; }
-    summary {
-      cursor: pointer; list-style: none; padding: 16px 20px;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      font-weight: 800;
-    }
-    summary::-webkit-details-marker { display: none; }
-    summary::after { content: "+"; color: var(--muted); font-weight: 700; }
-    details[open] summary::after { content: "−"; }
-    .details-body { padding: 0 20px 18px; }
-
-    ul.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
-    ul.checks li { position: relative; padding-left: 24px; color: var(--muted); font-size: 0.94rem; }
-    ul.checks li::before { content: "✔"; position: absolute; left: 0; top: 0; color: var(--chrome); font-size: 0.86rem; }
-    ul.checks li strong { color: var(--text); }
-    ul.notes { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 0.92rem; display: grid; gap: 6px; }
-    ul.notes strong { color: var(--text); }
-
-    .callout {
-      border: 1px dashed #4a516d; border-radius: 12px;
-      padding: 12px 14px; margin-top: 12px; font-size: 0.88rem; color: var(--muted);
-      background: rgba(255, 203, 5, 0.04);
-    }
-    .callout strong { color: var(--accent); }
-
-    .repo-links { display: flex; flex-wrap: wrap; gap: 12px; }
-    .repo-links .btn { width: auto; }
-
-    footer { margin-top: 28px; padding: 26px 0 44px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; }
-  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23131726%27/%3E%3Cpath d=%27M16 5l9 11-9 11-9-11z%27 fill=%27%23f7c572%27/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#131726">
+  <meta name="description" content="포케캐치 메가·전설 티어표, 지하탐험, 자동 반복 파밍, 아르세우스 공략과 포록 확률을 정리한 팬 가이드">
+  <title>포케캐치 가이드</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="data.js?v=20261211" defer></script>
+  <script src="app.js" defer></script>
+  <script src="navigation.js" defer></script>
+  <link rel="stylesheet" href="location-search.css">
+  <link rel="stylesheet" href="pokemon-icons.css?v=0.2.98">
+  <script src="pokemon-icon-data.js" defer></script>
+  <script src="pokemon-icons.js?v=0.2.98" defer></script>
+  <script src="guide-art.js" defer></script>
+  <script src="daily-field-data.js?v=0.2.125" defer></script>
+  <script src="daily-field.js" defer></script>
+  <script src="briefing.js?v=0.2.125" defer></script>
+  <script src="location-index.js?v=0.2.125" defer></script>
+  <script src="location-search.js?v=0.2.125" defer></script>
+  <script src="visit.js" defer></script>
+  <script src="guide-icons.js" defer></script>
+  <link rel="stylesheet" href="guide-board.css">
+  <link rel="stylesheet" href="site-improvements.css">
+  <script src="guide-board.js" defer></script>
 </head>
 <body>
-  <header class="site">
-    <div class="wrap">
-      <a class="brand" href="./"><span class="ball" aria-hidden="true"></span>포케캐치 가이드</a>
-      <nav class="links" aria-label="페이지 이동">
-        <a href="#download">다운로드</a>
-        <a href="#install">설치 방법</a>
-        <a href="#changelog">변경사항</a>
-        <a href="#repo">GitHub</a>
+  <header class="top" id="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="#top"><span class="brand-icon" aria-hidden="true">◆</span> 포케캐치 가이드</a>
+      <nav class="guide-nav" aria-label="가이드 메뉴">
+        <a href="#briefing">오늘 브리핑</a>
+        <a href="#locations">맵·포켓몬 찾기</a>
+        <a href="#mega-tiers">메가·전설</a>
+        <a href="#guides">공략 모음</a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.57</span></a>
       </nav>
     </div>
   </header>
 
   <main class="wrap">
-    <section class="hero">
-      <div class="badges">
-        <span class="badge ver">v0.4.57</span>
-        <span class="badge">Safari 유저스크립트</span>
-        <span class="badge">Chrome 확장</span>
-        <span class="badge">GitHub Pages 자동 배포</span>
+    <section id="locations" class="location-search" data-location-search aria-labelledby="locations-title">
+      <div class="section-head"><h2 id="locations-title">맵·포켓몬 찾기</h2></div>
+      <form role="search" aria-label="모험 위치 검색">
+        <input type="search" name="q" aria-label="맵 또는 포켓몬 이름" placeholder="천관산, 이상해씨, 비크티니" autocomplete="off">
+        <select aria-label="검색 대상">
+          <option value="all">전체</option>
+          <option value="map">맵</option>
+          <option value="pokemon">포켓몬</option>
+        </select>
+        <button type="submit">검색</button>
+      </form>
+      <div class="location-season muted">
+        <span data-location-season></span>
+        <label><input type="checkbox" data-location-current-season> 현재 계절만</label>
       </div>
-      <h1>포케캐치 <span>가이드</span></h1>
-      <p class="lead">
-        모바일 포케캐치(<code>pokecatch-online.app</code>) 탭에서 편성 추천·미등록 도감·이로치 교환 경로·지하탐험·레이드 시뮬레이터를 바로 확인하는 도구입니다.
-        사파리용은 유저스크립트 하나로, 크롬용은 확장 프로그램으로 설치합니다.
+      <p class="muted">게임 계절은 기기 날짜 기준으로 3일마다 바뀝니다. 맵 순서는 배지·챕터 안의 이동 구간 기준입니다.</p>
+      <p role="status" class="muted"></p>
+      <ul class="location-results"></ul>
+      <button type="button" data-location-more hidden>결과 더 보기</button>
+      <p class="muted footnote">야생·고정 조우, 챕터 보상과 전설·환상의 획득처를 검색할 수 있습니다. 배회는 해금 조건과 배회 지방을 표시합니다. <span data-location-build></span> · <a href="https://play.pokemonshowdown.com/sprites/" target="_blank" rel="noopener">아이콘 출처</a></p>
+    </section>
+
+    <section id="briefing" aria-labelledby="brief-title">
+      <div class="section-head">
+        <div><p class="eyebrow">DAILY BRIEFING</p><h2 id="brief-title">오늘의 파밍 브리핑</h2></div>
+        <p id="brief-date" class="muted"></p>
+      </div>
+      <div class="brief-grid">
+        <article class="brief-card">
+          <h3>활화르바 · 쾌청</h3>
+          <p class="brief-value" id="brief-sun">시간대 계산 중</p>
+          <p id="brief-sun-detail"></p>
+          <p class="muted">하나 · 고대의 성 → 리조트데저트. 하나 리그를 깬 뒤 쾌청에 챕터를 시작하고 리조트데저트의 아이템 칸을 지나면 알을 확정으로 받습니다. 알을 받은 뒤엔 쾌청에 야생 활화르바도 만날 수 있어요.</p>
+        </article>
+        <article class="brief-card">
+          <h3 class="honey-heading"><img class="honey-icon" src="assets/honey.png" width="28" height="28" alt="">신오 · 오늘의 달콤한꿀 나무</h3>
+          <p class="brief-value" id="brief-honey">위치 계산 중</p>
+          <p id="brief-honey-detail"></p>
+          <p class="muted" id="brief-reset"></p>
+        </article>
+        <article class="brief-card">
+          <h3>호연 · 현재 빈티나</h3>
+          <p class="brief-value" id="brief-feebas">위치 계산 중</p>
+          <p>신오 천관산(207번도로 쪽~지하 1층)에서도 조우할 수 있습니다.</p>
+          <p class="muted">호연 위치는 신오 꿀나무와 같은 시각에 바뀝니다.</p>
+        </article>
+        <article class="brief-card" id="friend-safari" aria-labelledby="friend-safari-title">
+          <h3 id="friend-safari-title">칼로스 · 프렌드사파리</h3>
+          <p class="brief-value" id="brief-safari">타입 계산 중</p>
+          <p id="brief-safari-next"></p>
+          <p class="muted">오늘의 타입을 가진 포켓몬이 등장합니다. 조우 분포는 낮·밤과 날씨에 따라 달라지며, 18타입 모두 낮과 밤의 뇌우 조우가 있습니다. <a href="https://pokecatch-online.app/bundle/app.0f1c482e35.js">게임 코드</a></p>
+        </article>
+        <article class="brief-card" id="mega-raids">
+          <h3>시간제 메가 레이드</h3>
+          <p class="brief-value" id="brief-mega-now">일정 계산 중</p>
+          <div id="brief-mega-next"></div>
+          <p class="muted">칼로스 리그 클리어 후 열립니다.</p>
+        </article>
+      </div>
+      <details class="fold">
+        <summary>메가 레이드 타임테이블 · 24시간</summary>
+        <div id="brief-mega-schedule" class="raid-timetable"></div>
+        <p class="muted">한국시간 기준 예상 일정입니다. 배회 포켓몬이 바꾼 날씨 등 개인별 게임 상태에 따라 달라질 수 있어요. 이로치 루카리오나이트를 받은 뒤에는 게임에서 메가루카리오 레이드가 표시되지 않습니다.</p>
+        <p class="muted"><a href="https://pokecatch-online.app/bundle/app.0f1c482e35.js">게임 코드</a></p>
+      </details>
+      <details class="fold">
+        <summary>7일치 쾌청·꿀나무·프렌드사파리 일정</summary>
+        <p>표는 한국시간입니다. 날씨는 매 정각에 바뀝니다. 꿀나무와 프렌드사파리 타입은 파리 자정에 바뀌므로 한국시간 새벽과 오전의 결과가 다를 수 있습니다.</p>
+        <div id="brief-schedule" class="brief-days"></div>
+      </details>
+      <details class="fold">
+        <summary><span class="honey-heading"><img class="honey-icon" src="assets/honey.png" width="28" height="28" alt="">꿀나무 14곳과 도롱충이 폼</span></summary>
+        <p>매일 지정된 한 구간의 야생 조우 풀에 추가됩니다. 상호교류광장은 슈레도롱, 206·211번도로는 모래땅도롱, 나머지는 초목도롱입니다.</p>
+        <div class="table-shell" tabindex="0" role="region" aria-label="꿀나무 위치 전체">
+          <table><thead><tr><th scope="col">위치</th><th scope="col">신오 챕터</th><th scope="col">도롱충이 폼</th></tr></thead>
+            <tbody id="brief-honey-locations"></tbody>
+          </table>
+        </div>
+        <p class="muted" id="brief-honey-rates"></p>
+        <p class="muted">꿀나무 풀에는 도롱충이 외에 세꿀버리 25%, 체리버 20%, 개무소 10%, 에이팜 8%, 헤라크로스 5%, 먹고자 2%가 포함됩니다. 쾌청이면 체리꼬 포지폼 가중치 10이 추가돼 전용 풀 안의 비율도 달라집니다.</p>
+      </details>
+      <p class="muted footnote">활화르바·꿀나무는 게임의 기본 날씨와 날짜별 위치 규칙을 따릅니다. 확장 프로그램의 게임 모험 브리핑에서는 현재 세이브의 알 획득과 배회 날씨도 확인할 수 있습니다. <a href="https://pokecatch-online.app/bundle/app.0f1c482e35.js" target="_blank" rel="noopener">게임 클라이언트 코드</a></p>
+    </section>
+
+    <section id="game-patch" aria-labelledby="game-patch-title">
+      <div class="section-head"><h2 id="game-patch-title">이전 패치 및 교환 규칙 · v0.6.247</h2></div>
+      <p><a href="#guides">공략 게시판으로 돌아가기</a></p>
+      <p>12월 15일 게임 코드 기준 자료입니다. 이후 변경 사항은 공략 게시판의 업데이트를 참고하세요. <a href="https://pokecatch-online.app/bundle/app.f62bce8f30.js">게임 코드와 변경 기록</a></p>
+
+      <details class="fold" id="shiny-trade-guide" open>
+        <summary>월드 트레이너 교환과 이로치 도감 채우기</summary>
+        <p>게임의 <strong>활동 → 교환</strong>에서 월드 트레이너와 거래합니다. 로그인 없이 이용할 수 있고, 일반·이로치 제안은 합쳐 최대 3건을 올릴 수 있습니다. 내 제안에서 수요와 남은 시간을 확인하고 철회할 수 있어요. 희망 목록에는 최대 5종을 넣을 수 있습니다.</p>
+        <p>이로치 제안은 특정 종, 미보유 이로치, 미스터리 이로치로 나뉩니다. 희귀도가 같은 포켓몬끼리 교환하며, 특정 이로치를 받으려면 그 포켓몬의 일반판이 도감에 등록돼 있어야 합니다. 비비용 18가지 무늬와 같은 종의 다른 폼도 교환할 수 있습니다. 퀘스트 포켓몬은 포획·퀘스트 조건을 충족한 뒤 열립니다.</p>
+        <p><strong>칼로스까지 클리어한 세이브의 일일 상한은 흔함 5회, 조금 드묾 2회, 드묾 1회</strong>입니다. 흔함은 처음 2회이며 성도·신오·칼로스 리그를 클리어할 때마다 1회씩 늘어납니다. 파리 자정에 초기화됩니다. v0.6.241에서는 트레이너의 제안·요청·미스터리 제안이 더 일정하게 나오고 더 오래 유지됩니다.</p>
+        <p><strong>내 도감 → 교환 → 이로치 도감 → 최대 도감 채우기</strong>는 각 교환 전후에 이어지는 진화를 조합합니다. 오늘 남은 교환 횟수를 기준으로 새로 등록할 종이 많은 순서로 추천하며, 진화 레벨과 도구는 준비된 것으로 가정합니다. <strong>특정 포켓몬 등록</strong>에서는 이름을 입력해 교환 횟수가 적은 경로를 찾을 수 있습니다.</p>
+        <p><strong>Lv.100 도우미</strong>에서 받을 포켓몬을 고르고 <strong>게임에 표시</strong>를 누르면, 게임 교환 화면에서 받을 종과 보낼 수 있는 여분을 찾을 수 있습니다. 교환 화면에서 대상을 선택하고 직접 확정하세요.</p>
+        <ol>
+          <li>이로치 코일을 레어코일로 진화시키고 천둥의돌로 자포코일을 만듭니다.</li>
+          <li>조금 드묾 1회를 써서 자포코일을 랄토스와 교환하고, 킬리아를 거쳐 가디안으로 진화시킵니다.</li>
+          <li>드묾 1회를 써서 가디안을 리아코와 교환하고, 엘리게이를 거쳐 장크로다일로 진화시킵니다.</li>
+        </ol>
+        <p>세 진화 계열을 합치면 9종입니다. 시작 시점에 코일만 이미 등록돼 있으면 <strong>교환 2회로 신규 8종</strong>을 채웁니다. 확장은 전체 또는 선택한 지방의 신규 등록 수를 높이는 교환 대안도 표시합니다. 진화 레벨과 도구는 준비된 것으로 가정합니다. 이미 올린 이로치 제안은 남은 횟수에서 예약분으로 계산합니다.</p>
+        <p>교환 경로는 내가 월드 트레이너에게 제안을 올리는 기준입니다. 게임의 희귀도와 개체값으로 수요·대기 시간을 브라우저에서 계산하므로 매물이 없어도 볼 수 있습니다. 게임에서 ‘아무도 원하지 않아’로 표시되는 수요 매우 낮음 경로는 추천하지 않습니다.</p>
+        <p class="muted">계산한 경로 중 등록 수가 높은 조합을 표시합니다. 실시간 거래 성사와 진화 조건은 게임에서 확인하세요. 진화 도구에 더해 교환 수수료가 필요할 수 있습니다.</p>
+      </details>
+
+      <details class="fold">
+        <summary>v0.6.24 · 전투, 메뉴, 파밍 보상</summary>
+        <ul>
+          <li><strong>레이드와 전설 구역.</strong> 추천 포켓몬 6종을 보여주고 전설 구역의 팀 탭은 사라졌습니다. 추천 NPC 동료는 트레이너 직업에 맞는 타입의 랭크 I~III 포켓몬을 데려옵니다. 능력치 페널티가 삭제됐습니다.</li>
+          <li><strong>메가스톤.</strong> 카드에서 스톤을 회수하는 기능이 삭제됐습니다. 방생 시 스톤이 돌아옵니다. 시간제 레이드는 색별 연속 미획득 횟수에 따라 확률이 오르고, 일반 스톤을 얻은 뒤 보스는 이로치로만 등장합니다. 발견 목록에서 색별 확률을 확인할 수 있습니다. <a href="#mega-stones">획득처와 확률표</a></li>
+          <li><strong>메가 레이드 날씨와 표시.</strong> 해당 레이드 구간의 뇌우·눈보라는 레이드 시간에 나오고 그 밖에는 비·눈으로 표시됩니다. 컬렉션에서 새 스톤에 NEW가 붙고, 메가야도란과 지존의 주얼 보상 연출도 바뀌었습니다.</li>
+          <li><strong>이로치 전설 포획.</strong> 테오키스는 엘리트 V 뒤 매주 해당 폼의 이로치 단계가 열립니다. 게노세크트는 기본 이로치와 해당 카세트 일반 폼을 포획한 뒤 그 폼의 이로치 레이드가 열립니다. 포획 한 번당 1%로, 열매와 포획 게이지가 적용되지 않습니다.</li>
+          <li id="brief-deoxys">이번 주 테오키스 폼을 계산하는 중…</li>
+          <li><strong>사탕공장·포록 보스.</strong> 칼로스 리그 뒤 하루 도전 횟수가 각각 1회에서 2회가 됩니다. 사탕공장의 이상한사탕 일일 상한이 없어지고, 10층마다 5개를 얻습니다. 사탕공장과 배틀타워 전투에 이로치 도감 능력치 보너스가 적용됩니다.</li>
+          <li><strong>메뉴와 친구.</strong> 키우미집·교환·게임코너·지하는 활동에 있고, 이벤트와 친구는 별도 탭입니다. 도감과 업적은 컬렉션, 칼로스 이후 외형·프레임·메가스톤·연출도 컬렉션에 있습니다. 피드에는 친구만 표시되며, 친구 지원·아르세우스 방패·배틀타워 친구 기록은 계속 이용할 수 있습니다. v0.6.241에서 모바일 메뉴 안의 탭 이름이 다시 표시됩니다.</li>
+          <li><strong>검색과 기록.</strong> PC·도감·팀 편성·교환에서 진화 계열 이름으로 찾을 수 있습니다. 도감에는 자신의 스타팅이 표시됩니다. 트레이너 카드 도감·승률은 내림 표시되고 100%는 달성 시에만 나옵니다. 엘리트 재편 전에 보상 받은 단계는 체크가 표시됩니다.</li>
+          <li><strong>부재 진행과 저장.</strong> 최대 8시간까지 화면에 있을 때와 같은 XP·아이템·레벨 상한을 적용합니다. 레이드, 전설 구역, 메가 레이드, 이로치 엘리트 포획과 배틀타워도 부재 중 가속됩니다. 주가 바뀌면 직전 배틀타워는 그 층에서 종료됩니다. 온라인 저장은 약 2시간 간격, 탭을 숨기거나 나갈 때, 또는 ‘지금 저장’에서 진행합니다.</li>
+          <li><strong>야생과 진화.</strong> 신오의 오늘 꿀나무에는 쾌청일 때 체리꼬 포지폼도 추가됩니다. 랭크가 있는 갸라도스 두 마리를 이미 갖고 있으면 ‘모두 진화’가 잉어킹을 경험치로 바꾸지 않고 대기시킵니다.</li>
+        </ul>
+      </details>
+
+      <details class="fold">
+        <summary>v0.6.23~v0.6.233 · 부재 보상, 도감, 저장·모바일 수정</summary>
+        <ul>
+          <li><strong>v0.6.23.</strong> 오프라인 전투의 XP·아이템 차감과 별도 레벨 상한이 없어졌습니다. 최대 8시간과 진행 챕터의 레벨 제한은 적용됩니다. 게임의 ×3 배속 표시 기준으로 진행됩니다.</li>
+          <li><strong>v0.6.231.</strong> 비비용 등 다른 폼으로 보유한 종도 이로치 ×2 해금·트레이너 카드·지도에 반영합니다. 맵마다 실제 출현 레벨을 표시하고, 최근 포획이 이로치면 일반 도감에서도 이로치로 표시합니다. 일부 칼로스 포켓몬과 캐스퐁 스프라이트, 이벨타르 등 조건 카운터, 지하탐험 추천, 모바일 팀 빼기가 수정됐습니다. 미스터리 이로치는 보유 이로치 메가의 진화 계열도 고려합니다.</li>
+          <li><strong>v0.6.232.</strong> 온라인 세이브를 읽지 못하면 재시도해 새 세이브로 덮어쓰는 문제를 막습니다. 카드에 보이는 능력치는 현재 레벨·랭크 기준으로 통일됐으며 엘리트 전투 보정은 그대로 적용됩니다. 레이드 중복, 배틀타워 이로치 알과 메가 계열, 도감 폼 표시, 크리스마스 선물 지급·복구, 모바일 스크롤과 게임코너 표시가 수정됐습니다.</li>
+          <li><strong>v0.6.233.</strong> 프렌드사파리의 18타입 모두에 낮·밤 뇌우 조우가 있습니다. 일부 조우가 비에서 뇌우로 이동했고, 현재 날씨는 실제 출현 구간을 기준으로 표시합니다. 저장 전에 사라진 지하탐험은 일일 횟수에서 빠집니다. iPad 레이드 패널 스크롤이 수정됐고, 같은 열매 재사용 시 최대 누적 시간이 8시간으로 안내됩니다.</li>
+        </ul>
+      </details>
+
+      <details class="fold">
+        <summary>키우미집과 금색라즈 실제 확률</summary>
+        <p>메타몽이 이로치여도 알 확률을 정하는 건 실제로 선택된 상대 부모예요. 일반 부모는 알당 1/512, 이로치 부모는 1/16입니다. 규볼열매는 다음 알 하나의 확률을 두 배로 올리고, 최대 네 개를 예약할 수 있습니다.</p>
+        <p>금색라즈를 사용하면 기본 1% 레이드의 실제 포획률은 1.5%이며 화면에는 2%로 표시됩니다. 일반 전설 구역은 약 1.176%에서 약 1.765%로 오릅니다. 아르세우스 월드보스와 엘리트 이로치 포획은 볼당 1% 고정입니다.</p>
+      </details>
+    </section>
+
+    <section id="mega-tiers" aria-labelledby="mega-title">
+      <div class="section-head">
+        <h2 id="mega-title">메가·전설</h2>
+      </div>
+      <details class="fold" id="mega-stones" open>
+        <summary>메가스톤 42종 획득처</summary>
+        <p>칼로스 스토리 보상 4개를 먼저 얻을 수 있고, 나머지 획득 경로는 칼로스 리그를 클리어하면 열립니다. 그전까지 칼로스에서 얻은 스톤은 칼로스 소속 포켓몬에게만 사용할 수 있습니다.</p>
+        <p>일반용과 이로치용을 합치면 총 84개입니다. 야생 드롭과 지도 스톤은 처음 얻을 때 이로치용일 확률이 10%입니다. 다시 같은 스톤을 얻으면 없는 쪽을 받습니다. 레이드와 달성 보상은 아래의 별도 조건을 따릅니다. 이로치용 스톤은 이로치 개체가 사용합니다.</p>
+        <h3 class="subhead">칼로스 스토리 보상</h3>
+        <p>각 보상은 스토리에서 한 번씩 지급되는 일반용 스톤입니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="칼로스 스토리 보상">
+          <table>
+            <caption class="sr-only">칼로스 스토리 보상</caption>
+            <thead><tr><th scope="col">메가진화 대상</th><th scope="col">획득처</th><th scope="col">방법</th></tr></thead>
+            <tbody>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/venusaur-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""><img src="assets/mega-sprites/charizard-mega-x.png" width="44" height="44" loading="lazy" decoding="async" alt=""><img src="assets/mega-sprites/charizard-mega-y.png" width="44" height="44" loading="lazy" decoding="async" alt=""><img src="assets/mega-sprites/blastoise-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>이상해꽃·리자몽 X/Y·거북왕</th><td>칼로스 · 미르시티 → 플라타느박사 연구소</td><td>고른 관동 스타팅의 스톤. 파이리를 고르면 X/Y 중 하나를 선택</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/mawile-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>입치트</th><td>칼로스 · 파르팽 궁전 → 땅이음의 동굴</td><td>메가입치트를 쓰러뜨리면 획득. 패배 시 챕터 진행 실패 처리</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/lucario-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>루카리오</th><td>칼로스 · 플랜트배지 → 마스터타워</td><td>루카리오와 일반 스톤을 함께 받음</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/tyranitar-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>마기라스</th><td>칼로스 · 챔피언로드 → 챔피언로드 (정상)</td><td>챔피언로드 챕터를 정상까지 진행하면 라이벌전 직후 메가마기라스가 등장합니다. 처음 이기면 일반 마기라스나이트를 얻습니다. 이미 이겼다면 재도전에서 이 전투를 건너뜁니다. 시간·날씨 조건은 없으며, 패배하면 챕터 진행에 실패합니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="subhead">야생 포켓몬 드롭</h3>
+        <p>표의 장소와 조건을 맞춰 스토리 챕터에서 해당 야생 포켓몬을 쓰러뜨렸을 때 적용되는 확률입니다. 몬스터볼로 포획하면 이 드롭 판정을 하지 않습니다. 전설 지역·이벤트·배틀타워·배회는 제외됩니다. 지역에서 표의 배지나 챕터를 선택하고 화살표 뒤의 맵까지 진행하세요. 시간·날씨는 야생 출현 조건과 스톤 드롭 조건을 함께 표시했습니다. 헬가·마기라스·입치트는 장소 제한이 없어 표에 주요 파밍 구간을 적었습니다. 리자몽은 두 폼을 합쳐 1%이며, 성공하면 일반·이로치를 모두 모으지 않은 폼 중에서 하나를 뽑습니다.</p>
+        <p><strong>출현 열매</strong>는 가방에서 사용합니다. 나나열매는 ‘드묾’, 블리열매는 ‘조금 드묾’ 포켓몬의 출현 가중치를 각각 2배로 올립니다. 버치열매는 출현 후보를 ‘흔함’ 위주로 좁힙니다. 조건에 맞는 후보가 없으면 적용되지 않을 수 있습니다.</p>
+        <p><strong>의문열매</strong>는 그 지역에서 아직 포획 기록이 없는 종의 출현 가중치를 3배로 올리고, 표의 열매와 함께 쓸 수 있습니다. 출현 확률은 같은 맵에 나오는 다른 종의 가중치도 반영해 계산합니다. 열매는 출현 가능한 시간·날씨와 표의 스톤 드롭률을 바꾸지 않습니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="야생 메가스톤 드롭">
+          <table>
+            <caption class="sr-only">야생 메가스톤 드롭</caption>
+            <thead><tr><th scope="col">메가진화 대상</th><th scope="col">야생 포켓몬과 진입 경로</th><th scope="col">조건</th><th scope="col">출현 열매</th><th scope="col">스톤 드롭률</th></tr></thead>
+            <tbody>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/venusaur-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>이상해꽃</th><td><strong>이상해씨</strong><br>관동 · 회색배지 또는 그린배지 → 상록숲</td><td>오전·낮</td><td>나나열매</td><td>1%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/charizard-mega-x.png" width="44" height="44" loading="lazy" decoding="async" alt=""><img src="assets/mega-sprites/charizard-mega-y.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>리자몽 X/Y</th><td><strong>파이리 계열</strong><br>관동 · 블루배지 → 3번도로<br>관동 · 무지개배지 → 9번도로</td><td>밤</td><td>나나열매</td><td>1%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/blastoise-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>거북왕</th><td><strong>꼬부기 계열</strong><br>관동 · 회색배지 또는 그린배지 → 1번도로<br>관동 · 블루배지 → 골든볼브릿지</td><td>비</td><td>나나열매</td><td>1%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/beedrill-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>독침붕</th><td><strong>뿔충이 계열</strong><br>관동 · 회색배지 또는 그린배지 → 상록숲</td><td>오전·낮</td><td>버치열매 (뿔충이)<br>블리열매 (딱충이·독침붕)</td><td>1%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/pinsir-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>쁘사이저</th><td><strong>쁘사이저</strong><br>성도 · 팬텀배지 → 자연공원<br>관동 · 핑크배지 → 사파리존<br>호연 · 보내는불산 → 사파리존</td><td>오전·낮</td><td>나나열매</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/scizor-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>핫삼</th><td><strong>스라크 계열</strong><br>성도 · 팬텀배지 → 자연공원</td><td>오전·낮</td><td>나나열매</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/heracross-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>헤라크로스</th><td><strong>헤라크로스</strong><br>성도 · 인섹트배지 → 33번도로<br>성도 · 분노의 호수 → 42번도로</td><td>오전·낮</td><td>나나열매</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/houndoom-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>헬가</th><td><strong>델빌 계열</strong><br>신오 · 펜배지 → 214번도로 / 입지호수근처<br>칼로스 · 파이트배지 → 10·11번도로<br>칼로스 · 볼티지배지 → 13번도로<br>칼로스 · 사이킥배지 → 16번도로<br>칼로스 · 챔피언로드 → 21번수로</td><td>밤</td><td>버치열매 (델빌)<br>블리열매 (헬가)</td><td>1.5%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/tyranitar-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>마기라스</th><td><strong>애버라스 계열</strong><br>하나 · 자이언트홀 → 15번도로 (데기라스)<br>칼로스 · 아이스버그배지 → 18번도로</td><td>하나는 시간 제한 없음 · 칼로스는 밤 출현</td><td>나나열매</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/sceptile-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>나무킹</th><td><strong>나무지기 계열</strong><br>호연 · 스톤배지 → 101번도로<br>호연 · 페더배지 → 119번도로</td><td>오전·낮</td><td>나나열매</td><td>1%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/blaziken-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>번치코</th><td><strong>아차모 계열</strong><br>호연 · 스톤배지 → 102-103번도로</td><td>밤</td><td>나나열매</td><td>1%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/swampert-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>대짱이</th><td><strong>물짱이 계열</strong><br>호연 · 스톤배지 또는 밸런스배지 → 104번도로</td><td>비</td><td>나나열매</td><td>1%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/mawile-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>입치트</th><td><strong>입치트</strong><br>호연 · 너클배지 → 바위동굴<br>호연 · 레인배지 → 각성의 사당<br>호연 · 챔피언로드 → 챔피언로드<br>칼로스 · 월배지 → 반짝임의 동굴</td><td>시간 제한 없음</td><td>버치열매</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/aggron-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>보스로라</th><td><strong>가보리 계열</strong><br>호연 · 너클배지 → 바위동굴</td><td>시간 제한 없음</td><td>버치열매 (가보리)<br>블리열매 (갱도라·보스로라)</td><td>1%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/lopunny-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>이어롭</th><td><strong>이어롤 계열</strong><br>신오 · 레릭배지 → 상호교류광장<br>신오 · 포리스트배지 → 꽃향기의 꽃밭</td><td>시간 제한 없음</td><td>버치열매 (이어롤)<br>블리열매 (이어롭)</td><td>1%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="subhead">메가 레이드 보상</h3>
+        <p>시간제 메가 레이드는 보통 한 번에 1시간 열리며 해당 구간의 날씨가 적용됩니다. 보스는 스톤을 드롭합니다. <strong>기본 드롭률은 같은 색 보스 승리당 3%</strong>이고, 일반·이로치의 연속 미획득 횟수를 따로 계산합니다. 일반 스톤을 얻으면 이후 보스는 항상 이로치로 나옵니다. 메가루카리오는 별도 규칙으로 첫 승리 시 이로치 스톤을 확정 지급합니다. <a href="#mega-raids">오늘의 메가 레이드 타임테이블</a></p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="메가 레이드 드롭">
+          <table>
+            <caption class="sr-only">메가 레이드 드롭</caption>
+            <thead><tr><th scope="col">메가진화 대상</th><th scope="col">장소 · 챕터</th><th scope="col">날씨</th><th scope="col">승리당 기본 확률</th></tr></thead>
+            <tbody>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/slowbro-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>야도란</th><td>관동 · 핑크배지 → 12-13번도로</td><td>비</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/gyarados-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>갸라도스</th><td>성도 · 분노의 호수 → 분노의 호수</td><td>뇌우</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/absol-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>앱솔</th><td>호연 · 페더배지 → 120번도로</td><td>뇌우</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/abomasnow-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>눈설왕</th><td>신오 · 글레이셔배지 → 216·217번도로</td><td>눈보라</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/pidgeot-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>피죤투</th><td>관동 · 회색배지 → 1·2번도로</td><td>돌풍</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/manectric-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>썬더볼트</th><td>호연 · 다이나모배지 → 110번도로</td><td>뇌우</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/altaria-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>파비코리</th><td>호연 · 굴뚝산 → 114번도로</td><td>돌풍</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/glalie-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>얼음귀신</th><td>호연 · 보내는불산 → 보내는불산 정상</td><td>눈</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/sharpedo-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>샤크니아</th><td>호연 · 마인드배지 → 124번수로</td><td>비</td><td>3%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/lucario-mega-shiny.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>루카리오</th><td>칼로스 · 플랜트배지 → 마스터타워 (코르니)</td><td>시간대 조건 없음 · 레이드 개방 시간에만</td><td>100% · 이로치용</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <details class="fold">
+          <summary>일반·이로치 스톤 확률과 연속 미획득 보정</summary>
+          <p>표의 횟수는 아직 해당 색 스톤이 없을 때 <strong>같은 색 보스를 쓰러뜨린 횟수</strong>입니다. 일반은 31번째 승리부터 승리마다 +2%p, 이로치는 6번째부터 +10%p가 붙습니다. 새로 시작한 연속 시도 기준 일반 79번째, 이로치 15번째 판정은 100%입니다.</p>
+          <p>일반 스톤을 얻기 전에는 이로치 보스가 10%로 나옵니다. 일반 스톤을 얻은 뒤엔 이로치 보스만 나오므로 표의 두 색 횟수를 전체 레이드 승수로 단순 합산하면 실제 필요 승수와 달라집니다. 확장에는 내 세이브의 다음 판정 확률이 표시됩니다.</p>
+          <div class="table-shell guide-table" tabindex="0" role="region" aria-label="메가스톤 승리당 확률 및 누적 확률">
+            <table>
+              <thead><tr><th scope="col">같은 색 승리</th><th scope="col">일반 판정</th><th scope="col">일반 누적</th><th scope="col">이로치 판정</th><th scope="col">이로치 누적</th></tr></thead>
+              <tbody>
+              <tr><th scope="row">1번째</th><td>3%</td><td>3%</td><td>3%</td><td>3%</td></tr>
+              <tr><th scope="row">5번째</th><td>3%</td><td>14.1%</td><td>3%</td><td>14.1%</td></tr>
+              <tr><th scope="row">6번째</th><td>3%</td><td>16.7%</td><td>13%</td><td>25.3%</td></tr>
+              <tr><th scope="row">10번째</th><td>3%</td><td>26.3%</td><td>53%</td><td>89.7%</td></tr>
+              <tr><th scope="row">15번째</th><td>3%</td><td>36.7%</td><td>100%</td><td>100%</td></tr>
+              <tr><th scope="row">30번째</th><td>3%</td><td>59.9%</td><td>—</td><td>100%</td></tr>
+              <tr><th scope="row">31번째</th><td>5%</td><td>61.9%</td><td>—</td><td>100%</td></tr>
+              <tr><th scope="row">50번째</th><td>43%</td><td>99.9%</td><td>—</td><td>100%</td></tr>
+              <tr><th scope="row">79번째</th><td>100%</td><td>100%</td><td>—</td><td>100%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <h3 class="subhead" id="map-mega-stones">지도에 나오는 스톤</h3>
+        <p>칼로스 리그 클리어 후 실제 전투팀과 시간·날씨 조건을 맞춰 챕터를 시작하면 1% 판정이 한 번 실행됩니다. 판정 뒤 시작된 전투는 승패와 지역에 관계없이 셉니다. 15전이 지나고 챕터를 다시 시작하면 재판정할 수 있습니다. 당첨된 스톤은 모험 중 해당 구간의 물음표를 지나면 자동으로 줍습니다. 가이드의 누적 판정 횟수가 올라가면 실제로 추첨이 실행된 거예요.</p>
+        <p><strong>다크펫나이트</strong>는 밤(20:00~다음 날 08:00)에 다크펫을 실제 전투팀에 넣고 호연의 보내는불산 챕터를 시작하세요. 당첨되면 보내는불산 정상에 물음표가 생깁니다. 밤에 안개가 끼고 요가램도 팀에 있으면 요가램나이트가 우선이며, 요가램나이트 재판정 대기 중에도 순서는 같습니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="지도에서 줍는 메가스톤">
+          <table>
+            <caption class="sr-only">지도에서 줍는 메가스톤</caption>
+            <thead><tr><th scope="col">메가진화 대상</th><th scope="col">챕터 → 장소</th><th scope="col">팀에 넣을 포켓몬</th><th scope="col">조건</th></tr></thead>
+            <tbody>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/gengar-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>팬텀</th><td>관동 핑크배지 → 포켓몬타워</td><td>팬텀</td><td>언제든</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/ampharos-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>전룡</th><td>성도 스틸배지 → 담청시티 등대</td><td>전룡</td><td>언제든</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/medicham-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>요가램</th><td>호연 보내는불산 → 보내는불산 정상</td><td>요가램</td><td>안개</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/camerupt-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>폭타</th><td>호연 히트배지 → 112번도로</td><td>폭타</td><td>쾌청</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/banette-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>다크펫</th><td>호연 보내는불산 → 보내는불산 정상</td><td>다크펫</td><td>밤</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/gallade-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>엘레이드</th><td>신오 코블배지 → 209번도로</td><td>엘레이드와 가디안</td><td>언제든</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="subhead">육성·키우미집·카지노·지하탐험</h3>
+        <p>지존의 원석은 칼로스 리그 클리어 후 지하탐험 150층부터 나오고, 200층부터 더 자주 나옵니다. 원석 하나를 열면 10% 확률로 아래 세 스톤 중 아직 일반·이로치를 모두 모으지 않은 하나를 균등 추첨합니다. 세 종류가 모두 후보라면 특정 스톤은 약 3.33%입니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="목표 달성 및 지존의 원석 보상">
+          <table>
+            <caption class="sr-only">목표 달성 및 지존의 원석 보상</caption>
+            <thead><tr><th scope="col">메가진화 대상</th><th scope="col">획득 조건</th><th scope="col">확률</th></tr></thead>
+            <tbody>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/gardevoir-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>가디안</th><td>가디안을 랭크 V로 육성. 이로치 스톤은 이로치 개체 랭크 V</td><td>100%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/salamence-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>보만다</th><td>보만다를 랭크 V로 육성. 이로치 스톤은 이로치 개체 랭크 V</td><td>100%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/garchomp-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>한카리아스</th><td>한카리아스를 랭크 V로 육성. 이로치 스톤은 이로치 개체 랭크 V</td><td>100%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/metagross-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>메타그로스</th><td>배틀타워 165층 클리어. 이로치 스톤은 200층 클리어</td><td>100%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/kangaskhan-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>캥카</th><td>캥카 알을 보유하면 획득. 코드에서는 캥카 알 부화 시에도 체크합니다. 이로치 스톤은 이로치 캥카 알이 필요</td><td>100%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/audino-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>다부니</th><td>다부니를 키우미집에 맡긴 상태로 알 25개 부화. 다른 부모가 함께 있으면 부화를 지켜봅니다. 다부니와 메타몽만 맡기면 다부니 알을 낳습니다. 일반·이로치 다부니의 카운트는 각각 따로 쌓임</td><td>100%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/alakazam-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>후딘</th><td>카지노 코인 푸셔 3,300회마다 스톤이 보드에 등장. 보드 밖으로 밀어 획득</td><td>100%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/aerodactyl-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>프테라</th><td>지하탐험 지존의 원석 개봉</td><td>세 종류 합산 10%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/steelix-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>강철톤</th><td>지하탐험 지존의 원석 개봉</td><td>세 종류 합산 10%</td></tr>
+            <tr><th scope="row"><span class="mega-sprites"><img src="assets/mega-sprites/sableye-mega.png" width="44" height="44" loading="lazy" decoding="async" alt=""></span>깜까미</th><td>지하탐험 지존의 원석 개봉</td><td>세 종류 합산 10%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted footnote">v0.6.241 · 게임 빌드 0f1c482e35 · 일반 42종. 전설 메가는 전용 레이드로 획득합니다. <a href="assets/guide-1208/mega-stone-finder.webp" target="_blank" rel="noopener">@destryyy 원본 이미지</a> · <a href="https://github.com/PokeAPI/sprites">포켓몬 이미지 출처</a></p>
+      </details>
+      <p class="muted"><a href="https://pokecatchonline.com/legendaries/">전설 포켓몬 조우 위치와 해금 조건</a></p>
+      <p class="intro">@destryyy의 v0.6.01 게임 엔진 시뮬레이션 요약입니다. Lv.100·랭크 V·일반 개체 기준이며 보스와 팀 조합에 따라 결과가 달라집니다.</p>
+      <div class="brief-grid">
+        <article class="brief-card"><h3>엘리트 리그</h3><p><strong>메가마기라스</strong> · <strong>이벨타르</strong></p><p class="muted">각각 메가와 전설 부문 1위</p></article>
+        <article class="brief-card"><h3>엘리트 전설전</h3><p><strong>메가이상해꽃</strong> · <strong>칠색조</strong></p><p class="muted">각각 메가와 전설 부문 1위</p></article>
+        <article class="brief-card"><h3>지하탐험</h3><p><strong>화이트큐레무</strong></p><p class="muted">전설 부문 1위. 메가표에는 지하 성적 미포함.</p></article>
+      </div>
+
+      <details class="fold" id="mega-investment">
+        <summary>메가진화 TOP 20</summary>
+        <p>엘리트 리그와 엘리트 전설전 성적을 합친 순위입니다. 표의 메가 20종은 엘리트에서 전설과 함께 편성할 수 있습니다.</p>
+        <div class="table-shell" tabindex="0" role="region" aria-label="메가진화 상위 20종">
+          <table>
+            <thead><tr><th scope="col">순위</th><th scope="col">메가 포켓몬</th><th scope="col">포켓몬 타입</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><th scope="row">메가이상해꽃</th><td>풀·독</td></tr>
+              <tr><td>2</td><th scope="row">메가마기라스</th><td>바위·악</td></tr>
+              <tr><td>3</td><th scope="row">메가한카리아스</th><td>드래곤·땅</td></tr>
+              <tr><td>4</td><th scope="row">메가대짱이</th><td>물·땅</td></tr>
+              <tr><td>5</td><th scope="row">메가보만다</th><td>드래곤·비행</td></tr>
+              <tr><td>6</td><th scope="row">메가폭타</th><td>불꽃·땅</td></tr>
+              <tr><td>7</td><th scope="row">메가거북왕</th><td>물</td></tr>
+              <tr><td>8</td><th scope="row">메가전룡</th><td>전기·드래곤</td></tr>
+              <tr><td>9</td><th scope="row">메가야도란</th><td>물·에스퍼</td></tr>
+              <tr><td>10</td><th scope="row">메가눈설왕</th><td>풀·얼음</td></tr>
+              <tr><td>11</td><th scope="row">메가메타그로스</th><td>강철·에스퍼</td></tr>
+              <tr><td>12</td><th scope="row">메가엘레이드</th><td>에스퍼·격투</td></tr>
+              <tr><td>13</td><th scope="row">메가헤라크로스</th><td>벌레·격투</td></tr>
+              <tr><td>14</td><th scope="row">메가가디안</th><td>에스퍼·페어리</td></tr>
+              <tr><td>15</td><th scope="row">메가갸라도스</th><td>물·악</td></tr>
+              <tr><td>16</td><th scope="row">메가파비코리</th><td>드래곤·페어리</td></tr>
+              <tr><td>17</td><th scope="row">메가리자몽 Y</th><td>불꽃·비행</td></tr>
+              <tr><td>18</td><th scope="row">메가핫삼</th><td>벌레·강철</td></tr>
+              <tr><td>19</td><th scope="row">메가프테라</th><td>바위·비행</td></tr>
+              <tr><td>20</td><th scope="row">메가캥카</th><td>노말</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>21–26위는 메가번치코, 메가다크펫, 메가팬텀, 메가강철톤, 메가이어롭, 메가쁘사이저입니다. 38개 엘리트 전설전과 3개 엘리트 리그 조건의 상대 성적을 평균했습니다. 원시가이오가는 전설 슬롯이 필요한 메가·원시폼 중 가장 높은 성적이었고, 이 자료에서는 전설 A 티어 수준으로 평가했습니다.</p>
+      </details>
+
+      <details class="fold" id="legendary-investment">
+        <summary>전설 랭크 V 투자 후보</summary>
+        <p>엘리트 리그·엘리트 전설전·지하탐험을 종합한 티어입니다. 이전 자료에서 리그 상위였던 디아루가는 새 표에서 A 티어입니다.</p>
+        <div class="table-shell" tabindex="0" role="region" aria-label="전설 랭크 V 티어">
+          <table>
+            <thead><tr><th scope="col">티어</th><th scope="col">포켓몬</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">S</th><td>칠색조, 화이트큐레무, 이벨타르</td></tr>
+              <tr><th scope="row">A</th><td>블랙큐레무, 레시라무, 디아루가, 루기아, 히드런</td></tr>
+              <tr><th scope="row">B</th><td>제르네아스, 게노세크트(프리즈·블레이즈·아쿠아·번개), 아르세우스(강철·얼음·벌레), 가이오가, 앤테이, 비크티니, 기라티나(어나더·오리진), 제크로무, 지라치, 그란돈</td></tr>
+            <tr><th scope="row">C</th><td>게노세크트(기본), 아르세우스(불꽃·고스트·비행·독·격투·땅·물·드래곤·악·에스퍼·바위·전기·노말), 레지기가스, 프리져, 펄기아, 레쿠쟈, 뮤츠, 큐레무(기본), 파이어, 케르디오, 볼케니온, 랜드로스(화신·영물), 썬더, 스이쿤</td></tr><tr><th scope="row">D</th><td>후파(굴레·해방), 코바르온, 토네로스(화신·영물), 레지아이스, 볼트로스(화신·영물), 아르세우스(풀), 메로엣타(보이스·스텝), 라티오스, 테라키온, 레지스틸, 디안시, 라이코, 세레비, 다크라이, 레지락, 지가르데, 쉐이미(스카이)</td></tr><tr><th scope="row">F</th><td>라티아스, 크레세리아, 뮤, 마나피, 비리디온, 테오키스(디펜스·스피드·노말·어택), 쉐이미(랜드), 아그놈, 유크시, 엠라이트, 피오네</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">38개 엘리트 전설전, 엘리트 리그 3개 조건, 지하탐험 6개 테마를 각각 정규화해 평균한 티어입니다. 개별 막대는 콘텐츠 내 상대 성적이며 절대 승률과 층수를 뜻하지 않습니다.</p>
+      </details>
+
+      <details class="fold">
+        <summary>메가진화·지존의 주얼·엘리트 편성 규칙</summary>
+        <ul>
+          <li><strong>랭크를 올린 개체도 메가진화할 수 있습니다.</strong> 메가진화 후에도 랭크를 유지합니다. 일반 개체와 이로치 개체는 각각 맞는 스톤을 씁니다.</li>
+          <li><strong>메가스톤은 도감 아래 컬렉션에서 확인하세요.</strong> 칼로스 스토리 보상 4개는 리그 전에 얻을 수 있습니다. 나머지 획득 경로는 칼로스 리그 클리어 후 열립니다. 컬렉션에서 다부니 알 부화 수, 배틀타워 최고 기록, 해당 종 최고 랭크도 확인할 수 있습니다. <a href="#mega-stones">메가스톤 획득처</a></li>
+          <li><strong>일반 메가는 자신의 희귀도에 맞는 타입 주얼을 씁니다.</strong> 최소 ‘조금 드묾’이며, 메가갸라도스·메가보스로라·메가전룡·메가강철톤·메가후딘·메가팬텀·메가헬가는 최소 ‘드묾’입니다.</li>
+          <li><strong>기존 오팔은 ‘지존의 주얼’로 이름이 바뀌었습니다.</strong> 지존 메가·원시폼의 랭크에만 쓰며, 에스퍼·격투·드래곤·비행·물·땅·불꽃·바위·페어리 9타입으로 제한됩니다. 전설의 주얼 합성과 지하 교환소의 지존의 주얼 판매는 현재 중단됐습니다. 지존의 원석과 전설 메가 레이드에서 획득할 수 있습니다.</li>
+          <li><strong>이전 버전에서 일반 메가에 쓴 오팔은 돌려받습니다.</strong> 해당 메가는 레벨을 유지하고 랭크 0으로 돌아갑니다. 지원 범위 밖 타입의 기존 오팔은 9가지 지원 타입 중 하나의 지존의 주얼로 변환됩니다.</li>
+          <li><strong>v0.6.24부터 카드의 메가스톤 회수 기능이 삭제됐습니다.</strong> 진화한 개체는 메가 폼을 유지합니다. 메가 포켓몬을 방생하면 스톤은 돌아오고 포켓몬은 잃습니다.</li>
+          <li><strong>팀당 메가·원시폼 1마리, 엘리트 전설·환상 슬롯도 1칸입니다.</strong> 지존인 메가뮤츠 X/Y·메가라티아스·메가라티오스·메가레쿠쟈·메가디안시·원시가이오가·원시그란돈은 두 제한에 모두 포함됩니다. 엘리트 단계 초과 랭크는 단계당 10%가 적용됩니다.</li>
+          <li><strong>전설 메가 레이드는 칼로스 리그 클리어 후 파리 현지 화요일에 열립니다.</strong> 한국 시간으로 겨울에는 화요일 오전 8시부터 수요일 오전 8시까지, 서머타임에는 오전 7시부터 다음 날 오전 7시까지입니다. 기본 폼을 보유하면 일반 포획에 도전할 수 있습니다. 포획 후 엘리트 I~V를 진행하며, V 이후 이로치 포획이 열립니다. 일반·이로치 포획은 승리당 볼 1개, 볼당 1%입니다.</li>
+          <li>게임의 레이드에서 <strong>전설 메가 레이드</strong> 상세나 팀 편성을 열고 가이드의 <strong>최적화</strong>를 누르면 현재 단계의 내 팀과 추천팀을 비교합니다. 보스별 기술·날씨, 전설·환상 및 메가·원시 편성 제한을 적용합니다.</li>
+          <li><strong>일반 전설의 이로치 포획은 엘리트 V 이후에 열립니다.</strong> 볼당 1%이며 열매나 포획 게이지의 영향을 받지 않습니다. 엘리트 I~IV는 주얼, V는 테두리를 줍니다.</li>
+        </ul>
+        <p class="muted footnote">메가스톤 회수 규칙은 v0.6.24(12월 14일 게임 패치) 기준</p>
+      </details>
+
+      <p class="muted footnote">
+        <a href="assets/guide-1208/mega-top20.webp" target="_blank" rel="noopener">메가 TOP 20 원본</a> · <a href="assets/guide-1208/legendary-rank-tiers.webp" target="_blank" rel="noopener">전설 티어표 원본</a> ·
+        <a href="https://enter.dcinside.com/mgallery/board/view/?id=rayquaza&amp;no=253544&amp;page=1">v0.6.0 패치 번역</a>
       </p>
     </section>
 
-    <section id="download">
-      <h2>다운로드</h2>
-      <div class="dl-grid">
-        <article class="card">
-          <div class="tag"><span class="dot safari" aria-hidden="true"></span>Safari · iOS / macOS</div>
-          <h3>포케캐치 가이드 · Safari (v0.4.57)</h3>
-          <p>Userscripts 또는 Stay 확장에서 실행하는 <code>.user.js</code> 하나짜리 스크립트입니다. 게임 탭 위에 추천·도감·교환 UI를 띄웁니다.</p>
-          <a class="btn" href="./downloads/pokecatch-guide-safari.user.js" download>사파리 유저스크립트 받기</a>
-          <div class="meta">파일: <code>downloads/pokecatch-guide-safari.user.js</code> · 약 4.2&nbsp;MB · <code>@version 0.4.57</code></div>
-        </article>
 
-        <article class="card">
-          <div class="tag"><span class="dot chrome" aria-hidden="true"></span>Chrome · Edge · 웨일</div>
-          <h3>포케캐치 가이드 확장 (v0.4.57)</h3>
-          <p>사이드 패널(단축키 <code>Alt+Shift+P</code>)과 게임 내 계산 버튼을 제공하는 Manifest V3 확장입니다. 압축을 풀어 개발자 모드로 불러옵니다.</p>
-          <a class="btn" href="./downloads/pokecatch-guide-extension.zip" download>크롬 확장 ZIP 받기</a>
-          <div class="meta">파일: <code>downloads/pokecatch-guide-extension.zip</code> · 약 1.2&nbsp;MB · <code>manifest version 0.4.57</code></div>
-        </article>
-      </div>
-      <div class="callout">
-        <strong>이전 버전이 필요할 때:</strong> 버전별 파일은 <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a>에 첨부됩니다.
-        사파리 스크립트는 설치한 뒤 <code>@updateURL</code>(이 페이지의 <code>downloads/pokecatch-guide-safari.user.js</code>)로 자동 업데이트를 확인합니다.
-      </div>
-    </section>
 
-    <section id="install">
-      <h2>설치 방법</h2>
-      <details open>
-        <summary>🍎 Safari (iPhone · iPad · Mac)</summary>
-        <div class="details-body steps">
-          <div class="step"><span class="num">1</span><p>App Store에서 <strong>Userscripts</strong>(무료) 또는 <strong>Stay for Safari</strong> 확장을 설치하고, Safari 설정 → 확장 프로그램에서 허용해 주세요.</p></div>
-          <div class="step"><span class="num">2</span><p>이 페이지의 <strong>사파리 유저스크립트 받기</strong>를 눌러 <code>.user.js</code> 파일을 엽니다. Userscripts 앱이 뜨면 <strong>Allow / Install</strong>로 저장합니다.</p></div>
-          <div class="step"><span class="num">3</span><p>주소창의 <strong>확장 프로그램 아이콘</strong>을 눌러 유저스크립트가 <code>pokecatch-online.app</code>에 활성화돼 있는지 확인한 뒤, 게임 탭을 새로고침합니다.</p></div>
-          <div class="step"><span class="num">4</span><p>이미 예전 버전을 설치했다면 스크립트를 지우지 말고, 새 파일을 설치하거나 Userscripts의 <strong>Check for Updates</strong>를 눌러 주세요.</p></div>
-        </div>
+
+
+
+
+    <section id="guides" aria-labelledby="guides-title">
+      <div class="section-head"><h2 id="guides-title">공략 모음</h2></div>
+      <nav class="guide-subnav" aria-label="공략 종류">
+        <a href="#guides">전체</a>
+        <a href="#expeditions"><img class="guide-asset" src="assets/item-icons/explorer-kit.png" width="24" height="24" alt="">지하탐험</a>
+        <a href="#farming"><img class="guide-asset" src="assets/item-icons/coin-case.png" width="24" height="24" alt="">파밍</a>
+        <a href="#kalos-league"><img class="guide-asset" src="assets/item-icons/medal-gold.png" width="24" height="24" alt="">칼로스 리그</a>
+        <a href="#arceus"><img class="guide-asset" src="assets/item-icons/ultra-ball.png" width="24" height="24" alt="">아르세우스</a>
+        <a href="#pokeblocks"><img class="guide-asset" src="assets/item-icons/berry-pecha.png" width="24" height="24" alt="">포록</a>
+        <a href="#community"><img class="guide-asset" src="assets/item-icons/starf-berry.png" width="24" height="24" alt="">육성·열매</a>
+        <a href="#sources"><img class="guide-asset" src="assets/item-icons/vs-recorder.png" width="24" height="24" alt="">원본 자료</a>
+      </nav>
+    <div class="guide-board" data-guide-board>
+      <a class="gb-feature" href="#guide-raid-tiers">
+        <span class="gb-feature-copy"><span>최신 레이드 랭킹</span><strong>이로치 전설 메가 레이드 티어표</strong><small>보스 8종 · 일반 / 메가 / 전설 · 12월 16일 기준</small></span>
+        <span class="gb-feature-art" aria-hidden="true"><img class="" src="assets/item-icons/medal-gold.png" alt="" width="48" height="48"></span>
+      </a>
+      <div class="gb-filters" role="group" aria-label="공략 게시판 분류" hidden>
+        <button type="button" data-guide-filter="all" aria-pressed="true">전체</button><button type="button" data-guide-filter="ranking" aria-pressed="false">랭킹</button><button type="button" data-guide-filter="underground" aria-pressed="false">지하탐험</button><button type="button" data-guide-filter="tower" aria-pressed="false">배틀타워</button><button type="button" data-guide-filter="training" aria-pressed="false">육성</button><button type="button" data-guide-filter="patch" aria-pressed="false">업데이트</button>
+      </div>
+      <div class="gb-week" hidden>
+        <strong>12월 15~21일</strong>
+        <span>공식 패치 22건 · 한국 시간 · 주요 변경 4묶음</span>
+        <a href="#game-patch">이전 패치 및 교환 규칙 (12/15 기준)</a>
+      </div>
+      <div class="gb-posts">
+        <details class="gb-post" id="guide-battle-tower" data-guide-category="tower">
+          <summary>
+            <span class="gb-art"><img src="assets/item-icons/medal-gold.png" alt="" width="48" height="48"></span>
+            <span class="gb-summary">
+              <span class="gb-post-meta"><span>배틀타워</span><time datetime="2026-12-22">12/22</time></span>
+              <strong>배틀타워 출전 규칙과 육성 전략</strong><span class="gb-sub">실능력치 순서 · 이로치 중복 · 메가 · 아르세우스 자동 타입</span>
+            </span>
+            <span class="gb-impact">종별 1마리</span><span class="gb-expand" aria-hidden="true"></span>
+          </summary>
+          <div class="gb-body">
+            <p>게임 v0.6.292 클라이언트 코드를 분석했습니다. 배틀타워는 보유 개체를 그대로 전부 내보내는 것이 아니라, 실능력치로 정렬한 뒤 같은 종을 한 마리로 정리해 가장 강한 순서대로 출전시킵니다.</p>
+            <div class="gb-patch-grid">
+              <div><h4>실능력치 합계순</h4><p>HP·공격·방어·특공·특방·스피드 합계로 정렬합니다. 현재 레벨, 랭크, 이로치 보너스와 포록을 반영하며, 합계가 같으면 원래 보관 순서를 따릅니다.</p></div>
+              <div><h4>중복 개체는 한 마리</h4><p>마기라스 일반과 이로치가 있어도 더 강한 한 마리만 출전합니다. 기절해도 탈락한 중복 개체가 예비 선수로 나오지 않습니다.</p></div>
+              <div><h4>한 번의 도전은 고정</h4><p>도전을 시작할 때 출전 명단과 능력치가 복사됩니다. 전투 사이에 회복되지 않으며, 새로 육성한 개체는 다음 새 도전에 반영됩니다.</p></div>
+            </div>
+            <h4>이로치와 메가진화</h4>
+            <p>보유 이로치의 능력치 보너스는 해당 세대 이로치 도감 완성도 10%마다 2%씩 상승하여 최대 20%입니다. 랭크는 1단계마다 ×1.15가 적용됩니다. 메가와 일반은 별도 종 ID로 취급되므로 일반 가디안·메가가디안·엘레이드·메가엘레이드를 모두 보유하면 함께 출전할 수 있습니다. 배틀타워에는 메가 1마리, 전설 1마리 제한이 없습니다.</p>
+            <div class="gb-table" tabindex="0" role="region" aria-label="이로치 도감 보너스">
+              <table><caption>이로치 도감 보너스 예시</caption><thead><tr><th scope="col">해당 세대 완성도</th><th scope="col">능력치 증가</th></tr></thead><tbody>
+              <tr><th scope="row">0%</th><td>0%</td></tr><tr><th scope="row">25%</th><td>+4%</td></tr><tr><th scope="row">50%</th><td>+10%</td></tr><tr><th scope="row">75%</th><td>+14%</td></tr><tr><th scope="row">100%</th><td>+20%</td></tr>
+              </tbody></table>
+            </div>
+            <h4>폼체인지 제한</h4>
+            <p>테오키스, 로토무, 기라티나, 쉐이미, 아르세우스, 토네로스, 볼트로스, 랜드로스, 큐레무, 메로엣타, 게노세크트, 후파는 각각 전체 형태 중 한 마리만 출전합니다. 도롱마담처럼 이 제한에 속하지 않는 형태는 각각 출전합니다.</p>
+            <aside class="gb-thread"><div><strong>아르세우스는 특별한 예외</strong></div><p>가장 강한 아르세우스 한 마리가 선발되고, 보유한 모든 아르세우스 형태를 전투 중 활용할 수 있습니다. 예를 들어 풀 타입 랭크 V와 페어리 타입 랭크 I을 보유하고 풀이 선발되면, 상대에 따라 페어리로 바뀌어도 랭크 V·레벨·이로치·포록은 유지됩니다. 타입 선택은 상대의 예상 쓰러뜨리는 시간과 생존 시간을 비교하며, 현재 형태에도 작은 우선권을 줍니다.</p></aside>
+            <h4>층별 출전 레벨</h4><p>상대의 기본 레벨보다 10레벨 넘게 낮은 포켓몬은 쉬게 됩니다. 매 층 생존·레벨 조건을 충족하는 상위 6마리를 후보로 사용하고 자동 교체가 켜져 있으면 상성에 따라 순서를 조정합니다.</p>
+            <div class="gb-table" tabindex="0" role="region" aria-label="층별 최소 레벨">
+              <table><caption>출전 가능 최소 레벨 (보스 추가 레벨 제외)</caption><thead><tr><th scope="col">층</th><th scope="col">상대 기본 레벨</th><th scope="col">최소 출전 레벨</th></tr></thead><tbody>
+              <tr><th scope="row">1</th><td>50</td><td>40</td></tr><tr><th scope="row">10</th><td>63</td><td>53</td></tr><tr><th scope="row">21</th><td>80</td><td>70</td></tr><tr><th scope="row">35 이후</th><td>100</td><td>90</td></tr>
+              </tbody></table>
+            </div>
+            <p>PC와 지하탐험 중인 개체가 포함되지만 키우미집 개체는 제외됩니다. 지역 연결 전에는 새 지역 측 개체가 제외됩니다.</p>
+            <h4>육성 우선순위</h4>
+            <ul><li>고층에서 출전하려면 Lv.90 이상, 가능하면 Lv.100까지 육성하세요.</li><li>같은 종의 일반·이로치 중복 육성보다는 다양한 종과 메가의 랭크를 올리세요.</li><li>아르세우스는 대표 개체를 집중 육성하고 다양한 플레이트 형태를 모으면 유용합니다.</li></ul>
+            <p class="gb-source">2026년 12월 22일 확인 · <a href="https://pokecatch-online.app/bundle/app.34dfb8a4eb.js" target="_blank" rel="noopener">게임 클라이언트 v0.6.292 코드</a> · 가이드 시뮬레이터는 예상 층수이며 실제 전투와 오차가 있을 수 있습니다.</p>
+          </div>
+        </details>
+        <details class="gb-post" id="guide-patch-06292" data-guide-category="patch">
+          <summary>
+            <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
+            <span class="gb-summary">
+              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-21">12/21</time></span>
+              <strong>전설 이로치 레이드와 배틀타워</strong><span class="gb-sub">엘리트 V 즉시 개방 · 배틀타워 활동 메뉴 복귀</span>
+            </span>
+            <span class="gb-impact">v0.6.291–0.6.292</span><span class="gb-expand" aria-hidden="true"></span>
+          </summary>
+          <div class="gb-body">
+            <p class="gb-version">v0.6.291–0.6.292</p>
+            <div class="gb-patch-grid">
+          <div><h4>이로치 전설 레이드</h4><p>일반 전설 구역은 엘리트 V 달성 즉시 이로치 레이드가 열려요. 첫 승리부터 매 승리마다 볼을 던지고 포획 확률은 1%예요. 자리를 비워도 진행돼요.</p></div>
+          <div><h4>배틀타워</h4><p>활동 메뉴에서 지하탐험 바로 앞으로 돌아왔어요.</p></div>
+          <div><h4>육성·전투</h4><p>낮은 레벨의 중복 개체가 같은 계열에 과도한 XP를 주던 오류를 수정했어요. 전투가 더 진행되지 않으면 남은 HP로 승패를 가리고, 기절한 포켓몬도 계산에 반영해요. 키우미집에서 메타몽만 넣으면 짝을 추가하라는 안내가 나와요.</p></div>
+            </div>
+            <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1558176191184240682" target="_blank" rel="noopener">공식 Discord 변경 이력</a></p>
+          </div>
+        </details>
+        <details class="gb-post" id="guide-patch-market" data-guide-category="patch">
+          <summary>
+            <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
+            <span class="gb-summary">
+              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-20">12/19~20</time></span>
+              <strong>이로치 교환 시장 개편</strong><span class="gb-sub">수요 높음은 30분 이내 · 시장 상태는 매시간 변경</span>
+            </span>
+            <span class="gb-impact">v0.6.27–0.6.29</span><span class="gb-expand" aria-hidden="true"></span>
+          </summary>
+          <div class="gb-body">
+            <p class="gb-version">v0.6.27–0.6.29</p>
+            <div class="gb-patch-grid">
+          <div><h4>등록 제안</h4><p>수요가 높은 이로치 제안은 30분 이내에 성사돼요. 아무도 가져가지 않은 제안은 만료 시 포켓몬과 수수료가 돌아오며 일일 횟수를 차감하지 않아요. 거래가 성사되면 등록한 날의 횟수로 계산돼요.</p></div>
+          <div><h4>시장 상태</h4><p>조용함·보통·활발·러시가 매시간 바뀌어요. 시장이 활발할수록 수락 가능한 이로치 제안이 늘고 올린 제안도 빨리 성사돼요. 디스코드 시장 알림 역할을 선택하면 러시 알림을 받을 수 있어요.</p></div>
+          <div><h4>제안과 아이콘</h4><p>내가 수락 가능한 이로치 제안은 해당 포켓몬의 일반 폼을 보유한 경우에 나와요. 일반 교환은 비슷한 시장 가치끼리 제안해요. 일반·이로치 아이콘 대부분이 바뀌었고 메가 아이콘은 기본 폼과 같은 크기로 표시돼요.</p></div>
+            </div>
+            <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1558176191184240682" target="_blank" rel="noopener">공식 Discord 변경 이력</a> · <a href="https://discord.com/channels/1558172928649207899/1583849060056571914" target="_blank" rel="noopener">시장 상태·러시 알림</a></p>
+          </div>
+        </details>
+        <details class="gb-post" id="guide-patch-mega" data-guide-category="patch">
+          <summary>
+            <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
+            <span class="gb-summary">
+              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-18">12/17~18</time></span>
+              <strong>전설 메가 예고와 메가스톤 확률</strong><span class="gb-sub">다음 보스는 이벤트 탭 · 획득 실패가 쌓이면 확률 상승</span>
+            </span>
+            <span class="gb-impact">v0.6.252–0.6.26</span><span class="gb-expand" aria-hidden="true"></span>
+          </summary>
+          <div class="gb-body">
+            <p class="gb-version">v0.6.252–0.6.26</p>
+            <div class="gb-patch-grid">
+          <div><h4>다음 전설 메가</h4><p>수요일부터 월요일까지 이벤트 탭에 다음 화요일의 보스, 타입, 기술, 입장에 필요한 포켓몬이 표시돼요. 필요한 포켓몬이 없으면 레이드 당일에도 잠겨 있고, 보스별 추천 후보는 12마리로 늘었어요.</p></div>
+          <div><h4>야생과 발판</h4><p>야생 메가스톤은 기본 확률 3%·1.5%·1%에 따라 각각 50·75·100번째부터 시도당 0.5%p씩 올라요. 금색 발판은 35번째부터 통과당 0.5%p예요.</p></div>
+          <div><h4>레이드와 원석</h4><p>일반 메가 레이드는 30승부터 승리마다 0.5%p, 이로치 보스는 10승부터 1%p 올라요. 지존 원석은 10번째부터 원석당 2.5%p 올라요. 대체로 스톤별로 따로 세고, 지존 원석 계열과 리자몽 X·Y는 각각 횟수를 공유해요.</p></div>
+            </div>
+            <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1558176191184240682" target="_blank" rel="noopener">공식 Discord 변경 이력</a></p>
+          </div>
+        </details>
+        <details class="gb-post" id="guide-rank-candies" data-guide-category="training">
+      <summary>
+        <span class="gb-art"><img class="" src="assets/item-icons/rare-candy.png" alt="" width="48" height="48"></span>
+        <span class="gb-summary">
+          <span class="gb-post-meta"><span>육성</span><time datetime="2026-12-18">12/18</time></span>
+          <strong>랭크별 이상한사탕 전환표</strong><span class="gb-sub">경험치사탕 특대에서 이상한사탕으로 바꾸는 구간</span>
+        </span>
+        <span class="gb-impact">랭크 V · Lv.66</span><span class="gb-expand" aria-hidden="true"></span>
+      </summary>
+      <div class="gb-body"><p>랭크업 후 낮은 레벨은 경험치사탕 특대로 올리고, 레벨당 경험치가 많이 드는 후반에 이상한사탕으로 바꿔요.</p>
+      <div class="gb-legend"><img class="" src="assets/item-icons/exp-candy-big.png" alt="" width="48" height="48">경험치사탕 특대 <img class="" src="assets/item-icons/rare-candy.png" alt="" width="48" height="48">이상한사탕</div>
+      <ul class="gb-candy-list"><li><strong>랭크 I</strong><div class="gb-candy-track" style="--range-start:81.0526%;--range-end:97.8947%;--balance:89.4737%" aria-hidden="true"><i></i></div><span>Lv.82~98 <b>권장 90</b></span></li><li><strong>랭크 II</strong><div class="gb-candy-track" style="--range-start:74.7368%;--range-end:90.5263%;--balance:83.1579%" aria-hidden="true"><i></i></div><span>Lv.76~91 <b>권장 84</b></span></li><li><strong>랭크 III</strong><div class="gb-candy-track" style="--range-start:68.4211%;--range-end:84.2105%;--balance:76.8421%" aria-hidden="true"><i></i></div><span>Lv.70~85 <b>권장 78</b></span></li><li><strong>랭크 IV</strong><div class="gb-candy-track" style="--range-start:63.1579%;--range-end:77.8947%;--balance:70.5263%" aria-hidden="true"><i></i></div><span>Lv.65~79 <b>권장 72</b></span></li><li><strong>랭크 V</strong><div class="gb-candy-track" style="--range-start:56.8421%;--range-end:71.5789%;--balance:64.2105%" aria-hidden="true"><i></i></div><span>Lv.59~73 <b>권장 66</b></span></li></ul>
+      <aside class="gb-thread"><div><time datetime="2026-12-18">12/18</time> <strong>사탕 재고에 따라 조절</strong></div><p>특대를 아끼려면 전환 구간 앞쪽에서, 이상한사탕을 아끼려면 뒤쪽에서 바꾸세요.</p></aside>
+      <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1572678629161443501/1583519780567257303" target="_blank" rel="noopener">커뮤니티 육성 가이드 원문 · destryyy</a></p></div>
+    </details>
+        <details class="gb-post" id="guide-patch-activities" data-guide-category="patch">
+          <summary>
+            <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
+            <span class="gb-summary">
+              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-16">12/15~16</time></span>
+              <strong>월드 트레이너 교환과 활동 개편</strong><span class="gb-sub">교환 동시 등록 3건 · 사탕공장 구성 변경</span>
+            </span>
+            <span class="gb-impact">v0.6.24–0.6.251</span><span class="gb-expand" aria-hidden="true"></span>
+          </summary>
+          <div class="gb-body">
+            <p class="gb-version">v0.6.24–0.6.251</p>
+            <div class="gb-patch-grid">
+          <div><h4>교환</h4><p>월드 트레이너 교환이 도입됐어요. 일반·이로치를 합쳐 제안은 최대 3건 등록할 수 있고, 위시리스트는 일반 5종과 이로치 5종을 별도로 담을 수 있어요.</p></div>
+          <div><h4>사탕공장</h4><p>이상한사탕 보상은 10·20·30층에서 각 5개, 이후 50·70·90층처럼 20층마다 5개예요. 오늘 타입에 맞춰 팀을 고르는 최적화 버튼이 추가됐어요.</p></div>
+          <div><h4>전설 메가 레이드</h4><p>일반 포획은 승리당 1회, 볼 1개당 1%예요. 일반 포획 후 엘리트 I~V, 그 뒤 이로치 포획 순서로 진행돼요. 첫 원시가이오가 레이드의 즉시 지급 오류는 수정됐어요.</p></div>
+          <div><h4>저장과 코인 밀기</h4><p>단일 기기에서 저장본 두 개가 감지되던 오류를 수정했어요. 코인 밀기는 진열 보상이 더 자주 떨어지고, 반환 칸이 넓어졌어요.</p></div>
+            </div>
+            <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1558176191184240682" target="_blank" rel="noopener">공식 Discord 변경 이력</a></p>
+          </div>
+        </details>
+        <details class="gb-post" id="guide-underground-start" data-guide-category="underground">
+      <summary>
+        <span class="gb-art"><img class="" src="assets/item-icons/explorer-kit.png" alt="" width="48" height="48"></span>
+        <span class="gb-summary">
+          <span class="gb-post-meta"><span>지하탐험</span><time datetime="2026-12-16">12/16</time></span>
+          <strong>지하탐험은 몇 층에서 시작할까?</strong><span class="gb-sub">평균 종료층별 보상과 소요 시간 비교</span>
+        </span>
+        <span class="gb-impact">200~400층</span><span class="gb-expand" aria-hidden="true"></span>
+      </summary>
+      <div class="gb-body"><p>팀이 평균적으로 쓰러지는 층을 찾아보세요. 1회 보상이 최대치의 98% 이상인 출발층 중 예상 시간이 가장 짧은 층을 골랐어요.</p>
+      <div class="gb-floor-grid"><div><span>평균 200층 도달</span><strong>50층 출발</strong><small>2시간 13분</small></div><div><span>평균 250층 도달</span><strong>100층 출발</strong><small>1시간 52분</small></div><div><span>평균 300층 도달</span><strong>100층 출발</strong><small>2시간 32분</small></div><div><span>평균 350층 도달</span><strong>150층 출발</strong><small>2시간 2분</small></div><div><span>평균 400층 도달</span><strong>150층 출발</strong><small>2시간 50분</small></div></div>
+      <div class="gb-table" tabindex="0" role="region" aria-label="탐험 1회 보상 · 파편 환산">
+      <table><caption>탐험 1회 보상 · 파편 환산</caption>
+        <thead><tr><th scope="col">평균 종료층</th><th scope="col">1층 출발</th><th scope="col">50층 출발</th><th scope="col">75층 출발</th><th scope="col">100층 출발</th><th scope="col">150층 출발</th></tr></thead>
+        <tbody><tr><th scope="row">200층</th><td><span class="gb-loot" data-best="false" style="--loot:100%">1,750</span></td><td><span class="gb-loot" data-best="true" style="--loot:98%">1,720<span class="sr-only"> 추천</span></span></td><td><span class="gb-loot" data-best="false" style="--loot:95%">1,670</span></td><td><span class="gb-loot" data-best="false" style="--loot:91%">1,590</span></td><td><span class="gb-loot" data-best="false" style="--loot:68%">1,190</span></td></tr><tr><th scope="row">250층</th><td><span class="gb-loot" data-best="false" style="--loot:99%">2,720</span></td><td><span class="gb-loot" data-best="false" style="--loot:100%">2,740</span></td><td><span class="gb-loot" data-best="false" style="--loot:100%">2,730</span></td><td><span class="gb-loot" data-best="true" style="--loot:99%">2,710<span class="sr-only"> 추천</span></span></td><td><span class="gb-loot" data-best="false" style="--loot:89%">2,450</span></td></tr><tr><th scope="row">300층</th><td><span class="gb-loot" data-best="false" style="--loot:97%">3,690</span></td><td><span class="gb-loot" data-best="false" style="--loot:98%">3,760</span></td><td><span class="gb-loot" data-best="false" style="--loot:99%">3,800</span></td><td><span class="gb-loot" data-best="true" style="--loot:100%">3,820<span class="sr-only"> 추천</span></span></td><td><span class="gb-loot" data-best="false" style="--loot:97%">3,700</span></td></tr><tr><th scope="row">350층</th><td><span class="gb-loot" data-best="false" style="--loot:94%">4,660</span></td><td><span class="gb-loot" data-best="false" style="--loot:96%">4,770</span></td><td><span class="gb-loot" data-best="false" style="--loot:98%">4,860</span></td><td><span class="gb-loot" data-best="false" style="--loot:99%">4,930</span></td><td><span class="gb-loot" data-best="true" style="--loot:100%">4,960<span class="sr-only"> 추천</span></span></td></tr><tr><th scope="row">400층</th><td><span class="gb-loot" data-best="false" style="--loot:90%">5,620</span></td><td><span class="gb-loot" data-best="false" style="--loot:93%">5,790</span></td><td><span class="gb-loot" data-best="false" style="--loot:95%">5,920</span></td><td><span class="gb-loot" data-best="false" style="--loot:97%">6,040</span></td><td><span class="gb-loot" data-best="true" style="--loot:100%">6,220<span class="sr-only"> 추천</span></span></td></tr></tbody>
+      </table></div>
+      <div class="gb-table" tabindex="0" role="region" aria-label="추천 출발층 기준 1회 평균 원석">
+      <table><caption>추천 출발층 기준 1회 평균 원석</caption>
+        <thead><tr><th scope="col">평균 종료층</th><th scope="col">드묾</th><th scope="col">전설</th><th scope="col">지존</th></tr></thead>
+        <tbody><tr><th scope="row">200층</th><td>2.5</td><td>1.1</td><td>0.04</td></tr><tr><th scope="row">250층</th><td>3.4</td><td>2.1</td><td>0.15</td></tr><tr><th scope="row">300층</th><td>4.6</td><td>2.9</td><td>0.25</td></tr><tr><th scope="row">350층</th><td>5.4</td><td>3.8</td><td>0.40</td></tr><tr><th scope="row">400층</th><td>6.8</td><td>4.8</td><td>0.52</td></tr></tbody>
+      </table></div>
+      <aside class="gb-thread"><div><time datetime="2026-12-16">12/16</time> <strong>계산 기준</strong></div><p>12월 16일 게임 코드 기준 커뮤니티 계산입니다. 350층과 400층의 소요 시간은 추정치예요. 이미 해금한 출발층에서 선택하세요.</p></aside>
+      <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1572678629161443501" target="_blank" rel="noopener">커뮤니티 원문 · 12/16 UNDERGROUND STARTING FLOOR FAQ</a></p></div>
+    </details>
+        <details class="gb-post" id="guide-raid-tiers" data-guide-category="ranking">
+      <summary>
+        <span class="gb-art"><img class="" src="assets/item-icons/medal-gold.png" alt="" width="48" height="48"></span>
+        <span class="gb-summary">
+          <span class="gb-post-meta"><span>랭킹</span><time datetime="2026-12-16">12/16</time></span>
+          <strong>이로치 전설 메가 레이드 티어표</strong><span class="gb-sub">일반·메가·전설의 S·A 티어와 점수</span>
+        </span>
+        <span class="gb-impact">보스 8종</span><span class="gb-expand" aria-hidden="true"></span>
+      </summary>
+      <div class="gb-body"><p>12월 16일 PokeCatch Helper 시뮬레이션 기준. Lv.100·랭크 V·일반 개체·포록 미적용 조건으로 전설 메가 보스 8종을 비교했어요.</p>
+      <div class="gb-tier-grid"><div class="gb-tier-card"><h4>일반</h4><div class="gb-tier-row"><span class="gb-tier-badge">S</span><ul class="gb-tier-list"><li><span data-guide-pokemon="437"></span><span>동탁군</span><b>100</b></li><li><span data-guide-pokemon="282"></span><span>가디안</span><b>100</b></li><li><span data-guide-pokemon="479"></span><span>로토무 프로스트</span><b>100</b></li><li><span data-guide-pokemon="3"></span><span>이상해꽃</span><b>100</b></li><li><span data-guide-pokemon="226"></span><span>만타인</span><b>100</b></li><li><span data-guide-pokemon="131"></span><span>라프라스</span><b>96</b></li><li><span data-guide-pokemon="45"></span><span>라플레시아</span><b>96</b></li><li><span data-guide-pokemon="186"></span><span>왕구리</span><b>96</b></li></ul></div><div class="gb-tier-row gb-tier-a"><span class="gb-tier-badge">A</span><ul class="gb-tier-list"><li><span data-guide-pokemon="103"></span><span>나시</span><b>93</b></li><li><span data-guide-pokemon="462"></span><span>자포코일</span><b>92</b></li><li><span data-guide-pokemon="476"></span><span>대코파스</span><b>91</b></li><li><span data-guide-pokemon="614"></span><span>툰베어</span><b>91</b></li><li><span data-guide-pokemon="589"></span><span>슈바르고</span><b>89</b></li><li><span data-guide-pokemon="212"></span><span>핫삼</span><b>89</b></li><li><span data-guide-pokemon="625"></span><span>절각참</span><b>89</b></li><li><span data-guide-pokemon="465"></span><span>덩쿠림보</span><b>89</b></li><li><span data-guide-pokemon="598"></span><span>너트령</span><b>86</b></li><li><span data-guide-pokemon="687"></span><span>칼라마네로</span><b>86</b></li><li><span data-guide-pokemon="154"></span><span>메가니움</span><b>86</b></li><li><span data-guide-pokemon="407"></span><span>로즈레이드</span><b>86</b></li><li><span data-guide-pokemon="709"></span><span>대로트</span><b>86</b></li><li><span data-guide-pokemon="306"></span><span>보스로라</span><b>85</b></li></ul></div></div><div class="gb-tier-card"><h4>메가</h4><div class="gb-tier-row"><span class="gb-tier-badge">S</span><ul class="gb-tier-list"><li><span data-guide-pokemon="sableye"></span><span>메가깜까미</span><b>100</b></li><li><span data-guide-pokemon="tyranitar"></span><span>메가마기라스</span><b>96</b></li><li><span data-guide-pokemon="glalie"></span><span>메가얼음귀신</span><b>95</b></li><li><span data-guide-pokemon="venusaur"></span><span>메가이상해꽃</span><b>92</b></li></ul></div><div class="gb-tier-row gb-tier-a"><span class="gb-tier-badge">A</span><ul class="gb-tier-list"><li><span data-guide-pokemon="gardevoir"></span><span>메가가디안</span><b>89</b></li><li><span data-guide-pokemon="abomasnow"></span><span>메가눈설왕</span><b>89</b></li><li><span data-guide-pokemon="metagross"></span><span>메가메타그로스</span><b>83</b></li><li><span data-guide-pokemon="altaria"></span><span>메가파비코리</span><b>82</b></li><li><span data-guide-pokemon="gyarados"></span><span>메가갸라도스</span><b>82</b></li><li><span data-guide-pokemon="heracross"></span><span>메가헤라크로스</span><b>82</b></li><li><span data-guide-pokemon="banette"></span><span>메가다크펫</span><b>80</b></li></ul></div></div><div class="gb-tier-card"><h4>전설</h4><div class="gb-tier-row"><span class="gb-tier-badge">S</span><ul class="gb-tier-list"><li><span data-guide-pokemon="483"></span><span>디아루가</span><b>100</b></li><li><span data-guide-pokemon="249"></span><span>루기아</span><b>100</b></li><li><span data-guide-pokemon="72001"></span><span>굴레를 벗어난 후파</span><b>100</b></li><li><span data-guide-pokemon="487"></span><span>기라티나</span><b>98</b></li><li><span data-guide-pokemon="717"></span><span>이벨타르</span><b>97</b></li></ul></div><div class="gb-tier-row gb-tier-a"><span class="gb-tier-badge">A</span><ul class="gb-tier-list"><li><span data-guide-pokemon="644"></span><span>제크로무</span><b>86</b></li><li><span data-guide-pokemon="250"></span><span>칠색조</span><b>83</b></li><li><span data-guide-pokemon="64601"></span><span>블랙큐레무</span><b>80</b></li></ul></div></div></div>
+      <aside class="gb-thread"><div><time datetime="2026-12-16">12/16</time> <strong>점수 읽는 법</strong></div><p>각 포켓몬이 가장 잘 맞는 보스전에서 팀에 기여한 정도를 0~100으로 환산했어요. 이번 레이드에 쓸 팀은 실제 보스의 상성과 기술을 같이 확인하세요.</p></aside>
+      <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1572678629161443501/1582792133029531668" target="_blank" rel="noopener">커뮤니티 티어표 원문 · destryyy</a></p></div>
+    </details>
+      </div>
+    </div>
+      <details class="gb-legacy fold">
+        <summary>이전 공략 더 보기</summary>
+      <ul class="guide-topics" aria-label="공략 선택">
+        <li><a href="#expeditions"><img class="guide-asset" src="assets/item-icons/explorer-kit.png" width="24" height="24" alt="">지하탐험</a></li>
+        <li><a href="#farming"><img class="guide-asset" src="assets/item-icons/coin-case.png" width="24" height="24" alt="">파밍</a></li>
+        <li><a href="#kalos-league"><img class="guide-asset" src="assets/item-icons/medal-gold.png" width="24" height="24" alt="">칼로스 리그</a></li>
+        <li><a href="#arceus"><img class="guide-asset" src="assets/item-icons/ultra-ball.png" width="24" height="24" alt="">아르세우스</a></li>
+        <li><a href="#pokeblocks"><img class="guide-asset" src="assets/item-icons/berry-pecha.png" width="24" height="24" alt="">포록</a></li>
+        <li><a href="#community"><img class="guide-asset" src="assets/item-icons/starf-berry.png" width="24" height="24" alt="">육성·열매</a></li>
+      </ul>
+        <p class="gb-source"><a href="#sources">이전 공략 원본 자료</a></p>
+      </details>
+    <section id="expeditions" aria-labelledby="exp-title">
+      <div class="section-head">
+        <div><p class="eyebrow">EXPEDITIONS</p><h2 id="exp-title">지하통로 탐험 추천</h2></div>
+      </div>
+      <p class="intro">v0.6.1 기준 최대 1,000층입니다. 기본 하루 8회, 슬롯 업그레이드에 따라 최대 10회이며 출발하려면 로그인해야 합니다.</p>
+      <ul class="guide-list">
+        <li>100층부터 적 랭크가 점차 붙고, 350층부터 랭크 V가 고정됩니다. 이후에도 층이 오를수록 적이 강해집니다.</li>
+        <li>250층부터 일반 전투가 늘어 400층부터 층당 최대 3번입니다. 지하에서도 자신의 이로치 도감 능력치 보너스가 적용됩니다.</li>
+      </ul>
+      <p><strong>랭크 V 추천표</strong>는 Lv.100·랭크 V 동종 3마리를 1층에서 출발시킨 v0.6.01 실험입니다. 랭크 0 조합은 대부분 100층 부근에서 막혔습니다.</p>
+      <div class="filters" id="exp-filters" role="group" aria-label="지하탐험 후보 필터">
+        <button class="button soft" type="button" data-exp-mode="overall" aria-pressed="true">전체 후보</button>
+        <button class="button soft" type="button" data-exp-mode="nonLegendary" aria-pressed="false">비전설 후보</button>
+      </div>
+      <div class="exp-grid" id="exp-grid"></div>
+      <details class="fold" id="underground-rankings">
+        <summary>6개 테마 전체·비전설 TOP 8</summary>
+        <p>1층에서 동종 3마리, Lv.100·랭크 V, 주얼 미사용 기준으로 기록한 평균 도달 층수입니다. 몇 층 차이의 순위는 실험마다 달라질 수 있습니다.</p><h4 class="subhead">침수</h4><div class="table-shell guide-table" tabindex="0" role="region" aria-label="침수 지하탐험 추천">
+          <table>
+            <caption class="sr-only">침수 지하탐험 추천</caption>
+            <thead><tr><th scope="col">순위</th><th scope="col">전체 · 평균 층</th><th scope="col">비전설 · 평균 층</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">1</th><td>레시라무 290</td><td>게을킹 224</td></tr>
+            <tr><th scope="row">2</th><td>디아루가 262</td><td>너트령 213</td></tr>
+            <tr><th scope="row">3</th><td>블랙큐레무 252</td><td>헤라크로스 202</td></tr>
+            <tr><th scope="row">4</th><td>아르세우스(에스퍼) 248</td><td>이상해꽃 198</td></tr>
+            <tr><th scope="row">5</th><td>기라티나(오리진) 248</td><td>라플레시아 196</td></tr>
+            <tr><th scope="row">6</th><td>펄기아 247</td><td>로즈레이드 195</td></tr>
+            <tr><th scope="row">7</th><td>레지기가스 246</td><td>메타그로스 193</td></tr>
+            <tr><th scope="row">8</th><td>칠색조 240</td><td>미끄래곤 189</td></tr>
+            </tbody>
+          </table>
+        </div><h4 class="subhead">화산</h4><div class="table-shell guide-table" tabindex="0" role="region" aria-label="화산 지하탐험 추천">
+          <table>
+            <caption class="sr-only">화산 지하탐험 추천</caption>
+            <thead><tr><th scope="col">순위</th><th scope="col">전체 · 평균 층</th><th scope="col">비전설 · 평균 층</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">1</th><td>가이오가 308</td><td>게을킹 221</td></tr>
+            <tr><th scope="row">2</th><td>펄기아 270</td><td>샤미드 215</td></tr>
+            <tr><th scope="row">3</th><td>스이쿤 263</td><td>장크로다일 207</td></tr>
+            <tr><th scope="row">4</th><td>그란돈 244</td><td>킹드라 203</td></tr>
+            <tr><th scope="row">5</th><td>기라티나 239</td><td>대포무노 194</td></tr>
+            <tr><th scope="row">6</th><td>볼케니온 239</td><td>씨카이저 193</td></tr>
+            <tr><th scope="row">7</th><td>아르세우스(물) 234</td><td>한카리아스 182</td></tr>
+            <tr><th scope="row">8</th><td>디아루가 233</td><td>갸라도스 179</td></tr>
+            </tbody>
+          </table>
+        </div><h4 class="subhead">수정</h4><div class="table-shell guide-table" tabindex="0" role="region" aria-label="수정 지하탐험 추천">
+          <table>
+            <caption class="sr-only">수정 지하탐험 추천</caption>
+            <thead><tr><th scope="col">순위</th><th scope="col">전체 · 평균 층</th><th scope="col">비전설 · 평균 층</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">1</th><td>레시라무 287</td><td>게을킹 225</td></tr>
+            <tr><th scope="row">2</th><td>칠색조 285</td><td>샹델라 220</td></tr>
+            <tr><th scope="row">3</th><td>앤테이 277</td><td>메타그로스 213</td></tr>
+            <tr><th scope="row">4</th><td>아르세우스(고스트) 265</td><td>마폭시 207</td></tr>
+            <tr><th scope="row">5</th><td>펄기아 257</td><td>야느와르몽 195</td></tr>
+            <tr><th scope="row">6</th><td>가이오가 242</td><td>불비달마 188</td></tr>
+            <tr><th scope="row">7</th><td>그란돈 227</td><td>염무왕 184</td></tr>
+            <tr><th scope="row">8</th><td>이벨타르 225</td><td>엘레이드 183</td></tr>
+            </tbody>
+          </table>
+        </div><h4 class="subhead">어둠</h4><div class="table-shell guide-table" tabindex="0" role="region" aria-label="어둠 지하탐험 추천">
+          <table>
+            <caption class="sr-only">어둠 지하탐험 추천</caption>
+            <thead><tr><th scope="col">순위</th><th scope="col">전체 · 평균 층</th><th scope="col">비전설 · 평균 층</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">1</th><td>칠색조 275</td><td>게을킹 228</td></tr>
+            <tr><th scope="row">2</th><td>디아루가 271</td><td>불비달마 204</td></tr>
+            <tr><th scope="row">3</th><td>화이트큐레무 267</td><td>윈디 182</td></tr>
+            <tr><th scope="row">4</th><td>레시라무 261</td><td>자포코일 181</td></tr>
+            <tr><th scope="row">5</th><td>앤테이 261</td><td>램펄드 180</td></tr>
+            <tr><th scope="row">6</th><td>이벨타르 239</td><td>니드퀸 179</td></tr>
+            <tr><th scope="row">7</th><td>아르세우스(강철) 236</td><td>스컹탱크 179</td></tr>
+            <tr><th scope="row">8</th><td>히드런 229</td><td>맘모꾸리 179</td></tr>
+            </tbody>
+          </table>
+        </div><h4 class="subhead">고대</h4><div class="table-shell guide-table" tabindex="0" role="region" aria-label="고대 지하탐험 추천">
+          <table>
+            <caption class="sr-only">고대 지하탐험 추천</caption>
+            <thead><tr><th scope="col">순위</th><th scope="col">전체 · 평균 층</th><th scope="col">비전설 · 평균 층</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">1</th><td>이벨타르 251</td><td>갸라도스 221</td></tr>
+            <tr><th scope="row">2</th><td>그란돈 247</td><td>한카리아스 209</td></tr>
+            <tr><th scope="row">3</th><td>제크로무 240</td><td>보만다 201</td></tr>
+            <tr><th scope="row">4</th><td>레쿠쟈 240</td><td>망나뇽 198</td></tr>
+            <tr><th scope="row">5</th><td>아르세우스(에스퍼) 239</td><td>게을킹 194</td></tr>
+            <tr><th scope="row">6</th><td>랜드로스(영물) 237</td><td>몽얌나 189</td></tr>
+            <tr><th scope="row">7</th><td>기라티나(오리진) 236</td><td>워글 184</td></tr>
+            <tr><th scope="row">8</th><td>뮤츠 232</td><td>하마돈 182</td></tr>
+            </tbody>
+          </table>
+        </div><h4 class="subhead">갱도</h4><div class="table-shell guide-table" tabindex="0" role="region" aria-label="갱도 지하탐험 추천">
+          <table>
+            <caption class="sr-only">갱도 지하탐험 추천</caption>
+            <thead><tr><th scope="col">순위</th><th scope="col">전체 · 평균 층</th><th scope="col">비전설 · 평균 층</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">1</th><td>화이트큐레무 315</td><td>게을킹 261</td></tr>
+            <tr><th scope="row">2</th><td>칠색조 297</td><td>샹델라 234</td></tr>
+            <tr><th scope="row">3</th><td>레시라무 296</td><td>글레이시아 225</td></tr>
+            <tr><th scope="row">4</th><td>가이오가 279</td><td>스컹탱크 225</td></tr>
+            <tr><th scope="row">5</th><td>레지기가스 278</td><td>아말도 216</td></tr>
+            <tr><th scope="row">6</th><td>디아루가 278</td><td>질뻐기 216</td></tr>
+            <tr><th scope="row">7</th><td>제르네아스 265</td><td>툰베어 213</td></tr>
+            <tr><th scope="row">8</th><td>게을킹 261</td><td>견고라스 213</td></tr>
+            </tbody>
+          </table>
+        </div><p>테마는 해당 슬롯의 다음 출발 때 무작위로 정해집니다. 직전 테마와 다른 슬롯이 가진 테마는 후보에서 제외됩니다. 테마와 포켓몬 타입이 같아도 능력치 보너스는 없고, 테마는 야생 적의 타입을 결정합니다.</p>
+        <p class="muted footnote"><a href="assets/guide-1208/underground-guide-rank5.webp" target="_blank" rel="noopener">@destryyy 원본 이미지</a></p>
       </details>
 
-      <details>
-        <summary>🌐 Chrome · Edge · 웨일 (데스크톱)</summary>
-        <div class="details-body steps">
-          <div class="step"><span class="num">1</span><p>위의 <strong>크롬 확장 ZIP 받기</strong>로 받은 압축 파일을 원하는 폴더에 <strong>압축 해제</strong>합니다. (<code>manifest.json</code>이 들어 있는 폴더가 기준입니다.)</p></div>
-          <div class="step"><span class="num">2</span><p>주소창에 <code>chrome://extensions</code>를 열고 오른쪽 위 <strong>개발자 모드</strong>를 켭니다.</p></div>
-          <div class="step"><span class="num">3</span><p><strong>압축해제된 확장 프로그램을 로드합니다</strong>를 누르고, 1번에서 푼 폴더를 선택합니다.</p></div>
-          <div class="step"><span class="num">4</span><p>게임 탭에서 <code>Alt+Shift+P</code> 또는 툴바의 확장 아이콘으로 사이드 패널을 엽니다. 업데이트할 때는 새 ZIP을 같은 폴더에 덮어쓴 뒤 확장 목록에서 <strong>새로고침</strong>을 누르세요.</p></div>
-        </div>
+      <details class="fold">
+        <summary>지하탐험 랭크 0 기록 · v0.5.19 보관 자료</summary>
+        <p>지하 개편 전의 테마별 수치와 출발층 권장표입니다. <a href="assets/expedition.webp" target="_blank" rel="noopener">구버전 자료 열기</a></p>
       </details>
+
+      <h3 class="subhead" id="geode-expectations">같은 층에서 끝났을 때 원석 기대값</h3>
+      <p>각 칸은 <strong>전체 / 전설 / 지존의 원석</strong>의 평균 개수입니다. 같은 층까지 클리어했을 때를 비교합니다. 출발 층별 보상 배율은 1층 1배, 100층 1.15배, 150층 1.30배이며, 기본 탐험 보상 배율 1.2배가 모두에 추가로 적용됩니다.</p>
+      <div class="table-shell" tabindex="0" role="region" aria-labelledby="geode-expectations">
+        <table>
+          <thead><tr><th scope="col">마지막 클리어 층</th><th scope="col">1층 출발</th><th scope="col">100층 출발</th><th scope="col">150층 출발</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">120층</th><td>4.63 / 0.14 / 0.00</td><td>1.30 / 0.16 / 0.00</td><td>—</td></tr>
+            <tr><th scope="row">150층</th><td>6.04 / 0.34 / 0.01</td><td>2.92 / 0.39 / 0.01</td><td>0.39 / 0.09 / 0.02</td></tr>
+            <tr><th scope="row">200층</th><td>9.07 / 1.06 / 0.16</td><td>6.40 / 1.22 / 0.18</td><td>4.33 / 1.03 / 0.20</td></tr>
+            <tr><th scope="row">300층</th><td>15.53 / 2.50 / 0.87</td><td>13.82 / 2.87 / 1.00</td><td>12.72 / 2.90 / 1.14</td></tr>
+            <tr><th scope="row">400층</th><td>21.98 / 3.93 / 1.59</td><td>21.25 / 4.52 / 1.83</td><td>21.11 / 4.76 / 2.07</td></tr>
+            <tr><th scope="row">500층</th><td>28.44 / 5.37 / 2.31</td><td>28.67 / 6.17 / 2.65</td><td>29.51 / 6.63 / 3.00</td></tr>
+            <tr><th scope="row">750층</th><td>44.58 / 8.95 / 4.10</td><td>47.23 / 10.29 / 4.72</td><td>50.49 / 11.29 / 5.33</td></tr>
+            <tr><th scope="row">1,000층</th><td>60.72 / 12.54 / 5.90</td><td>65.79 / 14.42 / 6.78</td><td>71.47 / 15.95 / 7.66</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted footnote">칼로스 리그 클리어 및 모든 드롭 후보 해금 기준입니다. 직접 드롭만 합산했으며, 최초 클리어 보상은 제외했습니다. <a href="https://pokecatch-online.app/bundle/app.0f1c482e35.js" target="_blank" rel="noopener">게임 클라이언트 코드</a></p>
+
     </section>
 
-    <section id="changelog">
-      <h2>변경사항</h2>
+    <section id="farming" aria-labelledby="farm-title">
+      <div class="section-head"><div><p class="eyebrow">AUTO-REPLAY</p><h2 id="farm-title">자동 반복 파밍</h2></div></div>
+      <p class="intro">@destryyy의 v0.6.2 자동 반복 시뮬레이션입니다. 돈 파밍 1위인 리그 이후는 칼로스 리그 뒤에 열리는 챕터입니다. 돈·전투 XP·사탕 XP별 추천을 선택해 비교할 수 있습니다. <a href="#zygarde-cells">지가르데 셀 파밍</a></p>
+      <p id="live-farm-estimate" class="muted">게임의 모험 화면에서 확장 프로그램을 열고 <strong>100시간 가상 파밍</strong>을 누르면 일반 모험 전체 102개 챕터에서 현재 팀 기준의 추정치를 볼 수 있습니다.</p>
+      <div class="farm-picks" id="farm-picks" aria-label="파밍 목표"></div>
+      <div class="table-shell" tabindex="0" role="region" aria-label="시간당 파밍 비교">
+        <table>
+          <caption class="sr-only">파밍 루트별 시간당 돈과 경험치</caption>
+          <thead><tr><th scope="col">구간</th><th scope="col">돈</th><th scope="col">전투 XP</th><th scope="col">사탕 XP</th><th scope="col">합계 XP</th></tr></thead>
+          <tbody id="farm-body"></tbody>
+        </table>
+      </div>
+      <p class="muted footnote">77개 구간을 팀별 10회씩 가상 반복했습니다. 돈은 엔드게임 팀 중 최고치입니다. 전투 XP는 Lv.100·랭크 V 디아루가와 편성한 Lv.40~70 육성 포켓몬 5마리의 합산입니다. 관동 리그는 시간당 7,300만 XP이며, 확장 프로그램의 육성 1마리 XP는 대기 팀원 한 마리 기준입니다.</p>
+      <details class="fold" id="farm-details">
+        <summary>자이언트홀·하드마운틴 비교와 사탕 구매</summary>
+
+        <p>위 표는 77개 실험 구간 중 원본에 실린 상위 16개입니다. 자이언트홀은 사탕 드롭과 균형, 하드마운틴은 골드와 전투 경험치에서 앞섰습니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="자이언트홀과 하드마운틴">
+          <table>
+            <caption class="sr-only">자이언트홀과 하드마운틴</caption>
+            <thead><tr><th scope="col">구간</th><th scope="col">골드/시간</th><th scope="col">전투 XP/시간</th><th scope="col">사탕 XP/시간</th><th scope="col">1회</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">자이언트홀</th><td>74만</td><td>3,300만</td><td>2,200만</td><td>139초</td></tr>
+            <tr><th scope="row">하드마운틴</th><td>87만</td><td>4,000만</td><td>1,300만</td><td>147초</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>아래는 리그에서 경험치를 올리는 팀이 번 골드를 전부 경험사탕에 썼을 때의 시간당 수치입니다. 원본에서 경험치 60만을 주는 사탕은 9만 6천 골드였습니다. 합계는 반올림 전 값을 사용한 원본 표기를 따릅니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="리그 XP 팀의 골드로 사탕 구매">
+          <table>
+            <caption class="sr-only">리그 XP 팀의 골드로 사탕 구매</caption>
+            <thead><tr><th scope="col">리그</th><th scope="col">전투 XP</th><th scope="col">골드</th><th scope="col">구매 사탕 XP</th><th scope="col">합계 XP</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">관동</th><td>7,300만</td><td>45만</td><td>280만</td><td>7,550만</td></tr>
+            <tr><th scope="row">성도</th><td>7,100만</td><td>46만</td><td>290만</td><td>7,380만</td></tr>
+            <tr><th scope="row">하나</th><td>6,600만</td><td>46만</td><td>290만</td><td>6,850만</td></tr>
+            <tr><th scope="row">칼로스</th><td>6,400만</td><td>78만</td><td>490만</td><td>6,840만</td></tr>
+            <tr><th scope="row">호연</th><td>6,400만</td><td>45만</td><td>280만</td><td>6,670만</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted footnote"><a href="assets/guide-1208/farming-guide.webp" target="_blank" rel="noopener">@destryyy 원본 이미지</a></p>
+
+      </details>
+      <details class="fold" id="zygarde-cells" open>
+        <summary>칼로스 지가르데 셀 파밍</summary>
+        <p><strong>제르네아스와 이벨타르를 모두 보유</strong>하면 칼로스 스토리 챕터의 야생전 승리마다 5%로 셀 1개를 얻습니다. 100개를 모으면 칼로스 <strong>리그 이후 → 끝의 동굴</strong>에서 지가르데를 만날 수 있습니다.</p>
+        <p>평균 약 2,000번의 야생전 승리가 필요합니다. 마지막 야생 구간을 지난 뒤 챕터를 다시 시작하면 트레이너전과 이동 시간을 줄일 수 있어요. 무리 조우는 마지막 개체를 쓰러뜨렸을 때 한 번 판정하며, 열매·날씨·시간대는 셀 드롭률을 올리지 않습니다.</p>
+        <p class="muted">시간당 수치는 행동당 약 3.4초로 계산한 원본의 추정치입니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="지가르데 셀 추천 파밍 챕터">
+          <table>
+            <caption class="sr-only">지가르데 셀 추천 파밍 챕터</caption>
+            <thead><tr><th scope="col">칼로스 챕터</th><th scope="col">야생전 / 바퀴</th><th scope="col">예상 셀 / 시간</th><th scope="col">100개 예상</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">사이킥배지 · 17번도로까지</th><td>16회</td><td>약 30개</td><td>약 3.3시간</td></tr>
+            <tr><th scope="row">월배지 · 삼채시티까지</th><td>14회</td><td>약 27개</td><td>약 3.7시간</td></tr>
+            <tr><th scope="row">버그배지 · 22번도로까지</th><td>13회</td><td>약 26개</td><td>약 3.8시간</td></tr>
+            <tr><th scope="row">아이스버그배지 · 19번도로 서쪽까지</th><td>11회</td><td>약 26개</td><td>약 3.8시간</td></tr>
+            <tr><th scope="row">챔피언로드 · 정상까지</th><td>16회</td><td>약 25개</td><td>약 4시간</td></tr>
+            <tr><th scope="row">파이트배지 · 사라시티까지</th><td>12회</td><td>약 24개</td><td>약 4.1시간</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted footnote"><a href="assets/guide-1208/zygarde-cells.webp" target="_blank" rel="noopener">@destryyy 원본 이미지</a></p>
+      </details>
+    </section>
+    <section id="kalos-league" aria-labelledby="kalos-title">
+      <div class="section-head"><h2 id="kalos-title">칼로스 리그 추천 편성</h2></div>
+      <p class="intro">칼로스 리그 전에 얻는 포켓몬으로 구성한 @destryyy의 v0.6.01 시뮬레이션입니다. 각 대전은 레벨 상한보다 5 낮은 레벨, 랭크 0, 일반 개체로 진행했습니다.</p>
+      <p><strong>추천 선봉은 갸라도스.</strong> 나시, 음번, 맘모꾸리, 메가루카리오, 보스로라를 이 순서로 두는 조합이 120전 중 108승으로 1위였습니다.</p>
+      <p>레벨 상한은 83 → 88 → 93 → 95 → 100입니다. 상한보다 5 낮을 때는 드라세나전이 가장 어려웠으니, 막히면 먼저 해당 단계의 상한까지 올려보세요.</p>
+      <p>루카리오와 일반 루카리오나이트는 플랜트배지 챕터의 마스터타워에서 얻습니다.</p>
+      <details class="fold" id="kalos-teams">
+        <summary>추천 편성 5팀과 육성 후보</summary>
+
+        <p>맨 앞이 선봉입니다. 매 전투의 첫 공격을 받는 자리이므로 원본의 슬롯 순서대로 비교하세요.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="칼로스 리그 추천 팀">
+          <table>
+            <caption class="sr-only">칼로스 리그 추천 팀</caption>
+            <thead><tr><th scope="col">순위</th><th scope="col">선봉부터 순서대로</th><th scope="col">전투 승리</th><th scope="col">리그 시간</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">1</th><td>갸라도스 → 나시 → 음번 → 맘모꾸리 → 메가루카리오 → 보스로라</td><td>108/120</td><td>8.15분</td></tr>
+            <tr><th scope="row">2</th><td>잠만보 → 한카리아스 → 맘모꾸리 → 음번 → 메가루카리오 → 이상해꽃</td><td>106/120</td><td>8.23분</td></tr>
+            <tr><th scope="row">3</th><td>갸라도스 → 고고트 → 메가루카리오 → 보스로라 → 잠만보 → 보만다</td><td>105/120</td><td>8.39분</td></tr>
+            <tr><th scope="row">4</th><td>라프라스 → 한카리아스 → 나시 → 메가루카리오 → 망나뇽 → 마기라스</td><td>104/120</td><td>7.89분</td></tr>
+            <tr><th scope="row">5</th><td>마기라스 → 메가이상해꽃 → 자포코일 → 한카리아스 → 배바닐라 → 보스로라</td><td>104/120</td><td>8.17분</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="사천왕과 챔피언 레벨">
+          <table>
+            <caption class="sr-only">사천왕과 챔피언 레벨</caption>
+            <thead><tr><th scope="col">상대</th><th scope="col">레벨 상한</th><th scope="col">실험 레벨</th><th scope="col">무작위 팀 승률</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">파키라</th><td>83</td><td>78</td><td>93%</td></tr>
+            <tr><th scope="row">즈미</th><td>88</td><td>83</td><td>94%</td></tr>
+            <tr><th scope="row">간피</th><td>93</td><td>88</td><td>92%</td></tr>
+            <tr><th scope="row">드라세나</th><td>95</td><td>90</td><td>16%</td></tr>
+            <tr><th scope="row">카르네</th><td>100</td><td>95</td><td>30%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>무작위 팀 포함 시 승률은 메가루카리오 73%, 자포코일 70%, 한카리아스 69%, 메가리자몽 Y 68%, 메가이상해꽃·메가마기라스 67%였습니다. 실험 전체 평균은 65%였습니다. 개굴닌자 60%, 액스라이즈 61%, 일반 이상해꽃 62%였습니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="칼로스 리그 육성 후보 획득처">
+          <table>
+            <caption class="sr-only">칼로스 리그 육성 후보 획득처</caption>
+            <thead><tr><th scope="col">포켓몬</th><th scope="col">리그 전 획득처</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">메가루카리오</th><td>플랜트배지 챕터의 마스터타워에서 루카리오와 스톤을 함께 받음</td></tr>
+            <tr><th scope="row">메가이상해꽃</th><td>미르시티 챕터의 플라타느박사 연구소에서 이상해씨를 선택</td></tr>
+            <tr><th scope="row">망나뇽</th><td>챔피언로드 챕터 21번도로에서 미뇽 0.4%. Lv.30·55 진화</td></tr>
+            <tr><th scope="row">맘모꾸리</th><td>사이킥배지 챕터 프로스트케이브에서 꾸꾸리 0.6%. Lv.33·40 진화</td></tr>
+            <tr><th scope="row">보만다</th><td>월배지 챕터 8번도로에서 아공이 1.2%. Lv.30·50 진화</td></tr>
+            <tr><th scope="row">라프라스</th><td>플랜트배지 챕터 12번도로 1.7%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted footnote"><a href="assets/guide-1208/kalos-league-teams.webp" target="_blank" rel="noopener">@destryyy 원본 이미지</a></p>
+
+      </details>
+    </section>
+    <section id="arceus" aria-labelledby="arceus-title">
+      <div class="section-head"><div><p class="eyebrow">WORLD BOSS</p><h2 id="arceus-title">아르세우스 공략</h2></div></div>
+      <p class="intro">실드 공격은 하루 3회, 6마리씩 보낼 수 있습니다. 실드가 깨지면 24시간 동안 포획전에 도전할 수 있고 포획률은 승리당 1%입니다. 아래 편성·승률은 칼로스 추가 전 v0.5.19 실험입니다.</p>
+      <div class="arceus-list" id="arceus-list"></div>
+      <p class="muted footnote">Lv.100·랭크 0·일반 개체·주얼 미사용. 팀별 300전 시뮬레이션이며, 예상 포획 시간은 일반 속도로 연속 도전했을 때의 누적 포획 확률 기준입니다.</p>
+    </section>
+    <section id="pokeblocks" aria-labelledby="pokeblock-title">
+      <div class="section-head"><div><p class="eyebrow">POKÉBLOCKS</p><h2 id="pokeblock-title">포록과 맛 확률</h2></div></div>
+      <p class="intro">무지개 포록을 처음 먹이면 서로 다른 두 맛이 정해집니다. 좋아하는 맛의 능력치는 <strong>+10%</strong>, 싫어하는 맛의 능력치는 <strong>−20%</strong>가 적용됩니다. HP는 영향을 받지 않습니다.</p>
+
+      <div class="table-shell" tabindex="0" role="region" aria-label="포록 맛과 능력치">
+        <table>
+          <caption class="sr-only">포록 색과 맛별 능력치</caption>
+          <thead><tr><th scope="col">포록 색</th><th scope="col">맛</th><th scope="col">능력치</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">빨강</th><td>매운맛</td><td>공격</td></tr>
+            <tr><th scope="row">노랑</th><td>신맛</td><td>방어</td></tr>
+            <tr><th scope="row">파랑</th><td>떫은맛</td><td>특수공격</td></tr>
+            <tr><th scope="row">초록</th><td>쓴맛</td><td>특수방어</td></tr>
+            <tr><th scope="row">분홍</th><td>단맛</td><td>스피드</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>물리 공격형은 빨간 포록, 특수 공격형은 파란 포록이 기본 후보이고 선공이 중요하면 분홍 포록을 고려하세요.</p>
+      <details class="fold" id="furfrou-trims">
+        <summary>트리미앙 커트 9종 조합</summary>
+
+        <p>가장 큰 포록 보너스의 맛과 싫어하는 맛을 조합하면 커트가 정해집니다. 무지개 포록으로 싫어하는 맛을 맞추고 표에 있는 좋아하는 색의 포록을 먹이세요. 커트는 포록을 먹일 때 다시 확인하며, 같은 커트가 이미 차 있으면 변환이 대기할 수 있습니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="트리미앙 커트 조합">
+          <table>
+            <caption class="sr-only">트리미앙 커트 조합</caption>
+            <thead><tr><th scope="col">커트</th><th scope="col">좋아하는 맛</th><th scope="col">싫어하는 맛</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">젠틀컷</th><td>빨강 · 매운맛</td><td>노랑 · 신맛 또는 파랑 · 떫은맛</td></tr>
+            <tr><th scope="row">가부키컷</th><td>빨강 · 매운맛</td><td>초록 · 쓴맛 또는 분홍 · 단맛</td></tr>
+            <tr><th scope="row">스타컷</th><td>노랑 · 신맛</td><td>파랑 · 떫은맛 또는 분홍 · 단맛</td></tr>
+            <tr><th scope="row">다이아컷</th><td>노랑 · 신맛 또는 파랑 · 떫은맛</td><td>빨강 · 매운맛 또는 초록 · 쓴맛</td></tr>
+            <tr><th scope="row">킹덤컷</th><td>파랑 · 떫은맛</td><td>노랑 · 신맛 또는 분홍 · 단맛</td></tr>
+            <tr><th scope="row">마담컷</th><td>초록 · 쓴맛</td><td>빨강 · 매운맛 또는 분홍 · 단맛</td></tr>
+            <tr><th scope="row">퀸컷</th><td>초록 · 쓴맛</td><td>노랑 · 신맛 또는 파랑 · 떫은맛</td></tr>
+            <tr><th scope="row">하트컷</th><td>분홍 · 단맛</td><td>빨강 · 매운맛 또는 초록 · 쓴맛</td></tr>
+            <tr><th scope="row">레이디컷</th><td>분홍 · 단맛</td><td>노랑 · 신맛 또는 파랑 · 떫은맛</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted footnote">한국어 커트명과 조합은 게임 데이터와 대조했습니다. <a href="assets/guide-1208/tastes-guide.webp" target="_blank" rel="noopener">@destryyy 원본 이미지</a></p>
+
+      </details>
+
+      <h3 class="subhead">무지개 포록 추첨 확률</h3>
+      <p>게임은 먼저 싫어하는 맛을 고른 뒤, 남은 4가지 중 하나를 좋아하는 맛으로 고릅니다. 두 번째부터는 <strong>직전에 싫어하던 맛을 싫어하는 후보에서 제외</strong>합니다.</p>
+      <div class="table-shell odds" tabindex="0" role="region" aria-label="포록 첫 추첨과 재추첨 확률">
+        <table>
+          <caption class="sr-only">무지개 포록 확률</caption>
+          <thead><tr><th scope="col">목표</th><th scope="col">첫 추첨</th><th scope="col">재추첨</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">특정 맛을 싫어함</th><td>20%</td><td>25% · 직전에 이미 싫어했다면 0%</td></tr>
+            <tr><th scope="row">특정 맛을 좋아함</th><td>20%</td><td>직전 싫어하는 맛이면 25%, 나머지는 18.75%</td></tr>
+            <tr><th scope="row">원하는 두 맛이 모두 나옴</th><td>5% (1/20)</td><td>6.25% (1/16) · 목표로 한 싫은 맛이 직전과 같으면 0%</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="subhead">원하는 능력치 맞추기</h3>
+      <ul class="guide-list">
+        <li><strong>먼저 −20%를 받아도 되는 능력치를 맞춥니다.</strong> 예를 들어 물리 공격형은 특수공격이 내려가는 떫은맛을 노리고, 매운맛 포록으로 공격을 올릴 수 있습니다.</li>
+        <li>색깔 포록은 싫어하는 맛에 쓸 수 없습니다. 다른 맛을 먹이면 그 능력치를 올리면서 기존 보너스가 줄어듭니다. 동시에 올릴 수 있는 능력치는 최대 2개이며, 상승분 합계는 최대 +20%입니다.</li>
+        <li>처음 좋아하는 맛을 그대로 강화하면, 같은 색 포록 <strong>16개</strong>로 +10%에서 +20%가 됩니다. 무지개 포록으로 재추첨하면 기존 색깔 포록 강화분은 초기화됩니다.</li>
+        <li>코드의 배틀타워 상점 설정은 <strong>색깔 포록 20 BP</strong> (하나 해금), <strong>무지개 포록 150 BP</strong> (하나 리그 클리어 조건)입니다.</li>
+      </ul>
+      <h3 class="subhead" id="pokeblock-example">예시 · 공격을 좋아하고 방어를 싫어하는 경우</h3>
+      <p>무지개 포록 직후 <strong>공격 +10%, 방어 −20%</strong>인 상태에서 출발합니다. 아래 빨간 포록과 파란 포록은 각각 이 시작 상태에서 먹인 별개의 경우입니다.</p>
+      <div class="table-shell odds" tabindex="0" role="region" aria-label="공격형 유지와 특수공격형 전환 비교">
+        <table>
+          <caption class="sr-only">공격을 좋아하고 방어를 싫어하는 포켓몬에게 색깔 포록을 먹인 결과</caption>
+          <thead><tr><th scope="col">먹인 포록</th><th scope="col">공격</th><th scope="col">특수공격</th><th scope="col">방어</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">무지개 포록 직후</th><td>+10%</td><td>0%</td><td>−20%</td></tr>
+            <tr><th scope="row">빨간 포록 16개</th><td><strong>+20%</strong></td><td>0%</td><td>−20%</td></tr>
+            <tr><th scope="row">파란 포록 1개</th><td>약 +8.10%</td><td>약 +1.26%</td><td>−20%</td></tr>
+            <tr><th scope="row">파란 포록 10개</th><td>0%</td><td>+10.88%</td><td>−20%</td></tr>
+            <tr><th scope="row">파란 포록 25개</th><td>0%</td><td><strong>+20%</strong></td><td>−20%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="footnote">빨간 포록의 공격 +20%에는 처음의 +10%가 포함됩니다. 파란 포록은 특수공격을 올리는 동안 기존 공격 보너스를 줄입니다. 두 경우 모두 방어 −20%가 유지됩니다.</p>
+      <p><strong>한 능력치에 집중할 때는 싫어하는 맛부터 맞추면 됩니다.</strong> 목표 능력치가 처음부터 좋아하는 맛이면 16개, 다른 맛에서 바꾸면 25개가 필요합니다. 둘 다 최종 +20%이고, 차이는 색깔 포록 9개(상점에서 사면 180 BP)입니다.</p>
+      <p class="muted footnote">v0.6.1의 추첨·강화 함수와 상점 조건을 대조했습니다. 위 예시 수치를 현재 강화 함수로 재검산했습니다. <a href="https://pokecatch-online.app/bundle/app.0f1c482e35.js" target="_blank" rel="noopener">게임 클라이언트 코드</a></p>
+    </section>
+    <section id="community" aria-labelledby="community-title">
+      <div class="section-head"><div><p class="eyebrow">COMMUNITY GUIDES</p><h2 id="community-title">나무열매 파밍과 주얼 투자</h2></div></div>
+      <h3 class="subhead">목표별 나무열매 파밍</h3>
+      <p class="intro">나나열매는 ‘드묾’ 등급, 블리열매는 ‘조금 드묾’ 등급의 출현 확률을 각각 2배로 올립니다. 버치열매는 ‘흔함’ 등급만 나오게 하고, 일반 라즈열매는 길·마을 드롭 표에서 빠졌지만 카지노 슬롯머신의 열매 보상에는 남아 있습니다. 아래 시간당 수치는 v0.6.01 자동 반복 시뮬레이션입니다.</p>
+      <div class="table-shell" tabindex="0" role="region" aria-label="나무열매 파밍">
+        <table><thead><tr><th scope="col">목표</th><th scope="col">추천 구간</th><th scope="col">자료 기준 수급</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">스타열매 · 야생 이로치</th><td>자이언트홀</td><td>약 1.0개/시간</td></tr>
+            <tr><th scope="row">나나·의문열매 · 드묾 등급·미등록종</th><td>칼로스 사이킥배지</td><td>각 약 5.2개/시간</td></tr>
+            <tr><th scope="row">금색라즈열매·블리열매</th><td>칼로스 사이킥배지</td><td>약 5.2개 / 5.1개/시간</td></tr>
+            <tr><th scope="row">랑사·파인열매 · 돈·경험치</th><td>칼로스 버그배지</td><td>각 약 8.3개/시간</td></tr>
+            <tr><th scope="row">루베열매 · 이로치 알</th><td>배틀타워 상점 · 75층 조건</td><td>250 BP/개</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="fold" id="berry-sources">
+        <summary>열매별 확률·구매 조건과 파밍 구간 14곳</summary>
+
+        <p>길의 물음표와 마을 이벤트는 진행 지역의 배지 수에 따라 드롭 후보가 늘어납니다. 3개부터 복슝·금색라즈·블리, 6개부터 자뭉·나나·의문, 8개부터 스타·루베가 해금됩니다. 루베·애터·유석은 길에서 드롭되지 않습니다. 애터의 마을 보상은 배회가 열린 뒤, 유석은 칼로스 무리 배틀이 열린 뒤 가능합니다. 루베의 마을 보상에는 하나 해금 조건도 붙습니다.</p>
+        <p>루베는 이로치 알 확률을 2배로 높이고 중첩 시 최대 4배입니다. 스타는 야생 이로치 확률 2배, 유석은 무리 출현 2배, 애터는 배회 출현 2배입니다. 랑사는 골드, 파인은 경험치 획득량을 1.25배로 높입니다.</p>
+        <p>아래 숫자는 v0.6.01 원본의 반올림 값입니다. 길·마을 수치는 배지 8개와 관련 보상 해금 조건을 충족한 경우, 파칭코는 컵 보상, 지하탐험은 200층 이상 전리품 기준입니다. 지하 확률은 더 깊은 층에서 오릅니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="열매별 수급처와 확률">
+          <table>
+            <caption class="sr-only">열매별 수급처와 확률</caption>
+            <thead><tr><th scope="col">열매</th><th scope="col">길</th><th scope="col">마을</th><th scope="col">배틀타워 상점</th><th scope="col">파칭코</th><th scope="col">지하탐험</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">오랭열매</th><td>19%</td><td>5.6%</td><td>—</td><td>17%</td><td>—</td></tr>
+            <tr><th scope="row">복슝열매</th><td>8.4%</td><td>2.3%</td><td>—</td><td>9%</td><td>—</td></tr>
+            <tr><th scope="row">자뭉열매</th><td>3.1%</td><td>1.5%</td><td>—</td><td>5%</td><td>—</td></tr>
+            <tr><th scope="row">버치열매</th><td>6.3%</td><td>3.1%</td><td>40 BP</td><td>8.5%</td><td>0.1%</td></tr>
+            <tr><th scope="row">금색라즈열매</th><td>4.2%</td><td>3.1%</td><td>40 BP</td><td>3%</td><td>0.7%</td></tr>
+            <tr><th scope="row">블리열매</th><td>4.2%</td><td>2.3%</td><td>40 BP</td><td>—</td><td>0.7%</td></tr>
+            <tr><th scope="row">나나열매</th><td>4.2%</td><td>3.1%</td><td>40 BP</td><td>3%</td><td>0.7%</td></tr>
+            <tr><th scope="row">의문열매</th><td>4.2%</td><td>3.1%</td><td>40 BP</td><td>3%</td><td>0.7%</td></tr>
+            <tr><th scope="row">랑사열매</th><td>4.2%</td><td>2.3%</td><td>—</td><td>5%</td><td>0.1%</td></tr>
+            <tr><th scope="row">파인열매</th><td>4.2%</td><td>2.3%</td><td>—</td><td>5%</td><td>0.1%</td></tr>
+            <tr><th scope="row">스타열매</th><td>0.8%</td><td>1.7%</td><td>325 BP · 75층</td><td>1.5%</td><td>0.6%</td></tr>
+            <tr><th scope="row">루베열매</th><td>—</td><td>2.7%</td><td>250 BP · 75층 · 하나 해금</td><td>2.5%</td><td>—</td></tr>
+            <tr><th scope="row">애터열매</th><td>—</td><td>3.1%</td><td>40 BP · 하나·배회 해금</td><td>3%</td><td>—</td></tr>
+            <tr><th scope="row">유석열매</th><td>—</td><td>3.1%</td><td>40 BP · 칼로스</td><td>—</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>다음은 자료의 시간당 기대값입니다. 주요 열매는 오랭·복슝·자뭉을 뺀 합계이며, 키우미집용은 이 세 열매의 합계입니다.</p>
+        <div class="table-shell guide-table" tabindex="0" role="region" aria-label="나무열매 파밍 상위 14곳">
+          <table>
+            <caption class="sr-only">나무열매 파밍 상위 14곳</caption>
+            <thead><tr><th scope="col">구간</th><th scope="col">주요 열매/시간</th><th scope="col">스타/시간</th><th scope="col">키우미집용/시간</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">사이킥배지</th><td>39.1</td><td>—</td><td>37</td></tr>
+            <tr><th scope="row">자이언트홀</th><td>37.3</td><td>0.97</td><td>34</td></tr>
+            <tr><th scope="row">아이시클배지</th><td>33.6</td><td>—</td><td>31</td></tr>
+            <tr><th scope="row">깨어진 세계</th><td>32.8</td><td>—</td><td>31</td></tr>
+            <tr><th scope="row">용나선탑</th><td>31.1</td><td>—</td><td>29</td></tr>
+            <tr><th scope="row">버그배지</th><td>29.5</td><td>—</td><td>37</td></tr>
+            <tr><th scope="row">윙배지</th><td>29.2</td><td>—</td><td>36</td></tr>
+            <tr><th scope="row">밸런스배지</th><td>28.6</td><td>—</td><td>33</td></tr>
+            <tr><th scope="row">칼로스 챔피언로드</th><td>28.0</td><td>0.68</td><td>26</td></tr>
+            <tr><th scope="row">트라이배지</th><td>27.4</td><td>—</td><td>34</td></tr>
+            <tr><th scope="row">제트배지</th><td>27.2</td><td>—</td><td>31</td></tr>
+            <tr><th scope="row">그린배지</th><td>26.5</td><td>—</td><td>25</td></tr>
+            <tr><th scope="row">파르팽 궁전</th><td>26.1</td><td>—</td><td>33</td></tr>
+            <tr><th scope="row">라이징배지</th><td>26.0</td><td>—</td><td>24</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted footnote"><a href="assets/guide-1208/berry-guide.webp" target="_blank" rel="noopener">@destryyy 원본 이미지</a></p>
+
+      </details>
+      <h3 class="subhead">이로치 능력치 보너스</h3>
+      <p>내 이로치 포켓몬의 능력치는 해당 종의 지방 이로치 도감 진행도에 따라 10% 단위로 +2%씩, 최대 +20%까지 올라갑니다. 예를 들어 해당 지방 도감 진행도가 50%면 +10%입니다. v0.6.1에서는 지하탐험에도 이 보너스가 적용됩니다.</p>
+      <h3 class="subhead">랭크 V 투자 후보</h3>
+      <div class="table-shell" tabindex="0" role="region" aria-label="용도별 주얼 투자 후보">
+        <table><thead><tr><th scope="col">분류</th><th scope="col">후보</th><th scope="col">추천 이유</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">전설</th><td>칠색조 · 화이트큐레무 · 이벨타르</td><td><a href="#mega-tiers">v0.6.01 콘텐츠별 전설 추천</a></td></tr>
+            <tr><th scope="row">600족</th><td>메타그로스 · 삼삼드래 · 한카리아스</td><td>600족 종합 1~3위</td></tr>
+            <tr><th scope="row">드묾</th><td>라프라스 · 글레이시아 · 이상해꽃</td><td>600족 제외 종합 1~3위. 지하탐험만 보면 게을킹이 전체 1위</td></tr>
+            <tr><th scope="row">조금 드묾</th><td>슈바르고 · 강챙이 · 덩쿠림보</td><td>조금 드묾 등급 종합 1~3위</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="fold" id="rare-investment">
+        <summary>600족·드묾·조금 드묾 주얼 투자 순위</summary>
+        <p>Lv.100·랭크 V 최종진화 396종을 비교한 v0.6.01 자료입니다. 점수는 엘리트 전설전·엘리트 리그·지하탐험 상대 점수의 평균입니다.</p><h4 class="subhead">600족</h4><div class="table-shell guide-table" tabindex="0" role="region" aria-label="600족 주얼 투자">
+          <table>
+            <caption class="sr-only">600족 주얼 투자</caption>
+            <thead><tr><th scope="col">포켓몬</th><th scope="col">점수</th><th scope="col">396종 중 분야별 순위</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">메타그로스</th><td>62</td><td>지하탐험 3위</td></tr>
+            <tr><th scope="row">삼삼드래</th><td>57</td><td>지하탐험 6위</td></tr>
+            <tr><th scope="row">한카리아스</th><td>56</td><td>엘리트 리그 14위</td></tr>
+            <tr><th scope="row">마기라스</th><td>50</td><td>엘리트 전설전 14위</td></tr>
+            <tr><th scope="row">망나뇽</th><td>48</td><td>엘리트 리그 46위</td></tr>
+            <tr><th scope="row">보만다</th><td>48</td><td>엘리트 리그 31위</td></tr>
+            <tr><th scope="row">미끄래곤</th><td>37</td><td>지하탐험 59위</td></tr>
+            </tbody>
+          </table>
+        </div><h4 class="subhead">드묾 · 600족 제외</h4><div class="table-shell guide-table" tabindex="0" role="region" aria-label="드묾 · 600족 제외 주얼 투자">
+          <table>
+            <caption class="sr-only">드묾 · 600족 제외 주얼 투자</caption>
+            <thead><tr><th scope="col">포켓몬</th><th scope="col">점수</th><th scope="col">396종 중 분야별 순위</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">라프라스</th><td>72</td><td>엘리트 리그 3위</td></tr>
+            <tr><th scope="row">글레이시아</th><td>71</td><td>엘리트 리그 1위</td></tr>
+            <tr><th scope="row">이상해꽃</th><td>67</td><td>엘리트 전설전 1위</td></tr>
+            <tr><th scope="row">가디안</th><td>67</td><td>엘리트 전설전 3위</td></tr>
+            <tr><th scope="row">루카리오</th><td>59</td><td>엘리트 리그 2위</td></tr>
+            <tr><th scope="row">엘레이드</th><td>56</td><td>엘리트 전설전 11위</td></tr>
+            <tr><th scope="row">불카모스</th><td>55</td><td>엘리트 리그 11위</td></tr>
+            <tr><th scope="row">게을킹</th><td>55</td><td>지하탐험 1위</td></tr>
+            <tr><th scope="row">램펄드</th><td>54</td><td>엘리트 전설전 25위</td></tr>
+            <tr><th scope="row">토게키스</th><td>54</td><td>지하탐험 2위</td></tr>
+            </tbody>
+          </table>
+        </div><h4 class="subhead">조금 드묾</h4><div class="table-shell guide-table" tabindex="0" role="region" aria-label="조금 드묾 주얼 투자">
+          <table>
+            <caption class="sr-only">조금 드묾 주얼 투자</caption>
+            <thead><tr><th scope="col">포켓몬</th><th scope="col">점수</th><th scope="col">396종 중 분야별 순위</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">슈바르고</th><td>64</td><td>엘리트 전설전 2위</td></tr>
+            <tr><th scope="row">강챙이</th><td>64</td><td>엘리트 전설전 6위</td></tr>
+            <tr><th scope="row">덩쿠림보</th><td>63</td><td>지하탐험 7위</td></tr>
+            <tr><th scope="row">씨카이저</th><td>62</td><td>엘리트 리그 6위</td></tr>
+            <tr><th scope="row">배바닐라</th><td>61</td><td>엘리트 리그 5위</td></tr>
+            <tr><th scope="row">포푸니라</th><td>58</td><td>엘리트 리그 4위</td></tr>
+            <tr><th scope="row">스컹탱크</th><td>57</td><td>엘리트 전설전 16위</td></tr>
+            <tr><th scope="row">나시</th><td>56</td><td>엘리트 전설전 4위</td></tr>
+            <tr><th scope="row">자포코일</th><td>55</td><td>엘리트 리그 12위</td></tr>
+            <tr><th scope="row">독개굴</th><td>52</td><td>엘리트 리그 21위</td></tr>
+            </tbody>
+          </table>
+        </div><p class="muted footnote"><a href="assets/guide-1208/rare-uncommon-tiers.webp" target="_blank" rel="noopener">@destryyy 원본 이미지</a></p>
+      </details>
+    </section>
+    <section id="sources" aria-labelledby="source-title">
+      <div class="section-head"><div><p class="eyebrow">REFERENCE</p><h2 id="source-title">원본 자료</h2></div></div>
+      <p class="intro">12월 8일 디스코드에 공유된 가이드 9종입니다. 각 이미지에 측정 버전이 표시돼 있습니다. 최신 패치의 게임 규칙과 획득 조건은 v0.6.241 배포 클라이언트에서 확인했습니다. 순위와 시간당 수치는 표에 적힌 원본 실험 버전 기준입니다. <a href="https://pokecatch-online.app/bundle/app.0f1c482e35.js">대조한 게임 코드</a></p>
+      <div class="source-grid">
+        <div class="source-entry"><a href="assets/guide-1208/mega-stone-finder.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/mega-stone-finder.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>메가스톤 42종 획득처</span><small>v0.6.1 · 일반·이로치 스톤</small></a><a class="source-text" href="#mega-stones">본문 정리</a></div>
+        <div class="source-entry"><a href="assets/guide-1208/kalos-league-teams.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/kalos-league-teams.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>칼로스 리그 추천 편성</span><small>v0.6.01 · 선봉 포함 5팀</small></a><a class="source-text" href="#kalos-teams">본문 정리</a></div>
+        <div class="source-entry"><a href="assets/guide-1208/underground-guide-rank5.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/underground-guide-rank5.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>지하탐험 랭크 V 추천</span><small>v0.6.01 · 6개 테마</small></a><a class="source-text" href="#underground-rankings">본문 정리</a></div>
+        <div class="source-entry"><a href="assets/guide-1208/farming-guide.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/farming-guide.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>자동 반복 파밍표</span><small>v0.6.01 · 77개 구간</small></a><a class="source-text" href="#farm-details">본문 정리</a></div>
+        <div class="source-entry"><a href="assets/guide-1208/berry-guide.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/berry-guide.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>나무열매 파밍표</span><small>v0.6.01 · 상점·시간당 수급</small></a><a class="source-text" href="#berry-sources">본문 정리</a></div>
+        <div class="source-entry"><a href="assets/guide-1208/rare-uncommon-tiers.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/rare-uncommon-tiers.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>드묾·조금 드묾 투자 티어표</span><small>v0.6.01 · 396종</small></a><a class="source-text" href="#rare-investment">본문 정리</a></div>
+        <div class="source-entry"><a href="assets/guide-1208/legendary-rank-tiers.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/legendary-rank-tiers.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>전설의 주얼 투자 티어표</span><small>v0.6.01 · 랭크 V</small></a><a class="source-text" href="#legendary-investment">본문 정리</a></div>
+        <div class="source-entry"><a href="assets/guide-1208/mega-top20.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/mega-top20.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>메가 TOP 20</span><small>v0.6.01 · 엘리트 기준</small></a><a class="source-text" href="#mega-investment">본문 정리</a></div>
+        <div class="source-entry"><a href="assets/guide-1208/tastes-guide.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/tastes-guide.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>포록 취향과 트리미앙</span><small>v0.6.01 · 커트 조합</small></a><a class="source-text" href="#furfrou-trims">본문 정리</a></div>
+        <a href="assets/arceus.png" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/arceus.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>아르세우스 공략표</span><small>6개 조합 · v0.5.19</small></a>
+      </div>
+      <p class="muted footnote">공략 및 시뮬레이션 자료 제작: @destryyy · <a href="https://discord.com/channels/1558172928649207899/1572678629161443501">포케캐치 디스코드 자료 채널</a></p>
+    </section>
+
+    </section>
+
+    <section id="extension" aria-labelledby="extension-title">
+      <div class="section-head">
+        <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
+        <span class="version-badge" title="최신 버전">v0.4.57</span>
+      </div>
+      <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
+      <div class="dl-cards">
+        <article class="dl-card">
+          <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.57</span></h3>
+          <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
+          <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
+        </article>
+        <article class="dl-card">
+          <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.57</span></h3>
+          <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
+          <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
+        </article>
+      </div>
+      <p class="muted dl-meta">최신 <strong>v0.4.57</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <details class="fold">
+        <summary>설치 방법</summary>
+        <ol>
+          <li>ZIP을 풀고 브라우저 주소창에 Chrome은 <code>chrome://extensions</code>, Edge는 <code>edge://extensions</code>를 입력합니다.</li>
+          <li>개발자 모드를 켜고 <strong>압축해제된 확장 프로그램을 로드합니다</strong>를 선택합니다.</li>
+          <li><code>manifest.json</code>이 들어 있는 <code>pokecatch-guide-extension</code> 폴더를 선택합니다.</li>
+          <li>포케캐치 게임 탭에서 확장 아이콘을 누르면 게임 오른쪽에 가이드가 열립니다. 화면이 좁으면 가이드가 새 탭으로 열립니다.</li>
+        </ol>
+        <p>지하탐험, 엘리트 보스, 일반 포획 레이드의 팀 편성 화면에서 가이드를 열고 팀을 비교하세요. <strong>현재 기준</strong>이나 <strong>Lv.100 가정</strong>을 선택할 수 있습니다.</p>
+        <p>게임의 <strong>레이드</strong>에서 포록 보스나 사탕공장을 열면 추천팀을 계산할 수 있습니다. 오늘의 레이드에서 <strong>친구 지원 선택 창</strong>을 열고 가이드의 <strong>내 팀·친구 추천</strong>을 누르면 화면에 표시된 친구와 NPC를 비교합니다.</p>
+      </details>
+      <p>모험에서는 <strong>내 팀 분석</strong>에서 현재 성적과 다음 육성 방향을 한 번에 봅니다. <strong>더 비교하기</strong>에서 추천 포켓몬을 골라 제외하고, 여러 포켓몬을 동시에 랭크업할 때 대체 포켓몬을 넣은 편성과 자리를 비운 편성의 완주 시간과 실패 횟수를 비교할 수 있습니다.</p>
+      <p>지하탐험·엘리트·일반 포획·시간제 메가 레이드·엘리트 리그의 <strong>추가 분석 → 육성 효과 비교</strong>에서는 <strong>추천팀</strong>이나 <strong>내 팀</strong>을 선택해 랭크업과 메가진화 효과, 필요한 주얼과 스톤을 비교합니다.</p>
+      <details class="fold" id="extension-arc">
+        <summary>Arc에서 여는 방법</summary>
+        <ol>
+          <li>통합 ZIP을 풀고 Arc 명령창에서 <strong>Manage Extensions</strong>를 엽니다.</li>
+          <li>개발자 모드를 켜고 압축해제된 <code>pokecatch-guide-extension</code> 폴더를 로드합니다. 이전 Arc용 확장을 따로 로드했다면 중복으로 남은 확장을 꺼 주세요.</li>
+          <li>포케캐치 게임 탭에서 확장 아이콘을 누르면 플레이 화면이 왼쪽으로 좁아지고 오른쪽에 가이드가 붙습니다. 패널 위의 <strong>접기</strong> 또는 <strong>새 탭</strong>으로 화면을 조절할 수 있습니다.</li>
+        </ol>
+      </details>
+      <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
+      <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.57</span>
+      </p>
+      <details class="fold" id="extension-archive">
+        <summary>이전 버전 다운로드</summary>
+        <p>최신 버전에 문제가 있다면 기존 확장을 비활성화하고 이전 버전을 설치하세요. Safari 보관본은 별도 업데이트 주소를 사용합니다.</p>
+        <ul>
+          <li>v0.4.55 · <a href="downloads/versions/0.4.55/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.55/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.54 · <a href="downloads/versions/0.4.54/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.54/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.53 · <a href="downloads/versions/0.4.53/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.53/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.52 · <a href="downloads/versions/0.4.52/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.52/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.51 · <a href="downloads/versions/0.4.51/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.51/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.50 · <a href="downloads/versions/0.4.50/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.50/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.49 · <a href="downloads/versions/0.4.49/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.49/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.48 · <a href="downloads/versions/0.4.48/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.48/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.47 · <a href="downloads/versions/0.4.47/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.47/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.46 · <a href="downloads/versions/0.4.46/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.46/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.45 · <a href="downloads/versions/0.4.45/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.45/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.44 · <a href="downloads/versions/0.4.44/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.44/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.43 · <a href="downloads/versions/0.4.43/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.43/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.42 · <a href="downloads/versions/0.4.42/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.42/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.41 · <a href="downloads/versions/0.4.41/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.41/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.40 · <a href="downloads/versions/0.4.40/pokecatch-guide-extension.zip" download>Chrome ZIP</a> · <a href="downloads/versions/0.4.40/pokecatch-guide-safari.user.js">Safari</a></li>
+          <li>v0.4.29.2 · <a href="downloads/versions/0.4.29.2/pokecatch-guide-safari.user.js">Safari 보관본</a></li>
+        </ul>
+        <p class="muted">버전별 릴리스 파일과 전체 변경 기록은 <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a>에서도 확인할 수 있습니다.</p>
+      </details>
+      <h4 id="mobile-iphone">아이폰 · Safari와 Userscripts</h4>
+      <ol>
+        <li>App Store에서 <a href="https://apps.apple.com/kr/app/userscripts/id1463298887">Userscripts</a>를 설치하고 한 번 엽니다.</li>
+        <li><strong>설정 → 앱 → Safari → 확장 프로그램 → Userscripts</strong>에서 확장을 켭니다.</li>
+        <li>위 <strong>모바일 유저스크립트 열기</strong>를 Safari로 열고, 주소창 옆 페이지 메뉴의 <strong>Userscripts</strong>에서 설치합니다. 설치 안내가 안 뜨면 .user.js 파일을 Userscripts에서 지정한 폴더에 저장합니다.</li>
+        <li>포케캐치가 열린 Safari 탭에서 Userscripts의 사이트 접근을 허용한 뒤 게임을 새로고침합니다.</li>
+      </ol>
+      <p class="muted"><a href="https://support.apple.com/guide/iphone/get-extensions-iphab0432bf6/ios">Safari 확장 설정 도움말</a> · <a href="https://github.com/quoid/userscripts#usage">Userscripts 설치 도움말</a></p>
+      <h4 id="mobile-android">안드로이드 · Firefox와 Violentmonkey</h4>
+      <ol>
+        <li><strong>Firefox</strong>에서 <a href="https://addons.mozilla.org/en-US/android/addon/violentmonkey/">Violentmonkey</a> 부가 기능을 설치합니다.</li>
+        <li>같은 Firefox에서 위 <strong>모바일 유저스크립트 열기</strong>를 누르고 Violentmonkey 설치 화면에서 확인합니다.</li>
+        <li>Firefox의 포케캐치 탭을 열거나 새로고침합니다.</li>
+      </ol>
+      <h4 id="mobile-in-game">게임에서 쓰는 법</h4>
+      <ul>
+        <li>게임 화면의 작은 <strong>가이드</strong> 버튼을 누릅니다. 상단 <strong>⚙ 가이드 설정</strong>에서 <strong>접었을 때 해·달 아이콘</strong>을 켜면 한국 시간 오전 8시부터 ☀️, 오후 8시부터 🌙가 투명한 버튼으로 표시됩니다.</li>
+        <li>지하탐험이나 레이드 화면에서 편성을 비교하고, <strong>내 도감 → 도감</strong>에서 미등록 포켓몬을 확인합니다. <strong>내 도감 → 교환</strong>에서 이로치 도감이나 Lv.100 교환 목표를 고릅니다.</li>
+        <li>가이드에서 편성을 계산하면 추천 명단이 해당 게임 화면과 팀 편성창에 표시됩니다. 게임 안에서 명단을 접거나 펼칠 수 있습니다. <strong>접기</strong>를 누르면 가이드 버튼만 남습니다. 버튼과 패널의 <strong>⠿</strong> 손잡이는 끌어서 옮길 수 있습니다.</li>
+        <li>출전 명단과 보상 미리보기는 지하탐험에서 확인하세요. 게임의 도감 화면에서는 가이드의 미등록·이로치 ×2 해금 목록과 전설 포획 기록을 열 수 있습니다.</li>
+        <li>가이드를 접어도 모험 화면의 <strong>이번 모험 아이템</strong>에서 지도 메가스톤의 등장 여부와 재판정까지 남은 전투를 볼 수 있습니다. <strong>획득 조건 보기</strong>를 펼치면 퀘스트 아이템, 스토리 보상과 해당 챕터에서 얻을 수 있는 메가스톤 조건이 나옵니다.</li>
+        <li><strong>가이드 설정 → 메가스톤 추천 순회 표시</strong>를 켜면 진행도에서 지역별 요약과 각 챕터의 물음표·남은 전투를 확인할 수 있습니다. 챕터 정보를 열면 실제 팀 편성, 시간·날씨 조건과 누적 판정 횟수가 표시됩니다.</li>
+        <li><strong>컬렉션 → 도감</strong>의 각 카드에 일반 등록, 이로치 등록, 미등록을 표시합니다. 교환하거나 진화시킨 포켓몬의 등록 이력도 남습니다. 표시 여부는 <strong>가이드 설정 → 게임 전체 표시 → 도감 등록 여부</strong>에서 바꿀 수 있습니다.</li>
+        <li><strong>가이드 설정 → 게임 전체 표시</strong>에서 레벨업 진행률, 오늘 브리핑, 지하탐험 참여, 메가스톤 확률을 각각 켤 수 있습니다.</li>
+        <li>가이드가 안 보이면 같은 브라우저에서 게임을 열었는지, Userscripts 또는 Violentmonkey에 가이드가 설치·활성화됐는지 확인한 뒤 새로고침합니다.</li>
+        <li>업데이트할 때는 위 스크립트 링크를 다시 열어 기존 스크립트를 업데이트한 뒤 게임을 새로고침합니다.</li>
+      </ul>
+      <h3 id="extension-update" class="subhead">설치된 확장 업데이트</h3>
+      <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
+      <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
         <summary>v0.4.57 · 친구·대여 기능 시뮬레이터 반영</summary>
-        <div class="details-body">
-          <ul class="checks">
-            <li><strong>공통 규칙 (<code>friend-lend.js</code>)</strong> — 게임 <code>app.js</code> v0.6.311의 <code>CONFIG.FRIENDS</code>를 그대로 반영했습니다. 우정 레벨 <code>[1, 15, 40, 80]</code>, 레이드 능력치 배수 <code>[1.03, 1.06, 1.10, 1.15]</code>, 지하탐험 전리품 보너스 <code>[+3%, +6%, +10%, +15%]</code>.</li>
-            <li><strong>이로치 레이드 (오늘의 레이드)</strong> — 내 포켓몬 2마리 + 친구 대여 최대 4칸. 대여·친구 유닛에 우정 <code>statMult</code>가 적용됩니다. (검증: <code>statMult 1 → 0/100승·피해 63.4%</code> vs <code>1.15 → 1/100승·피해 80.1%</code>)</li>
-            <li><strong>지하탐험</strong> — 한 팀에 대여 1마리 제한. 팀 전리품 보너스는 합산이 아니라 팀 내 <strong>최댓값</strong>(<code>Math.max</code>) 하나만 적용됩니다.</li>
-            <li><strong>엘리트 · 포획 존 · 메가 레이드</strong> — <code>stepBorrow</code> 기준으로 대여 1마리 제한(능력치 보너스 없음, 승리 시 우정 +1). 지역 클리어 여부·전설 제외·당일 사용 여부 잠금을 반영합니다.</li>
-            <li><strong>일일 리셋</strong> — 대여 쿨타임·일일 우정 포인트는 파리 자정(KST 오전 08:00, 서머타임 기간 07:00)에 초기화됩니다.</li>
-          </ul>
-          <div class="callout" style="margin-top:16px">
-            <strong>알려진 한계</strong>
-            <ul class="notes">
-              <li>게임이 <code>window.PokeCatch</code>·<code>window.Game</code>을 외부에 노출하지 않아, 세이브(<code>S.fl.copies</code>)와 <strong>대여 탭 DOM</strong>에서만 읽습니다. 친구 대여 탭을 한 번 연 상태에서 시뮬을 돌리면 우정 등급이 정확해집니다.</li>
-              <li>아직 팀에 넣지 않은 친구 대여 목록(<code>friends.list[].lend</code>)과 클라우드 우정 포인트 세부값(<code>friend.pts</code>)은 세이브에 없어 과소평가될 수 있습니다.</li>
-              <li>오늘의 레이드에서 빈 대여 슬롯을 채우는 NPC 봇은 모델링하지 않았습니다.</li>
-              <li>실제 로그인 브라우저 UI 테스트는 하지 못했고, Node.js VM(모의 DOM)과 게임 번들 v0.6.311 대조로 검증했습니다.</li>
-            </ul>
-          </div>
-        </div>
+        <p>게임 v0.6.311의 친구·친구 대여 규칙을 사파리 유저스크립트와 크롬 확장 시뮬레이터에 반영했습니다. 우정 레벨 <code>[1, 15, 40, 80]</code>, 레이드 능력치 배수 <code>[1.03, 1.06, 1.10, 1.15]</code>, 지하탐험 전리품 보너스 <code>[+3%, +6%, +10%, +15%]</code>를 적용합니다.</p>
+        <ul>
+          <li><strong>이로치 레이드(오늘의 레이드)</strong> — 내 포켓몬 2마리 + 친구 대여 최대 4칸. 대여·친구 유닛에 우정 능력치 배수를 반영합니다.</li>
+          <li><strong>지하탐험</strong> — 팀당 대여 1마리 제한, 팀 전리품 보너스는 합산이 아닌 팀 내 최댓값 적용.</li>
+          <li><strong>엘리트·포획 존·메가 레이드</strong> — 대여 1마리 제한, 승리 시 우정 +1, 지역 클리어·전설 제외·당일 사용 잠금 반영.</li>
+          <li><strong>일일 리셋</strong> — 대여 쿨타임과 일일 우정 포인트는 파리 자정(한국시간 오전 8시, 서머타임 기간 7시)에 초기화됩니다.</li>
+        </ul>
+        <p class="muted">게임이 세이브(<code>S.fl.copies</code>)와 대여 탭 화면만 노출하므로, 대여 탭을 한 번 연 상태에서 시뮬레이션을 돌리면 우정 등급이 정확해집니다. <a href="https://github.com/lppresident/pokecatch-extension/releases/tag/v0.4.57" target="_blank" rel="noopener">v0.4.57 릴리스 노트</a></p>
       </details>
-
       <details>
-        <summary>v0.4.56 이전 주요 변경</summary>
-        <div class="details-body">
-          <ul class="notes">
-            <li><strong>v0.4.55</strong> — Safari 테마 제외 설정 표시 수정.</li>
-            <li><strong>v0.4.54</strong> — 지하탐험 테마 제외 및 보유 개체 기준 배정 비교.</li>
-            <li><strong>v0.4.52</strong> — 지하탐험 레이드 종료를 고려한 최적 배정.</li>
-            <li><strong>v0.4.51</strong> — 전설 메가 레이드 상대 단계 독립 선택.</li>
-            <li><strong>v0.4.50</strong> — 배틀타워 실제 출전 규칙 보정.</li>
-          </ul>
-          <p class="meta">전체 변경 기록은 확장 소스의 <code>extension/README.md</code>와 <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">Releases</a>에서 확인할 수 있습니다.</p>
-        </div>
+        <summary>v0.4.56 · 보스 고정 단계·검색 개선</summary>
+        <p>보스 이름과 분류로 검색할 수 있습니다. 고정 기준과 실제 상대 단계를 따로 표시하고, 팀 비교와 가상 편성의 직접 지정값을 따로 기억합니다. 계산 중 전체 진행률도 확인할 수 있습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.55 · Safari 테마 제외 설정 표시 수정</summary>
+        <p>Safari에서 지하탐험 테마 제외 체크박스가 생성되지 않는 오류를 수정했습니다. 탐험 테마 제목 옆에 제외 설정 바로가기도 추가했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.54 · 지하탐험 테마 제외 및 점검</summary>
+        <p>지하통로 설정에서 원하는 테마를 제외하고 현재·오늘 전체·레이드 고려·테마별 추천에 반영할 수 있습니다. 탐험 테마의 제외 점검은 실제 보유 개체로 각 제외 조합을 재탐색해 평균 도달층과 합계를 비교합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.53 · 추천 외 편성 개체 표시</summary>
+        <p>추천팀과 다른 개체가 선택 슬롯에 있으면 빨간 테두리와 ×를 표시합니다. 추천 개체나 빈 슬롯은 건드리지 않으며 육성 후보만 제안한 경우에는 다른 팀원을 제외하지 않습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.52 · 지하탐험 레이드 종료 고려 최적 배정</summary>
+        <p>탐험 테마 메뉴에 레이드 종료 고려 최적 배정을 추가했습니다. 실제 레이드 출전 개체를 즉시 출발팀에서 제외하고 종료 후 팀 및 남은 탐험에 활용합니다. 즉시 출발 팀만 게임 내 추천에 표시됩니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.51 · 전설 메가 레이드 상대 단계 독립 선택</summary>
+        <p>현재 레벨과 Lv.100 가정 모두에서 일반 포획·엘리트 I~V·이로치 포획을 선택할 수 있습니다. 계산 및 추천 표시에도 선택한 상대 단계를 유지합니다. Chrome·Safari 공통 적용.</p>
+      </details>
+      <details>
+        <summary>v0.4.50 · 배틀타워 출전 규칙 보정</summary>
+        <p>배틀타워에서 전체 출전 대상과 아르세우스 페어리 폼 중복 및 자동 타입 변경을 반영했습니다. 선택된 대표 개체의 랭크와 육성 상태는 그대로 유지됩니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.49 · 배틀타워 화면 인식 복구</summary>
+        <p>활동 메뉴로 이동한 배틀타워를 독립적으로 인식하고 Chrome·Safari의 시뮬레이터 및 게임 내 계산 버튼을 연결했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.48 · 이로치 도감 및 키우미집 필터</summary>
+        <p>Safari 게임 도감의 이로치 미등록 필터를 수정하고 양쪽 도감에 하위 진화 단계 미등록 이로치의 키우미집(보유)·교환(미보유) 필터를 추가했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.47 · 이로치 교환 경로 유지</summary>
+        <p>교환 제안을 등록하거나 취소해도 기존 추천 결과와 선택 경로를 유지합니다. 남은 횟수와 대기 건수는 갱신하며 다시 계산할 때만 최신 상태로 추천합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.46 · 인게임 시뮬레이터 초소형 조작줄</summary>
+        <p>모든 지원 전투와 지하통로의 게임 내 계산 버튼을 작고 간결하게 배치했습니다. 추천 결과를 한 줄로 접고 가방 보상 전환 버튼도 줄였습니다. 화면별 표시·추천 후보 조건·교환·내 도감 설정은 작은 설정 버튼을 눌렀을 때만 표시됩니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.45 · Lv.100 교환 설정 유지 및 엘리트 단계 선택</summary>
+        <p>Lv.100 교환 도우미의 선택과 게임 표시 설정을 재실행 후에도 복원합니다. 현재 레벨로 엘리트 팀을 비교할 때도 상대 단계를 선택할 수 있습니다. 같은 엘리트 보스는 단계가 바뀌어도 마지막으로 계산한 추천팀과 계산 기준을 게임 화면에 표시합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.44 · Safari 인게임 시뮬레이터 통합</summary>
+        <p>Chrome과 같은 게임 화면에 실행·취소, 현재 레벨·Lv.100, 100·500회 옵션, 진행률과 추천 결과를 표시합니다. 지하통로 가방 보상 전환과 화면별 표시 설정도 연결했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.43 · Safari 전투 화면 오류 수정</summary>
+        <p>화면별 설정에서 시뮬레이션 지원 모드를 명시적으로 전달하여 엘리트·레이드·지하탐험 진입 오류를 수정했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.42 · Safari 연결 안정화</summary>
+        <p>Chrome과 Safari의 공통 소스를 통일했습니다. 저장소 예외 및 일시적인 연결 오류를 처리하고 화면 복귀 시 자동 재연결합니다. 이전 버전 설치 파일을 보관합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.41 · 모험 리그 완주 시간 보정</summary>
+        <p>리그 시뮬레이션에 화면 전투 연출과 챕터 전환을 반영하고, 시간당 XP와 완주 1회 XP를 나눠 표시합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.40 · 육성 효과 비교 바로 실행</summary>
+        <p>육성 효과 비교를 한 번 누르면 계산을 시작합니다. 추천팀과 내 팀 사이에서 바꾸면 새 기준으로 다시 계산합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.39 · 화면별 설정과 모바일 편성 개선</summary>
+        <p>표시 옵션과 후보 제한을 쓰는 화면에 배치했습니다. 가이드 본문은 하나만 열리며, 모바일 편성 추천은 한 줄 요약으로 접혀 표시됩니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.38 · 도감과 교환 메뉴 개선</summary>
+        <p>Safari 가이드 상단에 내 도감과 교환을 같은 단계로 배치했습니다. Lv.100 도우미의 게임 표시를 직접 켜고 끌 수 있게 수정했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.37 · 모험 리셋 표시 수정</summary>
+        <p>크롬에서 가이드를 펼치거나 접었을 때 모두 게임 영역 우하단에 모험 리셋이 표시됩니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.36 · 모험 화면 바로가기 정리</summary>
+        <p>모험 리셋을 게임 화면 우하단으로 되돌렸습니다. 크롬에서 가이드 패널을 접으면 모험 리셋이 표시됩니다. 모바일 게임 화면의 새로고침 버튼을 제거했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.35 · 모험 기록창 높이 복원</summary>
+        <p>크롬에서 모험 바로가기 세 개를 모두 끄면 여러 줄 기록창이 게임의 기본 크기로 돌아옵니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.34 · 게임 화면 기능별 설정</summary>
+        <p>가이드 설정에서 시뮬레이션, 실측, 모험 리셋과 지하통로 보상, 도감·교환 안내를 기능별로 관리할 수 있습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.33 · 모험 버튼 위치 수정</summary>
+        <p>크롬에서 모험 버튼을 전투 장면과 여러 줄 기록창 사이로 옮겼습니다. 기록창을 줄이고 내부 스크롤을 유지했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.32 · 모험의 전투 로그와 버튼 배치</summary>
+        <p>크롬에서 모험 버튼을 전투 로그 바로 위로 옮기고 로그 높이를 줄였습니다. 데스크톱 확장과 모바일 유저스크립트의 배포 버전을 v0.4.32로 맞췄습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.31 · 모험 버튼 배치</summary>
+        <p>데스크톱 확장과 모바일 유저스크립트의 모험 화면에서 시뮬레이션 시작, XP·재화 실측, 모험 리셋을 한 줄에 배치했습니다. 진행률과 실측 상태는 버튼 아래에 표시됩니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.30 · 게임 화면 시뮬레이션과 실측</summary>
+        <p>엘리트·지하통로·레이드에서 시뮬레이션을 바로 실행하고, 계산 단계와 진행률을 확인할 수 있습니다. 지하통로 가방 미리보기, 레이드 동료 추천, 모험 화면의 XP·재화 실측을 추가했고 레벨업이 포함된 실측 오류를 수정했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.29 · 대기 중인 이로치 교환 중복 추천 제외</summary>
+        <p>올려 둔 이로치 교환 제안의 받을 종·자동 교환 진화체를 신규 등록 추천에서 제외합니다. 대기열 변경 시 이전 추천을 지우고, 취소·만료 후 다시 계산하면 후보에 반영합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.28 · 직접 편성 20,000회 검증</summary>
+        <p>가상 편성의 직접 편성은 기본 20,000회 전투를 계산하고 500~20,000회로 변경할 수 있습니다. 상대 단계별 진행률과 실제 승리 횟수를 표시하며, 자동 편성 탐색은 기존 검증 횟수를 유지합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.27 · 일반폼·메가폼 동시 편성</summary>
+        <p>직접 편성 및 전체 도감 시뮬레이터가 도감용 종 번호 대신 게임의 전투 편성 그룹을 사용합니다. 가디안과 메가가디안처럼 동시 출전 가능한 조합을 허용하며, 전설·메가 1마리 및 동시 출전 금지 조합 제한을 유지합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.26 · 미등록 이로치 필터</summary>
+        <p>위시리스트 옆의 미등록 버튼을 켜면 미등록 종·진화체가 있는 이로치 매물만 남기고 신규 등록 수를 간결하게 표시합니다. 기본값은 꺼짐으로, 끄면 원래 화면이 복원됩니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.25 · 이로치 제안 결과 요약 제거</summary>
+        <p>교환 화면 상단의 제안 결과 요약을 제거하고 내 이로치 제안 카드에서만 성공·실패 예정 결과를 표시합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.24 · 이로치 제안 카드 바로 표시</summary>
+        <p>내 이로치 교환 제안 ID가 확인되는 경우 제안의 버튼 옆에 성공·실패 예정 결과를 표시합니다. 연결할 수 없는 제안만 기존 요약으로 표시합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.23 · 이로치 매물 미등록 표시</summary>
+        <p>게임 교환 화면의 이로치 매물과 받을 종 목록에서 미등록 종 및 미등록 진화체를 자동으로 표시합니다. 한 가지 진화 경로의 최대 신규 등록 수와 분기 후보를 확인할 수 있습니다. 교환 경로를 미리 계산할 필요가 없습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.22 · 이로치 제안 결과 및 화면 간소화</summary>
+        <p>내 이로치 교환 제안의 저장된 성공·실패 예정 결과를 교환 화면에 표시합니다. 아직 확인되지 않은 제안은 결과 미확인으로 표시합니다. 수요 매우 낮음 경로 탐색과 배틀타워 1층 선발 후보 표시를 제거했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.21 · 6개 테마별 최고층 추천</summary>
+        <p>기존 18마리 최적 배정과 별도로, 오늘 출전 가능한 포켓몬으로 각 테마의 3마리 추천팀을 독립적으로 계산합니다. 예상 평균 도달층 순으로 표시하며 테마 간 중복 추천을 허용해 다음 테마가 미정일 때도 비교할 수 있습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.20 · 지하탐험 화면 간소화</summary>
+        <p>현재·다음 탐험 요약과 오늘 사용한 포켓몬 목록을 제거했습니다. 하루 배정 목표를 도달층 합계 우선으로 고정했습니다. 남은 탐험 횟수, 보상 미리보기, 개체 상세창 참여 여부 및 추천 계산은 유지합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.19 · 이로치 교환 경로 원복 및 보유 판정 수정</summary>
+        <p>월드 매물을 열지 않아도 기존처럼 최대 도감 채우기·특정 포켓몬 등록 경로를 계산합니다. 직접 제안 수락 확률 표시는 제거하고, 부화 출신 포켓몬 누락 수정과 Lv.100 교환 도우미는 유지합니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.16 · Lv.100 교환 표시 및 페어리 아르세우스</summary>
+        <p>현재 일반 보유 개체의 레벨을 반영해 잘못된 Lv.100 필요 표시를 방지합니다. 페어리 아르세우스와 해당 기술을 전투 데이터에 추가했습니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.15 · 이로치 엘리트 V 단독 시뮬레이션</summary>
+        <p>상대 단계에 이로치 V를 추가했습니다. 팀 비교·가상 편성에서 이로치 전투만 선택할 수 있으며 저장한 엔트리에도 상대 단계가 유지됩니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.14 · 게임 교환 화면 정리</summary>
+        <p>교환 제목 위의 긴 도감 요약을 제거했습니다. 개별 포켓몬의 교환 추천 표시와 확장 메뉴 안내는 유지됩니다.</p>
+      </details>
+      <details>
+        <summary>v0.4.13 · 이로치 제안 수락률 및 PC 추천 표시</summary>
+        <p>교환 화면에 희귀도별 예상 수락률을 표시하고, PC 게임 편성 화면에 시뮬레이션 추천 개체 테두리가 전달되지 않는 문제를 수정했습니다.</p>
+      </details>
+      <details class="fold" open>
+        <summary>v0.4.12 · 아르세우스 포획전 보완</summary>
+        <p>고정 보스 선택에 아르세우스 포획전을 추가했습니다. 포획 버튼 활성화와 관계없이 실제 포획 상세 화면을 인식하고 전투 중 편성 및 일반·이로치 개체를 구분합니다. 보호막 공격전은 포함하지 않습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.11 · 사탕 버튼 추천 위치 수정</summary>
+        <p>포켓몬 목록 대신 개체 상세 화면의 실제 사탕 버튼에만 추천 테두리를 표시합니다. 현재 경험치 및 다음 레벨 필요 경험치에 맞춰 즉시 갱신하며, 기존 누적 XP 진행률은 유지합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.10 · 지하탐험·교환·육성 개선</summary>
+        <p>현재 거점 우선 최적화, 수동 재계산 전 결과 유지, 해당 거점 편성만 표시, 일반/이로치 개체 구분을 강화했습니다. 일반 교환은 현재 맵의 Lv.100 여분과 진화체 교체, 이로치 교환은 직접 열어 확인한 수락 가능 매물을 추천합니다. 카드에 다음 레벨까지의 남은 XP와 재고를 비교한 사탕 추천(특대 5개 기준, 설정에서 변경)을 표시합니다. 게임 입력 및 서버 호출은 자동화하지 않습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.9 · 만렙 중복 개체 표시</summary>
+        <p>내 도감의 Lv.100 중복 보유 목록에서 만렙 수와 실제 교환 가능한 여분 수를 구분합니다. 개체 구분이 어려운 교환 카드도 중복 수와 남겨야 할 개체를 안내합니다. 모바일의 내 도감과 전설·환상 기록은 확장 메인에서만 열 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.8 · 내 도감과 교환 안내</summary>
+        <p>내 도감에 도감과 교환 탭을 모았습니다. 이로치 도감의 교환 목표와 남은 횟수를 확인하고, Lv.100 도우미에서 보낼 중복 개체와 받을 포켓몬을 게임 교환 화면에 표시할 수 있습니다. 교환 대상 선택과 확정은 직접 합니다.</p>
+        <p>흔함 Lv.100 여분을 바로 보낼 때와 진화한 뒤 수요가 있는 상대와 교환할 때를 비교할 수 있습니다. 진화 후에도 Lv.100인지 확인하고, Lv.100 미만인 개체의 육성에 필요한 경험치와 사탕은 따로 고려하세요.</p>
+      </details>
+      <details>
+        <summary>v0.4.7 · 12월 18일 · 추천 편성 찾기</summary>
+        <p>추천 개체에 금색 테두리와 순번, 편성 상단에 일반/이로치 구분 및 편성 완료 수를 표시합니다. 팀 선택 및 출발은 직접 합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.6 · 12월 18일 · 시뮬레이터 메뉴 및 지하탐험 자동 갱신</summary>
+        <p>가상 편성 메뉴명과 포록 적용 설명을 정리하고, 육성 효과 비교는 추가 분석으로 이동했습니다. 지하탐험 계산 후 같은 탭에서 레벨·랭크·테마 등이 바뀌면 100회 자동 갱신하며, 수동 검증 횟수는 기존처럼 100–500회 선택합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.5 · 12월 18일 · 포록·편성 저장·이로치 교환 개선</summary>
+        <p>포록 상승·감소 한 개씩 +20%/−20% 설정, 전체 도감 공격형 기본값, 대체 후보 및 직접 편성으로 이동, 엔트리 저장/불러오기, 지방별 이로치 도감작, 진화 레벨·도구 가정, 지하탐험 중복 다음 테마 회피, 사탕공장·공통 전투·레이드 계산 보정.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.4 · 12월 18일 · 지하탐험 기회비용 최적화</summary>
+        <p>오늘 전체 추천은 확정 및 저장 다음 테마에서의 효과와 앞으로 미정 테마에서 쓸 기회를 함께 비교합니다. 미정 팀을 고정하지 않고 남은 후보군으로 재편성합니다. 도달층 합계와 전체·등급별 원석 목표를 선택할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.3 · 12월 18일 · 지하탐험 보상표 통일</summary>
+        <p>모든 팀 추천 옵션은 기존 1층 전투 기준을 사용하고 해금된 시작층별 원석 예상 보상 전체를 표시합니다. 테마 미정 예비팀은 6개 테마의 기대 보상 평균을 보여줍니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.2 · 12월 18일 · 지하탐험 시작층 자동 적용</summary>
+        <p>오늘 남은 탐험 전체와 6개 테마 최적 배정의 시작층 설정을 제거하고 최고 해금 시작층을 자동으로 적용합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.1 · 12월 18일 · 검증 횟수와 6개 테마 배정</summary>
+        <p>전투 검증 횟수 100~500회 선택을 복구했습니다. 지하탐험의 6개 테마 최적 배정은 오늘 미사용 출전 가능 포켓몬을 중복 없이 최대 18마리 배정하고 팀별 예상 도달층을 검증합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.4.0 · 12월 18일 · 지하통로와 고급 시뮬레이터</summary>
+        <p>지하통로의 다음 저장 테마와 오늘 남은 탐험 전체 배정을 확인합니다. 아직 미정인 테마는 6종에 대응할 예비 편성을 추천합니다.</p>
+        <p>랭크 V 가정에서 내 보유, 전체 도감, 직접 편성을 선택할 수 있습니다. 직접 편성은 포켓몬 6마리의 랭크·포록·이로치를 각각 설정하며, 전체 도감 추천팀을 가져오거나 특정 포켓몬을 제외하고 다시 추천받을 수 있습니다. 전투 최종 검증은 100회로 통일했습니다.</p>
+        <p>화면 연동과 보스 고정을 선택할 수 있습니다. 일반 전설과 전설 메가·원시폼 레이드도 직접 선택하고 다른 화면에서 미리 계산해 볼 수 있습니다. 실제 예정 보스는 게임 이벤트 안내를 확인하세요.</p>
+      </details><details class="fold">
+        <summary>v0.3.10 · 12월 16일 · 랭크 V 가정 Lv.100 고정</summary>
+        <p><strong>랭크 V 가정</strong>은 출전 후보를 모두 Lv.100과 랭크 V로 계산합니다. 상대 엘리트 단계는 탭에서 선택할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.3.9 · 12월 16일 · 레이드 비교 탭 정리</summary>
+        <p><strong>팀 비교</strong>, <strong>육성</strong>, <strong>랭크 V 가정</strong>을 한 줄에서 선택합니다. <strong>내 포켓몬 레벨</strong>은 레벨 가정을 적용하는 비교에 표시합니다. 육성 효과는 현재 보유 상태를 기준으로 계산합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.3.8 · 12월 15일 · 랭크 V 가정 후보</summary>
+        <p><strong>랭크 V 가정</strong>은 최종진화체와 진화가 없는 포켓몬, 보유한 메가·원시폼으로 편성을 계산합니다. 출전 후보와 진화 전 제외 마릿수를 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.3.7 · 12월 15일 · 원클릭 모험 리셋</summary>
+        <p>일반 모험 화면 오른쪽 아래의 <strong>모험 리셋</strong>을 한 번 누르면 게임의 다시 시작 동작으로 현재 챕터의 첫 칸에 돌아갑니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.3.6 · 12월 15일 · 모험 리셋 표시와 상대 엘리트 단계</summary>
+        <p>일반 모험 화면 오른쪽 아래에 <strong>모험 리셋</strong>이 표시됩니다. 엘리트 보스 비교에서 <strong>Lv.100 가정</strong> 또는 <strong>랭크 V 가정</strong>을 선택하면 상대를 엘리트 I~V로 바꿔 계산할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.3.5 · 12월 15일 · 모험 리셋 바로가기</summary>
+        <p>PC 확장과 모바일 Safari의 모험 화면 오른쪽 아래에서 <strong>모험 리셋</strong>을 누르세요. 이어서 게임의 <strong>다시 시작</strong>을 누르면 현재 챕터의 첫 칸으로 돌아갑니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.3.4 · 12월 15일 · 추천 후보 입력과 랭크 V 가정</summary>
+        <p><strong>랭크 I 이상만 추천</strong>을 해제하면 최소 레벨과 종족값을 수정할 수 있습니다. <strong>랭크 V 가정</strong>은 보유 포켓몬 전원을 랭크 V로 놓고 상대 보스를 엘리트 V로 계산합니다. 현재 레벨과 Lv.100 가정은 따로 선택할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.3.3 · 12월 15일 · 지하통로 도달층 계산</summary>
+        <p>편성 추천과 예상 도달층은 기존 1층 출발 전투를 기준으로 계산합니다. 시작 층별 원석 표는 건너뛴 층을 빼서 계산하고, 종류마다 최고 기댓값을 강조합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.3.2 · 12월 15일 · 교환 희귀도·육성·지하통로 비교</summary>
+        <ul>
+          <li>도감과 교환의 희귀도를 게임 v0.6.247에 맞췄습니다. 교환 흐름에 이어지는 진화와 제안 수요를 함께 표시합니다.</li>
+          <li>가이드 설정의 <strong>추천 후보 조건</strong>에서 랭크 I 이상만 검색하거나 최소 레벨과 종족값을 바꿀 수 있습니다.</li>
+          <li>엘리트에서 <strong>보유 포켓몬 전원 랭크 V 가정</strong>을 켜면 엘리트 V와 이로치 V의 추천팀과 승률을 각각 확인할 수 있습니다. 현재 레벨과 Lv.100을 비교할 수 있습니다.</li>
+          <li>지하통로는 각 시작 층에서 같은 팀으로 따로 전투를 계산합니다. 마지막 클리어 평균과 원석별 최고 기댓값을 표시합니다.</li>
+          <li>아이폰에서는 총 경험치 바를 기본 초록색 바 아래에 붙였습니다. PC의 자동 게임 읽기에 맞춰 연결이 실패하면 게임 페이지 새로고침을 안내합니다.</li>
+        </ul>
+      </details>
+      <details class="fold">
+        <summary>v0.3.1 · 12월 15일 · 전설 메가 레이드 최적화</summary>
+        <p>일반 포획, 엘리트 I~V, 이로치 포획의 현재 단계에서 내 팀과 추천팀을 비교합니다. <a href="https://pokecatch-online.app/bundle/app.f62bce8f30.js">게임 v0.6.247 클라이언트</a></p>
+      </details>
+      <details class="fold">
+        <summary>v0.3.0 · 12월 15일 · 최대 도감 채우기와 등록 표시</summary>
+        <p>목표를 입력하지 않고 여러 이로치의 교환·진화를 조합합니다. 수요가 매우 낮은 교환을 옵션에서 볼 수 있고, 컬렉션 도감에서 일반과 이로치 등록을 구분할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.125 · 12월 15일 · 최신 패치와 이로치 교환</summary>
+        <p>이로치 도감 교환 경로와 남은 횟수를 계산합니다. 레벨업·오늘 브리핑·지하탐험·메가스톤 부가정보를 따로 켤 수 있습니다. 최신 메가 레이드 확률, NPC 지원, 사탕공장과 이로치 전설 포획을 반영했습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.124 · 12월 15일 · 메가스톤 회수 규칙 반영</summary>
+        <p>레이드 추천은 현재 보유한 메가와 가방에 남은 스톤으로 진화할 수 있는 후보를 비교합니다. 메가 해제와 같은 개체의 리자몽 X·Y 변경은 현재 편성에서 제외합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.123 · 12월 14일 · 팀 육성 진행률</summary>
+        <p>부가정보 표시를 켜면 게임의 팀 카드에서 Lv.100까지 누적 경험치 진행률을 볼 수 있습니다. 현재 레벨에서 얻은 경험치와 랭크별·지역별 필요 경험치를 반영합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.122 · 12월 14일 · 모험 육성 추천 강조</summary>
+        <p>육성 경험치가 가장 높은 편성 한 곳만 색으로 강조합니다. 각 편성의 전력/육성 비율, 완주 시간과 시간당 총 XP를 펼치기 전에 볼 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.121 · 12월 14일 · 모험 육성 경험치 효율 추천</summary>
+        <p>최상 편성 비교에서 완주 추천과 육성 XP 추천을 표시합니다. 편성별 시간당 육성 경험치를 한 마리 기준과 전체 육성 자리 합계로 확인할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.120 · 12월 14일 · 레이드 추천에 메가 폼 변경 반영</summary>
+        <p>스톤을 회수해 기본 폼으로 쓰거나 보유한 스톤으로 메가진화하는 편성도 비교합니다. 이로치·레벨·랭크를 유지하며, 추천팀에 필요한 폼 변경을 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.119 · 12월 14일 · PC 지하탐험 표시와 부가정보 설정</summary>
+        <p>PC와 모바일 모두 부가정보 표시를 켜면 포켓몬 상세에 오늘 지하탐험 참여 여부가 표시됩니다. 활화르바·꿀나무 브리핑도 같은 옵션에서 켤 수 있으며, 메가스톤 추천 순회는 별도 설정입니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.118 · 12월 14일 · 교환 게시판 종료</summary>
+        <p>가이드와 확장에서 거래 게시판을 제거했습니다. 내 도감에서는 일반·이로치 미등록 포켓몬을 확인할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.117 · 12월 14일 · 게임 안에서 오늘 브리핑 보기</summary>
+        <p>모험과 진행도에 활화르바의 쾌청 시간, 달콤한꿀 나무 위치와 도롱충이 폼을 표시합니다. 활화르바는 세이브에서 알 획득과 배회 날씨를 확인합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.116 · 12월 14일 · 진행도 메가스톤 표시와 실제 판정 횟수</summary>
+        <p>진행도 화면의 지역 카드와 챕터에 물음표·판정 가능·남은 전투를 작게 표시합니다. 실제 전투팀과 같은 장소의 스톤 판정 우선순위를 확인하고, 챕터 정보와 이번 모험 아이템에 게임의 누적 판정 횟수를 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.115 · 12월 13일 · 지도 메가스톤 추천 순회</summary>
+        <p>가이드 설정에서 켜면 지도 메가스톤 6종의 수집 상태, 현재 시간과 지역별 날씨, 필요한 팀원, 남은 전투를 확인할 수 있습니다. 모바일에서는 가이드를 접어도 모험·지도에 메뉴가 표시됩니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.114 · 12월 13일 · 이번 모험 아이템과 메가스톤 재판정</summary>
+        <p>지도 메가스톤별로 물음표 등장 여부와 재판정까지 남은 전투를 표시합니다. 퀘스트의 예정 보상과 조건부 보상, 야생 드롭과 시간제 메가 레이드의 획득 조건도 확인할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.113 · 12월 13일 · 모바일 추천과 기록을 게임 화면에서 확인</summary>
+        <p>모험·레이드·리그·배틀타워·지하탐험·포록 보스·사탕공장의 추천을 해당 화면과 팀 편성창에 표시합니다. 지하탐험 참여·보상, 퀘스트 아이템, 메가 레이드 이로치 여부, 실측 시간, 미등록 도감과 전설 포획 기록은 확장의 메인 메뉴에서 확인할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.112 · 12월 13일 · 내 포켓몬 상세에서 오늘 지하탐험 확인</summary>
+        <p>모바일 가이드를 간소화한 뒤 게임에서 내 포켓몬 상세를 열면 오늘 지하탐험 참여 여부를 볼 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.111 · 12월 13일 · 지하탐험 오늘 사용한 포켓몬</summary>
+        <p>지하탐험 화면에서 오늘 사용한 포켓몬 명단을 펼쳐 볼 수 있습니다. 탐험 중인 포켓몬과 이미 돌아온 포켓몬을 모두 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.110 · 12월 13일 · 리그 연전 중 심층 탐색 유지</summary>
+        <p>같은 일반 리그에서 상대가 바뀌어도 전체 연전 심층 탐색과 결과를 유지합니다. 엘리트 리그는 진행 중인 출전팀을 읽어 해당 지역의 전체 연전을 비교합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.109 · 12월 13일 · 배틀타워와 아르세우스 포획 지원</summary>
+        <p>배틀타워에서 출전 가능한 전체 보유 포켓몬으로 이번 주 예상 도달 층과 주요 층 클리어율을 계산합니다. 아르세우스 포획 이벤트에서는 내 편성과 추천 편성의 격파 성적과 볼을 던진 횟수별 누적 포획 확률을 확인할 수 있습니다. 지하탐험은 해금된 출발 층마다 조금 드묾·드묾·전설 원석의 평균 획득 개수를 보여줍니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.108 · 12월 12일 · 지하탐험 보상 세 줄 비교</summary>
+        <p>지하탐험 팀 비교에서 한 편성의 1층 출발 계산으로 해금된 시작 층의 보상을 비교합니다. 자리마다 아이템 총량·드묾 이상 원석·전설 이상 원석의 추천 출발 층과 평균 획득 개수를 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.107 · 12월 12일 · 지하탐험 원석 목표</summary>
+        <p>비교 목표에서 드묾 이상 또는 전설 이상 원석을 고르면 해금된 시작 층을 자동으로 비교합니다. 탐험 자리마다 추천 편성과 시작 층, 평균 원석 개수, 1개 이상 획득할 확률을 보여줍니다. 모바일에서도 사용할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.106 · 12월 12일 · 지하탐험 전체 재배치</summary>
+        <p>출발 전 탐험 자리의 포켓몬을 서로 재배치해 비교합니다. 전체 평균층수 합계 우선이 기본이며, 한 자리 최고층 우선과 저장 개체 자리 고정도 선택할 수 있습니다. 결과에 합계와 이동할 포켓몬을 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.105 · 12월 12일 · 메가·원시 이로치 보너스 수정</summary>
+        <p>메가·원시 포켓몬의 이로치 능력치 보너스를 기본 종의 지방 도감에서 읽습니다. 메가이상해꽃은 관동 도감 보너스를 사용하며 이 값이 추천과 시뮬레이션에 반영됩니다.</p>
+      </details>
+      <details class="fold">
+        <summary>모바일 v0.2.104.4 · 투명 해·달 버튼과 상단 설정</summary>
+        <p>해·달 아이콘은 투명한 배경에 그림자로 표시합니다. 옵션은 간소화 버튼 왼쪽의 작은 설정 메뉴에서 켜고 끌 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>모바일 v0.2.104.3 · 해·달 버튼 옵션</summary>
+        <p>작은 버튼은 기본으로 가이드라고 표시됩니다. 펼친 화면에서 해·달 아이콘 옵션을 켜면 한국 시간 오전 8시부터 ☀️, 오후 8시부터 🌙로 바뀝니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.104 · 12월 12일 · 여러 포켓몬 랭크업 대체 비교</summary>
+        <p>같은 모험 편성에서 랭크업할 포켓몬을 여러 마리 선택할 수 있습니다. 자리를 비운 편성과 보유 포켓몬으로 채운 대체 편성, 랭크업 직후와 재육성 뒤의 성적을 함께 비교합니다. 주얼은 보유분을 중복해서 세지 않고 합산합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.103 · 12월 12일 · 모바일 간소화와 모험 팀 분석</summary>
+        <p>모바일 간소화에서 레이드·포록 보스·사탕공장 추천팀, 오늘의 레이드 추천 동료, 지하탐험 자리별 편성, 모험 전력·대체 후보를 작은 명단으로 봅니다. 게임에서 편성 화면으로 옮겨도 마지막 명단을 유지합니다.</p>
+        <p>모험의 현재 편성 분석과 육성·최적화 비교를 한 화면에 모았습니다. 여러 포켓몬을 제외한 뒤 최상 편성을 다시 찾고, 랭크업 직후와 보유 대체 편성, 원래 레벨에 도달한 뒤를 비교할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.102 · 12월 12일 · 팀 XP 실측과 심층 비교</summary>
+        <p>모험 팀 전원의 경험치와 골드·아이템을 한 번에 측정합니다. 게임에 지출 기록이 있으면 골드 감소 내역을 표시합니다. 모든 시뮬레이션에 심층 탐색을 기본 적용하고 검증량을 100부터 500까지 선택할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.101 · 12월 11일 · XP·재화 실측 기록 10개</summary>
+        <p>완료한 실측을 최근 10개까지 저장합니다. 기록을 펼치면 측정 날짜와 시간, 시작 맵과 모험 팀, XP·골드·아이템의 순변화량과 시간당 환산을 볼 수 있습니다. 개별 삭제와 전체 삭제를 지원합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.100 · 12월 11일 · 포획 레이드 계산·오늘의 동료 추천 수정</summary>
+        <p>포획·엘리트 레이드가 6마리로 100전 전승했을 때 적은 인원으로 계속 비교할 수 있도록 수정했습니다. 오늘의 레이드는 동료 두 자리를 채운 편성끼리 보스 보정과 날씨를 적용해 비교합니다. 실패한 판도 걸리는 시간에 포함합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.99 · 12월 11일 · 포록 보스·사탕공장·오늘의 레이드 편성 추천</summary>
+        <p>포록 보스 10마리 편성의 예상 보상, 사탕공장 6마리 편성의 예상 도달 층, 오늘의 레이드 내 포켓몬 2마리와 친구·NPC 지원 두 팀을 비교합니다. 포케캐치 가이드 모바일 유저스크립트에도 적용됩니다.</p>
+        <p>일반 포획·엘리트 레이드는 인원을 줄여도 100전 전승을 유지하고 더 빠를 때만 다음 인원까지 비교해 가장 빠른 조합 하나를 표시합니다. 메가 교체와 폼 비교는 승률이 오르거나 같은 승률에서 더 빠른 대안이 있을 때 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.98 · 12월 11일 · 이로치 이미지 표시</summary>
+        <p>보유 목록, 레이드·지하탐험 편성, 육성 비교와 거래 게시판에서 이로치 개체에 게임의 이로치 이미지를 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.97 · 12월 11일 · 레이드 메가 교체 개선</summary>
+        <p>메가를 기본 폼으로 돌려 팀에 유지하고, 다른 자리에 보유 메가를 투입하거나 다른 개체를 메가진화시키는 편성도 비교합니다. 이름이 같은 교체와 승률·속도 조건을 충족하지 못한 5마리 비교는 화면에서 숨깁니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.96 · 12월 11일 · 5마리 비교 조건 변경</summary>
+        <p>6마리 기준 편성이 100회 시뮬레이션에서 전승했을 때만 한 자리씩 비운 5마리 편성을 비교합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.95 · 12월 11일 · 레이드 인원과 메가 교체 비교</summary>
+        <p>6마리 기준 편성의 모의 승률이 90% 이상이면 한 자리씩 비운 5마리 편성을 비교합니다. 승률을 유지하고 더 빠를 때 평균 행동 수와 예상 단축 시간을 표시합니다. 메가 포켓몬 교체, 스톤 회수로 기본 폼 복귀, 리자몽 X·Y 폼 변경도 비교합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.94 · 12월 11일 · 모바일 가이드 접기·이동과 레이드 결과 순서</summary>
+        <p>모바일 패널을 접었다 다시 열어도 보던 화면을 유지합니다. 버튼과 패널을 끌어 옮길 수 있으며, 최근 레이드 비교는 현재 계산 영역 아래에 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.93 · 12월 11일 · 골드·아이템만 실측 및 이로치 해금 목록 정리</summary>
+        <p>Lv.100 미만 포켓몬이 없어도 골드와 아이템 변화량을 측정하고 1시간 기준으로 볼 수 있습니다. 내 도감의 이로치 ×2 해금 탭에는 아직 등록하지 않은 포켓몬만 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.92 · 12월 11일 · 내 도감 이로치 ×2 해금 목록</summary>
+        <p>내 도감에서 지방별 이로치 확률 2배 해금에 필요한 종과 미등록 목록을 확인할 수 있습니다. 포켓몬을 누르면 가이드의 맵·포켓몬 찾기가 열립니다. 칼로스 전설·환상 6종의 위치와 해금 조건도 추가했습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.91 · 12월 11일 · 모험에서 최근 레이드 비교 숨김</summary>
+        <p>레이드가 끝나 모험으로 돌아오면 최근 레이드 비교를 숨깁니다. 저장된 결과는 레이드 화면에서 다시 확인할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.90 · 12월 11일 · 지하탐험 남은 보상 보기</summary>
+        <p>지하탐험 미리보기에서 전체 보상과 아직 도달하지 않은 층의 예정 보상을 바로 전환할 수 있습니다. 경험치도 선택한 범위에 맞춰 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.89 · 12월 11일 · 레이드 결과 유지와 모험 퀘스트 아이템</summary>
+        <p>Chrome·Edge·Arc·웨일에서 게임 옆에 같은 방식으로 가이드를 엽니다. 편성 화면을 바꾸거나 가이드를 다시 열어도 최근 레이드 비교 결과를 볼 수 있습니다. 일반 모험에서는 남은 퀘스트 아이템을 바로 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.88 · 12월 11일 · 이번 모험 보상 기본 펼침</summary>
+        <p>일반 모험 화면에 들어가면 보상 미리보기가 펼쳐집니다. 직접 접으면 해당 화면에서 접힌 상태를 유지합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.87 · 12월 11일 · 이번 모험 보상 미리보기</summary>
+        <p>일반 모험 화면에서 남은 아이템 발견 지점, 확정 아이템, 아이템별 1개 이상 획득 확률을 볼 수 있습니다. 조건부 보상은 따로 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.86 · 12월 11일 · 지하탐험 원석·조각 함께 표시</summary>
+        <p>조각을 첫 번째 보상 그룹으로 옮겨, 등급순으로 정렬한 원석 뒤에 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.85 · 12월 11일 · 지하탐험 보상 목록 정리</summary>
+        <p>진행 중 탐험의 원석을 맨 위에 높은 등급부터 표시합니다. 아래 보상은 종류별로 모으고 아이콘을 게임에서 쓰는 이미지로 맞췄습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.84 · 12월 11일 · 지하탐험 결과 미리보기</summary>
+        <p>진행 중인 지하탐험을 펼치면 예정 클리어 층, 남은 시간, 저장된 보상을 볼 수 있습니다. 중도 회수한 탐험은 회수 시점까지의 결과를 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.83 · 12월 11일 · 설치 버전과 패널 너비 정리</summary>
+        <p>설치 버전과 확인 버튼은 가이드 제목 옆에, 게임 새로 읽기는 상단 기능 버튼에 배치했습니다. 게임 화면에 붙이는 패널은 브라우저 창 너비에 따라 264~336px로 표시됩니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.82 · 12월 11일 · 확장 상단 정리</summary>
+        <p>새 탭으로 여는 항목은 텍스트 링크, 확장 안의 기능은 작은 버튼으로 표시합니다. 업데이트 기록은 제목 옆에, 보유 마릿수는 지하탐험 화면에 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.81 · 12월 11일 · 실측 버튼을 상단으로 이동</summary>
+        <p>전설 기록 옆의 XP·재화 실측 버튼으로 패널을 접고 펼칩니다. 측정 중에는 접힌 상태에서도 초록색 점과 경과 시간이 표시됩니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.80 · 12월 11일 · 모든 게임 화면에서 실측 시작</summary>
+        <p>도감이나 상점에서도 XP·재화 실측을 펼쳐 시작할 수 있습니다. 측정할 포켓몬은 저장된 모험 팀에서 고릅니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.79 · 12월 11일 · 경험치·재화 실측</summary>
+        <p>일반 모험에서 측정 시작과 종료를 누르면 선택한 팀원의 XP, 골드와 가방 아이템의 순변화량을 시간당 수치와 함께 봅니다. 측정 기록은 확장에 저장되며, 측정 중 사용한 골드와 아이템은 순변화량에서 차감됩니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.78 · 12월 11일 · 파밍 실측 롤백</summary>
+        <p>파밍 화면을 v0.2.76의 구성으로 되돌렸습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.76 · 12월 11일 · 맵·포켓몬 찾기 계절 반영</summary>
+        <p>쪼마리 같은 계절 한정 출현과 사철록·바라철록의 계절별 폼을 표시합니다. 현재 게임 계절로 검색 결과를 좁힐 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.75 · 12월 11일 · 모험 편성과 공략 갱신</summary>
+        <p>일반 모험과 스토리 리그에 자동 교체와 마무리 기술 우선순위를 반영했습니다. 파밍 수치, 시간제 메가 레이드, 메가스톤, 지가르데 셀 공략을 갱신했습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.74 · 12월 10일 · 포획 레이드 전투 계산 수정</summary>
+        <p>일반 전설 포획전은 게임의 보스별 HP·공격 배율과 아군 구성 보정을 반영합니다. 지역 레이드에서는 읽을 수 있는 동료를 함께 계산하고, 갱도와 엘리트 리그에서는 자동 교체 설정에 따라 첫 출전 개체를 비교합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.73 · 12월 10일 · 승률 동률일 때 클리어 시간 비교</summary>
+        <p>레이드와 엘리트 리그에서 승률이 같으면 예상 클리어가 더 빠른 팀을 추천합니다. 두 값이 같으면 현재 편성을 유지합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.72 · 12월 10일 · 예상 클리어 시간</summary>
+        <p>레이드와 엘리트 리그 결과에서 승률과 예상 클리어 시간을 함께 표시합니다. 레이드 시간은 모험 기본 배속의 행동 간격으로 환산한 비교용 추정치입니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.70 · 12월 10일 · 모바일 계산기 종료</summary>
+        <p>모바일 계산기와 보유 목록 파일 내보내기를 종료했습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.68 · 12월 10일 · 심층 탐색</summary>
+        <p>모든 콘텐츠의 팀 비교와 육성에서 탐색 범위를 기본 또는 심층으로 설정할 수 있습니다. 심층은 더 많은 교체 후보와 최종 편성을 비교하고, 현재 팀 파밍에서는 250시간을 계산합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.67 · 12월 10일 · 전체 콘텐츠의 편성 탐색 확대</summary>
+        <p>갱도, 엘리트 리그, 일반 포획 레이드, 일반 모험에서도 넓어진 팀 탐색과 실시간 계산 진행을 지원합니다. 읽을 수 있는 현재 팀은 비교에 포함합니다. 갱도 전체 배정에서는 동일 개체를 여러 슬롯에 중복 배정하지 않습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.66 · 12월 10일 · 레이드 추천에 현재 팀 반영</summary>
+        <p>현재 출전팀과 한두 자리를 바꾼 조합을 포함해 더 많은 편성을 탐색합니다. 예비 전투에서 선별한 팀은 표본을 늘려 재검증하고, 기존 팀보다 더 많이 이긴 편성이 없으면 유지하도록 안내합니다. 계산 단계와 경과 시간도 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.65 · 12월 10일 · 거래 게시판 정리</summary>
+        <p>거래할 포켓몬을 이름으로 검색해 선택하면 희귀도가 자동으로 적용됩니다. 같은 등급의 포켓몬을 주고받는 목록에 여러 마리씩 담고, 받을 예정인 사람을 지정할 수 있습니다. 미등록 목록은 확장의 내 도감에서 확인합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.64 · 12월 10일 · 메가진화 후보 추천 정리</summary>
+        <p>기준 팀을 개선하는 메가진화 후보만 표시합니다. 더 나은 교체가 없으면 기존 편성 유지를 안내합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.63 · 12월 10일 · 메가진화 비교 기준 표시</summary>
+        <p>같은 자리에 일반 폼을 넣은 경우와 메가진화한 경우를 비교하고, 기준 팀 대비 변화도 따로 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.62 · 12월 10일 · 육성 후보 표시 수정</summary>
+        <p>먼저 볼 육성 후보에서 포켓몬 이름과 랭크가 두 번 표시되는 문제를 수정했습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.61 · 12월 10일 · 통합 확장과 화면 분할</summary>
+        <p>Chrome·Edge·Arc에서 같은 ZIP을 사용합니다. 브라우저 사이드패널을 사용할 수 없는 환경에서는 게임 화면을 왼쪽으로 좁히고 오른쪽에 가이드를 엽니다. 팀 비교와 육성을 나눠 보여주고, 육성 결과에서 효과가 좋은 변경과 필요한 재료를 먼저 보여줍니다. 미보유 후보는 기준 팀을 개선할 때만 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.60 · 12월 10일 · Arc에서 게임 패널 열기</summary>
+        <p>Arc용 확장은 게임 오른쪽에 고정 패널을 엽니다. 접었다 펴거나 같은 게임에 연결된 가이드를 별도 탭으로 열 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.59 · 12월 10일 · 사이드패널과 육성 가이드 확대</summary>
+        <p>확장 아이콘을 누르면 게임과 나란히 사이드패널이 열립니다. 화면별 육성 가이드에서 보유 포켓몬으로 추천팀을 만들거나 게임에서 편성한 팀을 비교합니다. 목표 승률 입력은 삭제했습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.58 · 12월 10일 · 엘리트 육성 가이드</summary>
+        <p>현재 엘리트 출전팀에서 랭크업과 메가진화 전후를 편성마다 100회 비교합니다. 보유 재료와 부족한 주얼, 목표 승률에 필요한 랭크 배분, 미보유 교체 후보도 확인할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.57 · 12월 10일 · 도감 공유 미리보기</summary>
+        <p>게임 닉네임을 작성자에 채우고, 미등록 포켓몬을 이름과 희귀도별로 표시합니다. 도감 공유에는 글 전체의 희귀도를 입력할 필요가 없습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.56 · 12월 10일 · 일반·이로치 미등록과 지방 필터</summary>
+        <p>일반과 이로치 도감을 따로 조회하며 소속 지방과 희귀도로 거릅니다. 미등록 목록에는 현재 게임 규칙상 교환 가능한 종을 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.55 · 12월 10일 · 확장 내 도감</summary>
+        <p>보유 중인 포켓몬과 도감 미등록 포켓몬을 이름과 희귀도로 검색합니다. 미등록 목록은 게시판에 넘겨 확인 후 공유할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.54 · 12월 10일 · 지하탐험 메뉴 위치</summary>
+        <p>지하탐험 가이드를 공략 모음으로 이동했습니다. 기존 바로가기와 확장의 지하탐험 계산은 계속 사용할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.53 · 12월 10일 · 거래 게시판</summary>
+        <p>게시판 열기와 도감 미등록 목록 복사를 추가했습니다. 공유할 내용은 게시판에서 직접 올립니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.52 · 12월 10일 · 가이드 이미지 보강 및 공략 모음</summary>
+        <p>열매·파밍 보상, 포록·트리미앙, 지도와 편성표 이미지를 보강했습니다. 파밍·칼로스 리그 등은 상단 공략 모음에 묶었습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.51 · 12월 10일 · 꿀나무와 도롱충이 이미지</summary>
+        <p>오늘의 꿀나무, 7일 일정, 꿀나무 14곳 표에 꿀 아이콘과 도롱충이 폼 이미지를 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.50 · 12월 10일 · 포켓몬 이미지와 메가스톤 획득처</summary>
+        <p>맵·포켓몬 찾기, 전투와 편성 결과에 포켓몬 이미지를 표시합니다. 메가·전설 가이드 맨 위에서 이미지가 있는 메가스톤 획득처를 바로 볼 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.49 · 12월 10일 · 지하탐험 현재 팀 비교</summary>
+        <p>빈 슬롯에 저장한 현재 팀과 추천팀을 같은 시작 층에서 각각 100회 비교합니다. 평균 도달 층과 가운데 80% 범위를 함께 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.48 · 12월 10일 · 지하탐험 빈 슬롯 재탐색</summary>
+        <p>상위 조합이 겹쳐 배정되지 않은 빈 슬롯은 남은 포켓몬으로 팀을 다시 찾습니다. 빈 슬롯 수, 배정 수, 남은 일일 탐험 횟수를 표시하고 4슬롯의 일일 상한을 10회로 수정했습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.47 · 12월 10일 · 지하탐험 테마별 상성 보완</summary>
+        <p>테마별 야생 포켓몬과 수호자를 기준으로 기술 상성, 예상 피해와 생존력을 비교해 약점을 보완하는 3마리 조합을 후보에 추가합니다. 각 최종 후보를 100회 시뮬레이션해 평균 도달 층으로 추천합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.46 · 12월 9일 · 맵·포켓몬 찾기</summary>
+        <p>맵이나 포켓몬 이름을 검색하면 지역, 배지·챕터, 맵 순서와 알려진 출현 조건을 확인할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.45 · 12월 9일 · 엘리트 레이드 내 팀 비교</summary>
+        <p>엘리트 레이드에서 현재 편성과 추천팀을 같은 조건으로 각각 100회 평가합니다. 추천 후보 조건을 충족하지 않는 포켓몬도 내 팀에는 반영합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.44 · 12월 9일 · 엘리트 리그 팀 추천</summary>
+        <p>지도에서 엘리트 리그 상세나 팀 편성을 열면 지방과 단계를 읽고 추천팀을 계산합니다. 100회 완주 횟수와 상대별 누적 돌파 횟수를 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.43 · 12월 9일 · 시간제 메가 레이드 최적화</summary>
+        <p>시간제 메가 레이드 10종에 보스별 날씨, HP·공격 배율과 팀에 따른 보스 강화를 반영하고, 개체별 비교와 6마리 추천 편성을 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.42 · 12월 9일 · 엘리트 추천 보정 정리</summary>
+        <p>엘리트 초기 후보에 초과 랭크 보정을 적용하고 중복 위험 감점을 제거했습니다. 마무리 기술 선택은 게임의 최소 피해와 명중률 기준을 따릅니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.41 · 12월 9일 · 도감 전투 데이터 보완</summary>
+        <p>게임 도감과 대조해 누락된 포켓몬과 폼 150종을 추가했습니다. 마폭시·개굴닌자·음번이 있는 모험 팀도 계산할 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.40 · 12월 9일 · 견고라스 전투 데이터 연결</summary>
+        <p>견고라스가 든 모험 팀을 계산할 수 있습니다. 현재 팀을 불러오지 못할 때는 미지원 개체의 도감 번호나 다른 활동에 출전 중인 개체를 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.39 · 12월 9일 · 모험 편성표 용어 개선</summary>
+        <p>완주 속도 비교표의 열 이름을 ‘시간당 실패’로 바꿨습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.38 · 12월 9일 · 육성 경험치 1마리 기준</summary>
+        <p>시간당 파밍 경험치를 전투에 직접 출전하지 않는 팀원 한 마리가 받을 기본 XP로 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.37 · 12월 9일 · 지하탐험 상태 표시</summary>
+        <p>오늘 사용한 개체 수와 남은 탐험 횟수는 지하탐험 화면에서만 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.36 · 12월 9일 · 모험 시뮬레이션 기준 선택</summary>
+        <p>현재 내 팀과 최상 편성 후보 중 하나를 선택해 계산합니다. 최상 편성은 현재 팀 인원과 관계없이 6자리 기준으로 전력 1·2·3마리를 비교하며, 큐레무 융합 폼 등의 동시 출전 제한을 적용합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.33 · 12월 9일 · 모험 편성표 표시 개선</summary>
+        <p>추천 전력 포켓몬을 한 마리씩 줄바꿈하고, 랭크와 이로치 여부를 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.32 · 12월 9일 · 전력 인원별 완주 속도</summary>
+        <p>모험에서 전력 1·2·3마리의 완주 시간을 한 표로 비교합니다. 나머지 자리는 자유 슬롯으로 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.31 · 12월 9일 · 모험 편성 비교</summary>
+        <p>모험 화면에서 현재 팀과 전력·육성 포켓몬을 섞은 편성을 비교합니다. 육성 경험치, 완주, 골드 중 목표를 고르고 각 편성의 예상 결과를 볼 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.30 · 12월 9일 · 엘리트 시뮬레이션 개선</summary>
+        <p>게임에서 확인한 기술 선택, 마비·수면·빙결, 반격과 폭주, 날씨 및 연속 공격 규칙을 엘리트 계산에 반영했습니다. 시간당 파밍 아이템은 이름과 시간당 평균 획득 수량을 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.29 · 12월 9일 · 메가·원시폼 인식</summary>
+        <p>보유한 메가·원시폼 50종을 각 폼의 타입·능력치·기술로 계산합니다. 메가·원시폼은 랭크 I 이상과 같이 후보와 Lv.100 가정에 포함합니다. 추천팀에는 메가·원시폼을 합쳐 한 마리만 넣습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.28 · 12월 9일 · 파밍 아이템 이름 수정</summary>
+        <p>파밍 결과에 표시되는 17개 아이템 이름을 게임 한국어판과 일치시켰습니다. 루베열매, 유석열매, 경험사탕 표기를 포함합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.27 · 12월 9일 · 리그 파밍 보상 수정</summary>
+        <p>일반 리그의 회복 지점에서 마을의 무작위 골드·아이템 보상을 계산하던 오류를 수정했습니다. 리그 반복에는 전투 골드와 경험치만 집계합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.26 · 12월 9일 · 파밍 배속 표시 수정</summary>
+        <p>파밍 화면의 배속을 게임 버튼과 같은 ×1 또는 ×3으로 표시합니다. ×3의 시간 계산에는 게임의 내부 속도 계수 2.5를 사용합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.25 · 12월 9일 · 파밍 전체 챕터 지원</summary>
+        <p>관동·성도·호연·신오·하나·칼로스의 일반 모험 102개 챕터를 지원합니다. 일반 리그에서는 사천왕과 챔피언을 포함한 지역 리그 전체를 한 사이클로 계산합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.24 · 12월 9일 · 시간당 파밍 추정</summary>
+        <p>지원하는 모험 구간 12곳에서 저장된 현재 팀으로 100시간을 시뮬레이션합니다. 아이템별 시간당 획득 개수와 표본 수량, 골드 획득액, 팀 합산 전투 경험치를 표시합니다. 골드에 몬스터볼 비용은 포함하지 않습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.23 · 12월 9일 · 엘리트 추천과 전투 보정</summary>
+        <p>전설·환상 최대 1마리를 적용한 엘리트 추천 엔트리를 다시 표시합니다. 보스가 분노할 때 살아 있는 팀 전체를 기준으로 기술을 고르고, 명중과 지속 피해 시점을 게임 규칙에 맞췄습니다. 개체별 수치는 100회 시뮬레이션의 승리 횟수로 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.22 · 12월 9일 · 레이드 개체별 비교</summary>
+        <p>레이드는 같은 개체로 출전 자리를 채워 100회 비교한 결과를 승률순으로 표시합니다. 추천 엔트리와 한 자리 교체는 제거했습니다. 지하탐험의 슬롯 배정과 이로치 도감 보너스는 그대로 적용됩니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.21 · 12월 9일 · 이로치 능력치 보정</summary>
+        <p>보유 이로치의 능력치에 지역별 이로치 도감 보너스 0~20%를 반영합니다. 추천과 비교 결과에 적용된 보너스를 표시하고, 엘리트 단계 초과 랭크의 10% 적용 규칙을 안내합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.20 · 12월 9일 · 레이드 일반 반격 대상 수정</summary>
+        <p>일반 반격의 대상을 살아 있는 아군 중에서 무작위로 선택하도록 수정했습니다. 분노는 살아 있는 아군 전체에 적용합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.19 · 12월 9일 · 레이드 편성 비교</summary>
+        <p>같은 개체로 전 슬롯을 채운 팀을 각각 100회 시험해 승률, 턴, 피해량을 표시합니다. 실제 편성에서는 한 자리 교체 결과도 비교합니다. 승리한 편성이 없으면 상대 HP를 가장 많이 깎은 팀을 참고용으로 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.18 · 12월 9일 · 디안시 팀 추천 수정</summary>
+        <p>일반 포획 레이드 팀 편성창에서 상대와 레벨을 바로 읽습니다. 디안시를 비롯한 칼로스 전설·환상의 전투 데이터를 추가했습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.17 · 12월 9일 · 랭크 개체 전원 후보에 포함</summary>
+        <p>출전 가능한 랭크 I 이상을 레벨과 종족값에 관계없이 모두 후보에 넣습니다. 후보가 300마리 미만이면 랭크 0 중 Lv.100이고 종족값 합계가 500 이상인 개체로 채웁니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.16 · 12월 9일 · 최적화 후보 기준 수정</summary>
+        <p>랭크 I 이상은 레벨과 종족값에 관계없이 후보에 포함합니다. 랭크 0은 Lv.100 이상이면서 종족값 합계가 500 이상이면 포함합니다. 출전 가능한 개체 중 랭크가 있는 포켓몬을 우선해 최대 300마리까지 비교합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.15 · 12월 9일 · 최적화 시뮬레이션 통합</summary>
+        <p>지하탐험·엘리트·일반 포획 레이드 편성을 <strong>최적화</strong> 하나로 계산합니다. 종족값 합계 500 이상이면서 Lv.100이거나 랭크 I 이상인 개체가 대상입니다. Lv.100 가정은 랭크가 있는 개체의 레벨만 올려 계산합니다. 일반 포획 레이드는 전투 레벨 상한을 반영합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.14 · 12월 9일 · 종족값 합계 500 포함</summary>
+        <p>지하탐험과 엘리트 100회 시뮬레이션에서 종족값 합계가 정확히 500인 개체도 후보에 포함합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.13 · 12월 9일 · 시뮬레이션 후보 필터</summary>
+        <p>지하탐험과 엘리트는 출전 가능하고 종족값 합계가 500을 초과하는 개체 중 Lv.100 또는 랭크 I 이상만 100회 시뮬레이션합니다. 기본은 현재 레벨이며, <strong>랭크 포켓몬 Lv.100 가정</strong>을 켜면 같은 후보의 만렙 성능을 볼 수 있습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.12 · 12월 9일 · 100회 시뮬레이션</summary>
+        <p>지하탐험에서 모든 빈 슬롯의 예상 도달 층수와 겹치지 않는 편성을 비교합니다. 엘리트는 클리어 턴, 승리 횟수, 생존 턴을 표시합니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.11 · 12월 9일 · 가이드 자료 갱신</summary>
+        <p>오늘 브리핑과 전체 가이드를 업데이트했습니다.</p>
+      </details>
+      <details class="fold">
+        <summary>v0.2.10 · 12월 8일 · 버전 확인 및 다운로드</summary>
+        <p>확장에서 최신 버전을 확인하고 업데이트 ZIP을 받을 수 있게 했습니다.</p>
       </details>
     </section>
 
-    <section id="repo">
-      <h2>저장소 · 수정 · 배포</h2>
-      <p class="lead" style="margin-bottom:16px">
-        소스와 다운로드 파일은 모두 <code>lppresident/pokecatch-extension</code> 저장소에 있습니다. <strong>main 브랜치에 푸시</strong>하면 GitHub Actions가 이 페이지를 자동으로 다시 배포합니다.
-      </p>
-      <div class="repo-links">
-        <a class="btn secondary" href="https://github.com/lppresident/pokecatch-extension" target="_blank" rel="noopener">GitHub 저장소</a>
-        <a class="btn secondary" href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">Releases</a>
-        <a class="btn secondary" href="https://github.com/lppresident/pokecatch-extension#readme" target="_blank" rel="noopener">수정·배포 가이드 (README)</a>
-      </div>
-    </section>
   </main>
-
-  <footer>
-    <div class="wrap">
-      비영리 팬 프로젝트 · 포케캐치(Poke'Catch Online) 및 포켓몬 관련 상표는 각 권리자에게 있습니다. · GitHub Pages로 제공됩니다.
-    </div>
-  </footer>
+  <footer class="wrap footer">포케캐치 가이드 <span>비공식 팬 가이드 · <a href="https://github.com/lppresident/pokecatch-extension" target="_blank" rel="noopener">GitHub 저장소</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">Releases</a> · <a href="#top" data-to-top>맨 위로 ↑</a></span></footer>
+<script src="site-improvements.js" defer></script>
 </body>
 </html>

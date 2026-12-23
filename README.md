@@ -16,15 +16,24 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 (다운로드·설치 안내·변경사항)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.57 반영)
+├── style.css / location-search.css / pokemon-icons.css / guide-board.css
+├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
+├── data.js, app.js, navigation.js, briefing.js, location-index.js, location-search.js,
+│   pokemon-icon-data.js, pokemon-icons.js, guide-art.js, guide-icons.js,
+│   daily-field-data.js, daily-field.js, guide-board.js, visit.js
+├── assets/                            # 가이드 이미지 (메가 스프라이트·아이템 아이콘·공략 원본 이미지·포켓몬 아이콘 시트)
 ├── downloads/
 │   ├── pokecatch-guide-safari.user.js # 사파리 유저스크립트 최신본 (항상 이 파일명 유지)
 │   ├── pokecatch-guide-extension.zip  # 크롬 확장 빌드 최신본 (manifest.json은 압축 안 최상위 폴더 안)
-│   └── extension-version.json         # 확장 업데이트 확인용 {"version":"x.y.z"}
+│   ├── extension-version.json         # 확장 업데이트 확인용 {"version":"x.y.z"}
+│   └── versions/<버전>/               # 이전 버전 보관본 (사이트의 "이전 버전 다운로드" 링크용)
 ├── extension/                         # 크롬 확장 압축 해제 소스 (ZIP과 바이트 단위 동일)
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+> 원본 사이트(`https://pokecatch-guide.lppresident91.chatgpt.site/`, 2026-12-23 기준 v0.4.56 콘텐츠)의 HTML·CSS·JS·이미지·데이터를 정적으로 그대로 이관한 뒤, 다운로드 섹션만 v0.4.57 파일과 맞추고 버전 표기·업데이트 기록·릴리스 링크를 갱신했습니다. 모든 경로는 GitHub Pages 하위 경로(`/pokecatch-extension/`)에서 동작하도록 상대 경로만 사용합니다.
 
 - `downloads/pokecatch-guide-safari.user.js`는 버전별 파일명으로 나누지 **않습니다**. 유저스크립트의 `@updateURL`이 이 고정 주소를 가리키기 때문입니다. 버전별 백업은 Releases 첨부 파일로 남깁니다.
 - `extension/`은 `downloads/pokecatch-guide-extension.zip`을 압축 해제한 것과 **같은 내용**으로 유지합니다. 소스는 `extension/`에서 고치고, 빌드한 ZIP을 `downloads/`에 둡니다.

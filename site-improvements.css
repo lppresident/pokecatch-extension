@@ -1,0 +1,44 @@
+/* 포케캐치 가이드 · GitHub Pages 이관 및 v0.4.57 개선분 (원본 스타일 계열 유지) */
+
+/* 헤더: 데스크톱에서는 스크롤 중에도 메뉴 고정 */
+@media (min-width: 700px) {
+  .top { position: sticky; top: 0; z-index: 30; background: rgba(19, 23, 38, .93); backdrop-filter: blur(10px); }
+  main > section, .gb-post { scroll-margin-top: 88px; }
+}
+
+/* 내비게이션 다운로드 바로가기 + 버전 칩 */
+.guide-nav a.nav-download { display: inline-flex; align-items: center; gap: 6px; color: var(--amber); border: 1px solid #6b5431; background: #241d2b; }
+.guide-nav a.nav-download:hover { border-color: var(--amber); color: #ffd994; }
+.guide-nav .nav-ver { font-size: .7rem; font-weight: 780; line-height: 1.5; letter-spacing: 0; padding: 0 6px; border-radius: 999px; background: var(--amber); color: #221728; }
+
+/* 확장 다운로드 섹션: 버전 배지와 다운로드 카드 */
+.version-badge { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: var(--amber); color: #221728; font-size: .95rem; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
+.dl-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 4px 0 8px; }
+.dl-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--amber); border-radius: 12px; }
+.dl-card h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.dl-tag { color: var(--amber); font-size: .8rem; font-weight: 750; letter-spacing: .02em; }
+.dl-ver { font-size: .76rem; font-weight: 750; color: var(--aqua); border: 1px solid #3f5a75; border-radius: 999px; padding: 1px 8px; }
+.dl-card p { margin: 0; }
+.dl-card .button { margin-top: auto; width: 100%; }
+.dl-meta { margin-top: 10px; }
+@media (max-width: 660px) {
+  .dl-cards { grid-template-columns: 1fr; gap: 10px; }
+  .dl-card { padding: 14px; }
+  .dl-card .button { min-height: 48px; font-size: .95rem; }
+  .version-badge { font-size: .85rem; padding: 4px 10px; }
+}
+
+/* 코드 조각: 어두운 테마에서 읽기 쉽게 */
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; background: #0f1524; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; color: #e3d9ff; }
+
+/* 모바일: 내비게이션을 한 줄 스와이프 탭으로 */
+@media (max-width: 580px) {
+  .guide-nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; width: 100%; padding-bottom: 2px; }
+  .guide-nav::-webkit-scrollbar { display: none; }
+  .guide-nav a { flex: 0 0 auto; }
+  .section-head { gap: 10px; }
+  .footer { flex-wrap: wrap; gap: 6px; }
+}
+
+.footer a { color: var(--aqua); }
+.footer a:hover { color: var(--ink); }
