@@ -1539,7 +1539,10 @@ function renderDailyEvent(kind, result) {
   const groups = [{label: kind === "daily-raid" ? "내 팀" : "", members: compactRosterMembers(best?.team)}];
   if (kind === "daily-raid") {
     for (const ally of best?.support ?? []) {
-      groups.push({label: ally.name, members: ally.mons.map((mon) => ({...mon, profile: gameData.dex[mon.id]}))});
+      // Lent copies carry their f: friend uid; keep it as guideUid so the in-game
+      // highlighter can mark #evt-lend and the lent #evt-team slots.
+      groups.push({label: ally.lent ? `대여 ${ally.mons.length}/${friendLendRules.RAID_LENT}` : ally.name,
+        members: ally.mons.map((mon) => ({...mon, guideUid: mon.guideUid ?? mon.uid, profile: gameData.dex[mon.id]}))});
     }
   }
   if (!best) {
@@ -1591,12 +1594,13 @@ function renderDailyEvent(kind, result) {
     }
     if (kind === "daily-raid") renderSupport(card, row.support);
   }
+  const hasLentSupport = (row) => (row?.support ?? []).some((ally) => ally.lent);
   const resultTitle = keepCurrent ? "현재 편성 유지"
-    : kind === "daily-raid" ? best.support.length === 2 ? "추천 출전팀과 동료" : "출전팀 미리보기"
+    : kind === "daily-raid" ? best.support.length === 2 || hasLentSupport(best) ? "추천 출전팀과 동료" : "출전팀 미리보기"
       : "추천 출전팀";
   show(resultTitle, best);
   if (current && !keepCurrent) {
-    const currentTitle = kind === "daily-raid" ? `내 현재 편성 · 지원 ${current.support.length}/2팀`
+    const currentTitle = kind === "daily-raid" ? hasLentSupport(current) ? "내 현재 편성" : `내 현재 편성 · 지원 ${current.support.length}/2팀`
       : kind === "candy" && game.screen.running ? "내 팀 · 시작 기준" : "내 현재 편성";
     show(currentTitle, current);
   }
@@ -1608,7 +1612,7 @@ function renderDailyEvent(kind, result) {
       renderSupport(card, option.support);
     }
     if (!result.sawChooser) simulationLine(parent, "게임에서 동료 선택 창을 열면 친구와 NPC를 함께 비교할 수 있어요. NPC도 랭크 I~III의 실제 능력치를 사용해요.");
-    if (best.support.length < 2) simulationLine(parent, `비교 가능한 지원 후보가 ${result.supportCount}팀이에요. 2팀 이상을 읽으면 출전 조합을 추천할 수 있어요.`);
+    if (!hasLentSupport(best) && best.support.length < 2) simulationLine(parent, `비교 가능한 지원 후보가 ${result.supportCount}팀이에요. 2팀 이상을 읽으면 출전 조합을 추천할 수 있어요.`);
     if ((best.support ?? []).some((ally) => ally.lent)) simulationLine(parent, "대여 슬롯은 내 출전 2마리(MINE 2) 옆 최대 4마리(LENT 4)이며, 친구 우정 등급만큼 능력치 보너스(+3/6/10/15%)가 붙습니다. 오늘 이미 쓴 대여와 지역 미클리어 대여는 제외했어요.");
     simulationLine(parent, "보스별 HP·공격 배율과 날씨, 동료의 전투 능력치를 반영해 재시도까지 포함한 예상 시간이 짧은 편성을 고릅니다.");
   } else if (kind === "bloc") {

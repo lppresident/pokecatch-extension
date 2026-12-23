@@ -562,14 +562,16 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       }
     }
     // Friend-lent raid slots (RAID_OWN 2 + RAID_LENT 4): unlocked copies only.
+    // Pass every unlocked candidate (deduped by uid) so the simulator can pick
+    // the 4 that fit the boss instead of taking the roster's bonus/level order.
     const raidLentTeam = Array.isArray(state.eventTeams?.[`raid:${region}`]) ? state.eventTeams[`raid:${region}`] : [];
+    const raidLentSeen = new Set();
     const raidLentAvailable = friendLendCopies.filter((copy) => copy.regionOk && !copy.usedToday && !copy.legendary &&
-      (!region || friendLendRegionDone(region)));
+      (!region || friendLendRegionDone(region)) && !raidLentSeen.has(copy.uid) && Boolean(raidLentSeen.add(copy.uid)));
     screen.lentMons = raidLentAvailable.slice().sort((a, b) =>
       Number(raidLentTeam.includes(b.uid)) - Number(raidLentTeam.includes(a.uid)) || b.bonus - a.bonus || b.level - a.level)
-      .slice(0, friendLendRules.RAID_LENT)
       .map((copy) => ({id: copy.id, level: Math.min(100, copy.level), shiny: copy.shiny, rank: copy.rank,
-        taste: copy.taste, statMult: copy.bonus, bannedMoves: [], uid: copy.uid, friendUid: copy.friendUid,
+        taste: copy.taste, statMult: copy.bonus, bannedMoves: [], uid: copy.uid, guideUid: copy.uid, friendUid: copy.friendUid,
         friendName: copy.friendName, friendLevel: copy.levelIndex, friendLevelName: copy.levelName || "",
         liveLent: Boolean(copy.live), selected: raidLentTeam.includes(copy.uid), lent: true}));
     screen.lentSlots = {own: friendLendRules.RAID_OWN, lent: friendLendRules.RAID_LENT};
@@ -684,16 +686,21 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const nativePicker = !["bloc", "candy", "daily-raid"].includes(screen?.mode) ||
     (screen.mode === "bloc" && slotsMatch(10)) ||
     (screen.mode === "candy" && !screen.running && slotsMatch(6)) ||
-    (screen.mode === "daily-raid" && slotsMatch(2) && pickerSprite?.id === screen.target);
+    (screen.mode === "daily-raid" && (slotsMatch(2) || slotsMatch(6)) && pickerSprite?.id === screen.target);
   function slotsMatch(count) {
     return picker?.querySelectorAll("#evt-team .slot").length === count;
   }
   if (picker && nativePicker && ["capture", "elite", "elite-league", "bloc", "candy", "daily-raid"].includes(screen?.mode)) {
     const slots = Array.from(picker.querySelectorAll("#evt-team .slot"));
     if (slots.length) {
-      screen.size = slots.length;
+      // Daily raid picker has RAID.MINE + RAID.LENT = 6 slots; screen.size stays 2
+      // (the own-team slots the simulator searches) while slots carry own + f: lent uids.
+      if (screen.mode !== "daily-raid") screen.size = slots.length;
       if (screen.mode === "elite" || screen.legendaryMega) screen.usesAdventureTeam = false;
       selectedTeam = slots.map((slot) => slot.dataset.uid).filter(Boolean);
+      if (screen.mode === "daily-raid" && Array.isArray(screen.lentMons)) {
+        for (const mon of screen.lentMons) mon.selected = selectedTeam.includes(mon.uid);
+      }
     }
   }
 
@@ -1352,7 +1359,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     towerRead.add(uid);
     const usedToday = Object.hasOwn(used, uid) && Boolean(used[uid]);
     const away = active.has(uid) || candy.has(uid) || tradeUids.has(uid) || projectionUids.has(uid);
-    if (Array.isArray(selectedTeam) && selectedTeam.includes(uid)) comparison.set(uid, captured.length);
+    if (Array.isArray(selectedTeam)) comparison.set(uid, captured.length);
     if (reserved.has(uid)) expeditionMembers.set(uid, captured.length);
     const tasteStats = ["atk", "def", "spa", "spd", "spe"];
     const taste = extras.taste && tasteStats.includes(extras.taste.h) ? {
@@ -1402,7 +1409,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     // team (only the Arceus world boss `Et.wb` has no borrow) and for the elite league;
     // the daily shiny raid keeps its own 4 lent slots (screen.lentMons, `raidMode`).
     const captureBorrow = !raidMode && !screen?.worldBoss && available && captureRegionOk;
-    if (Array.isArray(selectedTeam) && selectedTeam.includes(copy.uid)) comparison.set(copy.uid, captured.length);
+    if (Array.isArray(selectedTeam)) comparison.set(copy.uid, captured.length);
     if (reserved.has(copy.uid)) expeditionMembers.set(copy.uid, captured.length);
     captured.push({
       id: copy.id, level: copy.level, guideUid: copy.uid, region: copy.region ?? "kanto",
@@ -2248,8 +2255,11 @@ function recommendationHintGroups(groups) {
   return (groups ?? []).map(({label, metric, bay, theme, members, partial, removeUids}) => {
     const seen = new Set();
     return {label: String(label ?? ""), metric: String(metric ?? ""), bay, theme, partial: Boolean(partial), removeUids: (removeUids ?? []).filter(uid=>typeof uid === "string" && uid), members: (members ?? []).flatMap(mon => {
-      const uid = mon?.guideUid;
-      if (typeof uid !== "string" || !uid || seen.has(uid)) return [];
+      // Friend-lent raid members may arrive with only their f: friend uid until
+      // the caller fills guideUid; keep them so #evt-lend and the lent slots match.
+      const uid = typeof mon?.guideUid === "string" && mon.guideUid ? mon.guideUid
+        : mon?.lent && typeof mon?.uid === "string" && mon.uid ? mon.uid : null;
+      if (!uid || seen.has(uid)) return [];
       seen.add(uid);
       // id/friend*/lent let the in-game highlighter match a friend-lent tile by
       // friend + species when its data-uid differs from the saved copy uid.
@@ -2317,8 +2327,10 @@ function createRecommendationHints(doc, {compact = false} = {}) {
       const team = picker.querySelector("#evt-team");
       const slots = [...(team?.querySelectorAll(".slot") ?? [])];
       // Do not decorate unrelated event pickers (e.g. friend support selection).
-      const expected = screen.mode === "daily-raid" || (screen.mode === "capture" && screen.encounter === "raid") ? 2 : screen.mode === "bloc" ? 10 :
-        screen.mode === "expedition" ? 3 : 6;
+      // Daily shiny raid: app.js EventTeam.open({size: RAID.MINE + RAID.LENT = 2 + 4}) → 6 slots.
+      // Regional/fete raid capture keeps its 2 own slots (app.js RAID.MINE).
+      const expected = screen.mode === "daily-raid" ? 6 : (screen.mode === "capture" && screen.encounter === "raid") ? 2 :
+        screen.mode === "bloc" ? 10 : screen.mode === "expedition" ? 3 : 6;
       if (header && slots.length === expected) return {anchor: team, slots,
         cells: [...picker.querySelectorAll("#evt-pc .pc-cell[data-uid]")],
         lendCells: [...picker.querySelectorAll("#evt-lend .pc-cell[data-uid]")]};
@@ -2465,6 +2477,28 @@ function createRecommendationHints(doc, {compact = false} = {}) {
     const tags = new Set(loose.map(entry => entry.tag));
     return loose.length && tags.size === 1 && members.filter(({mon}) => sameSpecies(mon)).length === loose.length ? loose[0].tag : null;
   }
+  // A team slot holding a lent copy whose data-uid differs from the saved copy
+  // still matches a lent hint by friend uid + species + shiny state.
+  function slotLendTag(slot, plan) {
+    const uid = String(slot.dataset?.uid ?? "");
+    const parts = uid.split(":");
+    const friendUid = parts.length >= 3 && parts[0] === "f" ? parts[1] : "";
+    if (!friendUid) return null;
+    const image = slot.querySelector?.(".sprbox img") || slot.querySelector?.("img[data-id]");
+    const source = image?.getAttribute?.("src") ?? "";
+    const sprite = source.match(/(?:^|\/)pokemon\/(?:art\/|anim\/)?(shiny\/)?(?:still\/)?(\d+)\.(?:png|gif|webp)(?:[?#].*)?$/);
+    const id = Number(image?.dataset?.id) || (sprite ? Number(sprite[2]) : 0);
+    const shiny = Boolean(sprite?.[1]) || Boolean(slot.querySelector?.(".mon-sh, .shiny-ico"));
+    if (!id) return null;
+    const members = plan.rows.flatMap(row => row.members.map(mon => ({mon, tag: plan.tags.get(mon.uid)})));
+    const match = members.find(({mon}) => {
+      if (!(mon.lent || String(mon.uid ?? "").startsWith("f:"))) return false;
+      const monFriendUid = typeof mon.friendUid === "string" && mon.friendUid ? mon.friendUid :
+        String(mon.uid ?? "").startsWith("f:") ? mon.uid.split(":")[1] ?? "" : "";
+      return Boolean(monFriendUid) && monFriendUid === friendUid && Number(mon.id) === id && Boolean(mon.shiny) === shiny;
+    });
+    return match?.tag ?? null;
+  }
   function sync(screen, result) {
     const key = recommendationDisplayKey(screen);
     const picker = key && result && recommendationScopeKey(result.key) === recommendationScopeKey(key) ? pickerFor(screen) : null;
@@ -2476,6 +2510,13 @@ function createRecommendationHints(doc, {compact = false} = {}) {
     const groups = recommendationPickerGroups(screen, result.groups);
     if (!groups.length) { clear(); return false; }
     const plan = recommendationHintPlan(groups, picker.slots.map(uidOf).filter(Boolean));
+    // v0.4.63: a recommended lent mon already standing in a #evt-team slot must
+    // not be painted as an extra “×” just because its slot uid differs from the
+    // saved copy uid (match friend uid + species + shiny instead).
+    for (const slot of picker.slots) {
+      const uid = uidOf(slot);
+      if (uid && plan.extras.has(uid) && slotLendTag(slot, plan)) plan.extras.delete(uid);
+    }
     ensureStyle();
     const next = new Set();
     const markCell = (cell, tag) => {
@@ -5812,8 +5853,26 @@ function candyFactoryBenchmarks(entries, current, screen, deep) {
     (a, b) => b.median - a.median || b.lower - a.lower || b.mean - a.mean, screen.restrictCandidates), ceiling};
 }
 
+function raidTeamCompatible(first, second) {
+  if (!first || !second || first === second) return false;
+  const a = first.mon ?? first, b = second.mon ?? second;
+  if (a === b) return false;
+  const pa = a.profile ?? gameData.dex[a.id], pb = b.profile ?? gameData.dex[b.id];
+  if (!pa || !pb) return false;
+  // Live raid team rules (app.js Game.beingOf / teamApart / EventTeam rule checks):
+  //  - same species + same shiny state cannot be duplicated (shiny + normal of one
+  //    species is allowed), and regional/special forms share their dex group;
+  //  - at most one Mega (beingOf(mega) === "mega");
+  //  - TEAM_APART pairs cannot share a team.
+  // Unlike expeditionCompatible, a raid fields RAID.LENT = 4 friend-lent copies,
+  // so lent + lent is allowed here.
+  const duplicate = pa.group === pb.group && (a.id !== b.id || Boolean(a.shiny) === Boolean(b.shiny));
+  return !duplicate && !(pa.mega && pb.mega) && !(expeditionOptimizerData.teamApart ?? []).some(([id, others]) =>
+    (a.id === id && others.includes(b.id)) || (b.id === id && others.includes(a.id)));
+}
+
 function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, battle) {
-  const report = searchProgress(["내 포켓몬 편성 탐색", "레이드 동료 조합 탐색", "유력 조합 재검증", `최종 조합 ${trials}회 비교`], 0, 1, "오늘의 레이드");
+  const report = searchProgress(["내 포켓몬 편성 탐색", "레이드 대여 조합 탐색", "유력 조합 재검증", `최종 조합 ${trials}회 비교`], 0, 1, "오늘의 레이드");
   function helperEntry(helper) {
     const units = helper.mons.filter(({id}) => gameData.dex[id]).map((mon) =>
       makeEntry({...mon, profile: gameData.dex[mon.id], level: Math.min(100, mon.level)}).combatant);
@@ -5825,22 +5884,39 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   for (const helper of [...selected, ...screen.availableHelpers.map(helperEntry).filter(Boolean)]) {
     helpers.set(helperKey(helper), helper);
   }
-  // Friend-lent raid slots (RAID.LENT = 4) come from S.fl.copies (already lock-checked
-  // in the roster reader); each borrow uses FriendGifts.bonus(points) as statMult.
-  const lentMons = (screen.lentMons ?? []).filter((mon) => gameData.dex[mon.id]);
-  const lentHelper = lentMons.length ? helperEntry({key: "lent", name: "대여", bot: false, lent: true,
-    mons: lentMons.map(({id, level, shiny, rank, taste, statMult, bannedMoves, uid, friendName, friendUid, friendLevel}) => ({
-      id, level, shiny: Boolean(shiny), rank: rank ?? 0, taste, statMult, bannedMoves: bannedMoves ?? [],
-      uid, friendName, friendUid, friendLevel, lent: true}))}) : null;
   const score = (entry) => {
     const hit = bestAttack(entry.unit, boss);
     const counter = bestAttack(boss, entry.unit);
     return hit.damage * hit.accuracy * Math.sqrt(entry.unit.hp / Math.max(1, counter.damage));
   };
+  // Friend-lent raid slots (app.js CONFIG.RAID.LENT = 4). FriendLend.Ne never
+  // offers legendaries and roster.js already dropped locked copies; each lent
+  // mon is scored against the boss on its own so the matchup (not the roster's
+  // friend-bonus/level order) decides which 4 are fielded.
+  const raidSlots = friendLendRules.RAID_LENT;
+  const lentEntries = (screen.lentMons ?? []).filter((mon) => gameData.dex[mon.id] && mon.legendary !== true)
+    .flatMap((mon, index) => {
+      const spec = {id: mon.id, level: Math.min(100, mon.level), shiny: Boolean(mon.shiny), rank: mon.rank ?? 0,
+        taste: mon.taste, statMult: mon.statMult, bannedMoves: mon.bannedMoves ?? [],
+        uid: mon.uid, guideUid: mon.guideUid ?? mon.uid, friendName: mon.friendName,
+        friendUid: mon.friendUid, friendLevel: mon.friendLevel, lent: true, selected: Boolean(mon.selected)};
+      const entry = makeEntry({...spec, profile: gameData.dex[spec.id]});
+      if (!entry?.combatant) return [];
+      const key = typeof spec.uid === "string" && spec.uid ? spec.uid : `lent:${spec.id}:${index}`;
+      return [{key, name: "대여", bot: false, lent: true, mons: [spec], units: [entry.combatant],
+        entry, mon: spec, score: score(entry)}];
+    });
+  const lentSupport = (picks) => picks.length ? {key: "lent:" + picks.map((pick) => pick.key).join("|"),
+    name: "대여", bot: false, lent: true, mons: picks.map((pick) => pick.mons[0]),
+    units: picks.map((pick) => pick.units[0])} : null;
+  const selectedLent = lentEntries.filter((pick) => pick.mons[0].selected).slice(0, raidSlots);
+  const initialSupport = [...selected, ...(selectedLent.length ? [lentSupport(selectedLent)] : [])];
   const searchTeam = filteredEventTeam(entries, current, screen.restrictCandidates);
   const ranked = [...new Set([...entries, ...searchTeam])].map((entry) => ({entry, score: score(entry)}))
     .sort((a, b) => b.score - a.score).map(({entry}) => entry);
-  const teams = eventLineups(ranked, searchTeam, screen.size, deep);
+  const legendCount = (team) => team.filter(({mon}) => mon?.profile?.legendary || mon?.profile?.mythical).length;
+  const teams = eventLineups(ranked, searchTeam, screen.size, deep).filter((team) => legendCount(team) <= 1);
+  if (!teams.length && searchTeam.length) teams.push(searchTeam);
   function compare(a, b) {
     const timeA = a.expectedSeconds ?? Infinity;
     const timeB = b.expectedSeconds ?? Infinity;
@@ -5849,9 +5925,11 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   }
   function run(team, support, count) {
     const own = team.map(({combatant}) => combatant);
-    const allyCount = support.filter((helper) => !helper.lent).flatMap(({units}) => units).length;
-    const units = [...own, ...support.flatMap(({units}) => units)];
-    // Raid aura (app.js wa()): own raid mons + 1 per non-lent ally mon.
+    const allyUnits = support.flatMap(({units}) => units ?? []);
+    const allyCount = allyUnits.length;
+    const units = [...own, ...allyUnits];
+    // Raid aura (app.js wa()): own raid mons keep their aura; every ally slot
+    // (lent copy, friend or NPC helper) counts as 1. Boss HP scales by aura only.
     const result = battle(units, count, null, {mode: "hp", own: own.length, allies: allyCount});
     const expectedSeconds = result.wins
       ? result.clearSeconds + (result.lossSeconds ?? 0) * (count - result.wins) / result.wins : null;
@@ -5859,60 +5937,124 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   }
   const bestTeams = teams.map((team, i) => {
     if (i % 5 === 0) report(0, i, teams.length);
-    return run(team, selected, deep ? 16 : 10);
+    return run(team, initialSupport, deep ? 16 : 10);
   }).sort(compare).slice(0, deep ? 22 : 12);
   if (searchTeam.length && !bestTeams.some(({team}) => team === searchTeam)) bestTeams.push({team: searchTeam});
 
   const supportPool = [...helpers.values()];
   const supportUnits = (support) => (support ?? []).reduce((sum, helper) => sum + (helper.units?.length ?? 0), 0);
-  const raidSlots = friendLendRules.RAID_LENT;
   const choices = [];
-  if (!supportPool.length && !lentHelper) choices.push([]);
-  if (supportPool.length === 1) choices.push(supportPool);
-  for (let a = 0; a < supportPool.length; a++) {
-    for (let b = a + 1; b < supportPool.length; b++) choices.push([supportPool[a], supportPool[b]]);
+  const choiceKeys = new Set();
+  function addChoice(support) {
+    if (!support) return;
+    const key = JSON.stringify(support.map((helper) => helper.key).sort());
+    if (choiceKeys.has(key)) return;
+    choiceKeys.add(key);
+    choices.push(support);
   }
-  if (lentHelper) {
-    choices.push([lentHelper]);
-    for (const helper of supportPool) {
-      if (lentHelper.units.length + helper.units.length <= raidSlots) choices.push([helper, lentHelper]);
+  if (!lentEntries.length) {
+    if (!supportPool.length) addChoice([]);
+    if (supportPool.length === 1) addChoice(supportPool);
+    for (let a = 0; a < supportPool.length; a++) {
+      for (let b = a + 1; b < supportPool.length; b++) addChoice([supportPool[a], supportPool[b]]);
+    }
+  } else {
+    const rankedLent = lentEntries.slice().sort((a, b) => b.score - a.score);
+    const maxLent = Math.min(raidSlots, rankedLent.length);
+    const conflictsWithTeam = (team, pick) => team.some(({mon}) => !raidTeamCompatible(mon, pick.mon));
+    const greedyPicks = (team = []) => {
+      const picks = [];
+      for (const pick of rankedLent) {
+        if (picks.length >= maxLent) break;
+        if (conflictsWithTeam(team, pick)) continue;
+        if (!picks.every((other) => raidTeamCompatible(other.mon, pick.mon))) continue;
+        picks.push(pick);
+      }
+      return picks;
+    };
+    const combos = new Map();
+    const addCombo = (picks) => {
+      if (picks.length !== maxLent) return;
+      const key = picks.map((pick) => pick.key).join("|");
+      if (!combos.has(key)) combos.set(key, {picks, sum: picks.reduce((sum, pick) => sum + pick.score, 0)});
+    };
+    const shortlist = rankedLent.slice(0, Math.min(rankedLent.length, deep ? 12 : 8));
+    const chosen = [];
+    const enumerate = (start) => {
+      if (chosen.length === maxLent) { addCombo(chosen.slice()); return; }
+      for (let i = start; i <= shortlist.length - (maxLent - chosen.length); i++) {
+        const pick = shortlist[i];
+        if (!chosen.every((other) => raidTeamCompatible(other.mon, pick.mon))) continue;
+        chosen.push(pick);
+        enumerate(i + 1);
+        chosen.pop();
+      }
+    };
+    if (maxLent > 0) enumerate(0);
+    const pickedCombos = [...combos.values()].sort((a, b) => b.sum - a.sum).slice(0, deep ? 28 : 14);
+    const pickedKeys = new Set(pickedCombos.map(({picks}) => picks.map((pick) => pick.key).join("|")));
+    const keepCombo = (picks) => {
+      if (!picks.length) return;
+      const key = picks.map((pick) => pick.key).join("|");
+      if (pickedKeys.has(key)) return;
+      pickedKeys.add(key);
+      pickedCombos.push(combos.get(key) ?? {picks, sum: picks.reduce((sum, pick) => sum + pick.score, 0)});
+    };
+    // Always keep the best boss-matchup set (and one that fits each own team),
+    // even when compatibility pushes it out of the shortlist combinations.
+    keepCombo(greedyPicks([]));
+    for (const {team} of bestTeams.slice(0, deep ? 9 : 4)) keepCombo(greedyPicks(team));
+    for (const {picks} of pickedCombos) {
+      const lent = lentSupport(picks);
+      addChoice([lent]);
+      for (const helper of supportPool) {
+        if (picks.length + helper.units.length <= raidSlots) addChoice([lent, helper]);
+      }
+    }
+    if (supportPool.length === 1) addChoice(supportPool);
+    for (let a = 0; a < supportPool.length; a++) {
+      for (let b = a + 1; b < supportPool.length; b++) addChoice([supportPool[a], supportPool[b]]);
     }
   }
-  // Evaluate each pair with multiple own teams before refining shortlisted pairs.
+  const supportCompatible = (team, support) => support.every((helper) => !helper.lent ||
+    helper.mons.every((mon) => team.every(({mon: ownMon}) => raidTeamCompatible(ownMon, mon))));
+  // Evaluate each support against several own teams before refining shortlisted ones.
   const sampled = [];
-  const total = choices.length * Math.min(bestTeams.length, deep ? 9 : 4);
+  const previewTeams = bestTeams.slice(0, deep ? 9 : 4);
+  const total = choices.length * previewTeams.length;
   let done = 0;
   for (const support of choices) {
-    for (const {team} of bestTeams.slice(0, deep ? 9 : 4)) {
+    for (const {team} of previewTeams) {
       if (done % 10 === 0) report(1, done, total);
       done++;
+      if (!supportCompatible(team, support)) continue;
       sampled.push(run(team, support, deep ? 10 : 6));
     }
   }
   sampled.sort(compare);
   const bestForPair = new Map();
   for (const row of sampled) {
-    const key = JSON.stringify(row.support.map(helperKey));
+    const key = JSON.stringify(row.support.map(helperKey).sort());
     if (!bestForPair.has(key)) bestForPair.set(key, row);
   }
   const finalChoices = [...bestForPair.values()].slice(0, deep ? 12 : 6).map(({support}) => support);
+  const refined = [];
   let completed = 0;
   for (const support of finalChoices) {
     for (const {team} of bestTeams) {
       if (completed % 10 === 0) report(2, completed, finalChoices.length * bestTeams.length);
       completed++;
-      sampled.push(run(team, support, deep ? 22 : 14));
+      if (!supportCompatible(team, support)) continue;
+      refined.push(run(team, support, deep ? 22 : 14));
     }
   }
-  // Keep the final sample size uniform and include the actual current team separately.
-  const finalCount = finalChoices.length * bestTeams.length;
-  const refined = sampled.slice(sampled.length - finalCount).sort(compare);
+  refined.sort(compare);
   const finalists = refined.slice(0, deep ? 24 : 12);
   for (const support of finalChoices) {
     const row = refined.find((entry) => entry.support === support);
     if (row && !finalists.includes(row)) finalists.push(row);
   }
-  if (current.length) finalists.push({team: current, support: selected, baseline: true});
+  if (current.length) finalists.push({team: current, support: initialSupport, baseline: true});
   const rows = finalists.map(({team, support, baseline}, i) => {
     report(3, i, finalists.length);
     return {...run(team, support, trials), baseline};
@@ -5920,16 +6062,16 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   const baseline = rows.find((row) => row.baseline);
   const targetUnits = Math.max(0, ...choices.map(supportUnits));
   const fullSupport = (row) => Boolean(row) && supportUnits(row.support) === targetUnits;
-  const supportComplete = (row) => fullSupport(row) && (Boolean(lentHelper) || supportPool.length >= 2);
+  const supportComplete = (row) => fullSupport(row) && (Boolean(lentEntries.length) || supportPool.length >= 2);
   const recommended = rows.filter((row) => fullSupport(row) && (!row.baseline || searchTeam === current));
-  const best = searchTeam === current && fullSupport(baseline) && compare(baseline, recommended[0]) <= 0
-    ? baseline : recommended[0];
+  const best = searchTeam === current && fullSupport(baseline) && (!recommended.length || compare(baseline, recommended[0]) <= 0)
+    ? baseline : recommended[0] ?? (fullSupport(baseline) ? baseline : undefined);
   const summarize = (row) => row && {
     ...row, team: eventMembers(row.team), support: row.support.map(({key, name, bot, lent, mons}) => ({
       key, name, bot, lent: Boolean(lent),
-      mons: mons.map(({id, level, shiny, rank, taste, statMult, bannedMoves, uid, friendName, friendUid, friendLevel}) => ({
+      mons: mons.map(({id, level, shiny, rank, taste, statMult, bannedMoves, uid, guideUid, friendName, friendUid, friendLevel}) => ({
         id, level, shiny: Boolean(shiny), rank: rank ?? 0, taste, statMult: statMult ?? 1,
-        ...(lent ? {uid, friendName, friendUid, friendLevel, lent: true} : {})})),
+        ...(lent ? {uid, guideUid: guideUid ?? uid, friendName, friendUid, friendLevel, lent: true} : {})})),
     })),
   };
   const alternatives = [];
@@ -5943,7 +6085,7 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   }
   return {best: summarize(best), current: summarize(baseline), keepCurrent: Boolean(best && best === baseline && supportComplete(baseline)),
     alternatives, trials, compared: done + completed, supportCount: supportPool.length, pairCount: choices.length,
-    lentCount: (screen.lentMons ?? []).length, sawChooser: screen.sawChooser};
+    lentCount: lentEntries.length, sawChooser: screen.sawChooser};
 }
 
 "use strict";
@@ -12286,7 +12428,10 @@ function renderDailyEvent(kind, result) {
   const groups = [{label: kind === "daily-raid" ? "내 팀" : "", members: compactRosterMembers(best?.team)}];
   if (kind === "daily-raid") {
     for (const ally of best?.support ?? []) {
-      groups.push({label: ally.name, members: ally.mons.map((mon) => ({...mon, profile: gameData.dex[mon.id]}))});
+      // Lent copies carry their f: friend uid; keep it as guideUid so the in-game
+      // highlighter can mark #evt-lend and the lent #evt-team slots.
+      groups.push({label: ally.lent ? `대여 ${ally.mons.length}/${friendLendRules.RAID_LENT}` : ally.name,
+        members: ally.mons.map((mon) => ({...mon, guideUid: mon.guideUid ?? mon.uid, profile: gameData.dex[mon.id]}))});
     }
   }
   if (!best) {
@@ -12338,12 +12483,13 @@ function renderDailyEvent(kind, result) {
     }
     if (kind === "daily-raid") renderSupport(card, row.support);
   }
+  const hasLentSupport = (row) => (row?.support ?? []).some((ally) => ally.lent);
   const resultTitle = keepCurrent ? "현재 편성 유지"
-    : kind === "daily-raid" ? best.support.length === 2 ? "추천 출전팀과 동료" : "출전팀 미리보기"
+    : kind === "daily-raid" ? best.support.length === 2 || hasLentSupport(best) ? "추천 출전팀과 동료" : "출전팀 미리보기"
       : "추천 출전팀";
   show(resultTitle, best);
   if (current && !keepCurrent) {
-    const currentTitle = kind === "daily-raid" ? `내 현재 편성 · 지원 ${current.support.length}/2팀`
+    const currentTitle = kind === "daily-raid" ? hasLentSupport(current) ? "내 현재 편성" : `내 현재 편성 · 지원 ${current.support.length}/2팀`
       : kind === "candy" && game.screen.running ? "내 팀 · 시작 기준" : "내 현재 편성";
     show(currentTitle, current);
   }
@@ -12355,7 +12501,7 @@ function renderDailyEvent(kind, result) {
       renderSupport(card, option.support);
     }
     if (!result.sawChooser) simulationLine(parent, "게임에서 동료 선택 창을 열면 친구와 NPC를 함께 비교할 수 있어요. NPC도 랭크 I~III의 실제 능력치를 사용해요.");
-    if (best.support.length < 2) simulationLine(parent, `비교 가능한 지원 후보가 ${result.supportCount}팀이에요. 2팀 이상을 읽으면 출전 조합을 추천할 수 있어요.`);
+    if (!hasLentSupport(best) && best.support.length < 2) simulationLine(parent, `비교 가능한 지원 후보가 ${result.supportCount}팀이에요. 2팀 이상을 읽으면 출전 조합을 추천할 수 있어요.`);
     if ((best.support ?? []).some((ally) => ally.lent)) simulationLine(parent, "대여 슬롯은 내 출전 2마리(MINE 2) 옆 최대 4마리(LENT 4)이며, 친구 우정 등급만큼 능력치 보너스(+3/6/10/15%)가 붙습니다. 오늘 이미 쓴 대여와 지역 미클리어 대여는 제외했어요.");
     simulationLine(parent, "보스별 HP·공격 배율과 날씨, 동료의 전투 능력치를 반영해 재시도까지 포함한 예상 시간이 짧은 편성을 고릅니다.");
   } else if (kind === "bloc") {

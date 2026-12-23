@@ -530,14 +530,16 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       }
     }
     // Friend-lent raid slots (RAID_OWN 2 + RAID_LENT 4): unlocked copies only.
+    // Pass every unlocked candidate (deduped by uid) so the simulator can pick
+    // the 4 that fit the boss instead of taking the roster's bonus/level order.
     const raidLentTeam = Array.isArray(state.eventTeams?.[`raid:${region}`]) ? state.eventTeams[`raid:${region}`] : [];
+    const raidLentSeen = new Set();
     const raidLentAvailable = friendLendCopies.filter((copy) => copy.regionOk && !copy.usedToday && !copy.legendary &&
-      (!region || friendLendRegionDone(region)));
+      (!region || friendLendRegionDone(region)) && !raidLentSeen.has(copy.uid) && Boolean(raidLentSeen.add(copy.uid)));
     screen.lentMons = raidLentAvailable.slice().sort((a, b) =>
       Number(raidLentTeam.includes(b.uid)) - Number(raidLentTeam.includes(a.uid)) || b.bonus - a.bonus || b.level - a.level)
-      .slice(0, friendLendRules.RAID_LENT)
       .map((copy) => ({id: copy.id, level: Math.min(100, copy.level), shiny: copy.shiny, rank: copy.rank,
-        taste: copy.taste, statMult: copy.bonus, bannedMoves: [], uid: copy.uid, friendUid: copy.friendUid,
+        taste: copy.taste, statMult: copy.bonus, bannedMoves: [], uid: copy.uid, guideUid: copy.uid, friendUid: copy.friendUid,
         friendName: copy.friendName, friendLevel: copy.levelIndex, friendLevelName: copy.levelName || "",
         liveLent: Boolean(copy.live), selected: raidLentTeam.includes(copy.uid), lent: true}));
     screen.lentSlots = {own: friendLendRules.RAID_OWN, lent: friendLendRules.RAID_LENT};
@@ -652,16 +654,21 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const nativePicker = !["bloc", "candy", "daily-raid"].includes(screen?.mode) ||
     (screen.mode === "bloc" && slotsMatch(10)) ||
     (screen.mode === "candy" && !screen.running && slotsMatch(6)) ||
-    (screen.mode === "daily-raid" && slotsMatch(2) && pickerSprite?.id === screen.target);
+    (screen.mode === "daily-raid" && (slotsMatch(2) || slotsMatch(6)) && pickerSprite?.id === screen.target);
   function slotsMatch(count) {
     return picker?.querySelectorAll("#evt-team .slot").length === count;
   }
   if (picker && nativePicker && ["capture", "elite", "elite-league", "bloc", "candy", "daily-raid"].includes(screen?.mode)) {
     const slots = Array.from(picker.querySelectorAll("#evt-team .slot"));
     if (slots.length) {
-      screen.size = slots.length;
+      // Daily raid picker has RAID.MINE + RAID.LENT = 6 slots; screen.size stays 2
+      // (the own-team slots the simulator searches) while slots carry own + f: lent uids.
+      if (screen.mode !== "daily-raid") screen.size = slots.length;
       if (screen.mode === "elite" || screen.legendaryMega) screen.usesAdventureTeam = false;
       selectedTeam = slots.map((slot) => slot.dataset.uid).filter(Boolean);
+      if (screen.mode === "daily-raid" && Array.isArray(screen.lentMons)) {
+        for (const mon of screen.lentMons) mon.selected = selectedTeam.includes(mon.uid);
+      }
     }
   }
 
@@ -1320,7 +1327,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     towerRead.add(uid);
     const usedToday = Object.hasOwn(used, uid) && Boolean(used[uid]);
     const away = active.has(uid) || candy.has(uid) || tradeUids.has(uid) || projectionUids.has(uid);
-    if (Array.isArray(selectedTeam) && selectedTeam.includes(uid)) comparison.set(uid, captured.length);
+    if (Array.isArray(selectedTeam)) comparison.set(uid, captured.length);
     if (reserved.has(uid)) expeditionMembers.set(uid, captured.length);
     const tasteStats = ["atk", "def", "spa", "spd", "spe"];
     const taste = extras.taste && tasteStats.includes(extras.taste.h) ? {
@@ -1370,7 +1377,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     // team (only the Arceus world boss `Et.wb` has no borrow) and for the elite league;
     // the daily shiny raid keeps its own 4 lent slots (screen.lentMons, `raidMode`).
     const captureBorrow = !raidMode && !screen?.worldBoss && available && captureRegionOk;
-    if (Array.isArray(selectedTeam) && selectedTeam.includes(copy.uid)) comparison.set(copy.uid, captured.length);
+    if (Array.isArray(selectedTeam)) comparison.set(copy.uid, captured.length);
     if (reserved.has(copy.uid)) expeditionMembers.set(copy.uid, captured.length);
     captured.push({
       id: copy.id, level: copy.level, guideUid: copy.uid, region: copy.region ?? "kanto",
