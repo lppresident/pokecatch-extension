@@ -26,8 +26,8 @@
   <link rel="stylesheet" href="guide-board.css">
   <link rel="stylesheet" href="site-improvements.css">
   <script src="guide-board.js" defer></script>
-  <link rel="stylesheet" href="type-top5.css?v=0.4.62">
-  <script src="type-top5.js?v=0.4.62" defer></script>
+  <link rel="stylesheet" href="type-top5.css?v=0.4.63">
+  <script src="type-top5.js?v=0.4.63" defer></script>
 </head>
 <body>
   <header class="top" id="top">
@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 모음</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.62</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.63</span></a>
       </nav>
     </div>
   </header>
@@ -1156,24 +1156,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.62</span>
+        <span class="version-badge" title="최신 버전">v0.4.63</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.62</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.63</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.62</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.63</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.62</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.63</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -1197,7 +1197,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.62</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.63</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -1254,6 +1254,17 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.63 · 오늘의 이로치 레이드 6슬롯 추천 + 이로치만 추천 · 모드별 UI 정리 · 메가스톤 가이드 대조</summary>
+        <p><strong>오늘의 색이 다른 레이드(이로치 레이드)</strong> 추천을 실게임 <strong>v0.6.311</strong> 기준으로 고쳤고, <strong>이로치만 추천</strong> 필터·모드별 불필요 UI 숨김·<strong>메가스톤 드롭 가이드</strong> 실게임 대조 수정을 함께 넣었습니다.</p>
+        <ul>
+          <li><strong>오늘의 이로치 레이드 6슬롯</strong> — 편성 추천이 내 2 + 대여 4 = 6슬롯을 기준으로 계산합니다(<code>capture</code> 레이드는 2슬롯 유지). 대여 후보 전체를 보스에 맞춰 평가해 호환 규칙(메가 1·전설 1·동시 출전 불가·중복 금지) 안에서 최적의 4마리를 고르고, <code>#evt-lend</code>·<code>#evt-pc</code> 양쪽에 추천 테두리를 표시합니다.</li>
+          <li><strong>이로치만 추천</strong> — <strong>가이드 설정 → 추천 후보 제한 → 이로치만 추천</strong> 체크박스를 추가했습니다. 모든 시뮬레이션 모드(지하탐험·엘리트·일반 포획·일일 레이드·배틀타워·육성 비교·랭크 V 후보 등)에서 비이로치 개체를 제외하고, 후보가 0마리면 안내 문구를 보여줍니다.</li>
+          <li><strong>모드별 불필요 UI 숨김</strong> — 친구 대여를 쓰지 않는 모드(배틀타워·모험 파밍·포록 보스·사탕공장·아르세우스 월드보스·fete15 이벤트 레이드·육성 비교·랭크 V 전망)에서 친구 대여 요약과 제외 스위치를 숨기고, 지하탐험·일일 레이드에서는 랭크 입력 라이브러리를 숨겼습니다.</li>
+          <li><strong>메가스톤 가이드 실게임 대조</strong> — v0.6.311(<code>3d4b31f6fd</code>) 기준으로 헬가나이트 야생 출현 3곳(성도 22번도로, 신오 트로피가든·212번도로 북쪽) 추가, 야생 드롭·시간제 레이드·지도 스톤 천장(pity) 확률, 지하 지존의 원석 천장, 날씨·시간 라벨, 소수 확률 표기, 지도 날씨 지역 가중치를 반영했습니다.</li>
+        </ul>
+        <p class="muted"><a href="https://github.com/lppresident/pokecatch-extension/releases/tag/v0.4.63" target="_blank" rel="noopener">v0.4.63 릴리스 노트</a></p>
+      </details>
+      <details>
         <summary>v0.4.62 · 친구 제안 제외 버튼 + 타입별 최강 딜러 TOP 5 공략</summary>
         <p>시뮬레이터 추천에서 <strong>친구 대여 포켓몬을 빼고</strong> 계산하는 <strong>친구 제안 제외</strong> 버튼을 추가했고, 공략 모음에는 실게임 <strong>v0.6.311</strong>(빌드 <code>3d4b31f6fd</code>) 데이터로 다시 계산한 <strong>18개 타입별 최강 딜러 TOP 5</strong> 카드를 넣었습니다.</p>
         <ul>
