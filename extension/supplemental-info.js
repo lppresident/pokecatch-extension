@@ -1,8 +1,10 @@
 "use strict";
 
 const supplementalInfoPreference = "pokecatch-guide.supplemental-info";
-const supplementalDefaults = {teamXp: false, dailyField: false, expedition: false, megaInfo: true, dexStatus: true};
+const supplementalDefaults = {teamXp: false, dailyFieldLarvesta: false, dailyFieldHoney: false, dailyFieldRotom: false, expedition: false, megaInfo: true, dexStatus: true};
 const supplementalKey = feature => supplementalInfoPreference + "." + feature;
+const dailyFieldFeatures = ["dailyFieldLarvesta", "dailyFieldHoney", "dailyFieldRotom"];
+const dailyFieldLegacyKey = supplementalKey("dailyField");
 const supplementalOptions = {...supplementalDefaults};
 const candyRatioPreference = supplementalInfoPreference + ".candyRatio";
 const candyRatioValues = [3,4,5,6,8,10,15,20,30];
@@ -20,11 +22,16 @@ function observeCandyRatio(storage, update) {
 
 function observeSupplementalInfo(storage, feature, update) {
   const key = supplementalKey(feature);
+  const dailyField = dailyFieldFeatures.includes(feature);
   const inherits = feature !== "megaInfo" && feature !== "dexStatus";
   const keys = inherits ? [key, supplementalInfoPreference] : [key];
+  // Old single "오늘 브리핑" toggle (dailyField) is inherited until a sub-toggle is set explicitly.
+  if (dailyField) keys.splice(1, 0, dailyFieldLegacyKey);
   let featureValue;
+  let dailyFieldLegacy;
   let legacy;
-  const publish = () => update(featureValue ?? (inherits ? legacy : undefined) ?? supplementalDefaults[feature]);
+  const publish = () => update(featureValue ?? (dailyField ? dailyFieldLegacy : undefined) ??
+    (inherits ? legacy : undefined) ?? supplementalDefaults[feature]);
   const pending = new Set();
   storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
@@ -33,12 +40,14 @@ function observeSupplementalInfo(storage, feature, update) {
     for (const name of changed) {
       pending.add(name);
       if (name === key) featureValue = changes[name].newValue;
+      else if (name === dailyFieldLegacyKey) dailyFieldLegacy = changes[name].newValue;
       else legacy = changes[name].newValue;
     }
     publish();
   });
   void storage.local.get(keys).then(entries => {
     if (!pending.has(key)) featureValue = entries[key];
+    if (dailyField && !pending.has(dailyFieldLegacyKey)) dailyFieldLegacy = entries[dailyFieldLegacyKey];
     if (inherits && !pending.has(supplementalInfoPreference)) legacy = entries[supplementalInfoPreference];
     publish();
   }).catch(() => {});
@@ -76,7 +85,7 @@ function watchSupplementalInfo(doc, storage) {
   let candyRatio=5;
   observeCandyRatio(storage,value=>{candyRatio=value;});
   for (const [feature, watch] of Object.entries({
-    dailyField: watchDailyField, expedition: watchExpeditionDetail, teamXp: watchTeamXpProgress,
+    expedition: watchExpeditionDetail, teamXp: watchTeamXpProgress,
     dexStatus: watchDexRegistration,
   })) {
     let stop;
@@ -86,6 +95,30 @@ function watchSupplementalInfo(doc, storage) {
         stop();
         stop = undefined;
       }
+    });
+  }
+  let dailyFieldStop;
+  let dailyFieldSignature;
+  const dailyFieldSettings = () => ({
+    larvesta: Boolean(supplementalOptions.dailyFieldLarvesta),
+    honey: Boolean(supplementalOptions.dailyFieldHoney),
+    rotom: Boolean(supplementalOptions.dailyFieldRotom),
+  });
+  const syncDailyField = () => {
+    const settings = dailyFieldSettings();
+    const signature = JSON.stringify(settings);
+    if (signature === dailyFieldSignature) return;
+    dailyFieldSignature = signature;
+    if (dailyFieldStop) {
+      dailyFieldStop();
+      dailyFieldStop = undefined;
+    }
+    if (settings.larvesta || settings.honey || settings.rotom) dailyFieldStop = watchDailyField(doc, dailyFieldSettings);
+  };
+  for (const feature of dailyFieldFeatures) {
+    observeSupplementalInfo(storage, feature, value => {
+      supplementalOptions[feature] = value;
+      syncDailyField();
     });
   }
 }

@@ -1,3 +1,24 @@
+## 포케캐치 가이드 v0.4.65 · 오늘 브리핑 항목별 표시 분리 (활화르바·달콤한꿀 나무·로토무)
+
+`게임 전체 표시 › 오늘 브리핑` 옵션을 **활화르바 / 달콤한꿀 나무 / 로토무** 독립 체크박스 3개로 분리해, 원하는 항목만 골라 게임 화면에 표시할 수 있게 했습니다.
+
+### 변경 내용
+- **항목별 체크박스** — 기존 단일 `오늘 브리핑` 토글을 `활화르바`(`dailyFieldLarvesta`) · `달콤한꿀 나무`(`dailyFieldHoney`) · `로토무`(`dailyFieldRotom`, 로토무 6종) 3개로 교체했습니다.
+- **기존 설정 하위 호환** — 이전 단일 키(`pokecatch-guide.supplemental-info.dailyField`) 값은 새 항목 키가 아직 없을 때 그대로 이어받습니다. `true`면 3개 모두 켜짐, `false`면 3개 모두 꺼짐, 키가 없으면 이전과 같이 기본 꺼짐입니다. 한 항목을 직접 바꾸면 그 항목 키만 저장됩니다.
+- **게임 내 표시** — 켠 항목만 「오늘 브리핑」 패널과 지도 배지(지역·챕터·선택 챕터 칩)에 표시됩니다. 3개 모두 끄면 패널과 배지를 완전히 숨깁니다. 로토무를 켜면 로토무 6종(기본 479 + 히트·워시·프로스트·스핀·커트)과 칼로스 황폐해진 호텔 배지가 기존 그대로 표시됩니다.
+- **즉시 반영** — 옵션을 바꾸면 바로 다시 그리고, 켜진 항목이 하나도 없으면 감시를 중지합니다.
+
+### 검증
+- `node --check` — 변경된 확장 JS·루트 JS·사용자스크립트 전부 통과.
+- 테스트 9종 **159/159 통과**: `test_friend_patch.js` 20, `test_v0458_collect.js` 32, `test_v0460_fill.js` 16, `test_v0462_exclude_friend.js` 14, `test_v0463_daily_raid.js` 14, `test_v0464_shiny_and_modes.js` 20, `test_briefing_rotom.js` 23, `test_briefing_split_options.js` 12, `test_type_top5_site.js` 8.
+- `downloads/pokecatch-guide-extension.zip`(extension/ 275개 파일 + 최상위 폴더, 276엔트리, manifest 0.4.65) 재빌드·`zipfile.testzip` 통과.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.64 · 오늘의 파밍 브리핑 로토무 6종 + 공략 게시판 게임 공식 패치노트
 
 **오늘의 파밍 브리핑**에 **로토무 6종**(기본 + 히트·워시·프로스트·스핀·커트로토무) 정보를 추가했고, 공략 게시판에 본 게임 개발자 공식 패치노트(인게임 `CHANGELOG`, v0.6.311 기준 **130건**) 정리 카드를 넣었습니다.
