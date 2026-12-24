@@ -9,7 +9,7 @@ function megaStoneRatesLabel(rates) {
 function megaStoneDropRateLabel(reward) {
   const format = new Intl.NumberFormat("ko-KR", {style: "percent", maximumFractionDigits: 2});
   const rate = "격파당 " + format.format(reward.p);
-  if (!(reward?.baseP < 1) || !Number.isFinite(reward.guaranteedAt)) return rate + (reward.boosted ? " (연속 미획득 보정)" : "");
+  if (!supplementalOptions.megaDropPity || !(reward?.baseP < 1) || !Number.isFinite(reward.guaranteedAt)) return rate + (reward.boosted ? " (연속 미획득 보정)" : "");
   if (reward.p >= 1) return rate + " (다음 확정)";
   const dry = Math.max(0, Math.floor(Number(reward.dry) || 0));
   return rate + (reward.boosted ? "↑" : "") + " (" + dry + "/" + reward.guaranteedAt + "회)";
@@ -65,7 +65,7 @@ const renderAdventureRewards = (() => {
       (showMega ? mapStones.length + drops.length + timed.length : 0);
     panel.hidden = count === 0;
     status.hidden = !showMega || mapStones.length === 0;
-    const signature = JSON.stringify([data ?? null, supplementalOptions.megaInfo]);
+    const signature = JSON.stringify([data ?? null, supplementalOptions.megaInfo, supplementalOptions.megaDropPity]);
     if (previous === signature) return;
     previous = signature;
     status.replaceChildren();
