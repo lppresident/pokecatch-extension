@@ -77,11 +77,77 @@ function expeditionScorer(theme, ranking, assumeLevel100) {
   };
 }
 
+// Live game team duplicate rules (PokeCatch app.js v0.6.311, build 3d4b31f6fd).
+//  - FORMS.single (Ce): the 12 species below merge every form and shiny/normal into one key.
+//  - beingOf (Nn): Mega -> "mega"; single base -> base; else (shiny ? "shiny:" : "mon:") + id.
+//    Shiny + normal of an ordinary species may share a team (Dialga normal + shiny OK).
+//  - speciesOf (uo): Mega -> "mega"; single base -> base; else "sp:" + id. Shiny is ignored.
+//  - TEAM_APART (So): Reshiram (643) x White Kyurem (64602), Zekrom (644) x Black Kyurem (64601).
+//  - Tower (ue): singleOf(id) || id - one per species, shiny ignored.
+const teamSingleBases = Object.freeze([386, 479, 487, 492, 493, 641, 642, 645, 646, 648, 649, 720]);
+
+function teamProfile(mon) {
+  return mon?.profile ?? (mon?.id != null ? gameData?.dex?.[mon.id] : null);
+}
+function teamSingleBase(mon) {
+  const profile = teamProfile(mon);
+  return profile && teamSingleBases.includes(profile.group) ? profile.group : null;
+}
+function teamBeingKey(mon) { // app.js Nn (beingOf)
+  const profile = teamProfile(mon);
+  if (!mon || !profile) return null;
+  if (profile.mega) return "mega";
+  const single = teamSingleBase(mon);
+  return single != null ? "single:" + single : (mon.shiny ? "shiny:" : "mon:") + mon.id;
+}
+function teamSpeciesKey(mon) { // app.js uo (speciesOf)
+  const profile = teamProfile(mon);
+  if (!mon || !profile) return null;
+  if (profile.mega) return "mega";
+  const single = teamSingleBase(mon);
+  return single != null ? "single:" + single : "sp:" + mon.id;
+}
+function teamApart(a, b) { // app.js So (CONFIG.TEAM_APART)
+  return (expeditionOptimizerData.teamApart ?? []).some(([id, others]) =>
+    (a?.id === id && others.includes(b?.id)) || (b?.id === id && others.includes(a?.id)));
+}
+function teamBeingCompatible(a, b, {lent = true} = {}) {
+  const ka = teamBeingKey(a), kb = teamBeingKey(b);
+  if (!ka || !kb || ka === kb) return false;
+  return !teamApart(a, b) && !(lent && a.lent && b.lent);
+}
+function teamSpeciesCompatible(a, b, {lent = true} = {}) {
+  const ka = teamSpeciesKey(a), kb = teamSpeciesKey(b);
+  if (!ka || !kb || ka === kb) return false;
+  return !teamApart(a, b) && !(lent && a.lent && b.lent);
+}
+function teamLegendCompatible(a, b) { // ELITE.LEGENDS = RAID.LEGENDS = 1 (legendary covers mythical)
+  const pa = teamProfile(a), pb = teamProfile(b);
+  return !(pa?.legendary && pb?.legendary);
+}
+
+// Underground expedition, adventure/farm, normal legendary zones, timed Mega raids,
+// world boss, PokeBlocks and Candy Factory: beingOf. Not for Elite zones/League.
 function expeditionCompatible(a, b) {
-  const duplicate = a.profile.group === b.profile.group && (a.id !== b.id || a.shiny === b.shiny);
+  const duplicate = teamBeingKey(a) === teamBeingKey(b) || !teamBeingKey(a) || !teamBeingKey(b);
   // a.FriendLend: one borrowed mon per team (underground, elite, league, capture).
-  return !duplicate && !(a.profile.mega && b.profile.mega) && !(a.lent && b.lent) && !expeditionOptimizerData.teamApart.some(([id, others]) =>
-    (a.id === id && others.includes(b.id)) || (b.id === id && others.includes(a.id)));
+  return !duplicate && !(a.profile && b.profile && a.profile.mega && b.profile.mega) && !(a.lent && b.lent) && !teamApart(a, b);
+}
+
+// Elite zones, Elite League and legendary Mega raid captures: speciesOf + one legendary.
+function eliteTeamCompatible(a, b) {
+  return teamSpeciesCompatible(a, b) && teamLegendCompatible(a, b);
+}
+
+// Regional raid / daily raid team (raid:<region>, own 2 + lent 4, RAID.LEGENDS = 1).
+function teamRaidCompatible(a, b) {
+  return teamBeingCompatible(a, b, {lent: false}) && teamLegendCompatible(a, b);
+}
+
+// Tower army key (app.js Tower ue: singleOf(id) || id).
+function teamTowerKey(mon) {
+  const single = teamSingleBase(mon);
+  return single != null ? single : mon?.id;
 }
 
 function expeditionPlans(candidates, requests, assumeLevel100 = false, ranking = "optimizer") {

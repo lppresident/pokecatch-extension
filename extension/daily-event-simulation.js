@@ -303,18 +303,15 @@ function raidTeamCompatible(first, second) {
   if (!first || !second || first === second) return false;
   const a = first.mon ?? first, b = second.mon ?? second;
   if (a === b) return false;
-  const pa = a.profile ?? gameData.dex[a.id], pb = b.profile ?? gameData.dex[b.id];
-  if (!pa || !pb) return false;
-  // Live raid team rules (app.js Game.beingOf / teamApart / EventTeam rule checks):
-  //  - same species + same shiny state cannot be duplicated (shiny + normal of one
-  //    species is allowed), and regional/special forms share their dex group;
-  //  - at most one Mega (beingOf(mega) === "mega");
-  //  - TEAM_APART pairs cannot share a team.
-  // Unlike expeditionCompatible, a raid fields RAID.LENT = 4 friend-lent copies,
-  // so lent + lent is allowed here.
-  const duplicate = pa.group === pb.group && (a.id !== b.id || Boolean(a.shiny) === Boolean(b.shiny));
-  return !duplicate && !(pa.mega && pb.mega) && !(expeditionOptimizerData.teamApart ?? []).some(([id, others]) =>
-    (a.id === id && others.includes(b.id)) || (b.id === id && others.includes(a.id)));
+  if (!teamProfile(a) || !teamProfile(b)) return false;
+  // Live raid team rules (app.js v0.6.311: beingOf / teamApart / RAID.LEGENDS = 1):
+  //  - beingOf: shiny + normal of an ordinary species may share a team, while
+  //    single-form species (386/479/487/492/493/641/642/645/646/648/649/720) and
+  //    Mega form share one key (mega -> "mega");
+  //  - TEAM_APART pairs cannot share a team (643 x 64602, 644 x 64601);
+  //  - at most one legendary. RAID.LENT = 4 friend-lent copies can share a raid
+  //    team, so lent + lent is allowed here.
+  return teamRaidCompatible(a, b);
 }
 
 function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, battle) {

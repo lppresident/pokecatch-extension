@@ -626,7 +626,7 @@ function simulationInputs(growth = false) {
     if (currentTeam.length === game.screen.selectedCount && currentTeam.every(Boolean)) {
       for (const mon of currentTeam) {
         if ((mode === "elite" || game.screen.legendaryMega) && game.screen.usesAdventureTeam && readableTeam.some((member) =>
-          member.profile.group === mon.profile.group || (member.profile.legendary && mon.profile.legendary))) continue;
+          !eliteTeamCompatible(member, mon))) continue;
         readableTeam.push(mon);
       }
     }
@@ -887,7 +887,8 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
   renderRaidTeam("내 팀", current, current ?
     `${usesAdventureTeam ? "모험 팀 기준" : "계산 당시 편성"} · ${current.team.length}/${size}마리` :
     "팀 편성 화면을 열고 다시 비교하면 내 팀 결과도 볼 수 있어요.", parent, labelMember);
-  const rules = kind === "elite" || result.legendaryMega ? "전설·환상 최대 1마리 · 메가·원시 최대 1마리" : "메가·원시 최대 1마리";
+  const legendaryCap = kind === "elite" || result.legendaryMega || result.regional || kind === "daily-raid";
+  const rules = `${legendaryCap ? "전설·환상 최대 1마리 · " : ""}메가·원시 최대 1마리`;
   const hasLent = Boolean(best?.team?.some((member) => candidates.find((entry) => entry.rosterIndex === member.id)?.lent));
   const note = best ? `${rules} · 후보 편성 ${compared}개를 각각 ${best.trials ?? 100}회 비교` +
     (best.team.length < size ? ` · 출전 가능 ${best.team.length}/${size}마리` : "") +

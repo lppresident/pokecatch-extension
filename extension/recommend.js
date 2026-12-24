@@ -89,13 +89,9 @@ function topTeam(candidates, targets, { count, elite = false, assumeLevel100 = f
   const ordered = candidates.map((mon) => ({mon, score: scoreCandidate(mon, targets, assumeLevel100, threat, elite)}))
     .sort((a, b) => b.score - a.score);
   const team = [];
-  const groups = new Set();
-  let hasLegendary = false;
   for (const {mon} of ordered) {
-    if (elite && (groups.has(mon.profile.group) || (hasLegendary && mon.profile.legendary))) continue;
+    if (elite && team.some((mate) => !eliteTeamCompatible(mate, mon))) continue;
     team.push(mon);
-    groups.add(mon.profile.group);
-    hasLegendary ||= mon.profile.legendary;
     if (team.length === count) break;
   }
   return team;
@@ -110,9 +106,7 @@ function elitePlan(candidates, target, {assumeLevel100 = false, threat = null} =
       odds: statusOdds(combatant, target, assumeLevel100, threat),
     };
   });
-  const legal = (team, {mon}) =>
-    !team.some((entry) => entry.mon.profile.group === mon.profile.group) &&
-    (!mon.profile.legendary || !team.some((entry) => entry.mon.profile.legendary));
+  const legal = (team, {mon}) => team.every((entry) => eliteTeamCompatible(entry.mon, mon));
   const score = (team) =>
     team.reduce((total, entry) => total + entry.score, 0) + statusTeamValue(team, threat).value;
 

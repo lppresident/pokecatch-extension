@@ -1117,7 +1117,7 @@ function raidBenchmarks(kind, candidates, threat, screen, level100, growthSettin
       }
       return cache.get(mon);
     }), count);
-    const compatible = elite ? eliteGrowthCompatible : expeditionCompatible;
+    const compatible = elite ? eliteGrowthCompatible : regional ? teamRaidCompatible : expeditionCompatible;
     return growthGuide(candidates, growthSettings, {
       size, compatible, compare: raidGrowthCompare, battle: bench, previewCount: 10,
       supported: (id) => Boolean(eliteRulesData.learned[id]?.some(([, move]) => eliteRulesData.moves[move]?.power)),
@@ -1162,6 +1162,7 @@ function raidBenchmarks(kind, candidates, threat, screen, level100, growthSettin
   const current = currentEntries.length ? benchmarkTeam(currentEntries) : null;
   const compatible = (a, b) => a.mon.rosterIndex !== b.mon.rosterIndex &&
     (elite ? eliteGrowthCompatible(a.mon, b.mon) && (!screen.fullDexProjection || !projectionTeamError([a.mon,b.mon], false))
+      : regional ? teamRaidCompatible(a.mon, b.mon)
       : expeditionCompatible(a.mon, b.mon));
   const candidateIds = new Set(candidates.map(mon => mon.rosterIndex));
   const canUseCurrent = currentEntries.length === size &&

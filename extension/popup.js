@@ -278,7 +278,7 @@ function render() {
     const details = mode === "elite"
       ? `${game.screen.chroma ? "이로치 랭크 V" : "엘리트 " + (["", "I", "II", "III", "IV", "V"][observedThreat?.tier] ?? "")} · 6마리 · 전설·환상 최대 1마리`
       : mode === "daily-raid" ? "내 포켓몬 2마리 · 지원 2팀"
-      : `${size}마리${level ? ` · 전투 레벨 상한 Lv.${level}` : ""}${game.screen.legendaryMega ? " · 전설·환상 최대 1마리" : ""}`;
+      : `${size}마리${level ? ` · 전투 레벨 상한 Lv.${level}` : ""}${game.screen.legendaryMega || game.screen.encounter === "raid" ? " · 전설·환상 최대 1마리" : ""}`;
     target.replaceChildren();
     if (observedThreat?.target) {
       const shiny = game.screen.megaShiny || game.screen.chroma || mode === "daily-raid";
