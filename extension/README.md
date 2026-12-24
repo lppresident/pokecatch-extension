@@ -1,3 +1,8 @@
+## v0.4.74 · 크롬 확장 가이드 링크 수정 — 오늘 브리핑·전체 가이드·맵 찾기를 라이브 GitHub Pages로 연결
+- `popup.html`: `#open-briefing` → `https://lppresident.github.io/pokecatch-extension/#briefing`, `#open-guide` → `https://lppresident.github.io/pokecatch-extension/`, `맵·포켓몬 찾기` → `https://lppresident.github.io/pokecatch-extension/#locations`로 변경해 예전 내장 가이드(`v0.4.29`) 대신 라이브 페이지를 엽니다.
+- `popup.js`·확장 스크립트에 해당 링크를 가로채는 핸들러가 없음을 확인했습니다. Safari 유저스크립트는 기존 라이브 링크를 유지하고 버전만 `0.4.74`로 동기화했습니다.
+- Chrome ZIP 재빌드(276 엔트리).
+
 ## v0.4.73 · 로토무 조건 필터 수정 — 조건 맞는 미포획 폼만 표시
 - `roster.js` `readAdventureRewards()`: 로토무 정적 노드가 없을 때 `rotomMissing`(챕터·`once` 선행·479 포획·현재 시간대·실게임 `rotomWeather`/abomasite `megaCalm` 조건을 모두 만족하는 폼)만 `rotom.missing`으로 내려주고, 없으면 `rotom: null`로 숨깁니다.
 - `adventure-rewards.js`: `missing` 행을 `장소 · 이번 모험에 없음 · 챕터 시작 때 25% 재판정`(확률 1인 기본 로토무는 `100% 등장`)으로 표시합니다. v0.4.72의 무조건 `로토무 · 25% 재판정` 대체 행을 제거했습니다.
