@@ -2,8 +2,24 @@
 
 function megaStoneRatesLabel(rates) {
   const format = new Intl.NumberFormat("ko-KR", {style: "percent", maximumFractionDigits: 2});
-  return rates.map(({shiny, owned, p, boosted}) =>
-    (shiny ? "이로치 " : "일반 ") + (owned ? "획득 완료" : format.format(p) + (boosted ? " ↑" : ""))).join(" · ");
+  return rates.map(({shiny, owned, p, baseP, dry, boosted, guaranteedAt}) => {
+    const prefix = shiny ? "이로치 " : "일반 ";
+    if (owned) return prefix + "획득 완료";
+    const rate = format.format(p);
+    if (!supplementalOptions.megaDropPity || !(baseP < 1) || !Number.isFinite(guaranteedAt)) return prefix + rate + (boosted ? " ↑" : "");
+    if (p >= 1) return prefix + rate + " (다음 확정)";
+    const misses = Math.max(0, Math.floor(Number(dry) || 0));
+    return prefix + rate + (boosted ? "↑" : "") + " (" + misses + "/" + guaranteedAt + "회)";
+  }).join(" · ");
+}
+
+function megaStoneSpotRateLabel(stone) {
+  const format = new Intl.NumberFormat("ko-KR", {style: "percent", maximumFractionDigits: 2});
+  const rate = "챕터 시작 시 " + format.format(stone.p);
+  if (!supplementalOptions.megaDropPity || !(stone?.baseP < 1) || !Number.isFinite(stone.guaranteedAt)) return rate + (stone.boosted ? " (연속 미획득 보정)" : "");
+  if (stone.p >= 1) return rate + " (다음 확정)";
+  const dry = Math.max(0, Math.floor(Number(stone.dry) || 0));
+  return rate + (stone.boosted ? "↑" : "") + " (" + dry + "/" + stone.guaranteedAt + "회)";
 }
 
 function megaStoneDropRateLabel(reward) {
@@ -78,7 +94,7 @@ const renderAdventureRewards = (() => {
       row(status, itemName(stone.key), text, variant);
       const criteria = ["지도 ?", stone.place, "칼로스 리그 클리어",
         stone.team.length && (pokemon(stone.team) + " 포함"), stone.when && weather(stone.when),
-        "챕터 시작 시 " + percent(stone.p) + (stone.boosted ? " (연속 미획득 보정)" : ""),
+        megaStoneSpotRateLabel(stone),
         "판정 간격 전투 " + stone.gap + "회"];
       row(results, itemName(stone.key), criteria.filter(Boolean).join(" · "));
     }

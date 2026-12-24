@@ -13,6 +13,10 @@ function mapStoneStatus(stop, pokemon, weather) {
   if (stop.kalosDone === false) return ["칼로스 리그 클리어 필요", "waiting"];
   if (stop.locked) return ["챕터 해금 필요", "waiting"];
   const parts = [];
+  const pityOn = typeof supplementalOptions !== "undefined" && supplementalOptions.megaDropPity &&
+    stop.baseP < 1 && Number.isFinite(stop.guaranteedAt);
+  const pityText = pityOn ? stop.p >= 1 ? " (다음 확정)"
+    : " (" + Math.max(0, Math.floor(Number(stop.dry) || 0)) + "/" + stop.guaranteedAt + "회)" : "";
   if (stop.remainingBattles) parts.push("재판정까지 전투 " + stop.remainingBattles + "회");
   if (stop.missingPc?.length) parts.push(pokemon(stop.missingPc) + " 출전 가능 개체 필요");
   else if (stop.missingTeam?.length) parts.push(pokemon(stop.missingTeam) + (stop.needsTeamSync ? " 실제 전투팀에 반영 필요" : " 팀에 넣기"));
@@ -22,9 +26,13 @@ function mapStoneStatus(stop, pokemon, weather) {
     else if (stop.weatherKnown === false) parts.push(weather(stop.when) + " 여부 확인");
     else parts.push(weather(stop.when) + "에 시작");
   }
-  if (!parts.length) parts.push("다시 시작 시 " + new Intl.NumberFormat("ko-KR", {style: "percent", maximumFractionDigits: 2}).format(stop.p)
-    + " 판정" + (stop.boosted ? " (연속 미획득 보정)" : ""));
-  parts.push("판정 누적 " + stop.attempts + "회");
+  const rateShown = !parts.length;
+  if (rateShown) {
+    const rate = new Intl.NumberFormat("ko-KR", {style: "percent", maximumFractionDigits: 2}).format(stop.p);
+    parts.push(pityOn ? "다시 시작 시 " + rate + (stop.boosted && stop.p < 1 ? "↑" : "") + " 판정" + pityText
+      : "다시 시작 시 " + rate + " 판정" + (stop.boosted ? " (연속 미획득 보정)" : ""));
+  }
+  parts.push("판정 누적 " + stop.attempts + "회" + (pityOn && !rateShown ? pityText : ""));
   return [parts.join(" · "), canDrawMapStone(stop) ? "ready" : "waiting"];
 }
 
@@ -43,7 +51,7 @@ function renderMegaMapBadges(root, rotation, labels) {
       anchor.append(group);
     }
     current.add(group);
-    const signature = JSON.stringify(entries);
+    const signature = JSON.stringify([typeof supplementalOptions === "undefined" ? null : Boolean(supplementalOptions.megaDropPity), entries]);
     if (group.dataset.pkcMapStones === signature) return;
     group.dataset.pkcMapStones = signature;
     group.replaceChildren(...entries.map(({text, detail, tone}) => {
@@ -163,8 +171,11 @@ function watchMegaMapBadges(doc, storage) {
     }
   }
 
+  const megaDropPityKey = "pokecatch-guide.supplemental-info.megaDropPity";
   storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || !Object.hasOwn(changes, megaRotationPreference)) return;
+    if (area !== "local") return;
+    if (Object.hasOwn(changes, megaDropPityKey)) setTimeout(draw, 0);
+    if (!Object.hasOwn(changes, megaRotationPreference)) return;
     heardPreference = true;
     setEnabled(changes[megaRotationPreference].newValue === true);
   });
