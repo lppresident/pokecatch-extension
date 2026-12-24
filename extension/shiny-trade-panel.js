@@ -357,12 +357,14 @@ const shinyTradePanel = (() => {
     parent.append(steps);
   }
 
-  function renderOption(option, expanded) {
+  function renderOption(option, expanded, focus = "") {
     const card = document.createElement("details");
     card.className = "shiny-trade-option";
     card.open = expanded;
     const route = option.paths ? "시작 " + option.paths.length + "마리" : name(option.start) + " → " + name(option.id);
-    line(card, "신규 " + option.gain.length + "종 · 교환 " + option.tradeCount + "회 · " + route, "summary");
+    const regionLabel = focus ? region.selectedOptions[0]?.textContent ?? focus : "";
+    const label = shinyTradeGainLabel(option.gain, focus, regionLabel, option.focusGain ?? null);
+    line(card, label.text + " · 교환 " + option.tradeCount + "회 · " + route, "summary");
     const tradeSpend = option.spend.map((count, i) => count ? shinyTradeGrades[i] + " " + count + "회" : "").filter(Boolean);
     if (tradeSpend.length) line(card, tradeSpend.join(" · ")).className = "detail";
     const missing = Object.entries(option.missingItems ?? {}).map(([key, count]) => (farmMeterItemNames[key] ?? key) + " " + count + "개");
@@ -373,7 +375,7 @@ const shinyTradePanel = (() => {
       renderPath(section, path, Boolean(option.paths));
       card.append(section);
     }
-    line(card, "새로 등록 · " + option.gain.map(name).join(" · "));
+    line(card, "새로 등록 · " + shinyTradeGainNames(option.gain, focus, name, option.focusGain ?? null).join(" · "));
     const mark = line(card, "이 경로 선택", "button");
     mark.type = "button";
     mark.setAttribute("aria-pressed", "false");
@@ -390,9 +392,11 @@ const shinyTradePanel = (() => {
       return;
     }
     status.textContent = best.length ? (focus ? region.selectedOptions[0].textContent + " · " : "") + "추천 " + best.length + "개" + (efficient.length
-      ? " · " + efficient.map(row => row.tradeCount + "회 → 신규 " + row.count + "종").join(" · ") : "")
+      ? " · " + efficient.map(row => row.tradeCount + "회 → " + (focus
+        ? region.selectedOptions[0].textContent + " " + row.count + "종" + (row.otherCount ? " + 타 지방 " + row.otherCount + "종" : "")
+        : "신규 " + row.count + "종")).join(" · ") : "")
       : "월드 트레이너에게 제안할 수 있는 경로를 찾지 못했어요.";
-    const bestMarks = best.map((option, index) => renderOption(option, index === 0));
+    const bestMarks = best.map((option, index) => renderOption(option, index === 0, focus));
     if (best.some(option => option.tradeCount)) {
       line(results, "계산 시점 기준이며, 대기열이 바뀌어도 유지돼요. 다시 계산하면 최신 상태를 반영해요. 시장 매물 없이 희귀도와 수요를 계산해요. 받는 포켓몬의 이후 수요는 평균 개체값 기준이에요.").className = "detail";
     }

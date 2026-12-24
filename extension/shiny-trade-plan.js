@@ -5,6 +5,28 @@ const shinyTradeDemand = ["수요 매우 낮음", "수요 낮음", "수요 있�
 const tradeBase = id => dexSpeciesData.formBase[id] ?? id;
 const tradeGrade = id => shinyTradeData.rarity[id] ?? shinyTradeData.rarity[tradeBase(id)];
 const tradeFamily = id => dexSpeciesData.family[tradeBase(id)] ?? tradeBase(id);
+const tradeRegionStops = [[151, "kanto"], [251, "johto"], [386, "hoenn"], [493, "sinnoh"], [649, "unova"], [721, "kalos"]];
+const tradeRegionOf = id => tradeRegionStops.find(([max]) => tradeBase(id) <= max)?.[1];
+const tradeFocusCount = (gain, focus) => focus
+  ? gain.reduce((count, id) => count + Number(tradeRegionOf(id) === focus), 0) : 0;
+const tradeFocusGain = (gain, focus) => focus ? gain.filter(id => tradeRegionOf(id) === focus) : [];
+
+// Focused-region gains come first; cross-region gains earned on the same path
+// are kept as a tie-breaker on total registrations.
+function shinyTradeGainLabel(gain, focus, regionName = "", focused = null) {
+  if (!focus) return {text: "신규 " + gain.length + "종", focused: gain.length, other: 0};
+  const inFocus = focused ? focused.length : tradeFocusGain(gain, focus).length;
+  const other = gain.length - inFocus;
+  const name = regionName || focus;
+  return {text: other ? name + " " + inFocus + "종 + 타 지방 " + other + "종 · 총 " + gain.length + "종"
+      : name + " " + inFocus + "종", focused: inFocus, other};
+}
+
+function shinyTradeGainNames(gain, focus, name, focused = null) {
+  if (!focus) return gain.map(name);
+  const inFocus = new Set(focused ?? tradeFocusGain(gain, focus));
+  return gain.map(id => name(id) + (inFocus.has(id) ? "" : " (타 지방)"));
+}
 
 function shinyTradeQuota(snapshot) {
   const rules = shinyTradeData;
@@ -31,12 +53,13 @@ function worldTradeDemandLevel(wait) {
   return wait === null ? 0 : wait <= 5 ? 3 : wait <= 20 ? 2 : 1;
 }
 
-function compareTradeCoverage(a, b) {
-  return b.gain.length - a.gain.length || a.tradeCount - b.tradeCount ||
+function compareTradeCoverage(a, b, focus = "") {
+  return (focus ? tradeFocusCount(b.gain, focus) - tradeFocusCount(a.gain, focus) : 0) ||
+    b.gain.length - a.gain.length || a.tradeCount - b.tradeCount ||
     a.prep - b.prep || a.wait - b.wait;
 }
 
-function combineShinyTradePaths(paths, stock, left, includeMissingItems) {
+function combineShinyTradePaths(paths, stock, left, includeMissingItems, focus = "") {
   const budgetKey = plan => plan.spend.join(",");
   const groups = new Map();
   for (const path of paths) {
@@ -56,7 +79,7 @@ function combineShinyTradePaths(paths, stock, left, includeMissingItems) {
       const key = budgetKey(plan);
       if (!next.has(key)) next.set(key, []);
       const bucket = next.get(key);
-      const index = bucket.findIndex(other => compareTradeCoverage(plan, other) < 0);
+      const index = bucket.findIndex(other => compareTradeCoverage(plan, other, focus) < 0);
       if (index < 0) {
         if (bucket.length < 6) bucket.push(plan);
       } else {
@@ -82,8 +105,9 @@ function combineShinyTradePaths(paths, stock, left, includeMissingItems) {
     }
     plans = [...next.values()].flat();
   }
-  return plans.filter(plan => plan.gain.length).sort(compareTradeCoverage).map(({visited, ...plan}) => ({
-    ...plan, missingItems: Object.fromEntries(Object.entries(plan.items)
+  return plans.filter(plan => plan.gain.length).sort((a, b) => compareTradeCoverage(a, b, focus)).map(({visited, ...plan}) => ({
+    ...plan, ...(focus ? {focusGain: tradeFocusGain(plan.gain, focus)} : {}),
+    missingItems: Object.fromEntries(Object.entries(plan.items)
       .map(([id, count]) => [id, count - (Number(stock[id]) || 0)]).filter(([, count]) => count > 0)),
   }));
 }
@@ -139,8 +163,7 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
   const held = new Set(snapshot.held);
   const reserved = shinyTradeReservedTargets(snapshot);
   const gifts = new Set(snapshot.gifts);
-  const stops = [[151, "kanto"], [251, "johto"], [386, "hoenn"], [493, "sinnoh"], [649, "unova"], [721, "kalos"]];
-  const regionOf = id => stops.find(([max]) => tradeBase(id) <= max)?.[1];
+  const regionOf = tradeRegionOf;
   const inFocus = id => !focus || regionOf(id) === focus;
   const onSide = id => {
     if (!snapshot.link) return true;
@@ -183,9 +206,11 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
   const targetLikelihood = path => Number(targets.has(path.id) || path.gain.some(id => targets.has(id)));
   const empty = {spend: [0, 0, 0], items: {}, gain: [], visited: [], steps: [], wait: 0, prep: 0, tradeCount: 0};
 
+  // Keep every new registration side by side: the focused region wins the
+  // ranking, while cross-region registrations on the same path are bonuses.
   function withRegistration(path, id) {
     const base = tradeBase(id);
-    if (!inFocus(base) || registered.has(base) || reserved.has(base) || path.gain.includes(base)) return path;
+    if (registered.has(base) || reserved.has(base) || path.gain.includes(base)) return path;
     return {...path, gain: [...path.gain, base]};
   }
 
@@ -219,9 +244,10 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
     const direct = withRegistration({...empty, id, level: 100, rank: 0, visited: [id]}, id);
     const forms = prepare(direct);
     const potential = Math.max(...forms.map(path => path.gain.length));
+    const focusPotential = Math.max(...forms.map(path => tradeFocusCount(path.gain, focus)));
     const matching = forms.some(path => targetLikelihood(path));
     const climbs = forms.some(path => tradeGrade(path.id) > grade);
-    if (potential || climbs || matching || focus) candidates[grade].push({id, potential, matching, climbs});
+    if (potential || climbs || matching || focus) candidates[grade].push({id, potential, focusPotential, matching, climbs});
   }
 
   const bySpecies = new Map();
@@ -236,12 +262,12 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
   const start = [...bySpecies.values()].map(mon => ({...empty, ...mon, start: mon.id, startLevel: mon.level,
     seedInCare: mon.inCare, seedRank: mon.rank, visited: [mon.id], prep: mon.inCare ? .5 : 0}));
   const outcomes = new Map();
-  const comparePlan = (a, b) => (term ? a.tradeCount - b.tradeCount : 0) || compareTradeCoverage(a, b);
+  const comparePlan = (a, b) => (term ? a.tradeCount - b.tradeCount : 0) || compareTradeCoverage(a, b, focus);
   function remember(path) {
     if (!path.tradeCount || !path.gain.length || !hitsTarget(path.gain)) return;
     const first = path.steps.find(step => step.type === "trade");
     const key = [path.tradeCount, path.gain.length, first?.to ?? path.start, path.id,
-      maximize ? path.start + "/" + path.spend.join(",") : ""].join(":");
+      maximize ? (focus ? tradeFocusCount(path.gain, focus) + "/" : "") + path.start + "/" + path.spend.join(",") : ""].join(":");
     const previous = outcomes.get(key);
     if (!previous || comparePlan(path, previous) < 0) outcomes.set(key, path);
   }
@@ -260,8 +286,12 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
           if (ready.visited.includes(candidate.id)) continue;
           const wait = worldTradeDelay(ready, candidate.id);
           if (wait === null) continue;
-          const stillNeeded = inFocus(candidate.id) && !ready.gain.includes(candidate.id) && !registered.has(candidate.id) && !reserved.has(tradeBase(candidate.id));
-          const priority = candidate.potential + Number(stillNeeded) * .5 + Number(candidate.climbs) * .4 +
+          const unneeded = ready.gain.includes(candidate.id) || registered.has(candidate.id) || reserved.has(tradeBase(candidate.id));
+          const stillNeeded = !unneeded && inFocus(candidate.id);
+          const stillOther = focus && !unneeded && !inFocus(candidate.id);
+          const priority = (focus
+            ? candidate.focusPotential * 2 + candidate.potential * .3 + Number(stillNeeded) * 1.2 + Number(stillOther) * .35
+            : candidate.potential + Number(stillNeeded) * .5) + Number(candidate.climbs) * .4 +
             Number(candidate.matching && !hitsTarget(ready.gain)) * 3 - wait / 170;
           choices.push({candidate, wait, priority});
         }
@@ -274,8 +304,8 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
             steps: [...ready.steps, {type: "trade", from: ready.id, to: candidate.id, grade, wait}]}, candidate.id);
           const automatic = evolutions[candidate.id]?.find(rule => rule.item === "link-cable");
           const after = automatic ? evolve(received, automatic, true) ?? received : received;
-          next.push({path: after, score: after.gain.length * 3 + priority - after.prep * .35 - after.wait / 150 +
-            Number(term && hitsTarget(after.gain)) * 6});
+          next.push({path: after, score: (focus ? tradeFocusCount(after.gain, focus) * 12 : 0) + after.gain.length * 3 +
+            priority - after.prep * .35 - after.wait / 150 + Number(term && hitsTarget(after.gain)) * 6});
         }
       }
     }
@@ -298,15 +328,17 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
   }
 
   const paths = [...outcomes.values()].sort(comparePlan);
-  const sorted = maximize ? combineShinyTradePaths(paths, {}, left, true) : paths;
+  const sorted = maximize ? combineShinyTradePaths(paths, {}, left, true, focus) : paths;
   const best = shinyTradeAlternatives(sorted, maximize, 8);
   const efficient = [];
   let previousGain = 0;
   for (let n = 0; n <= maxTrades; n++) {
     const option = sorted.find(path => path.tradeCount === n);
-    if (option && option.gain.length > previousGain) {
-      efficient.push({tradeCount: n, count: option.gain.length});
-      previousGain = option.gain.length;
+    if (!option) continue;
+    const count = focus ? tradeFocusCount(option.gain, focus) : option.gain.length;
+    if (count > previousGain) {
+      efficient.push(focus ? {tradeCount: n, count, otherCount: option.gain.length - count} : {tradeCount: n, count});
+      previousGain = count;
     }
   }
   return {best, efficient, targetCount: targets.size, queuedTargetCount, region:focus};

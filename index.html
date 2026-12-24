@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 모음</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.75</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.76</span></a>
       </nav>
     </div>
   </header>
@@ -1332,24 +1332,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.75</span>
+        <span class="version-badge" title="최신 버전">v0.4.76</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.75</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.76</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.75</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.76</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.75</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.76</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -1373,7 +1373,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.75</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.76</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -1430,6 +1430,16 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.76 · 최대 이로치 도감 채우기 타 지방 동시 등록 — 선택 지방 우선·동률이면 타 지방 합산</summary>
+        <p><strong>최대 이로치 도감 채우기</strong>에서 지방(예: 신오)을 고정해도, 같은 교환·진화 경로에서 함께 얻는 <strong>타 지방 이로치 등록</strong>을 버리지 않게 고쳤습니다. 선택한 지방을 최우선으로 두고, 지방 등록 수가 같으면 타 지방까지 합친 신규 등록이 많은 경로를 고릅니다.</p>
+        <ul>
+          <li><strong>경로 선택</strong> — 지방 고정 시 <code>선택 지방 등록 수 → 전체 신규 등록 수 → 교환 횟수 → 준비 → 대기</code> 순으로 비교합니다. 예) 신오 2종(타 지방 0종)이 신오 1종 + 타 지방 3종보다 우선합니다. 결과의 <code>focusGain</code>이 선택 지방 등록만 담습니다.</li>
+          <li><strong>표시</strong> — 결과 카드에 <code>신오 2종 + 타 지방 1종 · 총 3종</code>처럼 내역을 보여 주고, 새로 등록 목록의 타 지방 종에는 <code>(타 지방)</code>을 붙입니다. 타 지방 등록이 없으면 <code>신오 2종</code>처럼 간단히 표시합니다.</li>
+          <li><strong>전체 지방</strong> — 지방을 고르지 않으면 기존 정렬·표시가 그대로 유지됩니다.</li>
+        </ul>
+        <p class="muted"><a href="https://github.com/lppresident/pokecatch-extension/releases/tag/v0.4.76" target="_blank" rel="noopener">v0.4.76 릴리스 노트</a></p>
+      </details>
+      <details>
         <summary>v0.4.75 · 사탕공장 이상한사탕 보상 공식 수정 — 30층까지 10층마다·이후 20층마다 5개</summary>
         <p>사탕공장 시뮬레이터의 <strong>이상한사탕</strong> 추정치가 예전 보상(10층마다 5개)으로 계산되던 문제를 고쳤습니다. 실게임 <code>app.js</code> v0.6.313 <code>CANDY_RUN</code> 기준으로 <strong>30층까지 10층마다·이후 20층마다 5개</strong>를 반영합니다.</p>
         <ul>

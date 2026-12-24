@@ -1,3 +1,8 @@
+## v0.4.76 · 최대 이로치 도감 채우기 타 지방 동시 등록 — 선택 지방 우선·동률이면 타 지방 합산
+- `shiny-trade-plan.js`: 지방 고정 최대 도감 채우기에서 `withRegistration`이 타 지방 등록을 버리지 않도록 `gain`에 모두 기록하고, `compareTradeCoverage(a, b, focus)`가 선택 지방 우선·동률이면 전체 신규 등록 순으로 정렬합니다. `focusGain`, `shinyTradeGainLabel`, `shinyTradeGainNames` 추가, `combineShinyTradePaths` 병합 dedup·`focusGain` 노출.
+- `shiny-trade-panel.js`: 결과 카드 요약 `신오 2종 + 타 지방 1종 · 총 3종` / `신오 2종`, `새로 등록` 목록의 `(타 지방)` 표시, 효율 줄의 타 지방 내역 표시.
+- Safari 유저스크립트 동기화, Chrome ZIP 재빌드(276 엔트리).
+
 ## v0.4.75 · 사탕공장 이상한사탕 보상 공식 수정 — 30층까지 10층마다·이후 20층마다 5개
 - `daily-event-simulation.js`: `candyRareRewards(from, cleared)`를 실게임 `CANDY_RUN`(SB_N 5, SB_AT 10, SB_EVERY 10, SB_SLOW 30, SB_SLOW_EVERY 20)과 `ce(floor)` 판정식대로 다시 작성했습니다. 10·20·30층과 50·70·90층…에서만 5개씩, 구간 `[from, cleared]` 합산입니다.
 - `simulation-popup.js`: 사탕공장 설명을 `30층까지 10층마다·이후 20층마다 이상한사탕 5개`로 갱신했습니다. `guide/index.html`의 같은 내용 문장도 정리했습니다.
