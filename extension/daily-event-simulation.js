@@ -184,8 +184,34 @@ function candyFloorSeed(day, floor) {
   return () => (value = value * 16807 % 2147483647) / 2147483647;
 }
 
+// Live game CANDY_RUN (app.js v0.6.313, build 9e78ef7b17):
+//   SB_N 5, SB_AT 10, SB_EVERY 10, SB_SLOW 30, SB_SLOW_EVERY 20, SB_DAY Infinity.
+// A cleared floor f pays SB_N Rare Candies when f >= 10 and
+//   f <= 30: (f - 10) % 10 === 0  -> 10, 20, 30
+//   f >  30: (f - 30) % 20 === 0  -> 50, 70, 90, ...
+const CANDY_RARE = {count: 5, from: 10, every: 10, slowFrom: 30, slowEvery: 20};
+
+function candyRareFloor(floor) {
+  return floor >= CANDY_RARE.from && (floor <= CANDY_RARE.slowFrom
+    ? (floor - CANDY_RARE.from) % CANDY_RARE.every === 0
+    : (floor - CANDY_RARE.slowFrom) % CANDY_RARE.slowEvery === 0);
+}
+
 function candyRareRewards(from, cleared) {
-  return Math.max(0, Math.floor(cleared / 10) - Math.floor((from - 1) / 10)) * 5;
+  const start = Math.max(1, Math.ceil(from));
+  const end = Math.floor(cleared);
+  if (!(end >= start)) return 0;
+  let count = 0;
+  // 10, 20, 30: every 10 floors up to and including 30.
+  const fastFirst = Math.max(CANDY_RARE.from,
+    CANDY_RARE.from + Math.ceil((start - CANDY_RARE.from) / CANDY_RARE.every) * CANDY_RARE.every);
+  const fastLast = Math.min(end, CANDY_RARE.slowFrom);
+  if (fastFirst <= fastLast) count += Math.floor((fastLast - fastFirst) / CANDY_RARE.every) + 1;
+  // 50, 70, 90, ...: 30 + 20k (k >= 1) after floor 30.
+  const slowKMin = Math.max(1, Math.ceil((start - CANDY_RARE.slowFrom) / CANDY_RARE.slowEvery));
+  const slowKMax = Math.floor((end - CANDY_RARE.slowFrom) / CANDY_RARE.slowEvery);
+  if (slowKMax >= slowKMin) count += slowKMax - slowKMin + 1;
+  return count * CANDY_RARE.count;
 }
 
 function candyFactoryBenchmarks(entries, current, screen, deep) {

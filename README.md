@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.74 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.75 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -34,6 +34,10 @@
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## 사탕공장 이상한사탕 보상 공식 수정 (v0.4.75)
+- 실게임 `app.js` v0.6.313 `CANDY_RUN`(`SB_N 5, SB_AT 10, SB_EVERY 10, SB_SLOW 30, SB_SLOW_EVERY 20, SB_DAY ∞`) 기준으로 `extension/daily-event-simulation.js`의 `candyRareRewards(from, cleared)`를 고쳤습니다. 30층까지 10층마다(10·20·30층), 이후 20층마다(50·70·90층…) 5개이며 1→100층은 30개입니다.
+- `extension/simulation-popup.js` 설명 문구를 `30층까지 10층마다·이후 20층마다 이상한사탕 5개`로 바꿨고, `index.html`·`extension/guide/index.html`의 오래된 「10층마다 5개」 문장도 정리했습니다.
 
 ## 크롬 확장 가이드 링크 수정 (v0.4.74)
 - `extension/popup.html` 상단의 **오늘 브리핑**·**전체 가이드**·**맵·포켓몬 찾기** 링크를 내장 `guide/index.html`(`v0.4.29`)·`guide/locations.html` 대신 라이브 GitHub Pages(`https://lppresident.github.io/pokecatch-extension/#briefing`, `/`, `/#locations`)로 연결했습니다. 사파리 유저스크립트와 같은 주소입니다.
@@ -79,10 +83,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.74 \
+   gh release create v0.4.75 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.74" --notes-file RELEASE_NOTES.md
+     --title "v0.4.75" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 
