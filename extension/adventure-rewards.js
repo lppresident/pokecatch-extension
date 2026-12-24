@@ -6,6 +6,15 @@ function megaStoneRatesLabel(rates) {
     (shiny ? "이로치 " : "일반 ") + (owned ? "획득 완료" : format.format(p) + (boosted ? " ↑" : ""))).join(" · ");
 }
 
+function megaStoneDropRateLabel(reward) {
+  const format = new Intl.NumberFormat("ko-KR", {style: "percent", maximumFractionDigits: 2});
+  const rate = "격파당 " + format.format(reward.p);
+  if (!supplementalOptions.megaDropPity || !(reward?.baseP < 1) || !Number.isFinite(reward.guaranteedAt)) return rate + (reward.boosted ? " (연속 미획득 보정)" : "");
+  if (reward.p >= 1) return rate + " (다음 확정)";
+  const dry = Math.max(0, Math.floor(Number(reward.dry) || 0));
+  return rate + (reward.boosted ? "↑" : "") + " (" + dry + "/" + reward.guaranteedAt + "회)";
+}
+
 const renderAdventureRewards = (() => {
   const panel = document.getElementById("adventure-rewards");
   const status = document.getElementById("adventure-stone-status");
@@ -56,7 +65,7 @@ const renderAdventureRewards = (() => {
       (showMega ? mapStones.length + drops.length + timed.length : 0);
     panel.hidden = count === 0;
     status.hidden = !showMega || mapStones.length === 0;
-    const signature = JSON.stringify([data ?? null, supplementalOptions.megaInfo]);
+    const signature = JSON.stringify([data ?? null, supplementalOptions.megaInfo, supplementalOptions.megaDropPity]);
     if (previous === signature) return;
     previous = signature;
     status.replaceChildren();
@@ -94,7 +103,7 @@ const renderAdventureRewards = (() => {
     }
     for (const reward of showMega ? drops : []) {
       row(results, names(reward.keys), [reward.place, pokemon(reward.pokemon) + " 격파", reward.when && weather(reward.when),
-        "격파당 " + percent(reward.p) + (reward.boosted ? " (연속 미획득 보정)" : ""),
+        megaStoneDropRateLabel(reward),
         reward.kalosDone === false && "칼로스 리그 클리어 필요"].filter(Boolean).join(" · "));
     }
     for (const raid of showMega ? timed : []) {

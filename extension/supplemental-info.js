@@ -1,7 +1,7 @@
 "use strict";
 
 const supplementalInfoPreference = "pokecatch-guide.supplemental-info";
-const supplementalDefaults = {teamXp: false, dailyFieldLarvesta: false, dailyFieldHoney: false, dailyFieldRotom: false, expedition: false, megaInfo: true, dexStatus: true};
+const supplementalDefaults = {teamXp: false, dailyFieldLarvesta: false, dailyFieldHoney: false, dailyFieldRotom: false, expedition: false, megaInfo: true, megaDropPity: false, dexStatus: true};
 const supplementalKey = feature => supplementalInfoPreference + "." + feature;
 const dailyFieldFeatures = ["dailyFieldLarvesta", "dailyFieldHoney", "dailyFieldRotom"];
 const dailyFieldLegacyKey = supplementalKey("dailyField");
@@ -23,7 +23,7 @@ function observeCandyRatio(storage, update) {
 function observeSupplementalInfo(storage, feature, update) {
   const key = supplementalKey(feature);
   const dailyField = dailyFieldFeatures.includes(feature);
-  const inherits = feature !== "megaInfo" && feature !== "dexStatus";
+  const inherits = feature !== "megaInfo" && feature !== "megaDropPity" && feature !== "dexStatus";
   const keys = inherits ? [key, supplementalInfoPreference] : [key];
   // Old single "오늘 브리핑" toggle (dailyField) is inherited until a sub-toggle is set explicitly.
   if (dailyField) keys.splice(1, 0, dailyFieldLegacyKey);
