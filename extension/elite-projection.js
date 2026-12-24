@@ -97,11 +97,10 @@ function projectionTeamError(members, requireFull = true) {
     for (const other of members.slice(0, index)) {
       if (mon.profile.legendary && other.profile.legendary) return "전설·환상은 최대 1마리만 출전할 수 있어요.";
       if (mon.profile.mega && other.profile.mega) return "메가·원시폼은 최대 1마리만 출전할 수 있어요.";
-      // Pokédex registration/evolution families are not team groups.
-      // The client's battle group puts ordinary species and Megas in
-      // distinct slots; alternate forms sharing a group stay exclusive.
+      // Elite rules (app.js v0.6.311 speciesOf + TEAM_APART + one legendary/Mega):
+      // group is the client's species key (Mega = "mega", single forms = base id).
       if ((mon.rosterIndex != null && mon.rosterIndex === other.rosterIndex) ||
-          mon.id === other.id || mon.profile.group === other.profile.group || !expeditionCompatible(mon, other))
+          mon.id === other.id || !teamSpeciesCompatible(mon, other))
         return "같은 종·폼 또는 함께 출전할 수 없는 조합이 있어요.";
     }
   }

@@ -471,9 +471,7 @@ function eliteLeagueBenchmarks(candidates, region, tier, level100, currentTeam =
   });
   const projected = candidates.map(project);
   const ranked = projected.map((mon) => leagueScores(mon, opponents));
-  const compatible = (a, b) => expeditionCompatible(a, b) &&
-    !(a.profile.legendary && b.profile.legendary) &&
-    !(a.id === b.id);
+  const compatible = eliteTeamCompatible;
   const shortlist = [...ranked].sort((a, b) => b.overall - a.overall).map(({mon}) => mon);
   const sampled = new Map();
   const current = currentTeam.length === 6 && currentTeam.every((mon, i) =>

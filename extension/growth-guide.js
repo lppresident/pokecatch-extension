@@ -1,8 +1,8 @@
 "use strict";
 
 function eliteGrowthCompatible(a, b) {
-  return expeditionCompatible(a, b) && a.profile.group !== b.profile.group &&
-    !(a.profile.legendary && b.profile.legendary);
+  // Elite zones / Elite League / legendary Mega captures: speciesOf + one legendary.
+  return eliteTeamCompatible(a, b);
 }
 
 function eliteJewelCost(mon, next, stock) {

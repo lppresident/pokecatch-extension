@@ -1,5 +1,14 @@
 "use strict";
 
+// Same mode rules as raidBenchmarks (app.js v0.6.311): legendary Mega captures use
+// speciesOf + one legendary, regional raids beingOf + one legendary, other
+// captures (legendary zones, timed Mega, world boss) beingOf.
+function captureRaidCompatible(screen) {
+  if (screen?.legendaryMega || screen?.mode === "elite") return eliteTeamCompatible;
+  if (screen?.encounter === "raid") return teamRaidCompatible;
+  return expeditionCompatible;
+}
+
 function captureRaidPlan(candidates, screen, threat, assumeLevel100) {
   const bossId = screen.target;
   const boss = expeditionFighter({...expeditionBaselineMon(bossId), level: screen.level}, false);
@@ -28,11 +37,12 @@ function captureRaidPlan(candidates, screen, threat, assumeLevel100) {
   });
 
   const selected = [];
+  const compatible = captureRaidCompatible(screen);
   while (selected.length < screen.size) {
     let best = null;
     let bestScore = -Infinity;
     for (const entry of entries) {
-      if (selected.includes(entry) || !selected.every(({mon}) => expeditionCompatible(entry.mon, mon))) continue;
+      if (selected.includes(entry) || !selected.every(({mon}) => compatible(entry.mon, mon))) continue;
       const score = entry.value + statusTeamValue([...selected, entry], threat).value;
       if (score > bestScore) {
         best = entry;
