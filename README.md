@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.72 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.73 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -34,6 +34,10 @@
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## 로토무 조건 필터 (v0.4.73)
+- `extension/roster.js`의 `readAdventureRewards()`가 `adv.nodes`에 로토무 정적 노드가 없을 때, **로토무 챕터(49·52·55·65)·미포획(`once`)·선행(479)·현재 시간/날씨(실게임 `WEATHER.current` + abomasite 메가캘린지 눈보라→눈 완화)**를 모두 만족하는 폼만 `rotom.missing`으로 내려줍니다. 조건에 맞는 폼이 없으면 `rotom: null`이라 행이 숨겨집니다.
+- `extension/adventure-rewards.js`는 `missing` 폼을 `이름 — 장소 · 이번 모험에 없음 · 챕터 시작 때 25% 재판정`(기본 로토무는 확률 1이라 `100% 등장`)으로 표시합니다. 정적 노드가 있을 때의 있음/이미 지나감 행은 그대로입니다.
 
 ## 이번 모험 출현 표시 (v0.4.72)
 - 섹션 이름을 **`이번 모험 출현`**으로 바꿨습니다(`popup.html` `<h2 id="adventure-reward-title">`, Safari 유저스크립트 내장 마크업, `index.html` 안내).
@@ -71,10 +75,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.72 \
+   gh release create v0.4.73 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.72" --notes-file RELEASE_NOTES.md
+     --title "v0.4.73" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 

@@ -74,9 +74,13 @@ const renderAdventureRewards = (() => {
     const {mapStones = [], fixed = [], conditional = [], story = [], drops = [], collections = [], timed = [], rotom = null} = data ?? {};
     const showMega = supplementalOptions.megaInfo;
     const showRotom = Boolean(supplementalOptions.dailyFieldRotom && rotom);
+    // Static rotom nodes in adv.nodes (present / passed) keep the v0.4.72 rows. Without one,
+    // roster.js only sends `missing` forms whose chapter, once-gift, prerequisite and current
+    // game time/weather match, so nothing is shown on chapters where Rotom cannot appear now.
     const rotomRows = showRotom ? (rotom.nodes?.length
       ? rotom.nodes.slice().sort((a, b) => Number(b.remaining) - Number(a.remaining))
-      : [{name: "로토무", place: "", remaining: false}]) : [];
+      : (rotom.missing ?? []).map(form => ({name: form.name, place: form.place, remaining: false,
+        missing: true, chance: form.chance}))) : [];
     const visibleStory = showMega ? story : story.flatMap(reward => {
       const keys = reward.keys.filter(key => !adventureItemData.megaStoneKeys?.includes(key));
       return keys.length ? [{...reward, keys}] : [];
@@ -94,10 +98,13 @@ const renderAdventureRewards = (() => {
     if (!count) return;
     summary.textContent = "획득 조건 보기 · " + count + "건";
     for (const node of rotomRows) {
-      const detail = node.remaining
-        ? ["있음", node.place, "이번 모험 ? 노드"].filter(Boolean).join(" · ")
-        : rotom.nodes?.length ? ["이미 지나감", node.place].filter(Boolean).join(" · ")
-          : "이번 모험에 없음 · 챕터 시작 때 25% 재판정";
+      const chance = Number(node.chance) || 0.25;
+      const detail = node.missing
+        ? [node.place, "이번 모험에 없음", "챕터 시작 때 " + percent(chance) + (chance >= 1 ? " 등장" : " 재판정")]
+          .filter(Boolean).join(" · ")
+        : node.remaining
+          ? ["있음", node.place, "이번 모험 ? 노드"].filter(Boolean).join(" · ")
+          : ["이미 지나감", node.place].filter(Boolean).join(" · ");
       row(status, node.name ?? "로토무", detail, node.remaining ? "ready" : "waiting");
     }
     const visibleStones = showMega ? mapStones.slice() : [];
