@@ -56,6 +56,8 @@ function fighter(mon, level100 = false, tier = null) {
   }
   if (tier) unit.hp = Math.floor(unit.stats.hp * Math.min(2.5, 1 + 1.5 * unit.level / 100));
   unit.hits = new Map();
+  unit.id = combatant.id;
+  unit.bannedMoves = combatant.bannedMoves;
   return unit;
 }
 
@@ -67,12 +69,13 @@ function attack(attacker, defender, move) {
   if (!effectiveness) return noHit;
   const defense = defender.stats[category === "atk" ? "def" : "spd"];
   const stab = attacker.types.includes(type) ? 1.5 : 1;
-  const base = (2 * attacker.level / 5 + 2) * power * attacker.stats[category] / Math.max(1, defense) / 50 + 2;
+  const attackStat = attacker.stats[category];
+  const base = (2 * attacker.level / 5 + 2) * power * attackStat / Math.max(1, defense) / 50 + 2;
   const effect = statusData.moves[key];
   const status = effect && damageStatuses.includes(effect.effect) && canApplyStatus(effect.effect, type, defender.types)
     ? effect : null;
   return {damage: base * stab * Math.min(4, effectiveness) * 1.06 ** (attacker.level - defender.level),
-    accuracy, category, status};
+    accuracy, category, status, key, type, power, stab, eff: Math.min(4, effectiveness), atk: attackStat, def: defense};
 }
 
 function bestAttack(attacker, defender, levelScale = 1) {
@@ -86,7 +89,7 @@ function bestAttack(attacker, defender, levelScale = 1) {
       score = expected;
     }
   }
-  if(!score && attacker.moves.length)best=attack(attacker,defender,["typeless","atk",50,1-.2*10/110,"struggle"]);
+  if(!score && attacker.moves.length)best={...attack(attacker,defender,["typeless","atk",50,1-.2*10/110,"struggle"]),typeless:true};
   return {...best, damage: best.damage * levelScale};
 }
 
@@ -101,6 +104,240 @@ function damage(hit, random, status, certain = false) {
 function switchScore(ally, enemy, outgoing, incoming) {
   const actions = (hp, hit) => hit.damage > 0 ? Math.max(1, hp / (hit.damage * hit.accuracy * .925)) : 1000;
   return Math.log2(actions(ally.hp, incoming) / actions(enemy.hp, outgoing));
+}
+
+// app.js v0.6.311 (build 3d4b31f6fd) status rules for Underground "Sauvage"/"Gardien" battles (non-boss).
+// Mirrors STATUS_FX (STAT/DOT_TURNS/PARA_TURNS), STATUS_MOVE_CHANCE, STATUS_RESIST, FULL_PARA_CHANCE,
+// THAW_CHANCE, CONFUSION_SELF_HIT and STATUS.MOVES capOf (status 75 / damaging 30 / signature 75).
+const undergroundStatusRules = Object.freeze({
+  stat: {burn: ["atk", .75], poison: ["spa", .75], sleep: ["def", .75], freeze: ["spd", .75]},
+  dotTurns: 5,
+  paraTurns: 3,
+  moveChance: .3,
+  resistStep: .6,
+  resistFloor: .25,
+  resistOn: ["sleep", "freeze", "paralysis"],
+  fullParaChance: .25,
+  thawChance: .2,
+  confusionSelfHit: .33,
+  statusCap: 75,
+  damagingCap: 30,
+  signature: ["spore", "sacred-fire", "nuzzle", "zap-cannon", "inferno", "dynamic-punch"],
+  tri: ["burn", "paralysis", "freeze"],
+});
+
+function undergroundMovePower(key) {
+  return expeditionOptimizerData.moves[key]?.[2] ?? statusData.moves[key]?.power ?? 0;
+}
+
+// cr() in app.js: walk learnOf(attacker) in learn order and keep power-0 status moves learned at this level.
+function undergroundStatusMoveList(unit) {
+  if (unit.id == null) return [];
+  const learned = statusData.learned[unit.id] ?? eliteRulesData.learned?.[unit.id] ?? [];
+  const banned = unit.bannedMoves;
+  const allowed = banned?.length ? learned.filter(([, key]) => !banned.includes(key)) : learned;
+  const usable = (list) => list.some(([required, key]) => required <= unit.level && undergroundMovePower(key) > 0);
+  const list = usable(allowed) ? allowed : learned;
+  const moves = [];
+  for (const [required, key] of list) {
+    if (required > unit.level) continue;
+    const move = statusData.moves[key];
+    if (!move || move.power !== 0) continue;
+    moves.push({key, effect: move.effect, type: move.type,
+      chance: Math.min(move.accuracy * 100, undergroundStatusRules.statusCap) / 100});
+  }
+  return moves;
+}
+
+const undergroundStatusCache = new WeakMap();
+function undergroundStatusMoves(unit) {
+  let moves = undergroundStatusCache.get(unit);
+  if (!moves) undergroundStatusCache.set(unit, moves = undergroundStatusMoveList(unit));
+  return moves;
+}
+
+// app.js v0.6.311 STATUS.immune adds electric as a paralysis immunity. statusData.immune keeps the
+// older a4eb46b02e table for the elite/raid engine, so the Underground applies that rule locally.
+function undergroundStatusBlocked(effect, types) {
+  if (effect === "paralysis" && types.includes("electric")) return true;
+  return (statusData.immune[effect] ?? []).some((type) => types.includes(type));
+}
+
+function undergroundStatusOptions(unit, defender) {
+  return undergroundStatusMoves(unit).filter((move) => !undergroundStatusBlocked(move.effect, defender.types) &&
+    matchup(move.type, defender.types) > 0);
+}
+
+function undergroundStatusEffectChance(key) {
+  const move = statusData.moves[key];
+  if (!move) return 0;
+  const cap = undergroundStatusRules.signature.includes(key) || move.power <= 0
+    ? undergroundStatusRules.statusCap : undergroundStatusRules.damagingCap;
+  return Math.min(move.chance, cap / 100);
+}
+
+function undergroundResistFactor(resist, key, effect) {
+  if (!undergroundStatusRules.resistOn.includes(effect)) return 1;
+  return Math.max(undergroundStatusRules.resistFloor,
+    undergroundStatusRules.resistStep ** (resist.get(key) ?? 0));
+}
+
+function undergroundResistRecord(resist, key, effect) {
+  if (!undergroundStatusRules.resistOn.includes(effect)) return;
+  resist.set(key, (resist.get(key) ?? 0) + 1);
+}
+
+const freshUndergroundStatus = () => ({effect: null, bit: 0, sleep: 0, confused: 0});
+
+function undergroundStatusStat(state, stat) {
+  const entry = state?.effect ? undergroundStatusRules.stat[state.effect] : null;
+  return entry && entry[0] === stat ? entry[1] : 1;
+}
+
+// STATUS.canGet(): confusion only checks confused; other statuses need no active status and no immune type.
+function undergroundCanGet(state, effect, types) {
+  if (effect === "confusion") return !(state && state.confused > 0);
+  if (state && state.effect) return false;
+  return !undergroundStatusBlocked(effect, types);
+}
+
+function undergroundInflict(state, effect, random) {
+  if (effect === "confusion") {
+    state.confused = 2 + Math.floor(random() * 4);
+    return;
+  }
+  state.effect = effect;
+  state.bit = 0;
+  if (effect === "sleep") state.sleep = 1 + Math.floor(random() * 3);
+}
+
+// A combatant is a small battle-local record: {unit, state, hp, key, scale, hit, statusMoves}.
+// scale is the battle's enemy damage factor Sn(): trainer battles use ENEMY_DAMAGE.trainer = 0.9.
+function undergroundCombatantRaw(actor, target, hit) {
+  const physical = hit.category === "atk";
+  const attackMult = undergroundStatusStat(actor.state, physical ? "atk" : "spa");
+  const defenseMult = undergroundStatusStat(target.state, physical ? "def" : "spd");
+  if (attackMult === 1 && defenseMult === 1) return hit.damage;
+  const base = (2 * actor.unit.level / 5 + 2) * hit.power * (hit.atk * attackMult) /
+    Math.max(1, hit.def * defenseMult) / 50 + 2;
+  return base * hit.stab * hit.eff * 1.06 ** (actor.unit.level - target.unit.level);
+}
+
+// Fn() in app.js: the minimum possible roll (0.85, no crit) a damaging move can deal.
+function undergroundMinimumDamage(actor, target, hit) {
+  if (!hit.damage) return 0;
+  const a = actor.state.effect, d = target.state.effect;
+  const raw = a === "burn" || a === "poison" || d === "sleep" || d === "freeze"
+    ? undergroundCombatantRaw(actor, target, hit) : hit.damage;
+  let dealt = Math.max(1, Math.floor(raw * .85));
+  if (actor.scale !== 1) dealt = Math.max(1, Math.round(dealt * actor.scale));
+  return dealt;
+}
+
+// So() in app.js: sleep/freeze/paralysis turn checks, then confusion countdown/self-hit.
+function undergroundBeforeMove(actor, random) {
+  const state = actor.state;
+  if (state.effect === "sleep") {
+    if (state.sleep > 0) { state.sleep--; return true; }
+    state.effect = null;
+  } else if (state.effect === "freeze") {
+    if (random() >= undergroundStatusRules.thawChance) return true;
+    state.effect = null;
+  } else if (state.effect === "paralysis") {
+    state.bit++;
+    if (random() < undergroundStatusRules.fullParaChance) return true;
+  }
+  if (state.confused > 0) {
+    state.confused--;
+    if (state.confused <= 0) state.confused = 0;
+    else if (random() < undergroundStatusRules.confusionSelfHit) {
+      const stats = actor.unit.stats;
+      actor.hp -= Math.max(1, Math.floor((2 * actor.unit.level / 5 + 2) * 40 * stats.atk /
+        Math.max(1, stats.def) / 50 + 2));
+      return true;
+    }
+  }
+  return false;
+}
+
+// Do() in app.js: paralysis ends after PARA_TURNS actions; burn/poison deal 1/8 max HP for DOT_TURNS turns.
+function undergroundAfterMove(actor) {
+  const state = actor.state;
+  if (state.effect === "paralysis") {
+    if (state.bit >= undergroundStatusRules.paraTurns) { state.effect = null; state.bit = 0; }
+    return;
+  }
+  if (state.effect !== "burn" && state.effect !== "poison") return;
+  actor.hp -= Math.max(1, Math.floor(actor.unit.hp / 8));
+  state.bit++;
+  if (state.bit >= undergroundStatusRules.dotTurns && actor.hp > 0) { state.effect = null; state.bit = 0; }
+}
+
+function undergroundStrike(actor, target, hit, resist, random) {
+  if (!hit.damage || random() > hit.accuracy) return 0;
+  const a = actor.state.effect, d = target.state.effect;
+  const raw = a === "burn" || a === "poison" || d === "sleep" || d === "freeze"
+    ? undergroundCombatantRaw(actor, target, hit) : hit.damage;
+  const crit = random() < 1 / 24 ? 1.5 : 1;
+  const roll = .85 + random() * .15;
+  let dealt = Math.max(1, Math.floor(raw * crit * roll));
+  if (actor.scale !== 1) dealt = Math.max(1, Math.round(dealt * actor.scale));
+  if (dealt > target.hp) dealt = target.hp;
+  target.hp -= dealt;
+  if (target.hp <= 0) return dealt;
+  if (target.state.effect === "freeze" && hit.type === "fire") {
+    target.state.effect = null; target.state.bit = 0; target.state.sleep = 0;
+  }
+  const effect = statusData.moves[hit.key];
+  if (effect?.effect) {
+    const status = effect.effect === "tri"
+      ? undergroundStatusRules.tri[Math.floor(random() * 3)] : effect.effect;
+    if (random() < undergroundStatusEffectChance(hit.key) * undergroundResistFactor(resist, target.key, status) &&
+        undergroundCanGet(target.state, status, target.unit.types)) {
+      undergroundInflict(target.state, status, random);
+      undergroundResistRecord(resist, target.key, status);
+    }
+  }
+  return dealt;
+}
+
+// Dr() in app.js: KO finisher first; else a power-0 status move with STATUS_MOVE_CHANCE when available; else attack.
+function undergroundMove(actor, target, resist, random) {
+  const hit = actor.hit;
+  if (actor.statusMoves.length) {
+    const finisher = hit.damage > 0 && undergroundMinimumDamage(actor, target, hit) >= target.hp;
+    let support = null;
+    if (!finisher) {
+      for (let index = actor.statusMoves.length - 1; index >= 0; index--) {
+        const option = actor.statusMoves[index];
+        if (undergroundCanGet(target.state, option.effect, target.unit.types)) { support = option; break; }
+      }
+    }
+    if (support && (hit.typeless || random() < undergroundStatusRules.moveChance)) {
+      if (random() < support.chance * undergroundResistFactor(resist, target.key, support.effect) &&
+          undergroundCanGet(target.state, support.effect, target.unit.types)) {
+        undergroundInflict(target.state, support.effect, random);
+        undergroundResistRecord(resist, target.key, support.effect);
+      }
+      return;
+    }
+  }
+  undergroundStrike(actor, target, hit, resist, random);
+}
+
+function undergroundTurn(actor, target, resist, random) {
+  const skipped = undergroundBeforeMove(actor, random);
+  if (actor.hp <= 0) return;
+  if (!skipped) undergroundMove(actor, target, resist, random);
+  if (target.hp <= 0 || actor.hp <= 0) return;
+  undergroundAfterMove(actor);
+}
+
+function undergroundPair(unit, enemy) {
+  const outgoing = bestAttack(unit, enemy);
+  const incoming = bestAttack(enemy, unit);
+  return {outgoing, incoming, switchScore: switchScore(unit, enemy, outgoing, incoming),
+    allyStatus: undergroundStatusOptions(unit, enemy), enemyStatus: undergroundStatusOptions(enemy, unit)};
 }
 
 function undergroundRoute(theme, dexEnd, from, autoSwitch = true) {
@@ -123,6 +360,7 @@ function undergroundRoute(theme, dexEnd, from, autoSwitch = true) {
     const combat = dice(seed * 69069 + 31);
     const hp = team.map((unit) => unit.hp);
     const statuses = team.map(() => null);
+    const resist = new Map();
     const heal = () => team.forEach((unit, i) => {
       hp[i] = unit.hp;
       statuses[i] = null;
@@ -130,63 +368,46 @@ function undergroundRoute(theme, dexEnd, from, autoSwitch = true) {
     function fight(enemy) {
       const starts = Math.floor(combat() * team.length);
       let targetHp = enemy.hp;
-      let enemyStatus = null;
+      let enemyState = null;
+      resist.clear();
+      // Dt(): every battle clears confusion on team mons; other statuses carry over between floors.
+      for (const state of statuses) if (state) state.confused = 0;
       const active = Array.from({length: team.length}, (_, index) => (index + starts) % team.length)
         .filter((index) => hp[index] > 0).map((i) => {
           const unit = team[i];
           let pair = unit.hits.get(enemy);
           if (!pair) {
-            const outgoing = bestAttack(unit, enemy);
-            const incoming = bestAttack(enemy, unit);
-            pair = {outgoing, incoming: {...incoming, damage: incoming.damage * .9},
-              switchScore: switchScore(unit, enemy, outgoing, incoming)};
+            pair = undergroundPair(unit, enemy);
             if (unit.hits.size >= 12000) unit.hits.clear();
             unit.hits.set(enemy, pair);
           }
           return {i, unit, pair};
         });
       if (autoSwitch) active.sort((a, b) => b.pair.switchScore - a.pair.switchScore);
-      for (const {i, unit, pair: {outgoing, incoming}} of active) {
+      for (const {i, unit, pair} of active) {
+        const {outgoing, incoming} = pair;
         if (!outgoing.damage && !incoming.damage) continue;
-        let unitStatus = statuses[i];
-        for (let turn = 0; turn < 150; turn++) {
-          const first = unit.stats.spe > enemy.stats.spe || (unit.stats.spe === enemy.stats.spe && combat() < .5);
-          if (!first) {
-            const hit = damage(incoming, combat, enemyStatus?.effect);
-            hp[i] -= hit;
-            if (hp[i] <= 0) break;
-            if (hit && !unitStatus && incoming.status && combat() < incoming.status.chance)
-              unitStatus = {effect: incoming.status.effect, turns: 5};
+        const ally = {unit, state: statuses[i] ?? (statuses[i] = freshUndergroundStatus()), hp: hp[i], key: i,
+          scale: 1, hit: outgoing, statusMoves: pair.allyStatus};
+        const foeUnit = {unit: enemy, state: enemyState ?? (enemyState = freshUndergroundStatus()), hp: targetHp,
+          key: "foe", scale: .9, hit: incoming, statusMoves: pair.enemyStatus};
+        for (let turn = 0; turn < 150 && ally.hp > 0 && foeUnit.hp > 0; turn++) {
+          const allySpeed = unit.stats.spe * (ally.state.effect === "paralysis" ? .25 : 1);
+          const foeSpeed = enemy.stats.spe * (foeUnit.state.effect === "paralysis" ? .25 : 1);
+          if (allySpeed > foeSpeed || (allySpeed === foeSpeed && combat() < .5)) {
+            undergroundTurn(ally, foeUnit, resist, combat);
+            if (ally.hp <= 0 || foeUnit.hp <= 0) break;
+            undergroundTurn(foeUnit, ally, resist, combat);
+          } else {
+            undergroundTurn(foeUnit, ally, resist, combat);
+            if (ally.hp <= 0 || foeUnit.hp <= 0) break;
+            undergroundTurn(ally, foeUnit, resist, combat);
           }
-          const hit = damage(outgoing, combat, unitStatus?.effect);
-          targetHp -= hit;
-          if (targetHp <= 0) {
-            statuses[i] = unitStatus;
-            return true;
-          }
-          if (hit && !enemyStatus && outgoing.status && combat() < outgoing.status.chance)
-            enemyStatus = {effect: outgoing.status.effect, turns: 5};
-          if (first) {
-            const retaliation = damage(incoming, combat, enemyStatus?.effect);
-            hp[i] -= retaliation;
-            if (retaliation && !unitStatus && incoming.status && combat() < incoming.status.chance)
-              unitStatus = {effect: incoming.status.effect, turns: 5};
-          }
-          if (enemyStatus) {
-            targetHp -= Math.max(1, Math.floor(enemy.hp / 8));
-            if (targetHp <= 0) {
-              statuses[i] = unitStatus;
-              return true;
-            }
-            if (!--enemyStatus.turns) enemyStatus = null;
-          }
-          if (unitStatus) {
-            hp[i] -= Math.max(1, Math.floor(unit.hp / 8));
-            if (!--unitStatus.turns) unitStatus = null;
-          }
-          if (hp[i] <= 0) break;
         }
-        statuses[i] = unitStatus;
+        hp[i] = ally.hp;
+        targetHp = foeUnit.hp;
+        enemyState = foeUnit.state;
+        if (foeUnit.hp <= 0) return true;
       }
       return false;
     }
