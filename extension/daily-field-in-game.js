@@ -84,12 +84,15 @@ function watchDailyField(doc, options) {
       : state.adv?.badges?.includes(larvesta.badge) ? "쾌청에 챕터 시작 후 아이템 칸에서 알 획득" : "알 조건 · 하나 리그 클리어";
     const entries = [];
     if (settings.larvesta) {
+      const ready = collected || Boolean(state.adv?.badges?.includes(larvesta.badge));
       entries.push({region: "unova", chapter: larvesta.index, route: larvesta.place, title: "활화르바", short: sunny ? "활화르바 · 지금 쾌청" : "활화르바 · " + (nextSun ? when(nextSun[0], now) : "쾌청 대기"),
+        live: sunny && ready,
         place: "하나 · " + larvesta.chapter + " → " + larvesta.place, detail: sunStatus + " · " + quest,
         image: "assets/pokemon/636.png"});
     }
     if (settings.honey) {
       entries.push({region: "sinnoh", chapter: tree.index, route: tree.place, title: "달콤한꿀 나무", short: "꿀나무 · " + tree.cloak,
+        live: tree.index <= (state.adv?.unlocked ?? 0),
         place: "신오 · " + tree.chapter + " → " + tree.place,
         detail: "도롱충이 " + tree.cloak + (dailyFieldData.honey.when?.sun?.[42101] ? " · 쾌청이면 체리꼬 포지폼" : "") +
           " · 다음 위치 교체 " + when(dailyField.nextReset(now), now),
@@ -176,7 +179,8 @@ function watchDailyField(doc, options) {
       list.push({text, title});
       grouped.set(anchor, list);
     }
-    for (const entry of entries) {
+    const liveEntries = entries.filter(entry => entry.live === true);
+    for (const entry of liveEntries) {
       const region = map.querySelector('.pg-regions .rg[data-rg="' + entry.region + '"]');
       const chapter = map.querySelector('.mp-list .mp-row[data-ch="' + entry.chapter + '"]');
       if (entry.kind === "rotom") {
@@ -192,18 +196,14 @@ function watchDailyField(doc, options) {
         }
       }
     }
-    const rotomEntries = entries.filter(entry => entry.kind === "rotom");
+    const rotomEntries = liveEntries.filter(entry => entry.kind === "rotom");
     const rotomRegions = new Set();
     for (const entry of rotomEntries) {
       const region = map.querySelector('.pg-regions .rg[data-rg="' + entry.region + '"]');
       if (!region || rotomRegions.has(region)) continue;
       rotomRegions.add(region);
       const list = rotomEntries.filter(item => item.region === entry.region);
-      const live = list.filter(item => item.live);
-      const next = list.map(item => item.next).filter(Boolean).sort((a, b) => a - b)[0];
-      const text = live.length ? "로토무 지금 " + live.length + "곳"
-        : next ? "로토무 다음 " + when(next, now) : "로토무 대기";
-      add(region, text, list.map(item => item.place + " · " + item.detail).join("\n"));
+      add(region, "로토무 지금 " + list.length + "곳", list.map(item => item.place + " · " + item.detail).join("\n"));
     }
     for (const [anchor, list] of grouped) {
       const texts = [...new Set(list.map(item => item.text).filter(Boolean))];
