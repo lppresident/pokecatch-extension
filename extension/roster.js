@@ -384,7 +384,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const dry = Math.max(0, Math.floor(Number(missed ?? (color ? attempts * (pity?.shinyRate ?? .1) : attempts)) || 0));
       const rule = pity?.[color ? "shiny" : "normal"];
       const chance = p < 1 && rule ? Math.min(1, p + Math.max(0, dry + 2 - rule.from) * rule.step) : p;
-      return {shiny: color, p: chance, owned: owned(color), dry, boosted: chance > p};
+      const step = Number(rule?.step) || 0;
+      const guaranteedAt = p < 1 && rule && step > 0 ? rule.from - 1 + Math.ceil((1 - p) / step) : null;
+      return {shiny: color, p: chance, baseP: p, owned: owned(color), dry, boosted: chance > p,
+        pityFrom: guaranteedAt === null ? null : rule.from, guaranteedAt};
     });
   }
   function worldTradeStatus() {
@@ -824,8 +827,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const baseRate = adventureItems.spotRate ?? .01;
     const pity = adventureItems.spotPity;
     const p = pity ? Math.min(1, baseRate + Math.max(0, dry + 2 - pity.from) * pity.step) : baseRate;
+    const step = Number(pity?.step) || 0;
+    const guaranteedAt = pity && step > 0 && baseRate < 1 ? pity.from - 1 + Math.ceil((1 - baseRate) / step) : null;
     return {pending: onRoute && shiny !== null, waiting: !onRoute && shiny !== null, shiny, gap,
-      attempts, dry, baseRate, boosted: pity ? p > baseRate : false, p,
+      attempts, dry, baseRate, boosted: pity ? p > baseRate : false, p, baseP: baseRate,
+      pityFrom: guaranteedAt === null ? null : pity.from, guaranteedAt,
       normalFound: hasMapStone(key, false), shinyFound: hasMapStone(key, true),
       remainingBattles: Number.isFinite(last) && battleCount >= last ? Math.max(0, gap - (battleCount - last)) : 0,
     };

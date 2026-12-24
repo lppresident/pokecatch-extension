@@ -1,3 +1,36 @@
+## 포케캐치 가이드 v0.4.69 · 메가스톤 천장 카운트 지도·레이드 확장 (설정에서 켤 때만)
+
+v0.4.68에서 야생 드롭에만 적용했던 `megaDropPity` 토글을 **지도 `?` 스톤(`spotPity`)**과 **시간제 메가 레이드(`timedStonePity`)**까지 넓혔습니다. 전룡나이트(`ampharosite`, 지도 `?` 스톤)처럼 토글을 켜도 카운트가 나오지 않던 항목이 이제 같은 토글로 표시됩니다. 토글은 여전히 **기본 OFF**이며, 꺼 두면 기존 표기와 완전히 같습니다.
+
+### 변경 내용
+- **지도 `?` 스톤 (`roster.js`)**: `mapStoneProgress` 결과에 `baseP`·`pityFrom`·`guaranteedAt`을 추가했습니다. 실게임 `app.js` v0.6.311 공식 `p = min(1, 0.01 + max(0, dry + 2 − 35) × 0.005)`과 세이브 필드(`state.mega.q` 판정 누적, `state.mega.qd` 연속 미획득, `state.mega.qb` 마지막 전투 수, `state.mega.wait`)를 대조했습니다. 100% 확정은 **232번째 판정**입니다(dry 231 → 다음 판정 확정).
+- **시간제 메가 레이드 (`roster.js`)**: `timedStoneRates` 결과에 `baseP`·`pityFrom`·`guaranteedAt`을 추가했습니다. 실게임 `MEGA_CHAPTER.PITY`(일반 `FROM 30 · STEP 0.005`, 이로치 `SHINY_FROM 10 · SHINY_STEP 0.01`, `SHINY 0.1`)와 세이브 필드(`state.mega.r` 시도 누적, `state.mega.dry[key].n/.s` 연속 미획득)를 대조했습니다. 기본 3% 기준 100% 확정은 **일반 223번째·이로치 106번째 판정**이며, `lucarionite`(`p = 1`, `shiny: true`)는 기존처럼 `이로치 100%` 그대로입니다.
+- **지도 스톤 행 표기 (`adventure-rewards.js`)**: `#adventure-reward-results`의 지도 스톤 행이 토글 ON일 때 `챕터 시작 시 1% (0/232회)` · `챕터 시작 시 1.5%↑ (34/232회)` · `챕터 시작 시 100% (다음 확정)` 형식으로 표시됩니다.
+- **시간제 레이드 행 표기 (`adventure-rewards.js`)**: `megaStoneRatesLabel`이 토글 ON일 때 미획득 색상마다 `일반 3% (0/223회) · 이로치 3% (0/106회)` · `일반 3.5%↑ (29/223회)` · `일반 100% (다음 확정)` 형식을 표시합니다. 이미 획득한 색상은 `획득 완료` 그대로입니다.
+- **지도 칩·상태 표기 (`mega-map-badges.js`)**: `mapStoneStatus`가 토글 ON일 때 `다시 시작 시 1% 판정 (0/232회) · 판정 누적 0회` · `다시 시작 시 1.5%↑ 판정 (34/232회) · 판정 누적 34회` · `다시 시작 시 100% 판정 (다음 확정) · 판정 누적 231회` 형식으로 표시합니다. 재판정 대기 등으로 확률 문구가 숨겨질 때는 `판정 누적 N회 (dry/232회)`로 붙습니다. 칩 시그니처에 토글 상태를 포함해 켜고 끄는 즉시 다시 그려지고, 게임 화면(콘텐츠 스크립트)에서도 `supplementalOptions.megaDropPity`를 동기화합니다.
+- **설정 토글 (`popup.html`)**: 라벨을 `야생 메가스톤 연속 미획득·천장 표시` → **`메가스톤 연속 미획득·천장 표시`**로 넓히고, 툴팁에 야생 드롭·지도 `?` 스톤·시간제 메가 레이드 모두에 적용된다는 안내를 넣었습니다. 기본 꺼짐과 스포 방지 안내는 그대로입니다.
+- **야생 드롭 (`dropPity`)**: v0.4.68 동작·문구를 그대로 유지했습니다.
+- **Safari 유저스크립트·Chrome 확장 ZIP 재빌드**: v0.4.68 위에 다시 빌드했고, ZIP은 `extension/` 폴더와 276개 엔트리 모두 바이트 일치합니다.
+
+### 공식 대조 (실게임 `app.js` v0.6.311, 빌드 `3d4b31f6fd`)
+| 대상 | 기본 확률 | 확률 상승 시작(`from`) | 100% 확정 판정(`guaranteedAt`) | 세이브 필드 | 경계 확인 |
+|---|---:|---:|---:|---|---|
+| 지도 `?` 스톤 (`spotPity`) | 1% | 35번째 | 232번째 | `state.mega.q`(누적) · `state.mega.qd`(연속 미획득) | dry 33 → 1% · dry 34 → 1.5%↑ · dry 231 → 100%(다음 확정) |
+| 시간제 레이드 일반 (`timedStonePity.normal`) | 3% | 30번째 | 223번째 | `state.mega.r` · `state.mega.dry[key].n` | dry 28 → 3% · dry 29 → 3.5%↑ · dry 222 → 100%(다음 확정) |
+| 시간제 레이드 이로치 (`timedStonePity.shiny`) | 3% | 10번째 | 106번째 | `state.mega.r` · `state.mega.dry[key].s` | dry 8 → 3% · dry 9 → 4%↑ · dry 105 → 100%(다음 확정) |
+| 시간제 레이드 `lucarionite` (`p = 1`) | 100% | — | — | — | 보정 없음 · `이로치 100%` |
+
+### 검증
+- `node --check` — 변경된 확장 JS(`roster.js`, `adventure-rewards.js`, `mega-map-badges.js`, `supplemental-info.js`)·유저스크립트 전부 통과.
+- 기존 테스트 12종 212개 + 신규 `test_v0469_mega_all_pity.js`(22개: 전룡나이트 지도 `?` 스톤 OFF/ON·경계 232회, 시간제 레이드 일반·이로치 OFF/ON·경계 223·106회, 야생 드롭 회귀, 토글 저장·복원·실시간 갱신, 지도 칩 시그니처, 유저스크립트·ZIP 동기화) 전부 통과 — 총 234개.
+- `downloads/pokecatch-guide-extension.zip`(extension/ 275개 파일 + 최상위 폴더, 276엔트리, manifest 0.4.69) 재빌드·`zipfile.testzip` 통과.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.68 · 야생 메가스톤 연속 미획득·천장 표시 (설정에서 켤 때만)
 
 조형래 님(@hyungrae-cho)의 [PR #5](https://github.com/lppresident/pokecatch-extension/pull/5)를 최신 `main`(v0.4.67) 기준으로 정리해 반영했습니다. 야생 메가스톤 드롭 행에 연속 미획득 횟수와 100% 확정(천장)까지 남은 판정 수를 한 줄로 표시하되, **설정에서 직접 켠 경우에만** 보이도록 토글(기본 OFF)을 추가했습니다.

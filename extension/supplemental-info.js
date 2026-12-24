@@ -97,6 +97,9 @@ function watchSupplementalInfo(doc, storage) {
       }
     });
   }
+  for (const feature of ["megaInfo", "megaDropPity"]) {
+    observeSupplementalInfo(storage, feature, value => { supplementalOptions[feature] = value; });
+  }
   let dailyFieldStop;
   let dailyFieldSignature;
   const dailyFieldSettings = () => ({
