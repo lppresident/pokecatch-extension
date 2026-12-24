@@ -1,3 +1,25 @@
+## 포케캐치 가이드 v0.4.66 · 헬가나이트 불가 장소 6곳 정정 + 진행표 배지 실제 출현 중에만 표시
+
+실게임 `app.js`(v0.6.311, 빌드 `3d4b31f6fd`)의 야생 출현표와 1:1 대조해 메가스톤 야생 드롭 정보를 다시 감사했고, 진행표(지도) 배지는 **지금 실제로 출현 중(`live`)일 때만** 표시하도록 바꿨습니다.
+
+### 변경 내용
+- **헬가나이트 불가 장소 6곳 제거** — 성도 지하(`Sous-sol`)·라디오타워(실내, 시간 조건 없음), 성도 22번도로, 신오 트로피가든·212번도로(북쪽), 칼로스 프렌드사파리(`night: {228: 0}`, 헬가 없음)를 드롭 목록에서 뺐습니다(47→41행).
+- **v0.4.63 오추가 3곳 정정** — v0.4.63에서 추가했던 성도 22번도로·신오 트로피가든·212번도로(북쪽)는 조건부 야생(`CONDITIONAL_WILD`)이 `HABITATS` 표가 없는 경로에만 적용돼 실제로는 출현하지 않아, 오추가였던 것으로 확인해 되돌렸습니다.
+- **입치트나이트 문구 보정** — 프렌드사파리 밤 출현표(`303: 1`)에 맞춰 `시간 제한 없음 (프렌드사파리는 밤)`으로 표기했습니다. 마기라스나이트·입치트나이트의 프렌드사파리 밤 드롭은 유효함을 확인했습니다.
+- **가이드 표 동기화** — 루트 `index.html`과 확장 `extension/guide/index.html`의 메가스톤 야생 드롭 표를 실게임 기준으로 맞췄습니다.
+- **진행표(지도) 배지** — 활화르바 · 달콤한꿀 나무 · 로토무 배지를 지역 배지·챕터 행·선택 챕터 칩에 **지금 출현 중(`live`)일 때만** 표시하고, 비활성이면 라벨 없이 기본 게임 UI 그대로 둡니다. 「오늘 브리핑」 패널의 다음 출현 창·예보는 그대로 유지합니다.
+
+### 검증
+- `node --check` — 변경된 확장 JS·루트 JS·사용자스크립트 전부 통과.
+- 테스트 10종 **167/167 통과**: `test_friend_patch.js` 20, `test_v0458_collect.js` 32, `test_v0460_fill.js` 16, `test_v0462_exclude_friend.js` 14, `test_v0463_daily_raid.js` 14, `test_v0464_shiny_and_modes.js` 20, `test_briefing_rotom.js` 23, `test_briefing_split_options.js` 12, `test_type_top5_site.js` 8, `test_v0466_megastone_active_badges.js` 8.
+- `downloads/pokecatch-guide-extension.zip`(extension/ 275개 파일 + 최상위 폴더, 276엔트리, manifest 0.4.66) 재빌드·`zipfile.testzip` 통과.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.65 · 오늘 브리핑 항목별 표시 분리 (활화르바·달콤한꿀 나무·로토무)
 
 `게임 전체 표시 › 오늘 브리핑` 옵션을 **활화르바 / 달콤한꿀 나무 / 로토무** 독립 체크박스 3개로 분리해, 원하는 항목만 골라 게임 화면에 표시할 수 있게 했습니다.
