@@ -984,6 +984,27 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const kalosDone = kalosLeagueCleared(adventure);
     const remaining = adventure.nodes.slice(adventure.node);
     const currentWild = remaining.filter(node => node?.type === "wild");
+    // Rotom ? static nodes (v0.4.72). The ids and Korean place names follow
+    // dailyFieldData.rotom.forms, which is a popup global and not visible in the isolated world.
+    const rotomStatic = {
+      479: {name: "로토무", place: "숲의 양옥집 TV"},
+      47901: {name: "히트로토무", place: "227번도로"},
+      47902: {name: "워시로토무", place: "213번도로"},
+      47903: {name: "프로스트로토무", place: "217번도로"},
+      47904: {name: "스핀로토무", place: "골짜기 발전소"},
+      47905: {name: "커트로토무", place: "자랑의 뒷마당"},
+    };
+    const rotomNodes = normalAdventure ? (adventure.nodes ?? []).flatMap((node, index) => {
+      const id = node?.type === "static" ? Number(node.id) : null;
+      if (!id || !Object.hasOwn(rotomStatic, id)) return [];
+      const meta = rotomStatic[id];
+      return [{id, name: meta.name, place: chapter.places?.[node.name] ?? meta.place, remaining: index >= adventure.node}];
+    }) : [];
+    const rotom = normalAdventure ? {present: rotomNodes.some(node => node.remaining),
+      passed: rotomNodes.some(node => !node.remaining), nodes: rotomNodes} : null;
+    const gameNow = Math.max(Date.now(), Number(localStorage.getItem("pokecatch.clock")) || 0);
+    const gameHour = new Date(gameNow).getHours();
+    const night = gameHour >= 20 || gameHour < 8;
     const completedStone = key => hasMapStone(key, false) && hasMapStone(key, true);
     const nameAt = node => chapter.places?.[node.name] ?? node.name;
     const itemCount = key => Math.max(0, Number(state.items?.[key]) || 0);
@@ -1061,7 +1082,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     });
     const collections = [];
     const souls = adventureItems.souls;
-    if (souls?.region === chapter.region && currentWild.length && !gifts[souls.once] && itemCount(souls.item) < souls.need) {
+    // Souls drop only from Ghost-type wild Pokémon. Most Sinnoh chapters have ghosts
+    // at night only (HABITATS base/night layers), so hide the quest in daytime there.
+    const ghostHours = souls?.ghostChapters?.[adventure.chapter];
+    const ghostsNow = Boolean(ghostHours && ghostHours[night ? "night" : "day"]);
+    if (souls?.region === chapter.region && currentWild.length && ghostsNow && !gifts[souls.once] && itemCount(souls.item) < souls.need) {
       collections.push({...souls, key: souls.item, have: itemCount(souls.item),
         missing: (souls.caught ?? []).filter(id => !state.dex?.[id]).length});
     }
@@ -1073,7 +1098,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const rates = timedStoneRates(raid);
       return rates.every(rate => rate.owned) ? [] : [{...raid, rates, kalosDone, active: activeMegaKey === raid.key}];
     });
-    return {fixed: [...fixed.values()], conditional, mapStones: [...spots.values()], story, drops, collections, timed};
+    return {fixed: [...fixed.values()], conditional, mapStones: [...spots.values()], story, drops, collections, timed, rotom};
   }
 
   const active = new Set(slots.flatMap((slot) => Array.isArray(slot.team)
