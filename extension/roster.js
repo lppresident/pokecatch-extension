@@ -984,27 +984,108 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const kalosDone = kalosLeagueCleared(adventure);
     const remaining = adventure.nodes.slice(adventure.node);
     const currentWild = remaining.filter(node => node?.type === "wild");
-    // Rotom ? static nodes (v0.4.72). The ids and Korean place names follow
-    // dailyFieldData.rotom.forms, which is a popup global and not visible in the isolated world.
+    // Rotom static encounters (v0.4.72, condition filter v0.4.73). The ids, Korean names,
+    // places, chapter climates and weather fields mirror live app.js v0.6.311
+    // (CHAPTERS/HABITATS/WEATHER/MegaChapters). Kept local to this injected function:
+    // dailyFieldData is a content-script global and is not visible to scripting.executeScript.
     const rotomStatic = {
-      479: {name: "로토무", place: "숲의 양옥집 TV"},
-      47901: {name: "히트로토무", place: "227번도로"},
-      47902: {name: "워시로토무", place: "213번도로"},
-      47903: {name: "프로스트로토무", place: "217번도로"},
-      47904: {name: "스핀로토무", place: "골짜기 발전소"},
-      47905: {name: "커트로토무", place: "자랑의 뒷마당"},
+      479: {name: "로토무", place: "숲의 양옥집 TV", raw: "Télé du Vieux Château", ch: 49,
+        time: ["night"], weather: [], once: "rotom-tv", requires: [], chance: 1},
+      47901: {name: "히트로토무", place: "227번도로", raw: "Route 227", ch: 65,
+        time: [], weather: ["ash", "sun"], once: "rotom-heat", requires: [479], chance: 0.25},
+      47902: {name: "워시로토무", place: "213번도로", raw: "Route 213", ch: 52,
+        time: [], weather: ["rain", "storm"], once: "rotom-wash", requires: [479], chance: 0.25},
+      47903: {name: "프로스트로토무", place: "217번도로", raw: "Route 217", ch: 55,
+        time: ["night"], weather: ["blizzard"], once: "rotom-frost", requires: [479], chance: 0.25},
+      47904: {name: "스핀로토무", place: "골짜기 발전소", raw: "Les Éoliennes", ch: 49,
+        time: [], weather: ["storm"], once: "rotom-fan", requires: [479], chance: 0.25},
+      47905: {name: "커트로토무", place: "자랑의 뒷마당", raw: "Jardin Trophée", ch: 52,
+        time: ["day"], weather: [], once: "rotom-mow", requires: [479], chance: 0.25},
     };
-    const rotomNodes = normalAdventure ? (adventure.nodes ?? []).flatMap((node, index) => {
+    const rotomChapters = {
+      49: {climate: {rain: 16, sun: 4.75, storm: 5}},
+      52: {climate: {rain: 20, sun: 5.5, storm: 3, fog: 2}},
+      55: {climate: {snow: 16, blizzard: 17},
+        megaCalm: {key: "abomasite", when: "blizzard", calm: "snow", places: ["Route 216", "Route 217"]}},
+      65: {climate: {rain: 5, sun: 2.5, snow: 2, storm: 1.5, ash: 3, sand: 4}},
+    };
+    const rotomNodes = {
+      "Vieux Château": {ch: 49, climate: null},
+      "Route 227": {ch: 65, climate: {ash: 3, sun: 0.5}},
+      "Route 213": {ch: 52, climate: {sun: 1.5, rain: 1, storm: 0.5}},
+      "Route 217": {ch: 55, climate: {blizzard: 6, snow: 2}},
+      "Les Éoliennes": {ch: 49, climate: {storm: 2, rain: 2, sun: 0.25}},
+      "Jardin Trophée": {ch: 52, climate: {rain: 2, sun: 1, storm: 0.5}},
+    };
+    const rotomRules = adventureItems.mapStoneWeather ?? {slotMs: 3600000, chance: 0.54, raidChance: 0.075,
+      daylight: ["sun"],
+      translate: {rain: ["snow"], storm: ["rain", "snow"], snow: ["rain", "blizzard"], sun: [], sand: [], ash: [],
+        fog: [], blizzard: ["snow", "rain"], breeze: [], gale: []}};
+    const gameNow = Math.max(Date.now(), Number(localStorage.getItem("pokecatch.clock")) || 0);
+    const gameHour = new Date(gameNow).getHours();
+    const night = gameHour >= 20 || gameHour < 8;
+    const rotomRoll = key => {
+      let hash = 2166136261;
+      for (const letter of key) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619);
+      hash = Math.imul(hash ^ hash >>> 16, 2246822507);
+      hash = Math.imul(hash ^ hash >>> 13, 3266489909);
+      return ((hash ^ hash >>> 16) >>> 0) / 4294967296;
+    };
+    const rotomSlot = Math.floor(gameNow / rotomRules.slotMs);
+    const rotomUnlocked = Number.isFinite(adventure.unlocked) ? adventure.unlocked : -1;
+    const rotomMegaOpen = kalosLeagueCleared(adventure) === true;
+    const rotomRaidActive = key => {
+      const rolled = index => rotomRoll("mraid:" + key + "|" + index) < rotomRules.raidChance;
+      let streak = 0;
+      while (streak < 16 && rolled(rotomSlot - streak)) streak++;
+      return streak % 2 === 1;
+    };
+    // Game WEATHER.current(node) for the rotom habitats: chapter-wide climate draw (salt "ch"+chapter)
+    // validated against the node climate, with MegaChapters abomasite blizzard→snow calming on 216/217.
+    const rotomWeather = raw => {
+      const node = rotomNodes[raw];
+      const chapterClimate = node && rotomChapters[node.ch];
+      if (!node?.climate || !chapterClimate) return null;
+      const calm = chapterClimate.megaCalm;
+      const calmOn = Boolean(calm && rotomMegaOpen && rotomUnlocked >= node.ch);
+      if (calmOn && rotomRaidActive(calm.key)) return calm.when;
+      const salt = "ch" + node.ch;
+      let streak = 0;
+      while (streak < 64 && rotomRoll(salt + "|" + (rotomSlot - streak)) < rotomRules.chance) streak++;
+      if (streak % 2 === 0) return null;
+      const entries = Object.entries(chapterClimate.climate).filter(([key]) => !(night && rotomRules.daylight.includes(key)));
+      if (!entries.length) return null;
+      const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+      let draw = rotomRoll(rotomSlot + "|" + salt) * total;
+      let selected = entries[0][0];
+      for (const [key, weight] of entries) if ((draw -= weight) <= 0) { selected = key; break; }
+      const valid = key => node.climate[key] > 0 && !(night && rotomRules.daylight.includes(key));
+      const result = valid(selected) ? selected : (rotomRules.translate?.[selected] || []).find(valid) || null;
+      if (result && calmOn && result === calm.when && calm.places.includes(raw)) return calm.calm;
+      return result;
+    };
+    const rotomFound = normalAdventure ? (adventure.nodes ?? []).flatMap((node, index) => {
       const id = node?.type === "static" ? Number(node.id) : null;
       if (!id || !Object.hasOwn(rotomStatic, id)) return [];
       const meta = rotomStatic[id];
       return [{id, name: meta.name, place: chapter.places?.[node.name] ?? meta.place, remaining: index >= adventure.node}];
     }) : [];
-    const rotom = normalAdventure ? {present: rotomNodes.some(node => node.remaining),
-      passed: rotomNodes.some(node => !node.remaining), nodes: rotomNodes} : null;
-    const gameNow = Math.max(Date.now(), Number(localStorage.getItem("pokecatch.clock")) || 0);
-    const gameHour = new Date(gameNow).getHours();
-    const night = gameHour >= 20 || gameHour < 8;
+    // Without a static node in adv.nodes, the game would only spawn one on the next chapter start
+    // when the chapter matches, the once-gift is unset, prerequisites are caught and the current
+    // in-game time/weather satisfy the form. Otherwise no row is emitted and the panel hides it.
+    const rotomMissing = normalAdventure && !rotomFound.length
+      ? Object.entries(rotomStatic).flatMap(([id, meta]) => {
+        if (Number(adventure.chapter) !== meta.ch) return [];
+        if (gifts[meta.once]) return [];
+        if (!(meta.requires ?? []).every(required => Boolean(state.dex?.[required]))) return [];
+        const phase = night ? "night" : "day";
+        if (meta.time.length && !meta.time.includes(phase)) return [];
+        if (meta.weather.length && !meta.weather.includes(rotomWeather(meta.raw))) return [];
+        return [{id: Number(id), name: meta.name, place: chapter.places?.[meta.raw] ?? meta.place, chance: meta.chance}];
+      }) : [];
+    const rotom = normalAdventure && (rotomFound.length || rotomMissing.length)
+      ? {present: rotomFound.some(node => node.remaining),
+        passed: rotomFound.some(node => !node.remaining), nodes: rotomFound, missing: rotomMissing} : null;
     const completedStone = key => hasMapStone(key, false) && hasMapStone(key, true);
     const nameAt = node => chapter.places?.[node.name] ?? node.name;
     const itemCount = key => Math.max(0, Number(state.items?.[key]) || 0);

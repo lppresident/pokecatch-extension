@@ -1,3 +1,8 @@
+## v0.4.73 · 로토무 조건 필터 수정 — 조건 맞는 미포획 폼만 표시
+- `roster.js` `readAdventureRewards()`: 로토무 정적 노드가 없을 때 `rotomMissing`(챕터·`once` 선행·479 포획·현재 시간대·실게임 `rotomWeather`/abomasite `megaCalm` 조건을 모두 만족하는 폼)만 `rotom.missing`으로 내려주고, 없으면 `rotom: null`로 숨깁니다.
+- `adventure-rewards.js`: `missing` 행을 `장소 · 이번 모험에 없음 · 챕터 시작 때 25% 재판정`(확률 1인 기본 로토무는 `100% 등장`)으로 표시합니다. v0.4.72의 무조건 `로토무 · 25% 재판정` 대체 행을 제거했습니다.
+- Safari 유저스크립트 동기화·ZIP 재빌드(276 엔트리).
+
 ## v0.4.72 · 이번 모험 출현 개편 · 로토무 있음/없음 · 화강돌 퀘스트 시간대
 - 섹션 제목을 **`이번 모험 출현`**으로 바꿨습니다(`popup.html`). `획득 조건 보기 · N건` 요약에 로토무 행을 포함합니다.
 - `dailyFieldRotom` 옵션 ON일 때만 일반 챕터의 현재 모험 판에서 로토무 `?` 정적 노드(`adv.nodes`의 `type:"static"`, id 479·47901~47905)를 찾아 상단 목록에 `있음`/`이미 지나감`/`없음`으로 표시합니다(`roster.js` → `adventure-rewards.js`).
