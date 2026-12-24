@@ -1645,7 +1645,7 @@ function renderDailyEvent(kind, result) {
   } else if (kind === "bloc") {
     simulationLine(parent, `150초 기준 · 팀 평균 누적 피해 ${format(best.damage)} · 보스 반격과 단계별 보상을 반영한 추정치입니다.`);
   } else {
-    simulationLine(parent, `${game.screen.from}층 출발 · 5층마다 회복 · 10층마다 이상한사탕 5개 · 이로치 도감 능력치 보너스 반영`);
+    simulationLine(parent, `${game.screen.from}층 출발 · 5층마다 회복 · 30층까지 10층마다·이후 20층마다 이상한사탕 5개 · 이로치 도감 능력치 보너스 반영`);
     simulationLine(parent, "1회 도전 기준입니다. 일부 기술과 상태이상은 추정 범위에 포함되지 않아요.");
     if (game.screen.running) simulationLine(parent, "진행 중이어도 출발 층에서 팀 전원의 HP가 가득 찬 상태로 비교해요.");
   }

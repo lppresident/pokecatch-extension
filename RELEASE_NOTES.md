@@ -1,3 +1,28 @@
+## 포케캐치 가이드 v0.4.75 · 사탕공장 이상한사탕 보상 공식 수정 — 30층까지 10층마다·이후 20층마다 5개
+
+사탕공장 시뮬레이터의 **이상한사탕(Rare Candy)** 보상 추정치가 예전 보상(10층마다 5개)으로 계산되던 문제를 고쳤습니다. 실게임 `app.js` v0.6.313 (build `9e78ef7b17`)의 `CANDY_RUN`과 보상 판정식 `ce(floor) ? SB_N : 0`에 맞춰 **30층까지 10층마다·이후 20층마다 5개**로 계산합니다.
+
+### 수정 내용
+- `extension/daily-event-simulation.js`: `candyRareRewards(from, cleared)`를 실게임 규칙으로 교체했습니다.
+  - `CANDY_RUN`: `SB_N 5, SB_AT 10, SB_EVERY 10, SB_SLOW 30, SB_SLOW_EVERY 20, SB_DAY Infinity(일일 상한 없음)`
+  - 보상 층 `f`: `f >= 10`이고 `f <= 30`이면 `(f - 10) % 10 === 0`(10·20·30층), `f > 30`이면 `(f - 30) % 20 === 0`(50·70·90·110층…)
+  - 출발 층 `from`부터 클리어 층 `cleared`까지 해당 층 개수 × 5개. 예) 1→100층 = **30개**(예전 계산 50개), 11→30층 = 10개, 30→50층 = 10개, `cleared < from` = 0개
+- `extension/simulation-popup.js`: 사탕공장 팝업 설명을 `10층마다 이상한사탕 5개` → `30층까지 10층마다·이후 20층마다 이상한사탕 5개`로 고쳤습니다.
+- `index.html`·`extension/guide/index.html`: 패치 요약에 남아 있던 「10층마다 5개를 얻습니다」 문장을 현재 규칙(30층까지 10층마다·이후 20층마다)으로 정리했습니다. 날짜별 변경 이력 항목은 그대로 두었습니다.
+- Safari 유저스크립트에 같은 수정을 동기화하고 Chrome ZIP을 재빌드했습니다(276 엔트리).
+
+### 검증
+- `node --check` — `daily-event-simulation.js`, `simulation-popup.js`, Safari 유저스크립트 통과.
+- 신규 `test_v0475_candy_rare_rewards.js` 50개 + 기존 테스트 18개 파일 전부 통과.
+- 실게임 확인: 라이브 번들 `app.d2ae51c7ab.js` = v0.6.313(build `9e78ef7b17`), `CANDY_RUN`과 `ne(Q)` 판정식이 로컬 v0.6.311과 동일.
+- Chrome ZIP 재빌드(276 엔트리, `testzip` OK, `extension/`과 바이트 일치), Safari 유저스크립트 버전 동기화.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.74 · 크롬 확장 가이드 링크 수정 — 오늘 브리핑·전체 가이드·맵 찾기를 라이브 GitHub Pages로 연결
 
 크롬 확장 사이드패널/팝업 상단의 **오늘 브리핑**·**전체 가이드**·**맵·포켓몬 찾기** 링크가 라이브 GitHub Pages 대신 확장에 내장된 예전 가이드(`extension/guide/index.html`, `v0.4.29`)와 `extension/guide/locations.html`을 열어 구버전 화면이 보이던 문제를 고쳤습니다.

@@ -1,3 +1,8 @@
+## v0.4.75 · 사탕공장 이상한사탕 보상 공식 수정 — 30층까지 10층마다·이후 20층마다 5개
+- `daily-event-simulation.js`: `candyRareRewards(from, cleared)`를 실게임 `CANDY_RUN`(SB_N 5, SB_AT 10, SB_EVERY 10, SB_SLOW 30, SB_SLOW_EVERY 20)과 `ce(floor)` 판정식대로 다시 작성했습니다. 10·20·30층과 50·70·90층…에서만 5개씩, 구간 `[from, cleared]` 합산입니다.
+- `simulation-popup.js`: 사탕공장 설명을 `30층까지 10층마다·이후 20층마다 이상한사탕 5개`로 갱신했습니다. `guide/index.html`의 같은 내용 문장도 정리했습니다.
+- Safari 유저스크립트 동기화, Chrome ZIP 재빌드(276 엔트리).
+
 ## v0.4.74 · 크롬 확장 가이드 링크 수정 — 오늘 브리핑·전체 가이드·맵 찾기를 라이브 GitHub Pages로 연결
 - `popup.html`: `#open-briefing` → `https://lppresident.github.io/pokecatch-extension/#briefing`, `#open-guide` → `https://lppresident.github.io/pokecatch-extension/`, `맵·포켓몬 찾기` → `https://lppresident.github.io/pokecatch-extension/#locations`로 변경해 예전 내장 가이드(`v0.4.29`) 대신 라이브 페이지를 엽니다.
 - `popup.js`·확장 스크립트에 해당 링크를 가로채는 핸들러가 없음을 확인했습니다. Safari 유저스크립트는 기존 라이브 링크를 유지하고 버전만 `0.4.74`로 동기화했습니다.
