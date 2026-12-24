@@ -1,3 +1,39 @@
+## 포케캐치 가이드 v0.4.71 · Dax#3248·Koo#6670 친구를 위한 이스터에그 (모바일 접힘 아이콘)
+
+친구를 위한 깜짝 이스터에그입니다. Safari 유저스크립트(모바일 가이드)에서 지정된 트레이너는 가이드를 접었을 때 낮·밤·옵션과 상관없이 **항상 자기 이모지**가 런처 버튼에 표시되고, 설정의 `접었을 때 해·달 아이콘` 스위치 자리에는 **"당신은 OO라 설정이 불가능합니다"** 문구만 보입니다.
+
+| 트레이너 | 접힘 아이콘 | 설정 문구 |
+|---|---|---|
+| `Dax#3248` | 🍠 | 당신은 고구마라 설정이 불가능합니다 |
+| `Koo#6670` | 🐷 | 당신은 돼지라 설정이 불가능합니다 |
+
+### 친구 이모지 목록은 서버에서
+- 친구 이모지 목록은 **`downloads/friend-emojis.json`** 이고 GitHub Pages가 그대로 서빙합니다: `https://lppresident.github.io/pokecatch-extension/downloads/friend-emojis.json`
+- 새 친구는 이 파일에 `"아이디#태그": "이모지"` **한 줄만 추가**하면 됩니다(익스텐션·유저스크립트 재배포 불필요).
+- 키는 게임 저장(`localStorage["gachamon-save-v1"]`)의 `save.trainer.name + "#" + save.trainer.tag`(앞뒤 공백 제거)와 정확히 일치할 때만 적용됩니다. 값은 이모지 문자열을 기본으로 하고, `{"emoji":"🦊","label":"여우"}` 같은 객체도 받습니다.
+- 한글 이름은 이모지→이름 맵(`🍠` 고구마, `🐷` 돼지 …)에서 가져오고, 모르는 이모지는 `label`이 있으면 그 이름을, 없으면 `당신은 {이모지}라 설정이 불가능합니다`를 표시합니다.
+
+### 받아오는 방식 (페이지 로드당 1회)
+- 게임 페이지를 열 때 `mountSafariGuide` 초기화에서 **딱 1회만** `fetch(friendEmojisUrl, {cache:"no-store", credentials:"omit", redirect:"error", signal: AbortSignal.timeout(5000)})` 합니다 — `extension/update.js`의 업데이트 확인과 동일한 방식입니다. 폴링·인터벌·`visibilitychange`나 패널 열기 시 재요청은 없습니다.
+- 성공하면 `localStorage["pokecatch-guide.friend-emojis.v1"]`에 `{version, emojis, fetchedAt}`으로 캐시해 두고 그 매핑을 사용합니다. 실패하면 조용히 기존 캐시 → 내장 기본값(`{"Dax#3248":"🍠","Koo#6670":"🐷"}`) 순으로 폴백하며 캐시를 지우지 않습니다.
+- 페이지를 그리자마자는 캐시(없으면 내장 기본값)로 즉시 판별하고, 응답이 오면 새 매핑으로 다시 적용합니다.
+
+### 적용 동작
+- 대상 트레이너: 런처 버튼이 항상 🍠 / 🐷 이고(☀️·🌙·"가이드" 텍스트 전환 없음), `접었을 때 해·달 아이콘` 스위치는 숨김·비활성화되며 상태를 저장하지 않습니다.
+- 일반 사용자: 기존 `접었을 때 해·달 아이콘` 스위치의 저장·복원과 낮 ☀️ / 밤 🌙 / 가이드(옵션 OFF) 전환은 그대로입니다.
+- 수정 위치: Safari 유저스크립트 `downloads/pokecatch-guide-safari.user.js`의 `syncMobileLaunchIcon`(고정 이모지 인자 추가)·`mountSafariGuide`(설정 문구 전환, 스위치 잠금) 및 친구 이모지 헬퍼(`friendEmojiEntries`·`loadFriendEmojis` 등)와 `.pkc-mobile-emoji-note` / `[data-friend-emoji]` 스타일.
+- Chrome 확장에는 "모바일 표시" 설정이 없어 로직 변경은 없고 버전만 0.4.71로 맞췄습니다. ZIP 재빌드(276개 엔트리, extension/과 바이트 일치).
+
+### 검증
+- `node --check` — 유저스크립트 통과.
+- 기존 테스트 14종 262개 + 신규 `test_v0471_dax_sweet_potato.js`(26개) 전부 통과.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.70 · 컨텐츠별 중복·이로치·폼 편성 규칙 실게임 대조
 
 실게임 `app.js` v0.6.311(빌드 `3d4b31f6fd`)의 팀 편성 규칙(`FORMS.single` · `beingOf` · `speciesOf` · `TEAM_APART` · `ELITE.LEGENDS` · `RAID.LEGENDS` · 배틀타워 `ue`)을 끝까지 대조해, 컨텐츠마다 다른 중복·이로치·폼 규칙을 시뮬레이터 전반에 반영했습니다.

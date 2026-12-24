@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.70 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.71 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -28,11 +28,17 @@
 │   ├── pokecatch-guide-safari.user.js # 사파리 유저스크립트 최신본 (항상 이 파일명 유지)
 │   ├── pokecatch-guide-extension.zip  # 크롬 확장 빌드 최신본 (manifest.json은 압축 안 최상위 폴더 안)
 │   ├── extension-version.json         # 확장 업데이트 확인용 {"version":"x.y.z"}
+│   ├── friend-emojis.json             # 친구 이모지 이스터에그 {"아이디#태그":"이모지"} — 한 줄 추가로 서버 반영
 │   └── versions/<버전>/               # 이전 버전 보관본 (사이트의 "이전 버전 다운로드" 링크용)
 ├── extension/                         # 크롬 확장 압축 해제 소스 (ZIP과 바이트 단위 동일)
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## 친구 이모지 이스터에그 (v0.4.71)
+- `downloads/friend-emojis.json`에 `"아이디#태그": "이모지"` 한 줄을 추가하면 GitHub Pages(`https://lppresident.github.io/pokecatch-extension/downloads/friend-emojis.json`)에서 다음 페이지 로드부터 바로 적용됩니다(익스텐션 재배포 불필요). 값은 `{"emoji":"🦊","label":"여우"}` 객체도 허용합니다.
+- 기본 목록: `Dax#3248` → 🍠 (`당신은 고구마라 설정이 불가능합니다`), `Koo#6670` → 🐷 (`당신은 돼지라 설정이 불가능합니다`).
+- Safari 유저스크립트는 게임 페이지를 열 때 1회만 받아오고(업데이트 확인과 동일), 성공 시 캐시, 실패 시 캐시 → 내장 기본값 순으로 조용히 폴백합니다. 새 유저스크립트를 배포하지 않고 친구를 늘리려면 위 JSON만 고치면 됩니다.
 
 > 원본 사이트(`https://pokecatch-guide.lppresident91.chatgpt.site/`, 2026-12-23 기준 v0.4.56 콘텐츠)의 HTML·CSS·JS·이미지·데이터를 정적으로 그대로 이관한 뒤, 다운로드 섹션만 v0.4.57 파일과 맞추고 버전 표기·업데이트 기록·릴리스 링크를 갱신했습니다. 모든 경로는 GitHub Pages 하위 경로(`/pokecatch-extension/`)에서 동작하도록 상대 경로만 사용합니다.
 
@@ -60,10 +66,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.70 \
+   gh release create v0.4.71 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.70" --notes-file RELEASE_NOTES.md
+     --title "v0.4.71" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 
