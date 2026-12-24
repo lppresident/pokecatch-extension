@@ -1,3 +1,27 @@
+## 포케캐치 가이드 v0.4.74 · 크롬 확장 가이드 링크 수정 — 오늘 브리핑·전체 가이드·맵 찾기를 라이브 GitHub Pages로 연결
+
+크롬 확장 사이드패널/팝업 상단의 **오늘 브리핑**·**전체 가이드**·**맵·포켓몬 찾기** 링크가 라이브 GitHub Pages 대신 확장에 내장된 예전 가이드(`extension/guide/index.html`, `v0.4.29`)와 `extension/guide/locations.html`을 열어 구버전 화면이 보이던 문제를 고쳤습니다.
+
+### 수정 내용
+- `extension/popup.html`의 세 링크를 사파리 유저스크립트와 같은 라이브 주소로 변경했습니다.
+  - `#open-briefing` (오늘 브리핑): `https://lppresident.github.io/pokecatch-extension/#briefing`
+  - `#open-guide` (전체 가이드): `https://lppresident.github.io/pokecatch-extension/`
+  - `맵·포켓몬 찾기`: `https://lppresident.github.io/pokecatch-extension/#locations`
+- `extension/popup.js`와 확장 스크립트 전체를 확인해 `#open-briefing`·`#open-guide` 클릭을 가로채거나 `guide/index.html`·`guide/locations.html`로 보내는 핸들러가 없음을 확인했습니다.
+- 팝업에서 쓰던 로컬 `guide/index.html`·`guide/locations.html` 링크를 모두 제거했습니다(확장 옵션 페이지 `manifest.json`의 `options_ui`는 Chrome 요구사항상 내장 `guide/index.html`을 그대로 유지).
+- Safari 유저스크립트는 이미 라이브 링크를 사용 중이라 링크 수정 없이 버전만 `0.4.74`로 동기화했습니다.
+
+### 검증
+- `node --check` — `popup.js`, `panel-launcher.js`, Safari 유저스크립트 통과.
+- 신규 `test_v0474_popup_guide_links.js` 15개 + 기존 테스트 17개 파일 전부 통과.
+- Chrome ZIP 재빌드(276 엔트리, `testzip` OK, `extension/`과 바이트 일치), Safari 유저스크립트 버전 동기화.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.73 · 로토무 조건 필터 수정 — 조건 맞는 미포획 폼만 표시
 
 v0.4.72에서 일반 챕터이면 어디서나 `로토무 — 이번 모험에 없음 · 챕터 시작 때 25% 재판정`이 표시되던 문제를 고쳤습니다. 이제 로토무가 나올 수 있는 챕터·조건·미포획 폼이 실제로 있을 때만 그 폼 이름과 장소로 표시하고, 그 외에는 행을 숨깁니다.
