@@ -1079,8 +1079,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const anyFound = rule.keys.some(key => hasMapStone(key, false) || hasMapStone(key, true));
       const dry = Math.max(0, Math.floor(Number(storedDry !== undefined ? storedDry : (anyFound ? 0 : attempts)) || 0));
       const from = dropPity?.from?.[String(rule.p)] ?? Math.round(1.5 / rule.p);
-      const p = rule.p < 1 && dropPity ? Math.min(1, rule.p + Math.max(0, dry + 2 - from) * dropPity.step) : rule.p;
-      return [{...rule, keys, p, baseP: rule.p, dry, boosted: p > rule.p, kalosDone}];
+      const step = Number(dropPity?.step) || 0;
+      const p = rule.p < 1 && step > 0 ? Math.min(1, rule.p + Math.max(0, dry + 2 - from) * step) : rule.p;
+      const guaranteedAt = rule.p < 1 && step > 0 ? from - 1 + Math.ceil((1 - rule.p) / step) : null;
+      return [{...rule, keys, p, baseP: rule.p, dry, boosted: p > rule.p, kalosDone,
+        pityFrom: guaranteedAt === null ? null : from, guaranteedAt}];
     });
     const collections = [];
     const souls = adventureItems.souls;
@@ -15865,6 +15868,14 @@ function megaStoneRatesLabel(rates) {
     (shiny ? "이로치 " : "일반 ") + (owned ? "획득 완료" : format.format(p) + (boosted ? " ↑" : ""))).join(" · ");
 }
 
+function megaStoneDropPityLabel(reward) {
+  if (!(reward?.baseP < 1) || !Number.isFinite(reward.pityFrom) || !Number.isFinite(reward.guaranteedAt)) return "";
+  const dry = Math.max(0, Math.floor(Number(reward.dry) || 0));
+  if (reward.p >= 1) return "연속 미획득 " + dry + "회 · 다음 격파 100% 확정";
+  const remaining = Math.max(0, reward.guaranteedAt - dry);
+  return ["연속 미획득 " + dry + "회", reward.pityFrom + "회째부터 확률 상승", "100%까지 " + remaining + "회"].join(" · ");
+}
+
 const renderAdventureRewards = (() => {
   const panel = document.getElementById("adventure-rewards");
   const status = document.getElementById("adventure-stone-status");
@@ -15953,7 +15964,8 @@ const renderAdventureRewards = (() => {
     }
     for (const reward of showMega ? drops : []) {
       row(results, names(reward.keys), [reward.place, pokemon(reward.pokemon) + " 격파", reward.when && weather(reward.when),
-        "격파당 " + percent(reward.p) + (reward.boosted ? " (연속 미획득 보정)" : ""),
+        "격파당 " + percent(reward.p) + (reward.boosted && reward.p < 1 ? " (연속 미획득 보정)" : ""),
+        megaStoneDropPityLabel(reward),
         reward.kalosDone === false && "칼로스 리그 클리어 필요"].filter(Boolean).join(" · "));
     }
     for (const raid of showMega ? timed : []) {

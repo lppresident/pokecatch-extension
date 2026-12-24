@@ -1047,8 +1047,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const anyFound = rule.keys.some(key => hasMapStone(key, false) || hasMapStone(key, true));
       const dry = Math.max(0, Math.floor(Number(storedDry !== undefined ? storedDry : (anyFound ? 0 : attempts)) || 0));
       const from = dropPity?.from?.[String(rule.p)] ?? Math.round(1.5 / rule.p);
-      const p = rule.p < 1 && dropPity ? Math.min(1, rule.p + Math.max(0, dry + 2 - from) * dropPity.step) : rule.p;
-      return [{...rule, keys, p, baseP: rule.p, dry, boosted: p > rule.p, kalosDone}];
+      const step = Number(dropPity?.step) || 0;
+      const p = rule.p < 1 && step > 0 ? Math.min(1, rule.p + Math.max(0, dry + 2 - from) * step) : rule.p;
+      const guaranteedAt = rule.p < 1 && step > 0 ? from - 1 + Math.ceil((1 - rule.p) / step) : null;
+      return [{...rule, keys, p, baseP: rule.p, dry, boosted: p > rule.p, kalosDone,
+        pityFrom: guaranteedAt === null ? null : from, guaranteedAt}];
     });
     const collections = [];
     const souls = adventureItems.souls;
