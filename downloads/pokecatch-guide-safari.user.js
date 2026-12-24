@@ -15868,12 +15868,13 @@ function megaStoneRatesLabel(rates) {
     (shiny ? "이로치 " : "일반 ") + (owned ? "획득 완료" : format.format(p) + (boosted ? " ↑" : ""))).join(" · ");
 }
 
-function megaStoneDropPityLabel(reward) {
-  if (!(reward?.baseP < 1) || !Number.isFinite(reward.pityFrom) || !Number.isFinite(reward.guaranteedAt)) return "";
+function megaStoneDropRateLabel(reward) {
+  const format = new Intl.NumberFormat("ko-KR", {style: "percent", maximumFractionDigits: 2});
+  const rate = "격파당 " + format.format(reward.p);
+  if (!(reward?.baseP < 1) || !Number.isFinite(reward.guaranteedAt)) return rate + (reward.boosted ? " (연속 미획득 보정)" : "");
+  if (reward.p >= 1) return rate + " (다음 확정)";
   const dry = Math.max(0, Math.floor(Number(reward.dry) || 0));
-  if (reward.p >= 1) return "연속 미획득 " + dry + "회 · 다음 격파 100% 확정";
-  const remaining = Math.max(0, reward.guaranteedAt - dry);
-  return ["연속 미획득 " + dry + "회", reward.pityFrom + "회째부터 확률 상승", "100%까지 " + remaining + "회"].join(" · ");
+  return rate + (reward.boosted ? "↑" : "") + " (" + dry + "/" + reward.guaranteedAt + "회)";
 }
 
 const renderAdventureRewards = (() => {
@@ -15964,8 +15965,7 @@ const renderAdventureRewards = (() => {
     }
     for (const reward of showMega ? drops : []) {
       row(results, names(reward.keys), [reward.place, pokemon(reward.pokemon) + " 격파", reward.when && weather(reward.when),
-        "격파당 " + percent(reward.p) + (reward.boosted && reward.p < 1 ? " (연속 미획득 보정)" : ""),
-        megaStoneDropPityLabel(reward),
+        megaStoneDropRateLabel(reward),
         reward.kalosDone === false && "칼로스 리그 클리어 필요"].filter(Boolean).join(" · "));
     }
     for (const raid of showMega ? timed : []) {
