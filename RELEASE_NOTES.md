@@ -1,3 +1,39 @@
+## 포케캐치 가이드 v0.4.72 · 이번 모험 출현 개편 · 로토무 있음/없음 · 화강돌 퀘스트 시간대
+
+모험 화면의 섹션 이름을 **"이번 모험 출현"**으로 바꾸고, 로토무 정적 조우 노드 표시와 화강돌(영혼) 퀘스트 시간대 필터를 넣었습니다.
+
+### 1. 섹션 이름 — 이번 모험 출현
+- `popup.html` 제목(`<h2 id="adventure-reward-title">이번 모험 출현</h2>`, `aria-labelledby="adventure-reward-title"` 유지), Safari 유저스크립트 내장 마크업, 배포 페이지 안내 문구를 모두 `이번 모험 출현`으로 통일했습니다.
+- `획득 조건 보기 · N건` 요약에는 새 로토무 행도 포함됩니다.
+
+### 2. 로토무 있음/없음 (설정 → 게임 전체 표시 → 오늘 브리핑 → 로토무 `dailyFieldRotom` ON일 때만)
+- 지금 돌고 있는 **일반 챕터**(`!adv.zone && !adv.event && !adv.league && !adv.tower`)의 현재 모험 판 `adv.nodes`에 로토무 `?` 정적 조우 노드가 남아 있는지 표시합니다. 접히지 않은 상단 목록 `#adventure-stone-status` 맨 위에 나옵니다.
+- 있음: `히트로토무 — 있음 · 227번도로 · 이번 모험 ? 노드` (`data-state="ready"`) / 이미 지나감: `히트로토무 — 이미 지나감 · 227번도로` (`waiting`) / 없음: `로토무 — 이번 모험에 없음 · 챕터 시작 때 25% 재판정` (`waiting`).
+- 폼별 id→이름·장소 매핑은 게임 탭 isolated world에서 실행되는 `roster.js`의 `readAdventureRewards()` 안에 두었습니다(`dailyFieldData`는 팝업 전역이라 접근 불가): 479 로토무·숲의 양옥집 TV / 47901 히트로토무·227번도로 / 47902 워시로토무·213번도로 / 47903 프로스트로토무·217번도로 / 47904 스핀로토무·골짜기 발전소 / 47905 커트로토무·자랑의 뒷마당. `chapter.places`에 번역이 있으면 그 이름을 먼저 씁니다.
+- 실게임 `app.js` v0.6.311 대조: 정적 조우 노드는 `adv.nodes`에 `{type:"static", id: <포켓몬 id>, ...}`로 저장되고, 세이브 형식 `fmt: 2`도 `adv`는 압축하지 않고 그대로 보존합니다. 로토무 정적 노드는 479가 밤(확률 1), 47901~47905가 날씨·시간 조건과 `chance: .25` 판정을 통과할 때만 챕터 시작 시 생성됩니다.
+- 던전·이벤트·리그·배틀타워에서는 `rotom: null`로 두어 표시하지 않습니다. 옵션이 OFF면 기존 화면 그대로입니다.
+
+### 3. 화강돌(영혼 108개) 퀘스트 — 고스트가 나올 수 있는 시간대에만
+- 영혼은 **신오 지역 야생 고스트 타입 격파 시 20%** 드롭이라, 현재 시간대에 고스트가 나올 수 없는 챕터에서는 낮에 이 행을 숨깁니다.
+- 게임의 밤 정의(`DAYTIME`: 아침 8시~, 낮 10시~, **밤 20시~08시**, 기기 로컬 시간)와 같은 `night = hour >= 20 || hour < 8` 기준을 사용합니다(`localStorage["pokecatch.clock"]` 보정 포함, 기존 지도 스톤과 동일).
+- 실게임 v0.6.311 `HABITATS` + `CHAPTERS`에서 신오 챕터 48~65의 고스트 출현 시간대를 뽑아 `adventureItemData.souls.ghostChapters`에 넣었습니다:
+  - 낮·밤 모두: **49, 51, 57** (Vieux Château·Tour Perdue·Source Adieu의 `base` 레이어에 고스트 92·93·200·355·356)
+  - 밤만: **50** (Square Paisible night Drifloon 425), **53** (Route 210 north night/fog 92·200·355), **55** (Rive du Lac Savoir night Misdreavus 200), **65** (Route 225·226·227 night Drifblim 354)
+  - 고스트 없음: 48, 52, 54, 58~64
+- 날씨 전용 레이어(안개·눈·눈보라·뇌우 등)만 있는 고스트는 시간대 판정에서 제외했습니다(예: 55장 Lac Savoir의 눈/눈보라 Froslass 478). 로토무 폼(47901~47905)은 고스트 타입이 아니므로 대상이 아닙니다.
+- 기존 조건(`currentWild` 존재, 영혼 108개 미만, `spiritomb` 미완료)은 그대로입니다.
+
+### 검증
+- `node --check` — `roster.js`, `adventure-rewards.js`, `adventure-item-data.js`, Safari 유저스크립트 통과.
+- 신규 `test_v0472_adventure_rotom_souls.js` 31개 + 기존 테스트 전부 통과.
+- Chrome ZIP 재빌드(276 엔트리, extension/과 바이트 일치), Safari 유저스크립트 동기화(내장 마크업 포함).
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.71 · Dax#3248·Koo#6670 친구를 위한 이스터에그 (모바일 접힘 아이콘)
 
 친구를 위한 깜짝 이스터에그입니다. Safari 유저스크립트(모바일 가이드)에서 지정된 트레이너는 가이드를 접었을 때 낮·밤·옵션과 상관없이 **항상 자기 이모지**가 런처 버튼에 표시되고, 설정의 `접었을 때 해·달 아이콘` 스위치 자리에는 **"당신은 OO라 설정이 불가능합니다"** 문구만 보입니다.

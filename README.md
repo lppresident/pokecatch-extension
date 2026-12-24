@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.71 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.72 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -34,6 +34,11 @@
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## 이번 모험 출현 표시 (v0.4.72)
+- 섹션 이름을 **`이번 모험 출현`**으로 바꿨습니다(`popup.html` `<h2 id="adventure-reward-title">`, Safari 유저스크립트 내장 마크업, `index.html` 안내).
+- 설정 → 게임 전체 표시 → 오늘 브리핑 → **로토무**(`dailyFieldRotom`)를 켠 경우에만, 지금 돌고 있는 일반 챕터의 모험 판(`adv.nodes`)에 로토무 `?` 정적 조우 노드가 남아 있는지 상단 목록(`#adventure-stone-status`)에 표시합니다(있음 · 이미 지나감 · 없음). 폼 id 매핑은 `extension/roster.js`의 `readAdventureRewards()` 안에 있습니다.
+- 화강돌(영혼 108개) 퀘스트는 `extension/adventure-item-data.js`의 `souls.ghostChapters`로 신오 챕터별 고스트 출현 시간대(밤 20시~08시, 기기 로컬)에 맞을 때만 표시합니다. 실게임 v0.6.311 `HABITATS` 기준: 낮·밤 49·51·57, 밤만 50·53·55·65.
 
 ## 친구 이모지 이스터에그 (v0.4.71)
 - `downloads/friend-emojis.json`에 `"아이디#태그": "이모지"` 한 줄을 추가하면 GitHub Pages(`https://lppresident.github.io/pokecatch-extension/downloads/friend-emojis.json`)에서 다음 페이지 로드부터 바로 적용됩니다(익스텐션 재배포 불필요). 값은 `{"emoji":"🦊","label":"여우"}` 객체도 허용합니다.
@@ -66,10 +71,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.71 \
+   gh release create v0.4.72 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.71" --notes-file RELEASE_NOTES.md
+     --title "v0.4.72" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 

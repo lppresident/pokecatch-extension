@@ -71,23 +71,35 @@ const renderAdventureRewards = (() => {
   }
 
   return data => {
-    const {mapStones = [], fixed = [], conditional = [], story = [], drops = [], collections = [], timed = []} = data ?? {};
+    const {mapStones = [], fixed = [], conditional = [], story = [], drops = [], collections = [], timed = [], rotom = null} = data ?? {};
     const showMega = supplementalOptions.megaInfo;
+    const showRotom = Boolean(supplementalOptions.dailyFieldRotom && rotom);
+    const rotomRows = showRotom ? (rotom.nodes?.length
+      ? rotom.nodes.slice().sort((a, b) => Number(b.remaining) - Number(a.remaining))
+      : [{name: "로토무", place: "", remaining: false}]) : [];
     const visibleStory = showMega ? story : story.flatMap(reward => {
       const keys = reward.keys.filter(key => !adventureItemData.megaStoneKeys?.includes(key));
       return keys.length ? [{...reward, keys}] : [];
     });
     const count = fixed.length + conditional.length + visibleStory.length + collections.length +
-      (showMega ? mapStones.length + drops.length + timed.length : 0);
+      (showMega ? mapStones.length + drops.length + timed.length : 0) + rotomRows.length;
     panel.hidden = count === 0;
-    status.hidden = !showMega || mapStones.length === 0;
-    const signature = JSON.stringify([data ?? null, supplementalOptions.megaInfo, supplementalOptions.megaDropPity]);
+    status.hidden = !(showMega && mapStones.length > 0) && rotomRows.length === 0;
+    const signature = JSON.stringify([data ?? null, supplementalOptions.megaInfo, supplementalOptions.megaDropPity,
+      Boolean(supplementalOptions.dailyFieldRotom)]);
     if (previous === signature) return;
     previous = signature;
     status.replaceChildren();
     results.replaceChildren();
     if (!count) return;
     summary.textContent = "획득 조건 보기 · " + count + "건";
+    for (const node of rotomRows) {
+      const detail = node.remaining
+        ? ["있음", node.place, "이번 모험 ? 노드"].filter(Boolean).join(" · ")
+        : rotom.nodes?.length ? ["이미 지나감", node.place].filter(Boolean).join(" · ")
+          : "이번 모험에 없음 · 챕터 시작 때 25% 재판정";
+      row(status, node.name ?? "로토무", detail, node.remaining ? "ready" : "waiting");
+    }
     const visibleStones = showMega ? mapStones.slice() : [];
     for (const stone of visibleStones.sort((a, b) => Number(b.pending) - Number(a.pending) || Number(b.waiting) - Number(a.waiting))) {
       const [text, variant] = mapStoneStatus(stone, pokemon, weather);
