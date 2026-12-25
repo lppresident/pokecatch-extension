@@ -134,6 +134,52 @@ function expeditionCompatible(a, b) {
   return !duplicate && !(a.profile && b.profile && a.profile.mega && b.profile.mega) && !(a.lent && b.lent) && !teamApart(a, b);
 }
 
+// v0.4.79: when combat scores tie (within floating-point noise), prefer the
+// friend-lent copy, then the higher underground loot bonus. Otherwise keep the
+// original order. Teams follow the same priority: any lent member, then the
+// team's max loot bonus. The duplicate / one-lent team rules are unchanged.
+function expeditionLootBonus(mon) {
+  return Math.max(0, Number(mon?.lootBonus ?? mon?.friendLoot ?? 0) || 0);
+}
+function expeditionTieBreak(a, b) {
+  return Number(Boolean(b?.lent)) - Number(Boolean(a?.lent)) ||
+    expeditionLootBonus(b) - expeditionLootBonus(a);
+}
+function expeditionScoreCompare(aScore, bScore, a, b) {
+  return Math.abs(aScore - bScore) > 1e-9 ? bScore - aScore : expeditionTieBreak(a, b);
+}
+function expeditionScoreBetter(value, mon, bestValue, bestMon) {
+  if (bestMon == null) return true;
+  if (Math.abs(value - bestValue) > 1e-9) return value > bestValue;
+  return expeditionTieBreak(mon, bestMon) < 0;
+}
+function expeditionTeamMember(entry) {
+  return entry?.mon ?? entry;
+}
+function expeditionTeamLent(team) {
+  return (team ?? []).reduce((count, entry) => count + Number(Boolean(expeditionTeamMember(entry)?.lent)), 0);
+}
+function expeditionTeamLootBonus(team) {
+  return Math.max(0, ...(team ?? []).map(entry => expeditionLootBonus(expeditionTeamMember(entry))));
+}
+function expeditionTeamTieBreak(aTeam, bTeam) {
+  return expeditionTeamLent(bTeam) - expeditionTeamLent(aTeam) ||
+    expeditionTeamLootBonus(bTeam) - expeditionTeamLootBonus(aTeam);
+}
+function expeditionTeamCompare(aScore, bScore, aTeam, bTeam) {
+  return Math.abs(aScore - bScore) > 1e-9 ? bScore - aScore : expeditionTeamTieBreak(aTeam, bTeam);
+}
+function expeditionTeamBetter(value, team, bestValue, bestTeam) {
+  if (Math.abs(value - bestValue) > 1e-9) return value > bestValue;
+  return expeditionTeamTieBreak(team, bestTeam) < 0;
+}
+// Multi-team allocations: more teams carrying a lent copy, then higher total bonus.
+function expeditionAllocationTieBreak(aPlans, bPlans) {
+  const lent = plans => (plans ?? []).filter(plan => expeditionTeamLent(plan.team) > 0).length;
+  const bonus = plans => (plans ?? []).reduce((sum, plan) => sum + expeditionTeamLootBonus(plan.team), 0);
+  return lent(bPlans) - lent(aPlans) || bonus(bPlans) - bonus(aPlans);
+}
+
 // Elite zones, Elite League and legendary Mega raid captures: speciesOf + one legendary.
 function eliteTeamCompatible(a, b) {
   return teamSpeciesCompatible(a, b) && teamLegendCompatible(a, b);
@@ -157,7 +203,8 @@ function expeditionPlans(candidates, requests, assumeLevel100 = false, ranking =
     const score = expeditionScorer(request.theme, ranking, assumeLevel100);
     const ranked = available.filter((mon) => !assigned.has(mon) &&
       (request.bay === undefined || !mon.reservedBays?.some((bay) => bay !== request.bay)))
-      .map((mon) => ({mon, score: score(mon)})).sort((a, b) => b.score - a.score);
+      .map((mon) => ({mon, score: score(mon)}))
+      .sort((a, b) => expeditionScoreCompare(a.score, b.score, a.mon, b.mon));
     const team = [];
     for (const {mon} of ranked) {
       if (team.some((member) => !expeditionCompatible(member, mon))) continue;
