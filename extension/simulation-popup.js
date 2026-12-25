@@ -1238,7 +1238,7 @@ function renderSimulation(kind, result) {
         hurdle.append(globalThis.pokemonIcons.label(line, id, `${gameData.dex[id]?.name ?? id} · Lv.${level}${rank ? " · 랭크 " + rank : ""}`));
       }
     }
-    simulationLine($("#sim-results"), "이번 주 1층 재출발 기준이에요. 전체 보유 목록에 종·폼 제한과 층별 레벨 조건을 적용했어요. 층 사이 HP를 이월하는 간이 전투 모델이며, 상태이상과 특수 기술 효과는 생략했어요.");
+    simulationLine($("#sim-results"), "이번 주 1층 재출발 기준이에요. 전체 보유 목록에 종·폼 제한과 층별 레벨 조건을 적용했어요. 층 사이 HP와 상태이상(화상·독·마비·수면·얼음·혼란)을 이월하는 간이 전투 모델이며, 상태이상기·1/8 도트 피해·행동 불가는 실게임 규칙대로 반영하고 특수 기술 효과는 생략했어요.");
     return;
   }
   if (kind === "elite-league") {

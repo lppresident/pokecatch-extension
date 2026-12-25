@@ -1,3 +1,10 @@
+## v0.4.80 · 배틀타워 시뮬레이터 상태이상 로직 반영 (화상·독·마비·수면·얼음·혼란)
+- `tower-data.js`: `towerData.status` — 실게임 v0.6.32 `STATUS.MOVES` 80종(대표 75%·공격 기술 30%·상태이상기 75% 상한), `STATUS.immune`(불꽃·얼음·독·강철 + 전기 마비 면역), 260종 상태이상기 학습 목록.
+- `tower-simulation.js`: `towerStatusRules`·`towerStatusMove`·`towerStatusStat`·`towerSpeed`·`towerCanGet`·`towerInflict`·`towerResistFactor`·`towerResistRecord`·`towerStatusMoveList`·`towerSupportMove`·`towerBeforeMove`·`towerAfterMove`·`towerAct` 추가. `towerBenchmarks`가 상태이상(화상·독·마비·수면·얼음·혼란)을 부여·유지·도트 피해·행동 불가까지 처리하고, 층 사이 아군 상태이상을 이월합니다(혼란은 층 시작·교체 시 초기화).
+- `simulation-worker.js`: `attack()`/`bestAttack()` 상태이상 보정 인자와 `hit.status` 전달 보강. 기존 `damage()`의 화상·독 감쇠와 중복 적용되지 않도록 배틀타워 호출에서는 `null`을 넘깁니다.
+- `simulation-popup.js`: 배틀타워 결과 안내 문구를 상태이상 반영에 맞게 수정.
+- Safari 유저스크립트 동기화, Chrome ZIP 재빌드(276 엔트리).
+
 ## v0.4.79 · 지하통로 친구 대여 우선 추천 — 동점이면 친구 대여 → 우정 전리품 보너스 순
 - `expedition.js`: `expeditionLootBonus`·`expeditionTieBreak`·`expeditionScoreCompare`·`expeditionScoreBetter`·`expeditionTeamLent`·`expeditionTeamLootBonus`·`expeditionTeamTieBreak`·`expeditionTeamCompare`·`expeditionTeamBetter`·`expeditionAllocationTieBreak` 추가. `expeditionPlans()`가 점수 동점(1e-9 이내)이면 친구 대여 → 높은 `lootBonus` → 기존 순서로 고릅니다.
 - `expedition-daily-plan.js`: `ranked` 정렬, `recommend()` 팀원·팀 비교, `adaptiveExpeditionPlan`의 `pick()`·`optimizerOrder`·후보 정렬·`verified` 정렬, 옵션 비교(`compare`/`strongest`/`best`), 다중 팀 `better()`·`options` 비교에 동일 타이브레이커 적용.
