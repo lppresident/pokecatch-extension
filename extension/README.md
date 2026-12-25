@@ -1,3 +1,9 @@
+## v0.4.77 · 도감 이로치 미등록 필터 확장 — 키우미집·교환 분기 포함 및 진화 필터 추가
+- `shiny-dex-data.js`: `shinyDexEvolutionGraph`·`shinyDexReachable` 추가. `shinyDexBreedingGaps`는 같은 계열에서 자신·정방향 후손을 제외한 미등록 이로치(하위·분기)를, `shinyDexEvolutionGaps`는 정방향 후손의 미등록 이로치를 오름차순으로 반환합니다.
+- `dex-registration.js`: 인게임 도감 `진화`(`evolveOwned`) 필터 추가, 뱃지 `계열 미등록 N종`/`진화 미등록 N종`, 툴팁 `같은 계열(하위·분기)`/`상위 진화 단계` 문구.
+- `dex-view.js`·`popup.html`: 가이드 팝업 `진화` 버튼(`dex-evolve-owned`, `키우미집` 바로 오른쪽)과 `evolveOwned` 모드, 목록 문구 `계열 이로치 미등록`/`진화 이로치 미등록`.
+- Safari 유저스크립트 동기화, Chrome ZIP 재빌드(276 엔트리).
+
 ## v0.4.76 · 최대 이로치 도감 채우기 타 지방 동시 등록 — 선택 지방 우선·동률이면 타 지방 합산
 - `shiny-trade-plan.js`: 지방 고정 최대 도감 채우기에서 `withRegistration`이 타 지방 등록을 버리지 않도록 `gain`에 모두 기록하고, `compareTradeCoverage(a, b, focus)`가 선택 지방 우선·동률이면 전체 신규 등록 순으로 정렬합니다. `focusGain`, `shinyTradeGainLabel`, `shinyTradeGainNames` 추가, `combineShinyTradePaths` 병합 dedup·`focusGain` 노출.
 - `shiny-trade-panel.js`: 결과 카드 요약 `신오 2종 + 타 지방 1종 · 총 3종` / `신오 2종`, `새로 등록` 목록의 `(타 지방)` 표시, 효율 줄의 타 지방 내역 표시.

@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.76 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.77 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -34,6 +34,11 @@
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## 도감 이로치 미등록 필터 확장 — 키우미집·교환 분기 포함 및 진화 필터 추가 (v0.4.77)
+- `extension/shiny-dex-data.js`: `shinyDexBreedingGaps(seen, evolutions)`가 같은 진화 계열에서 자신·정방향 후손을 제외한 미등록 이로치(하위·분기)를 반환하도록 수정하고, 정방향 후손의 미등록 이로치를 반환하는 `shinyDexEvolutionGaps(seen, evolutions)`를 추가했습니다(진화 그래프는 `shinyBonusBase` 기준으로 정규화).
+- `extension/dex-registration.js`: 인게임 도감에 `진화`(`evolveOwned`) 필터 추가, 뱃지 `계열 미등록 N종`/`진화 미등록 N종`, 툴팁 문구 정리.
+- `extension/dex-view.js`·`extension/popup.html`: 가이드 팝업에 `진화` 버튼(`키우미집` 바로 오른쪽)과 `evolveOwned` 모드 추가, 목록·범위 문구 갱신.
 
 ## 최대 이로치 도감 채우기 타 지방 동시 등록 (v0.4.76)
 - `extension/shiny-trade-plan.js`: `최대 도감 채우기`에서 지방을 고정해도 `withRegistration`이 모든 지방의 미등록 종을 `gain`에 기록하고, `compareTradeCoverage(a, b, focus)`가 선택 지방 등록 수 → 전체 신규 등록 수 → 교환 횟수 → 준비 → 대기 순으로 정렬합니다. 결과에는 선택 지방만 담은 `focusGain`을 함께 내려줍니다.
@@ -87,10 +92,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.76 \
+   gh release create v0.4.77 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.76" --notes-file RELEASE_NOTES.md
+     --title "v0.4.77" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 

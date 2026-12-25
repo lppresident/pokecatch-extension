@@ -29,33 +29,72 @@ function shinyDexSeen(ids, owned) {
   return seen;
 }
 
-// Reverse actual evolution edges, not family membership: siblings of a
-// branching evolution are not ancestors. Include every missing earlier stage.
-function shinyDexBreedingGaps(seen, evolutions) {
-  const parents = new Map();
+// Evolution graph over base species ids: forward children and undirected family links.
+function shinyDexEvolutionGraph(evolutions) {
+  const children = new Map();
+  const family = new Map();
+  const link = (from, to) => {
+    if (!family.has(from)) family.set(from, new Set());
+    if (!family.has(to)) family.set(to, new Set());
+    family.get(from).add(to);
+    family.get(to).add(from);
+  };
   for (const [id, rules] of Object.entries(evolutions)) {
     const from = shinyBonusBase(id);
     for (const rule of rules) {
       const to = shinyBonusBase(rule.to);
       if (from === to) continue;
-      if (!parents.has(to)) parents.set(to, new Set());
-      parents.get(to).add(from);
+      if (!children.has(from)) children.set(from, new Set());
+      children.get(from).add(to);
+      link(from, to);
     }
   }
+  return {children, family};
+}
+
+function shinyDexReachable(start, edges) {
+  const visited = new Set();
+  const stack = [...(edges.get(start) ?? [])];
+  while (stack.length) {
+    const next = stack.pop();
+    if (visited.has(next)) continue;
+    visited.add(next);
+    stack.push(...(edges.get(next) ?? []));
+  }
+  visited.delete(start);
+  return visited;
+}
+
+// Same evolution family (siblings/cousins and earlier stages) except this
+// species and its forward descendants. A later stage still reached by normal
+// evolution (Charmander → Charmeleon) is not a breeding gap.
+function shinyDexBreedingGaps(seen, evolutions) {
+  const {children, family} = shinyDexEvolutionGraph(evolutions);
   const gaps = new Map();
   for (const id of seen) {
     if (!shinyBonusSpecies.has(id)) continue;
-    const visited = new Set([id]);
-    const stack = [...(parents.get(id) ?? [])];
+    const descendants = shinyDexReachable(id, children);
     const missing = [];
-    while (stack.length) {
-      const ancestor = stack.pop();
-      if (visited.has(ancestor)) continue;
-      visited.add(ancestor);
-      if (!seen.has(ancestor) && shinyBonusSpecies.has(ancestor)) missing.push(ancestor);
-      stack.push(...(parents.get(ancestor) ?? []));
+    for (const other of shinyDexReachable(id, family)) {
+      if (seen.has(other) || descendants.has(other) || !shinyBonusSpecies.has(other)) continue;
+      missing.push(other);
     }
     if (missing.length) gaps.set(id, missing.sort((a, b) => a - b));
+  }
+  return gaps;
+}
+
+// Forward evolution descendants that are not registered as shiny yet
+// (Charmander → Charmeleon, Charizard). Used by the 진화 filter.
+function shinyDexEvolutionGaps(seen, evolutions) {
+  const {children} = shinyDexEvolutionGraph(evolutions);
+  const gaps = new Map();
+  for (const id of seen) {
+    if (!shinyBonusSpecies.has(id)) continue;
+    const missing = [...shinyDexReachable(id, children)]
+      .filter(other => !seen.has(other) && shinyBonusSpecies.has(other))
+      .sort((a, b) => a - b);
+    if (missing.length) gaps.set(id, missing);
   }
   return gaps;
 }
