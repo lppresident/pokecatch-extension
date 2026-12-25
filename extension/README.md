@@ -1,3 +1,8 @@
+## v0.4.78 · 디스코드 게임 업데이트 v0.6.32 공략 게시판 반영
+- 확장 모듈 코드 변경 없음 — 공략 게시판(`index.html`) 카드 갱신에 맞춘 버전 범프입니다.
+- `manifest.json` 0.4.78, Safari 유저스크립트 `@version` 0.4.78, Chrome ZIP 재빌드(276 엔트리).
+- 공략 게시판: 게임 v0.6.32/v0.6.313/v0.6.312 업데이트 카드 4개 추가, `#guide-patch-notes` 133건 갱신, `#guide-patch-market` 12/19 시장 설명 반영.
+
 ## v0.4.77 · 도감 이로치 미등록 필터 확장 — 키우미집·교환 분기 포함 및 진화 필터 추가
 - `shiny-dex-data.js`: `shinyDexEvolutionGraph`·`shinyDexReachable` 추가. `shinyDexBreedingGaps`는 같은 계열에서 자신·정방향 후손을 제외한 미등록 이로치(하위·분기)를, `shinyDexEvolutionGaps`는 정방향 후손의 미등록 이로치를 오름차순으로 반환합니다.
 - `dex-registration.js`: 인게임 도감 `진화`(`evolveOwned`) 필터 추가, 뱃지 `계열 미등록 N종`/`진화 미등록 N종`, 툴팁 `같은 계열(하위·분기)`/`상위 진화 단계` 문구.

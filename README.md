@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.77 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.78 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -34,6 +34,12 @@
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## 디스코드 게임 업데이트 v0.6.32 공략 게시판 반영 (v0.4.78)
+- `index.html` 공략 게시판(`details.gb-post[data-guide-category="patch"]`): `#guide-patch-notes` 기준을 v0.6.32(2026-12-25) · CHANGELOG 133건으로 갱신하고 최신 3개 버전(v0.6.32 · v0.6.313 · v0.6.312) 상세 + 기존 v0.6.30~v0.6.311 한 줄 요약으로 재구성했습니다.
+- 새 카드 4개 추가: `#guide-patch-0632`(친구 정렬·메모와 ‘메가’ 필터), `#guide-patch-06313`(최적화·대여 목록·온라인 저장 수정), `#guide-patch-06312`(대여 목록 변경은 파리 자정부터), `#guide-patch-06230`(친구·빌려주기·트레이너 카드 대형 업데이트 + 연말 개발자 공지).
+- `#guide-patch-market`: 12/19 공식 설명 기준으로 매시간 분위기·수요 4단계·성사 확률(수요 × 기다림이 끝나는 시각의 분위기, 수요 높음은 평소 7/10)·오퍼 3시간 유지 후 환불을 반영하고 ‘30분 이내 성사’ 문구를 정정했습니다.
+- 확장 로직 변경 없음(버전 0.4.78 범프·manifest/README만 갱신, Safari 유저스크립트 버전 0.4.78, Chrome ZIP 276엔트리 재빌드).
 
 ## 도감 이로치 미등록 필터 확장 — 키우미집·교환 분기 포함 및 진화 필터 추가 (v0.4.77)
 - `extension/shiny-dex-data.js`: `shinyDexBreedingGaps(seen, evolutions)`가 같은 진화 계열에서 자신·정방향 후손을 제외한 미등록 이로치(하위·분기)를 반환하도록 수정하고, 정방향 후손의 미등록 이로치를 반환하는 `shinyDexEvolutionGaps(seen, evolutions)`를 추가했습니다(진화 그래프는 `shinyBonusBase` 기준으로 정규화).
@@ -92,10 +98,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.77 \
+   gh release create v0.4.78 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.77" --notes-file RELEASE_NOTES.md
+     --title "v0.4.78" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 
