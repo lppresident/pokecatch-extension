@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.78 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.79 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -34,6 +34,12 @@
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## 지하통로 친구 대여 우선 추천 — 동점이면 친구 대여 → 우정 전리품 보너스 순 (v0.4.79)
+- `extension/expedition.js`: 동점 타이브레이커 헬퍼(`expeditionTieBreak`·`expeditionScoreCompare`·`expeditionScoreBetter`·`expeditionTeamTieBreak`·`expeditionTeamCompare`·`expeditionTeamBetter`·`expeditionAllocationTieBreak`) 추가, `expeditionPlans()` 후보 정렬에 적용.
+- `extension/expedition-daily-plan.js`: `ranked`·`recommend()`·`adaptiveExpeditionPlan`의 `pick()`/`optimizerOrder`/`verified`/옵션 비교·다중 팀 `better()`에 같은 기준(점수 내림차순 → `lent` 우선 → `lootBonus` 높은 순) 반영.
+- `extension/simulation-worker.js`: `slotTeams`·`compareExpeditionAssignments`·`assignSlots`·`expedition-peaks`에서 팀·다중 슬롯 동점 시 lent 포함 팀 → 전리품 보너스 높은 팀 우선.
+- 중복 누락 점검: 같은 종의 내 개체·친구 대여 개체는 `rosterIndex`로 구분되어 합쳐지지 않으며, 한 팀 내 `teamBeingKey` 중복 금지·대여 최대 1마리 규칙은 유지.
 
 ## 디스코드 게임 업데이트 v0.6.32 공략 게시판 반영 (v0.4.78)
 - `index.html` 공략 게시판(`details.gb-post[data-guide-category="patch"]`): `#guide-patch-notes` 기준을 v0.6.32(2026-12-25) · CHANGELOG 133건으로 갱신하고 최신 3개 버전(v0.6.32 · v0.6.313 · v0.6.312) 상세 + 기존 v0.6.30~v0.6.311 한 줄 요약으로 재구성했습니다.
@@ -98,10 +104,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.78 \
+   gh release create v0.4.79 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.78" --notes-file RELEASE_NOTES.md
+     --title "v0.4.79" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 

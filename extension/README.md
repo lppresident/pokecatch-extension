@@ -1,3 +1,10 @@
+## v0.4.79 · 지하통로 친구 대여 우선 추천 — 동점이면 친구 대여 → 우정 전리품 보너스 순
+- `expedition.js`: `expeditionLootBonus`·`expeditionTieBreak`·`expeditionScoreCompare`·`expeditionScoreBetter`·`expeditionTeamLent`·`expeditionTeamLootBonus`·`expeditionTeamTieBreak`·`expeditionTeamCompare`·`expeditionTeamBetter`·`expeditionAllocationTieBreak` 추가. `expeditionPlans()`가 점수 동점(1e-9 이내)이면 친구 대여 → 높은 `lootBonus` → 기존 순서로 고릅니다.
+- `expedition-daily-plan.js`: `ranked` 정렬, `recommend()` 팀원·팀 비교, `adaptiveExpeditionPlan`의 `pick()`·`optimizerOrder`·후보 정렬·`verified` 정렬, 옵션 비교(`compare`/`strongest`/`best`), 다중 팀 `better()`·`options` 비교에 동일 타이브레이커 적용.
+- `simulation-worker.js`: `slotTeams`의 후보·개체·팀 후보 정렬과 `compareExpeditionAssignments`·`assignSlots`(다중 슬롯)·`expedition-peaks` 정렬에 동점 시 lent 포함 팀 → 높은 전리품 보너스 우선 적용.
+- 중복 점검: 내 개체+같은 종 친구 대여는 별개 `rosterIndex`로 유지(합침·누락 없음), 팀 규칙(`teamBeingKey` 중복 금지·대여 최대 1마리) 유지.
+- Safari 유저스크립트 동기화, Chrome ZIP 재빌드(276 엔트리).
+
 ## v0.4.78 · 디스코드 게임 업데이트 v0.6.32 공략 게시판 반영
 - 확장 모듈 코드 변경 없음 — 공략 게시판(`index.html`) 카드 갱신에 맞춘 버전 범프입니다.
 - `manifest.json` 0.4.78, Safari 유저스크립트 `@version` 0.4.78, Chrome ZIP 재빌드(276 엔트리).

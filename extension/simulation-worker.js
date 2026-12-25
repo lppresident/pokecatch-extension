@@ -477,16 +477,23 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
   const sampleTeams = independentTheme ? (deep ? 8 : 4) : (deep ? 52 : 26);
   const score = expeditionScorer(theme, "optimizer", level100);
   const eligible = candidates.filter(eligibleAtBay)
-    .map((mon) => ({mon, score: score(mon)})).sort((a, b) => b.score - a.score);
+    .map((mon) => ({mon, score: score(mon)}))
+    .sort((a, b) => expeditionScoreCompare(a.score, b.score, a.mon, b.mon));
   const route = undergroundRoute(theme, dexEnd, 1, autoSwitch);
   const screen = (units) => estimate(route, units, 16, 2000).mean;
   const verify = (units) => estimate(route, units, trials, 0, true);
+  // v0.4.79: equal combat previews put a friend-lent team (then higher loot bonus) first.
+  const comboRank = (a, b) => Math.abs(b.preview - a.preview) > 1e-9 ? b.preview - a.preview :
+    Math.abs((b.coverage ?? 0) - (a.coverage ?? 0)) > 1e-9 ? (b.coverage ?? 0) - (a.coverage ?? 0) :
+    (b.lent ?? 0) - (a.lent ?? 0) || (b.lootBonus ?? 0) - (a.lootBonus ?? 0);
+  const teamRank = (a, b) => Math.abs(a.mean - b.mean) > 1e-9 ? b.mean - a.mean :
+    (b.lent ?? 0) - (a.lent ?? 0) || (b.lootBonus ?? 0) - (a.lootBonus ?? 0);
   const currentTeams = (request.currentTeams ?? []).map(({bay, reason, members}) => {
     if (reason) return {bay, reason};
     const team = members.map(({rosterIndex}) => rosterIndex);
     if (new Set(team).size !== 3) return {bay, reason: "unavailable"};
     const units = members.map((mon) => fighter(mon, level100 && isPriorityCandidate(mon)));
-    return {bay, team, lootBonus: friendLootBonus(members), ...verify(units)};
+    return {bay, team, lent: members.filter((mon) => mon.lent).length, lootBonus: friendLootBonus(members), ...verify(units)};
   });
   const pool = eligible.map(({mon}) => ({mon, unit: fighter(mon, level100 && isPriorityCandidate(mon))}));
   for (const current of restrictCandidates ? [] : request.currentTeams ?? []) {
@@ -504,13 +511,13 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
     if (index % 4 === 0) report(0, index, entries.length);
     Object.assign(entry, estimate(route, [entry.unit, entry.unit, entry.unit], independentTheme ? 24 : trials));
   });
-  entries.sort((a, b) => b.mean - a.mean);
+  entries.sort((a, b) => Math.abs(a.mean - b.mean) > 1e-9 ? b.mean - a.mean : expeditionTieBreak(a.mon, b.mon));
 
   // Keep individual leaders and add counters that improve coverage alongside them.
   const specialists = pool.slice(shortlistSize).map((entry) => ({
     entry, coverage: Math.max(...entries.slice(0, 5).map((lead) =>
       expeditionCompatible(entry.mon, lead.mon) ? coverage([lead, entry]) - coverage([lead]) : 0)),
-  })).sort((a, b) => b.coverage - a.coverage).slice(0, 6);
+  })).sort((a, b) => Math.abs(b.coverage - a.coverage) > 1e-9 ? b.coverage - a.coverage : expeditionTieBreak(a.entry.mon, b.entry.mon)).slice(0, 6);
   const shortlist = [...entries, ...specialists.map(({entry}) => entry)];
   const combos = [];
   const complementary = [];
@@ -522,13 +529,14 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
         const members = [shortlist[a], shortlist[b], shortlist[c]];
         const team = members.map(({mon}) => mon.rosterIndex);
         const units = members.map(({unit}) => unit);
-        const combo = {team, units, coverage: coverage(members)};
+        const combo = {team, units, coverage: coverage(members),
+          lent: members.filter(({mon}) => mon.lent).length, lootBonus: friendLootBonus(members.map(({mon}) => mon))};
         if (c < entries.length) combos.push(combo);
         else complementary.push(combo);
       }
     }
   }
-  complementary.sort((a, b) => b.coverage - a.coverage);
+  complementary.sort(comboRank);
   const extra = complementary.slice(0, deep ? 144 : 64);
   const keyOf = ({team}) => team.slice().sort((a, b) => a - b).join(",");
   const nearby = new Map();
@@ -539,12 +547,14 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
     if (members.some((entry) => !entry) || members.some((entry, i) =>
       members.slice(0, i).some((other) => !expeditionCompatible(entry.mon, other.mon)))) continue;
     // Benchmark in the saved order and keep it as an eligible slot assignment.
-    incumbents.push({team: current.team, units: members.map(({unit}) => unit), coverage: coverage(members), saved: current});
+    incumbents.push({team: current.team, units: members.map(({unit}) => unit), coverage: coverage(members), saved: current,
+      lent: members.filter(({mon}) => mon.lent).length, lootBonus: friendLootBonus(members.map(({mon}) => mon))});
     members.forEach((_, slot) => {
       for (const entry of shortlist) {
         if (members.includes(entry) || members.some((other, i) => i !== slot && !expeditionCompatible(other.mon, entry.mon))) continue;
         const swap = members.map((other, i) => i === slot ? entry : other);
-        const combo = {team: swap.map(({mon}) => mon.rosterIndex), units: swap.map(({unit}) => unit), coverage: coverage(swap)};
+        const combo = {team: swap.map(({mon}) => mon.rosterIndex), units: swap.map(({unit}) => unit), coverage: coverage(swap),
+          lent: swap.filter(({mon}) => mon.lent).length, lootBonus: friendLootBonus(swap.map(({mon}) => mon))};
         nearby.set(keyOf(combo), combo);
       }
     });
@@ -557,17 +567,17 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
   const allPreviews = [...candidatesByKey.values()];
   const previewPool = independentTheme ? [...new Set([
     ...allPreviews.slice(0,deep ? 48 : 24),
-    ...allPreviews.slice().sort((a,b)=>b.coverage-a.coverage).slice(0,deep ? 96 : 48),
+    ...allPreviews.slice().sort(comboRank).slice(0,deep ? 96 : 48),
   ])] : allPreviews;
   previewPool.forEach((combo, index) => {
     if (index % 24 === 0) report(1, index, previewPool.length);
     combo.preview = estimate(route, combo.units, 5, 1000).mean;
   });
-  const byPreview = (a, b) => b.preview - a.preview || (b.coverage ?? 0) - (a.coverage ?? 0);
+  const byPreview = comboRank;
   previewPool.sort(byPreview);
   const refined = new Set([...previewPool.slice(0, independentTheme ? (deep ? 24 : 12) : (deep ? 104 : 45)),
     ...previewPool.filter((combo) => nearby.has(keyOf(combo))).slice(0, deep ? 28 : 14),
-    ...previewPool.slice().sort((a, b) => b.coverage - a.coverage).slice(0, 5)]);
+    ...previewPool.slice().sort(comboRank).slice(0, 5)]);
   // Leave choices for assigning teams to several bays without duplicate Pokémon.
   const strongest = previewPool[0]?.team ?? [];
   for (const id of strongest) {
@@ -588,12 +598,15 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
     if (compatibleTeam) selected.add({
       team: compatibleTeam.map(({mon}) => mon.rosterIndex),
       units: compatibleTeam.map(({unit}) => unit),
+      lent: compatibleTeam.filter(({mon}) => mon.lent).length,
+      lootBonus: friendLootBonus(compatibleTeam.map(({mon}) => mon)),
     });
   }
   const teams = [...selected].map(({team, units, saved}, index) => {
     if (index % 2 === 0) report(3, index, selected.size);
-    return {team, lootBonus: friendLootBonus(team.map((id) => byId.get(id)?.mon)), ...(saved ?? verify(units))};
-  }).sort((a, b) => b.mean - a.mean);
+    return {team, lent: team.filter((id) => byId.get(id)?.mon.lent).length,
+      lootBonus: friendLootBonus(team.map((id) => byId.get(id)?.mon)), ...(saved ?? verify(units))};
+  }).sort(teamRank);
   const clones = entries.slice(0, 5).map(({mon, mean, low, high}) => ({id: mon.rosterIndex, mean, low, high}));
   const slot = {...request, currentTeams, teams, clones, tested: entries.length};
   if (allowExchanges) {
@@ -610,7 +623,8 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
       fallback(used) {
         const available = pool.filter(({mon}) => !used.has(mon.rosterIndex));
         const members = firstExpeditionTeam(available);
-        return members && {team: members.map(({mon}) => mon.rosterIndex), units: members.map(({unit}) => unit)};
+        return members && {team: members.map(({mon}) => mon.rosterIndex), units: members.map(({unit}) => unit),
+          lent: members.filter(({mon}) => mon.lent).length, lootBonus: friendLootBonus(members.map(({mon}) => mon))};
       },
       probe({team, units}) {
         const key = team.join(",");
@@ -620,10 +634,11 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
       add({team, units}) {
         const key = team.join(",");
         if (!confirmed.has(key)) {
-          const plan = {team, lootBonus: friendLootBonus(team.map((id) => byId.get(id)?.mon)), ...verify(units)};
+          const plan = {team, lent: team.filter((id) => byId.get(id)?.mon.lent).length,
+            lootBonus: friendLootBonus(team.map((id) => byId.get(id)?.mon)), ...verify(units)};
           confirmed.set(key, plan);
           teams.push(plan);
-          teams.sort((a, b) => b.mean - a.mean);
+          teams.sort(teamRank);
         }
         return confirmed.get(key);
       },
@@ -647,27 +662,32 @@ function firstExpeditionTeam(pool) {
 
 function compareExpeditionAssignments(a, b, objective) {
   const sum = Math.abs(a.sum - b.sum) > 1e-8 ? b.sum - a.sum : 0;
-  const peak = b.peak - a.peak;
-  return b.count - a.count || (objective === "sum" ? sum || peak : peak || sum);
+  const peak = Math.abs(a.peak - b.peak) > 1e-8 ? b.peak - a.peak : 0;
+  // v0.4.79: equal sums/peaks prefer more teams carrying a lent copy, then a
+  // higher total underground loot bonus.
+  const tie = (b.lent ?? 0) - (a.lent ?? 0) || (b.loot ?? 0) - (a.loot ?? 0);
+  return b.count - a.count || (objective === "sum" ? sum || peak : peak || sum) || tie;
 }
 
 function assignSlots(slots, limit, objective = "peak") {
   const occupied = new Set();
   const assignment = [];
-  let best = {plans: [], peak: -1, count: 0, sum: -1};
-  function visit(index, count, peak, sum) {
+  let best = {plans: [], peak: -1, count: 0, sum: -1, lent: 0, loot: 0};
+  function visit(index, count, peak, sum, lent, loot) {
     if (count + slots.length - index < best.count) return;
     if (best.count === limit && count < limit) {
       const possible = slots.slice(index).map(({teams}) =>
-        teams.find(({team}) => team.every((id) => !occupied.has(id)))?.mean)
-        .filter((mean) => mean != null).sort((a, b) => b - a).slice(0, limit - count);
+        teams.find(({team}) => team.every((id) => !occupied.has(id))))
+        .filter(Boolean).sort((a, b) => b.mean - a.mean).slice(0, limit - count);
       if (possible.length < limit - count) return;
-      const possibleScore = {count: limit, peak: Math.max(peak, possible[0]),
-        sum: sum + possible.reduce((total, value) => total + value, 0)};
+      const possibleScore = {count: limit, peak: Math.max(peak, possible[0].mean),
+        sum: sum + possible.reduce((total, plan) => total + plan.mean, 0),
+        lent: lent + possible.reduce((total, plan) => total + (plan.lent ?? 0), 0),
+        loot: loot + possible.reduce((total, plan) => total + (plan.lootBonus ?? 0), 0)};
       if (compareExpeditionAssignments(possibleScore, best, objective) >= 0) return;
     }
     if (index === slots.length || count === limit) {
-      const score = {count, peak, sum};
+      const score = {count, peak, sum, lent, loot};
       if (compareExpeditionAssignments(score, best, objective) < 0) {
         best = {...score, plans: assignment.slice()};
       }
@@ -677,13 +697,14 @@ function assignSlots(slots, limit, objective = "peak") {
       if (plan.team.some((id) => occupied.has(id))) continue;
       for (const id of plan.team) occupied.add(id);
       assignment[index] = plan;
-      visit(index + 1, count + 1, Math.max(peak, plan.mean), sum + plan.mean);
+      visit(index + 1, count + 1, Math.max(peak, plan.mean), sum + plan.mean,
+        lent + (plan.lent ?? 0), loot + (plan.lootBonus ?? 0));
       assignment[index] = null;
       for (const id of plan.team) occupied.delete(id);
     }
-    visit(index + 1, count, peak, sum);
+    visit(index + 1, count, peak, sum, lent, loot);
   }
-  visit(0, 0, -1, 0);
+  visit(0, 0, -1, 0, 0, 0);
   return slots.map(({teams, search, ...slot}, i) => ({...slot, plan: best.plans[i]}));
 }
 
@@ -738,7 +759,9 @@ function addExpeditionExchanges(slots, plans, limit, objective, report) {
           const key = combos.map(({team}) => team.join(",")).join("/");
           if (alternatives.has(key)) continue;
           const values = combos.map((combo, i) => pair[i].probe(combo));
-          alternatives.set(key, {combos, count: 2, sum: values[0] + values[1], peak: Math.max(otherPeak, ...values)});
+          alternatives.set(key, {combos, count: 2, sum: values[0] + values[1], peak: Math.max(otherPeak, ...values),
+            lent: combos.reduce((n, combo) => n + (combo.lent ?? 0), 0),
+            loot: combos.reduce((n, combo) => n + (combo.lootBonus ?? 0), 0)});
         }
       }
     }
@@ -1400,11 +1423,11 @@ self.onmessage = ({data}) => {
         const slot = slotTeams({theme},pool,data.dexEnd,level100,report,deep,data.autoSwitch,{independentTheme:true});
         const best = slot.teams[0];
         if (!best) continue;
-        const {team,clearedFloors,lootBonus,...battle} = best;
+        const {team,clearedFloors,lootBonus,lent,...battle} = best;
         const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus);
-        plans.push({theme,team,mean:battle.mean,lootBonus,scenarios:[{theme,...battle,loot}],loot});
+        plans.push({theme,team,mean:battle.mean,lootBonus,lent:lent??0,scenarios:[{theme,...battle,loot}],loot});
       }
-      plans.sort((a,b)=>b.mean-a.mean);
+      plans.sort((a,b)=>Math.abs(a.mean-b.mean)>1e-9?b.mean-a.mean:(b.lent??0)-(a.lent??0)||(b.lootBonus??0)-(a.lootBonus??0));
       self.postMessage({result:{plans,from:1,trials,independent:true,excludedThemes}});
       return;
     }

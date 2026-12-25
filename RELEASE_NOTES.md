@@ -1,3 +1,26 @@
+## 포케캐치 가이드 v0.4.79 · 지하통로 친구 대여 우선 추천 — 동점이면 친구 대여 → 우정 전리품 보너스 순
+
+지하통로(지하탐험) 추천에서 내 포켓몬과 친구 대여 포켓몬의 전투 점수가 동점이면 **친구 대여를 먼저**, 대여가 여러 마리면 **우정 전리품 보너스(`lootBonus`)가 높은 순**으로 고르도록 타이브레이커를 추가했습니다.
+
+### 수정 내용
+- `extension/expedition.js` — `expeditionLootBonus`, `expeditionTieBreak`, `expeditionScoreCompare`, `expeditionScoreBetter`, `expeditionTeamLent`, `expeditionTeamLootBonus`, `expeditionTeamTieBreak`, `expeditionTeamCompare`, `expeditionTeamBetter`, `expeditionAllocationTieBreak` 추가. `expeditionPlans()`의 후보 정렬에 적용합니다. 기준: 점수 내림차순 → `lent` 우선 → `lootBonus` 높은 순 → 기존 순서(`Math.abs(aScore - bScore) <= 1e-9` 동점).
+- `extension/expedition-daily-plan.js` — `ranked` 정렬, 오늘 전체(`recommend()`)의 팀원 선택·팀 비교, `adaptiveExpeditionPlan`의 `pick()`·`optimizerOrder`·후보 정렬·`verified` 정렬, 옵션 비교(`compare`/`strongest`/`best`), 다중 팀 배정 비교(`better()`·`options`)에 같은 타이브레이커를 반영했습니다.
+- `extension/simulation-worker.js` — `slotTeams`의 후보·개체·팀 후보 정렬과 `compareExpeditionAssignments`·`assignSlots`(다중 슬롯 배정)·`expedition-peaks` 정렬에도 동일 기준(동점이면 lent 포함 팀 → 전리품 보너스 높은 팀)을 적용했습니다.
+- 게임 규칙 유지 — `expeditionCompatible`의 `teamBeingKey` 중복 금지·팀당 대여 최대 1마리(`!(a.lent && b.lent)`), 팀 3마리 규칙은 바꾸지 않았습니다.
+- 중복 누락 점검 — `roster.js`(내 개체 → 친구 대여 순 append, `f:` uid), `popup.js`(`rosterIndex` = `captured` 인덱스), `expedition-daily-plan.js`(`rosterIndex` 키 `unique`), `simulation-popup.js`·`recommendation-hints.js`(표시·강조는 `rosterIndex`/uid 기준, 대여는 `· 대여(친구)` 표시)에서 같은 종의 내 개체·대여 개체가 합쳐지거나 버려지는 곳이 없음을 확인했습니다.
+
+### 검증
+- `node --check` — `expedition.js`, `expedition-daily-plan.js`, `simulation-worker.js`, Safari 유저스크립트 통과.
+- 신규 `test_v0479_expedition_friend_priority.js` 22개 + 기존 테스트 전부 통과.
+- 동일 스펙 내 개체 vs 친구 대여(단일 팀)에서 대여 선택, 대여 2마리 동점 시 `lootBonus` 높은 쪽 선택, 전투 점수가 뚜렷하게 높은 내 개체는 유지, 다중 슬롯에서 내 개체·대여 개체가 각각 다른 팀에 사용됨을 확인했습니다.
+- Chrome ZIP 276엔트리 재빌드, `extension/` 전 파일 바이트 일치, Safari 유저스크립트 버전 0.4.79.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.78 · 디스코드 게임 업데이트 v0.6.32 공략 게시판 반영
 
 공식 디스코드의 게임 업데이트 **v0.6.32 / v0.6.313 / v0.6.312**, 12/19 교환 시장 공식 설명, 12/22 개발자 공지를 공략 게시판(`index.html`의 `details.gb-post[data-guide-category="patch"]`)에 반영했습니다. 실게임 번들 v0.6.32의 `a.CHANGELOG` **133건**(2026-10-10 ~ 2026-12-25)을 기준으로 대조했습니다.
