@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.79 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.80 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -34,6 +34,12 @@
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## 배틀타워 시뮬레이터 상태이상 로직 반영 (화상·독·마비·수면·얼음·혼란) (v0.4.80)
+- `extension/tower-data.js`: `towerData.status` 추가 — 실게임 v0.6.32 `STATUS.MOVES` 80종(상한 확률·상태이상기 명중률·타입), `STATUS.immune`(전기 마비 면역 포함), 라이브 도감 학습 목록 기반 260종 상태이상기 학습 표.
+- `extension/tower-simulation.js`: `towerStatusRules`·`towerStatusMove`·`towerStatusStat`·`towerSpeed`·`towerCanGet`·`towerInflict`·`towerResistFactor`·`towerResistRecord`·`towerStatusMoveList`·`towerSupportMove`·`towerBeforeMove`·`towerAfterMove`·`towerAct` 추가, `towerBenchmarks` 턴 루프에 상태이상 부여·유지·해제·도트·행동 불가·마비 스피드·혼란 초기화·층별 저항 초기화 반영.
+- `extension/simulation-worker.js`: `attack()`/`bestAttack()`에 상태이상 인자 추가(화상 공격·독 특공·잠듦 방어·얼음 특방 ×0.75) 및 `hit.status` 전달 보강.
+- `extension/simulation-popup.js`: 배틀타워 결과 안내 문구에 상태이상 반영 안내.
 
 ## 지하통로 친구 대여 우선 추천 — 동점이면 친구 대여 → 우정 전리품 보너스 순 (v0.4.79)
 - `extension/expedition.js`: 동점 타이브레이커 헬퍼(`expeditionTieBreak`·`expeditionScoreCompare`·`expeditionScoreBetter`·`expeditionTeamTieBreak`·`expeditionTeamCompare`·`expeditionTeamBetter`·`expeditionAllocationTieBreak`) 추가, `expeditionPlans()` 후보 정렬에 적용.
@@ -104,10 +110,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.79 \
+   gh release create v0.4.80 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.79" --notes-file RELEASE_NOTES.md
+     --title "v0.4.80" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 

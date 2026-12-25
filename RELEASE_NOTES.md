@@ -1,3 +1,35 @@
+## 포케캐치 가이드 v0.4.80 · 배틀타워 시뮬레이터 상태이상 로직 반영 (화상·독·마비·수면·얼음·혼란)
+
+배틀타워 시뮬레이터에 실게임 v0.6.32(`app-84d26a2ecc.js`)의 상태이상 로직을 반영했습니다. 배틀타워 층 전투는 일반 트레이너 전투(`kind: "trainer", tower: floor`)로 보스 전용 규칙 없이 공용 전투 엔진의 `a.STATUS` 규칙을 따릅니다.
+
+### 반영한 실게임 규칙
+- **능력치 보정** `STATUS_FX.STAT` — 화상 물리 공격 ×0.75, 독 특수 공격 ×0.75, 잠듦 방어 ×0.75, 얼음 특수 방어 ×0.75. 마비는 스피드 ×0.25(`Cn()`).
+- **부여** `a.STATUS.MOVES` + `capOf` — 대표 기술(`spore`·`sacred-fire`·`nuzzle`·`zap-cannon`·`inferno`·`dynamic-punch`) 75%, 공격 기술 부가효과 30%, 상태이상기 75% 상한. `tri-attack`은 화상·마비·얼음 중 무작위.
+- **면역** `STATUS.immune` — 불꽃은 화상, 독·강철은 독, 얼음은 얼음, **전기는 마비**를 막습니다. 이미 상태이상이 있으면 다른 상태이상은 걸리지 않고 혼란만 따로 쌓입니다.
+- **저항** `STATUS_RESIST` — 잠듦·얼음·마비만 대상별로 ×0.6씩(하한 0.25) 확률이 줄어듭니다(`dn()`).
+- **턴 처리** `ko()` — 잠듦 1~3턴(또는 깨어남), 얼음 20% 해동, 마비 25% 행동 불가, 혼란 2~5턴·33% 자해 `(2×Lv/5+2)×40×공격/방어/50+2`. 불꽃 기술에 맞으면 해동.
+- **턴 종료** `cr()` — 화상·독은 최대 HP의 1/8 도트 피해를 5턴간, 마비는 3턴 뒤 해제.
+- **상태이상기** `nr()`/`Sr()` — 확정 KO 기술이 없을 때 `STATUS_MOVE_CHANCE` 0.3(또는 발버둥일 때 확정)으로 마지막 유효 상태이상기를 사용.
+- **배틀타워 승계** — 층 사이 `healTeam()`이 건너뛰어지므로 아군 HP·상태이상이 이월되고, 혼란은 층 시작(`Nt()`)과 교체(`Us()`) 때 초기화됩니다. 저항 카운터와 적 상태이상은 층마다 새로 시작합니다.
+
+### 수정 내용
+- `extension/tower-data.js` — `towerData.status` 추가: 실게임 `STATUS.MOVES` 80종의 상한 적용 확률·상태이상기 명중률·타입, `STATUS.immune`, 그리고 라이브 도감 학습 목록에서 뽑은 260종의 상태이상기 학습 표(`learned`).
+- `extension/tower-simulation.js` — `towerStatusRules`·`towerStatusMove`·`towerStatusStat`·`towerSpeed`·`towerCanGet`·`towerInflict`·`towerResistFactor`·`towerResistRecord`·`towerStatusMoveList`·`towerSupportMove`·`towerBeforeMove`·`towerAfterMove`·`towerAct` 추가. `towerBenchmarks` 턴 루프에 상태이상 처리·스피드 정렬(마비 ×0.25)·교체 시 혼란 초기화·층별 저항/적 상태 초기화·`calm` 리셋(도트·상태이상 부여·자해 포함)을 반영하고, `pairs` 캐시 키에 피해에 영향을 주는 상태이상을 포함했습니다. 교체 점수(`switchScore`)는 실게임 `Wa()`처럼 상태이상을 제거한 값으로 계산합니다.
+- `extension/simulation-worker.js` — `attack()`/`bestAttack()`에 상태이상 인자(`effects`)를 추가해 능력치 보정을 피해 공식에 반영하고, `hit.status`가 모든 상태이상 효과(상한 확률·타입 포함)를 담도록 했습니다. `damage()`의 화상·독 감쇠 인자는 호환을 위해 그대로 두고 배틀타워에서는 `null`로 넘겨 중복 적용이 없습니다.
+- `extension/simulation-popup.js` — 배틀타워 결과 안내 문구를 상태이상 반영(층 사이 이월, 1/8 도트, 행동 불가)에 맞게 수정했습니다.
+- 버전 범프 v0.4.80 — `extension/manifest.json`, `downloads/extension-version.json`, Safari 유저스크립트(`@version`·`mountSafariGuide`·코드 동기화), Chrome ZIP 276엔트리 재빌드(전 파일 바이트 일치), `index.html` 배지·업데이트 기록, `README.md`, `RELEASE_NOTES.md`, `extension/README.md`.
+
+### 검증
+- `node --check` — `tower-simulation.js`, `simulation-worker.js`, `tower-data.js`, `simulation-popup.js`, Safari 유저스크립트 통과.
+- 신규 `test_v0480_tower_status.js` + 기존 테스트 전부 통과.
+- 상태이상 전용 편성(다른 기술 금지)과 무상태 편성 모두 `autoSwitch` 켬/끔에서 유한한 결과로 완료되고, 아군·적 모두 상태이상이 실제로 부여됨을 확인했습니다.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.79 · 지하통로 친구 대여 우선 추천 — 동점이면 친구 대여 → 우정 전리품 보너스 순
 
 지하통로(지하탐험) 추천에서 내 포켓몬과 친구 대여 포켓몬의 전투 점수가 동점이면 **친구 대여를 먼저**, 대여가 여러 마리면 **우정 전리품 보너스(`lootBonus`)가 높은 순**으로 고르도록 타이브레이커를 추가했습니다.

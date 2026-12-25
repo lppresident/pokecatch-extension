@@ -63,33 +63,36 @@ function fighter(mon, level100 = false, tier = null) {
 
 const noHit = {damage: 0, accuracy: 1};
 
-function attack(attacker, defender, move) {
+// effects (optional): active statuses of the combatants, e.g. {attacker: "burn", defender: "sleep"}.
+// The live client applies STATUS_FX.STAT (burn atk ×0.75, poison spa ×0.75, sleep def ×0.75,
+// freeze spd ×0.75) inside the damage formula, so those stats are scaled before the roll.
+function attack(attacker, defender, move, effects = null) {
   const [type, category, power, accuracy, key] = move;
   const effectiveness = matchup(type, defender.types);
   if (!effectiveness) return noHit;
-  const defense = defender.stats[category === "atk" ? "def" : "spd"];
+  const defenseStat = category === "atk" ? "def" : "spd";
+  const attackStat = effects ? attacker.stats[category] * towerStatusStat(effects.attacker, category) : attacker.stats[category];
+  const defense = effects ? defender.stats[defenseStat] * towerStatusStat(effects.defender, defenseStat) : defender.stats[defenseStat];
   const stab = attacker.types.includes(type) ? 1.5 : 1;
-  const attackStat = attacker.stats[category];
   const base = (2 * attacker.level / 5 + 2) * power * attackStat / Math.max(1, defense) / 50 + 2;
-  const effect = statusData.moves[key];
-  const status = effect && damageStatuses.includes(effect.effect) && canApplyStatus(effect.effect, type, defender.types)
-    ? effect : null;
+  const effect = towerStatusMove(key);
+  const status = effect && towerCanApplyStatus(effect.effect, type, defender.types) ? effect : null;
   return {damage: base * stab * Math.min(4, effectiveness) * 1.06 ** (attacker.level - defender.level),
     accuracy, category, status, key, type, power, stab, eff: Math.min(4, effectiveness), atk: attackStat, def: defense};
 }
 
-function bestAttack(attacker, defender, levelScale = 1) {
+function bestAttack(attacker, defender, levelScale = 1, effects = null) {
   let best = noHit;
   let score = 0;
   for (const move of attacker.moves) {
-    const power = attack(attacker, defender, move);
+    const power = attack(attacker, defender, move, effects);
     const expected = power.damage * power.accuracy;
     if (expected > score) {
       best = power;
       score = expected;
     }
   }
-  if(!score && attacker.moves.length)best={...attack(attacker,defender,["typeless","atk",50,1-.2*10/110,"struggle"]),typeless:true};
+  if(!score && attacker.moves.length)best={...attack(attacker,defender,["typeless","atk",50,1-.2*10/110,"struggle"],effects),typeless:true};
   return {...best, damage: best.damage * levelScale};
 }
 
