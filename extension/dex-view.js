@@ -12,6 +12,7 @@ function setupDexView(data) {
   const missingButton = get("dex-missing");
   const shinyButton = get("dex-shiny-missing");
   const breedOwnedButton = get("dex-breed-owned");
+  const evolveOwnedButton = get("dex-evolve-owned");
   const breedMissingButton = get("dex-breed-missing");
   const completionButton = get("dex-completion");
   const help = get("dex-completion-help");
@@ -56,7 +57,7 @@ function setupDexView(data) {
         globalThis.pokemonIcons.label(link, row.id, row.name);
         name.append(link);
       } else {
-        const shinyOnly = ["shiny", "breedOwned", "breedMissing"].includes(mode) || (row.quantity > 0 && row.shiny === row.quantity);
+        const shinyOnly = ["shiny", "breedOwned", "evolveOwned", "breedMissing"].includes(mode) || (row.quantity > 0 && row.shiny === row.quantity);
         if (row.shiny > 0 && !shinyOnly) {
           const shinyIcon = globalThis.pokemonIcons.icon(row.id, true);
           if (shinyIcon) name.append(shinyIcon);
@@ -92,7 +93,7 @@ function setupDexView(data) {
       if (row.missingStages?.length) {
         const gap = document.createElement("small");
         gap.className = "dex-evolution-replacement";
-        gap.textContent = "하위 이로치 미등록 · " + row.missingStages.map(id => gameData.dex[id]?.name ?? id).join(" · ");
+        gap.textContent = (mode === "evolveOwned" ? "진화 이로치 미등록 · " : "계열 이로치 미등록 · ") + row.missingStages.map(id => gameData.dex[id]?.name ?? id).join(" · ");
         name.append(gap);
       }
       if (row.evolutionSources?.length && copies.value !== "shiny") {
@@ -136,6 +137,7 @@ function setupDexView(data) {
     missingButton.setAttribute("aria-pressed", String(mode === "normal"));
     shinyButton.setAttribute("aria-pressed", String(mode === "shiny"));
     breedOwnedButton.setAttribute("aria-pressed", String(mode === "breedOwned"));
+    evolveOwnedButton.setAttribute("aria-pressed", String(mode === "evolveOwned"));
     breedMissingButton.setAttribute("aria-pressed", String(mode === "breedMissing"));
     const completion = mode === "completion";
     completionButton.setAttribute("aria-pressed", String(completion));
@@ -163,7 +165,7 @@ function setupDexView(data) {
         }
         return a.id - b.id;
       });
-    const scope = {owned: "현재 보유", normal: "일반 미등록", shiny: "이로치 미등록", breedOwned: "하위 미등록 · 이로치 보유", breedMissing: "하위 미등록 · 이로치 미보유", send: "보낼 후보", level100: "Lv.100 중복 보유", receive: "받을 후보 · Lv.100 미보유"}[mode];
+    const scope = {owned: "현재 보유", normal: "일반 미등록", shiny: "이로치 미등록", breedOwned: "계열 미등록 · 이로치 보유", evolveOwned: "진화 미등록 · 이로치 보유", breedMissing: "계열 미등록 · 이로치 미보유", send: "보낼 후보", level100: "Lv.100 중복 보유", receive: "받을 후보 · Lv.100 미보유"}[mode];
     const total = showMissing ? "" : " · 총 " + matches.reduce((sum, row) => sum + row.quantity, 0) + "마리";
     if (completion) {
       const left = regional.filter(({registered}) => !registered).length;
@@ -206,6 +208,7 @@ function setupDexView(data) {
   missingButton.addEventListener("click", () => { mode = "normal"; render(); });
   shinyButton.addEventListener("click", () => { mode = "shiny"; render(); });
   breedOwnedButton.addEventListener("click", () => { mode = "breedOwned"; render(); });
+  evolveOwnedButton.addEventListener("click", () => { mode = "evolveOwned"; render(); });
   breedMissingButton.addEventListener("click", () => { mode = "breedMissing"; render(); });
   completionButton.addEventListener("click", () => {
     mode = "completion";
@@ -254,13 +257,21 @@ function setupDexView(data) {
       const quantity = shinyOwned.get(row.id) ?? 0;
       return [{...row, missingStages, quantity, shiny: quantity}];
     });
+    const evolutionGaps = registeredShiny ? shinyDexEvolutionGaps(registeredShiny, shinyTradeData.evolutions) : new Map();
+    const evolving = species.flatMap(row => {
+      const missingStages = evolutionGaps.get(row.id);
+      if (!missingStages) return [];
+      const quantity = shinyOwned.get(row.id) ?? 0;
+      return [{...row, missingStages, quantity, shiny: quantity}];
+    });
     sources = {breedOwned: breeding.filter(row => row.shiny > 0),
+      evolveOwned: evolving.filter(row => row.shiny > 0),
       breedMissing: breeding.filter(row => row.shiny === 0), owned, normal: missing(false, registered), shiny: missing(true, registeredShiny), completion, send, receive, level100};
     completionButton.disabled = !data.registeredCompletion;
     missingButton.disabled = !registered;
     shinyButton.disabled = !registeredShiny;
-    breedOwnedButton.disabled = breedMissingButton.disabled = !registeredShiny;
-    if ((mode === "normal" && !registered) || (["shiny", "breedOwned", "breedMissing"].includes(mode) && !registeredShiny)) mode = "owned";
+    breedOwnedButton.disabled = evolveOwnedButton.disabled = breedMissingButton.disabled = !registeredShiny;
+    if ((mode === "normal" && !registered) || (["shiny", "breedOwned", "evolveOwned", "breedMissing"].includes(mode) && !registeredShiny)) mode = "owned";
     const selectedRegion = region.value;
     region.replaceChildren(region.options[0]);
     fillRegions(region, Math.max(data.dexEnd, ...owned.map(({id}) => baseOf(id)).filter((id) => id <= 721)));

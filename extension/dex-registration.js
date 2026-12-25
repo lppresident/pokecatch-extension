@@ -83,11 +83,13 @@ function watchDexRegistration(doc) {
   let registeredShinySpecies;
   let shinyOwned;
   let breedingGaps;
+  let evolutionGaps;
 
   const options = [
     ["shiny", "이로치 미등록", "지방별 이로치 능력치 보너스에 아직 등록되지 않은 종"],
-    ["breedOwned", "키우미집", "하위 진화 단계 이로치 미등록 · 현재 이로치 보유"],
-    ["breedMissing", "교환", "하위 진화 단계 이로치 미등록 · 상위 이로치 등록 후 미보유"],
+    ["breedOwned", "키우미집", "같은 계열(하위·분기) 이로치 미등록 · 현재 이로치 보유"],
+    ["evolveOwned", "진화", "상위 진화 단계 이로치 미등록 · 현재 이로치 보유"],
+    ["breedMissing", "교환", "같은 계열(하위·분기) 이로치 미등록 · 상위 이로치 등록 후 미보유"],
     ["under100", "Lv.100 미만 보유", "현재 보유한 개체 중 최고 레벨이 100 미만인 포켓몬"],
   ];
   for (const [key, label, description] of options) {
@@ -148,7 +150,8 @@ function watchDexRegistration(doc) {
       }
     }
     const breeding = filter === "breedOwned" || filter === "breedMissing";
-    if (breeding && !shinyOwned) {
+    const evolving = filter === "evolveOwned";
+    if ((breeding || evolving) && !shinyOwned) {
       clearFilter();
       notice.textContent = "현재 이로치 보유 정보를 확인하지 못했어요.";
       notice.hidden = false;
@@ -162,10 +165,12 @@ function watchDexRegistration(doc) {
       const id = Number(cell.dataset.id);
       const level = levels?.get(id);
       const base = shinyBonusBase(id);
-      const gaps = breeding && id === base ? breedingGaps.get(base) : null;
+      const gaps = id !== base ? null
+        : breeding ? breedingGaps.get(base) : evolving ? evolutionGaps.get(base) : null;
       const matches = filter === "shiny"
         ? shinyBonusSpecies.has(id) && !registeredShinySpecies.has(base)
         : breeding ? Boolean(gaps?.length) && (shinyOwned.has(base) === (filter === "breedOwned"))
+        : evolving ? Boolean(gaps?.length) && shinyOwned.has(base)
         : level !== undefined;
       if (matches) {
         if (level !== undefined || gaps?.length) {
@@ -176,7 +181,7 @@ function watchDexRegistration(doc) {
             badge.dataset.pkcDexLevel = "";
             levelBadges.set(cell, badge);
           }
-          const text = gaps?.length ? `하위 미등록 ${gaps.length}종` : `최고 Lv.${level}`;
+          const text = gaps?.length ? `${evolving ? "진화" : "계열"} 미등록 ${gaps.length}종` : `최고 Lv.${level}`;
           if (badge.textContent !== text) badge.textContent = text;
           if (badge.parentNode !== cell) cell.append(badge);
         }
@@ -217,6 +222,7 @@ function watchDexRegistration(doc) {
       } catch {}
       registeredShinySpecies = shinyDexSeen([...registered ?? []].filter(([, value]) => value & 2).map(([id]) => id), shinyOwned ?? new Map());
       breedingGaps = shinyDexBreedingGaps(registeredShinySpecies, shinyTradeData.evolutions);
+      evolutionGaps = shinyDexEvolutionGaps(registeredShinySpecies, shinyTradeData.evolutions);
     }
     if (!registered) {
       legend.remove();

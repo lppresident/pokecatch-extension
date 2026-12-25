@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 모음</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.76</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.77</span></a>
       </nav>
     </div>
   </header>
@@ -1332,24 +1332,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.76</span>
+        <span class="version-badge" title="최신 버전">v0.4.77</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.76</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.77</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.76</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.77</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.76</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.77</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -1373,7 +1373,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.76</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.77</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -1430,6 +1430,17 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.77 · 도감 이로치 미등록 필터 확장 — 키우미집·교환 분기 포함 및 진화 필터 추가</summary>
+        <p>도감의 <strong>키우미집</strong>·<strong>교환</strong> 필터가 같은 진화 계열의 <strong>분기 진화(형제·사촌)</strong>까지 보여 주도록 고치고, 상위 진화로 이어지는 미등록 이로치를 모아 보는 <strong>진화</strong> 필터를 추가했습니다.</p>
+        <ul>
+          <li><strong>키우미집</strong> — 현재 이로치를 보유한 종에서 정방향 진화로 갈 수 있는 후손은 빼고, 같은 계열(하위·분기)의 미등록 이로치(하위 단계·형제·사촌)가 있을 때 표시합니다. 예) 도롱충이 등록 + 이로치 도롱마담 보유 + 나메일 미등록 → <code>도롱마담</code> 표시(<code>계열 미등록 1종</code>). 뚜벅초 등록 + 이로치 라플레시아 보유 + 냄새꼬·아르코 미등록 → <code>라플레시아</code> 표시(<code>계열 미등록 2종</code>).</li>
+          <li><strong>진화</strong> (신규) — 현재 이로치를 보유한 종에서 <strong>정방향 진화 후손</strong> 중 아직 이로치 미등록인 종이 있으면 표시합니다. 예) 이로치 파이리 보유 + 리자드·리자몽 미등록 → <code>파이리</code> 표시(<code>진화 미등록 2종</code>). 이 경우 파이리는 키우미집에 뜨지 않습니다.</li>
+          <li><strong>교환</strong> — 위 계열 미등록이 있으면서 지금 이로치를 보유하지 않으면 표시합니다.</li>
+          <li><strong>배치</strong> — 인게임 도감과 가이드 팝업 모두 <code>이로치 미등록 · 키우미집 · 진화 · 교환</code> 순서입니다.</li>
+        </ul>
+        <p class="muted"><a href="https://github.com/lppresident/pokecatch-extension/releases/tag/v0.4.77" target="_blank" rel="noopener">v0.4.77 릴리스 노트</a></p>
+      </details>
+      <details>
         <summary>v0.4.76 · 최대 이로치 도감 채우기 타 지방 동시 등록 — 선택 지방 우선·동률이면 타 지방 합산</summary>
         <p><strong>최대 이로치 도감 채우기</strong>에서 지방(예: 신오)을 고정해도, 같은 교환·진화 경로에서 함께 얻는 <strong>타 지방 이로치 등록</strong>을 버리지 않게 고쳤습니다. 선택한 지방을 최우선으로 두고, 지방 등록 수가 같으면 타 지방까지 합친 신규 등록이 많은 경로를 고릅니다.</p>
         <ul>
