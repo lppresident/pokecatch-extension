@@ -1157,11 +1157,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     battleOptions = {power: powerFactor * shinyPower};
     if (screen.legendaryMega) {
       battleOptions.burst = threat.rage?.key;
-      // v0.6.33: mega Mewtwo X/Y raid weather "psyche" (weatherDamage from the raid node).
-      battleOptions.weather = screen.target === 73841 ? {flying: 1.1}
-        : screen.target === 71501 ? {psychic: 1.1, flying: .75, fairy: .75}
-        : screen.target === 71502 ? {psychic: 1.1, bug: .75, ghost: .75}
-        : eliteRulesData.weather[{73821: "storm", 73831: "sun"}[screen.target]] ?? {};
+      battleOptions.weather = legendaryMegaWeatherDamage[screen.target] ?? {};
     }
   } else if (timedRaid) {
     boss.hp = boss.stats.hp * raidLevelHp(cap) * 1.1 * 4.5 * timedRaid.hp;
@@ -1207,6 +1203,12 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   if(elite&&!eliteRulesData.zones[arenaZone]&&!battleOptions.weather){
     battleOptions.weather=regionalRaidRules.weather[normalZoneRules[arenaZone]?.weather]??{};
     if(threat.rage?.key)battleOptions.burst=threat.rage.key;
+  }
+  // Only an explicitly observed matching zone can override the static zone weather.
+  // An empty weatherDamage object or an explicit clear sky is authoritative.
+  if (!screen.legendaryMega && !screen.worldBoss && !timedRaid && !regional) {
+    if (screen.battleWeather != null) battleOptions.weather = screen.battleWeather;
+    else if (screen.battleWeatherKey !== undefined) battleOptions.weather = regionalRaidRules.weather[screen.battleWeatherKey] ?? {};
   }
   const battle = makeEliteBattle(eliteCombatant({id: screen.target, profile: {...target, types: foeTypes}, level: cap},
     boss.stats, boss.hp, boss.moves), arenaZone, tier, screen.night, battleOptions);

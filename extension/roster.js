@@ -694,6 +694,28 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       buffs: {xp: remainingBuff("xp", "pinap-berry"), money: remainingBuff("money", "lansat-berry")}};
   }
 
+  // v0.6.331 WEATHER.damageOf: node override wins over the ambient weather.
+  // Never borrow weather from a different encounter, a map preview or a pinned boss.
+  if (["elite", "capture"].includes(screen?.mode) && screen.encounter !== "raid" &&
+      !screen.legendaryMega && !screen.timedMega && !screen.worldBoss &&
+      adventure?.zone && Number(adventure.zone.id) === Number(screen.zone) &&
+      Number(adventure.zone.foe ?? adventure.zone.id) === Number(screen.target)) {
+    const node = adventure.nodes?.[adventure.node];
+    if (node?.weatherDamage && typeof node.weatherDamage === "object" && !Array.isArray(node.weatherDamage)) {
+      screen.battleWeather = node.weatherDamage;
+    } else if (node && Object.prototype.hasOwnProperty.call(node, "weather")) {
+      screen.battleWeatherKey = node.weather;
+    } else if (node && document.querySelector("#screen-adventure.active")) {
+      // The game's scene renderer sets #arena.dataset.weather to WEATHER.current(node).
+      // Absence of the attribute on the rendered arena means clear/indoor.
+      const arena = document.querySelector("#screen-adventure.active #arena");
+      const key = arena?.dataset.weather;
+      if (arena && (!key || ["rain","storm","sun","fog","blizzard","gale","psyche","sand","snow","ash","breeze"].includes(key))) {
+        screen.battleWeatherKey = key || null;
+      }
+    }
+  }
+
   if (contextOnly === true) return screen;
 
   if (screen?.mode === "elite" && !screen.legendaryMega) {
