@@ -82,7 +82,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
     return cache.get(main);
   }
 
-  return function run(team, count, report, auraContext = null) {
+  function* runTask(team, count, report, auraContext = null) {
     // Live app.js (v0.6.311) aura rules:
     //  - legendary zone / mega chapter raid: power x aura^2, HP x aura (LEGEND_ZONE.AURA = 1)
     //  - daily shiny raid (f.raid): HP x raid aura ONLY, power is f.power (no aura^2);
@@ -103,6 +103,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
     const rageStep = 6 / Math.max(1, Math.min(6, team.length));
     let wins = 0, winningActions = 0, losingActions = 0, totalDamage = 0;
     for (let trial = 0; trial < count; trial++) {
+      yield;
       const random = dice((trial + 1) * 362436069 + 20261209);
       const newFighter = (unit) => ({unit, hp: unit.maxHp, status: null, duration: 0, resistance: 0, lockCooldown: 0, confusion: 0, missed: false});
       const foe = newFighter(enemy);
@@ -270,5 +271,13 @@ function makeEliteBattle(boss, zone, tier, night, options) {
       if (report && ((trial + 1) % 500 === 0 || trial + 1 === count)) report(trial + 1, count);
     }
     return {...raidResult(wins, winningActions, losingActions, totalDamage, count), bossHp: enemy.maxHp};
+  }
+  const run = (...args) => {
+    const task = runTask(...args);
+    let step = task.next();
+    while (!step.done) step = task.next();
+    return step.value;
   };
+  run.task = runTask;
+  return run;
 }

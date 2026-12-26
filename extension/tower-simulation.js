@@ -316,6 +316,8 @@ function* towerBenchmarksTask(roster, {week, autoSwitch}, count, report) {
     const playerUnit = i => army[i].forms?.get(activeForms[i]) ?? army[i].unit;
     let floor = 1;
     for (; floor <= towerHorizon; floor++) {
+      // One long tower run can exceed a slice; pause at each floor.
+      yield;
       const {level, enemies} = getFloor(floor);
       const foeHp = enemies.map(({unit}) => unit.hp);
       const foeStates = enemies.map(() => towerFreshStatus());

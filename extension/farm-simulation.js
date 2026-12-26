@@ -27,7 +27,8 @@ function farmLeaguePresentation(pace, teamSize) {
   };
 }
 
-function farmForecast(team, settings, hours = farmHours, report) {
+function farmForecast(...args) { return pkcDrainTask(farmForecastTask(...args)); }
+function* farmForecastTask(team, settings, hours = farmHours, report) {
   const route = farmData.routes[settings.chapter];
   if (!route || !team.length) throw new Error("Missing farming inputs");
   const replay = settings.eliteReplay ?? (route.league ? farmData.leagues[route.region].map((chapter) => farmData.routes[chapter]) : [route]);
@@ -68,6 +69,7 @@ function farmForecast(team, settings, hours = farmHours, report) {
 
   for (let trial = 0; trial < hours; trial++) {
     if (report && trial % 5 === 0) report(0, trial, hours);
+    yield;
     const random = dice((trial + 1) * 130363 + settings.chapter);
     const members = initial.map(({mon, unit}) => ({mon: {...mon}, unit}));
     const hp = members.map(({unit}) => unit.hp);
@@ -146,7 +148,7 @@ function farmForecast(team, settings, hours = farmHours, report) {
       }
     }
 
-    function fight(foes, slots, payout) {
+    function* fight(foes, slots, payout) {
       function win() {
         totals.gold += Math.round(payout * goldMultiplier * buff("money"));
         elapsed += presentation?.victory ?? 0;
@@ -185,6 +187,7 @@ function farmForecast(team, settings, hours = farmHours, report) {
       }
       const livingEnemies = () => foes.flatMap((foe, i) => enemyHp[i] > 0 ? [i] : []).slice(0, Math.min(3, slots));
       while (elapsed < farmHour && calm < 8) {
+        yield;
         const enemy = livingEnemies();
         if (!enemy.length) return win();
         activeAllies = chooseAllies(enemy);
@@ -252,6 +255,7 @@ function farmForecast(team, settings, hours = farmHours, report) {
       replayLoop:
       for (const [stage, chapter] of replay.entries()) {
         for (const step of chapter.steps) {
+          yield;
           const stepSeconds = presentation && step[0] === 2
             ? leaderSteps.has(step) ? presentation.leaderStart : presentation.trainerStart
             : actionSeconds;
@@ -273,7 +277,7 @@ function farmForecast(team, settings, hours = farmHours, report) {
             }
           } else if (step[0] === 1 && !chapter.league) {
             takeLoot(farmData.loot[chapter.loot], random() * 1e5);
-          } else if (step[0] === 2 && !fight(templates.get(step), step[1], step[3])) {
+          } else if (step[0] === 2 && !(yield* fight(templates.get(step), step[1], step[3]))) {
             if (elapsed < farmHour) totals.defeats++;
             completed = false;
             break replayLoop;
@@ -341,7 +345,8 @@ function compareFarmTraining(a, b) {
   return b.totalTrainingXp - a.totalTrainingXp || compareFarmPerformance(a, b);
 }
 
-function farmPartyOptions(pool, settings, current = [], deep = false) {
+function farmPartyOptions(...args) { return pkcDrainTask(farmPartyOptionsTask(...args)); }
+function* farmPartyOptionsTask(pool, settings, current = [], deep = false) {
   const ranked = rankFarmCandidates(pool, settings);
   const options = [];
   const trainingOptions = [];
@@ -354,34 +359,34 @@ function farmPartyOptions(pool, settings, current = [], deep = false) {
     const previews = new Map();
     const keyFor = (team) => team.map(({rosterIndex}) => rosterIndex).join(",");
     const seedCount = deep ? 3 : 2;
-    function preview(team) {
+    function* preview(team) {
       if (team.length !== count) return;
       const key = keyFor(team);
       if (previews.has(key)) return;
       if (previews.size % 8 === 0) work(0, previews.size, count * shortlist.length * seedCount + shortlist.length + 1);
-      previews.set(key, {team, ...farmForecast(team, {...settings, singleClear: true}, deep ? 9 : 7)});
+      previews.set(key, {team, ...(yield* farmForecastTask(team, {...settings, singleClear: true}, deep ? 9 : 7))});
     }
-    function assemble(team) {
+    function* assemble(team) {
       for (const mon of ranked) {
         if (team.length === count) break;
         if (team.every((mate) => compatible(mate, mon))) team.push(mon);
       }
-      preview(team);
+      yield* preview(team);
     }
     const incumbent = current.length === count && current.every((mon, i) =>
       current.slice(0, i).every((mate) => compatible(mate, mon))) ? current : null;
-    if (incumbent) preview(incumbent);
-    for (const lead of shortlist) assemble([lead]);
+    if (incumbent) yield* preview(incumbent);
+    for (const lead of shortlist) yield* assemble([lead]);
 
     const seeds = [...previews.values()].sort(compare).slice(0, seedCount).map(({team}) => team);
     if (incumbent && !seeds.includes(incumbent)) seeds[Math.min(seeds.length, seedCount - 1)] = incumbent;
     for (const team of seeds) {
-      team.forEach((_, slot) => {
+      for (const [slot] of team.entries()) {
         for (const mon of shortlist) {
           if (team.some((mate, i) => i !== slot && !compatible(mate, mon))) continue;
-          preview(team.map((mate, i) => i === slot ? mon : mate));
+          yield* preview(team.map((mate, i) => i === slot ? mon : mate));
         }
-      });
+      }
     }
     const finalists = new Set([...previews.values()].sort(compare).slice(0, deep ? 5 : 2).map(({team}) => team));
     if (incumbent) finalists.add(incumbent);
@@ -392,11 +397,13 @@ function farmPartyOptions(pool, settings, current = [], deep = false) {
         .sort((a, b) => b.trainingXp / b.clearSeconds - a.trainingXp / a.clearSeconds)[0];
       if (trainingPreview) finalists.add(trainingPreview.team);
     }
-    const final = [...finalists].map((team, index) => {
+    const final = [];
+    for (const [index, team] of [...finalists].entries()) {
       work(1, index, finalists.size);
-      const result = farmForecast(team, settings, trials);
-      return {...result, team, free, totalTrainingXp: result.trainingXp * free};
-    }).sort(compare);
+      const result = yield* farmForecastTask(team, settings, trials);
+      final.push({...result, team, free, totalTrainingXp: result.trainingXp * free});
+    }
+    final.sort(compare);
     const best = final[0];
     if (!best) continue;
     const existing = final.find(({team}) => team === incumbent);
@@ -451,11 +458,13 @@ function leagueGrowthCompare(a, b) {
     b.leagueDamage - a.leagueDamage;
 }
 
-function leagueGrowth(candidates, growthSettings, region, tier) {
+function leagueGrowth(...args) { return pkcDrainTask(leagueGrowthTask(...args)); }
+function* leagueGrowthTask(candidates, growthSettings, region, tier) {
   const {settings, opponents, bouts} = eliteLeagueScenario(region, tier, growthSettings.autoSwitch);
   const project = (mon) => ({...mon, rank: eliteEffectiveRank(mon.rank, tier)});
-  return growthGuide(candidates, growthSettings, {
+  return yield* growthGuideTask(candidates, growthSettings, {
     size: 6, battle: (team, count) => farmForecast(team.map(project), settings, count),
+    battleTask: (team, count) => farmForecastTask(team.map(project), settings, count),
     score: (mon) => leagueScores(project(mon), opponents).overall, compatible: eliteGrowthCompatible,
     compare: leagueGrowthCompare,
     supported: (id) => Boolean(expeditionOptimizerData.learned[id]?.length),
@@ -463,7 +472,8 @@ function leagueGrowth(candidates, growthSettings, region, tier) {
   });
 }
 
-function eliteLeagueBenchmarks(candidates, region, tier, level100, currentTeam = [], deep = false, autoSwitch, restrictCandidates = false) {
+function eliteLeagueBenchmarks(...args) { return pkcDrainTask(eliteLeagueBenchmarksTask(...args)); }
+function* eliteLeagueBenchmarksTask(candidates, region, tier, level100, currentTeam = [], deep = false, autoSwitch, restrictCandidates = false) {
   const {settings, opponents, bouts} = eliteLeagueScenario(region, tier, autoSwitch);
   const project = (mon) => ({
     ...mon, level: level100 && isPriorityCandidate(mon) ? 100 : mon.level,
@@ -480,11 +490,11 @@ function eliteLeagueBenchmarks(candidates, region, tier, level100, currentTeam =
   const candidateIds = new Set(candidates.map(mon => mon.rosterIndex));
   const canUseCurrent = current && (!restrictCandidates || current.every(mon => candidateIds.has(mon.rosterIndex)));
   const work = searchProgress(["리그 조합 탐색", "유력 편성 재검증", `최종 리그 ${trials}회 비교`]);
-  function preview(team) {
+  function* preview(team) {
     if (!team.length) return;
     const key = team.map(({rosterIndex}) => rosterIndex).sort((a,b) => a-b).join(",");
     if (sampled.has(key)) return;
-    sampled.set(key, {team, ...farmForecast(team, settings, deep ? 15 : 12)});
+    sampled.set(key, {team, ...(yield* farmForecastTask(team, settings, deep ? 15 : 12))});
   }
   function choose(list, first = []) {
     const team = first.slice();
@@ -496,12 +506,12 @@ function eliteLeagueBenchmarks(candidates, region, tier, level100, currentTeam =
   }
   const compare = leagueGrowthCompare;
   work(0, 0, 5);
-  if (canUseCurrent) preview(current);
-  preview(choose(shortlist));
-  for (const mon of shortlist.slice(0, deep ? 40 : 24)) preview(choose(shortlist, [mon]));
+  if (canUseCurrent) yield* preview(current);
+  yield* preview(choose(shortlist));
+  for (const mon of shortlist.slice(0, deep ? 40 : 24)) yield* preview(choose(shortlist, [mon]));
   for (let i = 0; i < bouts.length; i++) {
     const response = [...ranked].sort((a,b) => b.scores[i] - a.scores[i]);
-    for (const {mon} of response.slice(0, deep ? 5 : 3)) preview(choose(shortlist, [mon]));
+    for (const {mon} of response.slice(0, deep ? 5 : 3)) yield* preview(choose(shortlist, [mon]));
   }
   const byResult = (a, b) => b.team.length - a.team.length || compare(a, b);
   const seeds = new Set([...sampled.values()].sort(byResult).slice(0, deep ? 5 : 3).map(({team}) => team));
@@ -514,22 +524,26 @@ function eliteLeagueBenchmarks(candidates, region, tier, level100, currentTeam =
       for (const mon of shortlist.slice(0, deep ? 44 : 28)) {
         if (mon.rosterIndex !== team[index].rosterIndex && others.every((other) =>
           mon.rosterIndex !== other.rosterIndex && compatible(mon, other))) {
-          preview(team.map((entry, i) => i === index ? mon : entry));
+          yield* preview(team.map((entry, i) => i === index ? mon : entry));
         }
       }
     }
   }
   const contenders = [...sampled.values()].sort(byResult).slice(0, deep ? 64 : 28);
-  const verified = contenders.map(({team}, index) => {
+  const verified = [];
+  for (const [index, {team}] of contenders.entries()) {
     if (index % 3 === 0) work(1, index, contenders.length);
-    return {team, ...farmForecast(team, settings, 32)};
-  }).sort(byResult);
+    verified.push({team, ...(yield* farmForecastTask(team, settings, 32))});
+  }
+  verified.sort(byResult);
   const finalists = new Set(verified.slice(0, deep ? 40 : 18).map(({team}) => team));
   if (current) finalists.add(current);
-  const finals = [...finalists].map((team, index) => {
+  const finals = [];
+  for (const [index, team] of [...finalists].entries()) {
     if (index % 2 === 0) work(2, index, finalists.size);
-    return {team, ...farmForecast(team, settings, trials)};
-  }).sort(byResult);
+    finals.push({team, ...(yield* farmForecastTask(team, settings, trials))});
+  }
+  finals.sort(byResult);
   const incumbent = finals.find(({team}) => team === current);
   const top = finals.find(({team}) => team !== current || canUseCurrent);
   const keepCurrent = Boolean(canUseCurrent && incumbent && compareBattleSuccess(top, incumbent) >= 0);

@@ -206,7 +206,7 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
     for (const theme of groupKeys(request)) {
       report(3, completed++, totalScenarios);
       yield;
-      const {clearedFloors, ...result} = estimate(routes[theme], team.map(entry => entry.unit), trials, 0, true);
+      const {clearedFloors, ...result} = yield* estimateTask(routes[theme], team.map(entry => entry.unit), trials, 0, true);
       scenarios.push({theme, ...result, loot: expeditionLootForecast(clearedFloors, starts, totals, lootBonus)});
     }
     plans.push({...request, team: team.map(id), scenarios, loot:averageExpeditionLoot(scenarios.map(row=>row.loot)),
@@ -310,8 +310,8 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const paths = dailyCollisionPaths(Object.keys(themes),count,data.bays,activeRequests,excluded);
   const totals = expeditionLootTotals(data.undergroundPlates);
   const routes = Object.fromEntries(keys.map(theme => [theme, undergroundRoute(theme, data.dexEnd, from, data.autoSwitch)]));
-  function evaluate(theme, team, n, seed) {
-    const {clearedFloors, ...sample} = estimate(routes[theme], team.map(entry => entry.unit), n, seed, true);
+  function* evaluate(theme, team, n, seed) {
+    const {clearedFloors, ...sample} = yield* estimateTask(routes[theme], team.map(entry => entry.unit), n, seed, true);
     // FriendLend: team max loot bonus (max, not sum) multiplies the expedition loot.
     const lootBonus = friendLootBonus(team.map(entry => entry.mon));
     const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus);
@@ -456,7 +456,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     }
     const fallback=pick(request.theme,new Set());if(fallback)add(fallback.team);
     const sampled=[];
-    for (const choice of probe.values()) { sampled.push({choice, sample:evaluate(request.theme,choice.team,5,1000)}); yield; }
+    for (const choice of probe.values()) { sampled.push({choice, sample:yield* evaluate(request.theme,choice.team,5,1000)}); yield; }
     sampled.sort((a,b)=>{
         if (Math.abs(a.sample.value-b.sample.value)>1e-9) return b.sample.value-a.sample.value;
         if (Math.abs(b.sample.mean-a.sample.mean)>1e-9) return b.sample.mean-a.sample.mean;
@@ -472,7 +472,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     }
     const verified=[];
     for (const choice of finalists) {
-      const sample=evaluate(request.theme,choice.team,Math.min(32,trials),2000);
+      const sample=yield* evaluate(request.theme,choice.team,Math.min(32,trials),2000);
       verified.push({team:choice.team.map(id),mean:sample.value,choice,
         lent:expeditionTeamLent(choice.team),lootBonus:expeditionTeamLootBonus(choice.team)});
       yield;
@@ -481,7 +481,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     currentSlots.push({request, teams:verified});
     yield;
   }
-  const anchorCurrent=assignSlots(currentSlots,Math.min(remaining,now.length),"sum")
+  const anchorCurrent=(yield* assignSlotsTask(currentSlots,Math.min(remaining,now.length),"sum"))
     .flatMap(slot=>slot.plan?[{request:slot.request,choice:slot.plan.choice}]:[]);
   const anchor=propose(next,[],anchorCurrent);
 
@@ -523,7 +523,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     for (const [choice, weight] of weights) {
       if (done++ % 5 === 0) report(phase, done, weights.size);
       const n = Math.min(phase === 1 ? 10 : 24, 1 + Math.floor(scale * Math.sqrt(weight)));
-      if (!choice.preview || choice.preview.trials < n) choice.preview = evaluate(choice.theme, choice.team, n, 4000);
+      if (!choice.preview || choice.preview.trials < n) choice.preview = yield* evaluate(choice.theme, choice.team, n, 4000);
       yield;
     }
     for (const option of candidates) {
@@ -546,14 +546,16 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   // Recheck current assignments on identical final seeds before exchanging
   // today's guaranteed performance for uncertain future benefits.
   const confirmed=new Map();
-  const verify=choice=>{
-    if(!confirmed.has(choice))confirmed.set(choice,evaluate(choice.theme,choice.team,trials,0));
+  function* verify(choice) {
+    if(!confirmed.has(choice))confirmed.set(choice,yield* evaluate(choice.theme,choice.team,trials,0));
     return confirmed.get(choice);
-  };
+  }
   for(const option of finalOptions){
     const current=option.assigned.filter(({request})=>request.stage==="now");
-    option.currentValue=sum(current,({choice})=>verify(choice).value);
-    option.currentFloors=sum(current,({choice})=>verify(choice).mean);
+    // Verify the same choices in the same order, then aggregate once all are cached.
+    for (const {choice} of current) yield* verify(choice);
+    option.currentValue=sum(current,({choice})=>confirmed.get(choice).value);
+    option.currentFloors=sum(current,({choice})=>confirmed.get(choice).mean);
     option.futureValue=sum(option.assigned.filter(({request})=>request.stage!=="now"),({choice})=>choice.preview.value)
       +sum(option.future,rows=>sum(rows,choice=>choice.preview.value))/Math.max(1,paths.length);
     yield;
@@ -577,7 +579,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   for (const [i, {request, choice}] of best.assigned.entries()) {
     report(3, i, best.assigned.length);
     yield;
-    const result = verify(choice);
+    const result = yield* verify(choice);
     plans.push({...request, ...(raidAware?{waitRaid:waitsForRaid(choice)}:{}), team: choice.team.map(id), scenarios: [result], mean: result.mean,
       loot: result.loot, lootBonus: result.lootBonus, bestFrom: result.bestFrom, expectedValue: result.value});
     yield;
