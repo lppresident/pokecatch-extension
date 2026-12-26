@@ -9,6 +9,7 @@ const shinyTradePanel = (() => {
   const clearMark = get("clear");
   const display = get("display");
   const localMap = get("local");
+  const includeRanked = get("include-ranked");
   const levelMapOptions = localMap.closest("label");
   const levelMapNote = levelMapOptions.nextElementSibling;
   const objective = get("objective");
@@ -25,7 +26,7 @@ const shinyTradePanel = (() => {
   const planner = get("planner");
   const status = get("status");
   const results = get("result");
-  const controls = [objective, start, query, region, run];
+  const controls = [objective, start, query, region, includeRanked, run];
   let goal = "shiny";
   let target = 0;
   let worker;
@@ -52,8 +53,10 @@ const shinyTradePanel = (() => {
         region: typeof region === "string" ? region : "", query: typeof query === "string" ? query : ""};
     }
     localMap.checked = saved.localMap !== false;
+    includeRanked.checked = saved.includeRanked === true;
   } catch {
     localMap.checked = true;
+    includeRanked.checked = false;
   }
 
   if (!migratedDisplayPreference) {
@@ -67,7 +70,7 @@ const shinyTradePanel = (() => {
 
   function saveSettings() {
     try {
-      localStorage.setItem(settingsKey, JSON.stringify({showMarks, showLevelMarks, goal, levelPreferences, localMap: localMap.checked, displayVersion: migratedDisplayPreference ? 2 : 1}));
+      localStorage.setItem(settingsKey, JSON.stringify({showMarks, showLevelMarks, goal, levelPreferences, localMap: localMap.checked, includeRanked: includeRanked.checked, displayVersion: migratedDisplayPreference ? 2 : 1}));
     } catch {}
   }
 
@@ -299,10 +302,11 @@ const shinyTradePanel = (() => {
     if (!worker) run.disabled = false;
     const previous = start.value;
     const seeds = new Map();
-    for (const {id} of snapshot.pool) {
+    for (const {id, rank} of snapshot.pool) {
       const pokemon = gameData.dex[id];
       if (!pokemon || pokemon.legendary || pokemon.mega || shinyTradeData.noShiny.includes(tradeBase(id)) ||
           shinyTradeData.oneOnly.includes(id) || tradeGrade(id) == null || tradeGrade(id) > 2) continue;
+      if (!includeRanked.checked && (Number(rank) || 0) > 0) continue;
       seeds.set(id, pokemon.name);
     }
     start.replaceChildren(start.options[0]);
@@ -459,6 +463,12 @@ const shinyTradePanel = (() => {
     renderLevel(game);
     publish();
   });
+  includeRanked.addEventListener("change", () => {
+    saveSettings();
+    resetPlan();
+    if (game) update(game);
+    publish();
+  });
   shinyGoal.addEventListener("click", () => setGoal("shiny"));
   levelGoal.addEventListener("click", () => setGoal("level"));
   levelTarget.addEventListener("change", () => {
@@ -486,7 +496,7 @@ const shinyTradePanel = (() => {
       return;
     }
     const options = {objective: objective.value, startId: Number(start.value), query: query.value,
-      region: region.value};
+      region: region.value, includeRanked: includeRanked.checked};
     const attempt = ++revision;
     publish();
     for (const control of controls) control.disabled = true;
@@ -520,7 +530,12 @@ const shinyTradePanel = (() => {
         fail();
       };
       active.onmessage = ({data}) => {
-        if (worker !== active || data.searchProgress) return;
+        if (worker !== active) return;
+        if (data.searchProgress) {
+          const percent = Math.min(99, Math.floor(Math.max(0, Number(data.searchProgress.fraction) || 0) * 100));
+          status.textContent = "교환과 진화 경로를 비교하는 중… " + percent + "%";
+          return;
+        }
         if (!data.result) {
           if (data.error) console.warn("PokéCatch Guide / shiny trade", data.message ?? data.error);
           return fail();

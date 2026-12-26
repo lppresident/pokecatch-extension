@@ -1,3 +1,33 @@
+## 포케캐치 가이드 v0.4.85 · Safari 인라인 폴백 프로그레스·양보 개선, 이로치 교환 랭크 있는 포켓몬 보내기 옵션
+
+2026-12-26 Safari 유저스크립트가 페이지 CSP(`worker-src 'self'`) 때문에 페이지 스레드에서 인라인 실행할 때 화면이 멈추고 프로그레스가 보이지 않던 문제를 고치고, 이로치 교환에서 **랭크 있는 포켓몬**을 보내기 후보에서 빼는 옵션을 추가했습니다.
+
+### 1) Safari 인라인 폴백 프로그레스·양보 개선
+- **원인** — blob 워커가 CSP로 막히면 `safariSimulationWorker`가 `safariSimulation`을 페이지 스레드에서 한 번에 동기 실행했습니다. 진행률 `postMessage`가 쏟아져도 브라우저가 그릴 틈이 없어 화면이 멈추고 프로그레스 바·경과 시간이 보이지 않았으며, 계산 도중 취소(`terminate()`)도 먹지 않았습니다.
+- **시간 조각 양보** — 인라인 실행을 ~16ms 조각으로 나눴습니다. 시뮬레이션은 `__pkcTask` 요청을 받으면 재개 가능한 generator 작업(`simulationTask`)을 돌려주고, 래퍼가 조각마다 `task.next()`를 실행한 뒤 페이지 전역(`self.postMessage`)을 원래대로 돌려놓고 `requestAnimationFrame`(숨김 탭은 타이머)으로 양보합니다. 그 사이 프로그레스 바·경과 시간이 실제로 그려지고, `terminate()`가 오면 남은 조각을 시작하지 않습니다.
+- **생성기 작업으로 바꾼 시뮬레이션** — ① 이로치 교환 경로(`planShinyTradesTask`), ② 전설/엘리트/레이드 추천·시뮬레이션(`raidBenchmarksTask`, `rankFiveFillBenchmarkTask`, `raidShortTeamTask`, `raidMegaAlternativesTask`, `raidEntryAlternativesTask`), ③ 지하통로·배틀타워 추천(`slotTeamsTask`, `completeExpeditionPlansTask`, `addExpeditionExchangesTask`, `dailyExpeditionPlanTask`, `adaptiveExpeditionPlan`, `expeditionThemeAuditTask`, `towerBenchmarksTask`). 작업 안에서는 진행률 보고 뒤와 반복 경계마다 `yield`로 재개 지점을 표시합니다.
+- **동기 경로·결과 불변** — 같은 이름의 동기 래퍼(`planShinyTrades`, `raidBenchmarks`, `slotTeams`, `dailyExpeditionPlan`, `towerBenchmarks` 등)는 `pkcDrainTask`로 같은 작업을 한 번에 drain합니다. Chrome 확장 워커·정상 blob 워커·기존 테스트는 전부 이 경로입니다. `yield`는 재개 지점 표시일 뿐 계산 순서와 결과는 그대로입니다(동기·인라인 대표 시나리오 결과 JSON 해시 13/13 일치).
+- **이로치 교환 패널 진행률** — `searchProgress`를 받아 “교환과 진화 경로를 비교하는 중… N%” 문구를 갱신합니다.
+- **한계** — 성장 가이드(growth)·모험 파밍(farm)·오늘의 레이드(daily-raid)·포록/사탕공장·엘리트 리그는 프로그레스 보고가 없던 경로라 기존처럼 한 번에 동기 실행됩니다(결과·동작 변화 없음).
+
+### 2) 이로치 교환 ‘랭크 있는 포켓몬도 보내기’ 옵션 (기본 OFF)
+- **기본 동작** — 이로치 도감 교환의 보내기 후보(`snapshot.pool`)에서 **랭크 있는 개체(`rank > 0`)를 제외**합니다. 세이브 개체의 `extras.rank`를 그대로 써서, 중복 여분이어도 랭크가 있으면 보내는 목록·추천 경로·맞춤 시작 이로치 선택지에 오르지 않습니다.
+- **옵션** — 교환 안내 계산 방식 아래 **“랭크 있는 포켓몬도 보내기”** 체크박스(기본 해제). 켜면(`includeRanked: true`) 기존처럼 랭크 있는 중복 이로치도 보내기 후보에 포함됩니다. 변경하면 설정이 저장되고 이전 결과·게임 화면 표시를 지운 뒤 시작 이로치 목록을 다시 채웁니다.
+- 일반 Lv.100 교환 후보는 이미 `!extras.rank`로 랭크 개체를 빼고 있어 두 경로가 같은 기준을 씁니다.
+- 버전 범프 v0.4.85 — `extension/manifest.json`, `downloads/extension-version.json`, Safari 유저스크립트(`@version`·`version`), Chrome ZIP 276엔트리 재빌드, `index.html` 배지·업데이트 기록(v0.4.85 open / v0.4.84 closed), `README.md`, `RELEASE_NOTES.md`, `extension/README.md`.
+
+### 검증
+- 신규 `test_v0485_inline_progress.js` — 실제 유저스크립트의 `safariSimulationWorker`·`safariSimulation`으로 CSP 차단 인라인 실행을 재현해 progress가 여러 틱에 걸쳐 result보다 먼저 전달되는지, 동기 워커 결과와 JSON이 완전히 같은지(shiny-trade·elite·지하통로 일일 편성·배틀타워), 중간 `terminate()`가 남은 계산을 멈추고 result를 보내지 않는지, 정상 blob 워커·비-task 시뮬레이션 경로가 그대로인지, 랭크 옵션 기본 OFF 제외·ON 포함을 검증합니다.
+- 동기 경로 회귀 프로브: 변환 전 baseline과 변환 후 동기 결과 JSON 해시 13/13 일치.
+- 기존 테스트 전부 통과(버전·문서 단언 0.4.85 갱신), Chrome ZIP 276엔트리·`extension/` 바이트 일치, Safari 유저스크립트 `node --check` 통과.
+- Pages 배포 후 라이브 4개 URL SHA-256 일치 확인.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.84 · 이로치 교환 계산 실패 수정 — 페이지 CSP의 blob 워커 차단 대응
 
 2026-12-26 게임 페이지(`pokecatch-online.app`) 응답 헤더에 `default-src 'none'; … worker-src 'self'` CSP가 추가된 뒤, Safari 유저스크립트에서 **이로치 교환 경로 계산**이 `"교환 경로를 계산하지 못했어요. 다시 계산해 주세요."`로 실패하던 문제를 수정했습니다.

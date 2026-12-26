@@ -1,3 +1,10 @@
+## v0.4.85 · Safari 인라인 폴백 프로그레스·양보 개선, 이로치 교환 랭크 있는 포켓몬 보내기 옵션
+- `simulation-worker.js`: 작업 진입(`simulationTask`)과 진행률을 보고하는 주요 시뮬레이션을 재개 가능한 generator 작업(`*Task`)으로 바꾸고, 같은 이름의 동기 래퍼가 `pkcDrainTask`로 한 번에 drain합니다(결과·순서 동일). `__pkcTask` 메시지는 작업 객체를 돌려줍니다.
+- `tower-simulation.js`(`towerBenchmarksTask`), `expedition-daily-plan.js`(`dailyExpeditionPlanTask`·`adaptiveExpeditionPlan`·`expeditionThemeAuditTask`), `shiny-trade-plan.js`(`planShinyTradesTask`)도 같은 규칙.
+- Safari 유저스크립트: `safariSimulationWorker` 인라인 폴백을 ~16ms 시간 조각으로 나눠 `requestAnimationFrame`으로 양보(`pumpInline`·`slice`·`yieldToPage`). `terminate()`는 다음 조각부터 멈춥니다.
+- 이로치 교환: `planShinyTradesTask`가 `includeRanked`(기본 `false`)일 때 `rank > 0` 보내기 후보를 제외. `shiny-trade-panel.js`·`popup.html`에 “랭크 있는 포켓몬도 보내기” 체크박스(기본 해제)와 계산 중 진행률 문구 추가.
+- `manifest.json` 0.4.85, Safari 유저스크립트 `@version` 0.4.85, Chrome ZIP 재빌드(276 엔트리).
+
 ## v0.4.84 · 이로치 교환 계산 실패 수정 — 페이지 CSP의 blob 워커 차단 대응
 - `simulation-worker.js` catch가 `{error:true, message}`를 함께 보내고, `shiny-trade-panel.js`·`simulation-popup.js`가 워커 오류를 `console.warn`으로 남깁니다(화면 문구 유지).
 - Safari 유저스크립트: `safariSimulationWorker`가 페이지 CSP(`worker-src 'self'`)로 blob: 워커가 막히면 같은 `safariSimulation`을 페이지 스레드에서 인라인 실행하도록 폴백(ready 핸드셰이크·5초 무응답 대응).
