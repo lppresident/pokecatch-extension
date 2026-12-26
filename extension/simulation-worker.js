@@ -22,7 +22,9 @@ function raidResult(wins, winningActions, losingActions, totalDamage, count) {
 function compareBattleSuccess(a, b) {
   const timeA = a.clearSeconds ?? Infinity;
   const timeB = b.clearSeconds ?? Infinity;
-  return b.wins - a.wins || (timeA === timeB ? 0 : timeA - timeB);
+  const winDifference = a.trials > 0 && b.trials > 0 && a.trials !== b.trials
+    ? b.wins / b.trials - a.wins / a.trials : b.wins - a.wins;
+  return winDifference || (timeA === timeB ? 0 : timeA - timeB);
 }
 
 // v0.4.85: cooperative tasks for the Safari inline fallback (see
@@ -882,7 +884,7 @@ function raidCachedCopyGroups(team, pool, compatible, samples) {
       entry.mon.rosterIndex !== original.mon.rosterIndex &&
       team.every((other, index) => index === slot || compatible(entry, other)));
     if (!copies.length) return [];
-    return [{member: raidMember(original), alternatives: copies.map(copy => {
+    return [{slot, member: raidMember(original), alternatives: copies.map(copy => {
       const lineup = team.slice();
       lineup[slot] = copy;
       const sample = byKey.get(raidLineupKey(lineup));
@@ -891,6 +893,86 @@ function raidCachedCopyGroups(team, pool, compatible, samples) {
       return {member: raidMember(copy), result};
     })}];
   });
+}
+
+// Same-species differences in a 100/200/500 trial search can be sampling noise.
+// Recheck only up to two close one-slot copies against the same selected lineup.
+// The display-only cache functions above never invoke run().
+const raidCopyVerifyTrials = 2000;
+const raidCopyVerifyLimit = 2;
+
+function* raidCopyRecheckTask(team, best, pool, compatible, samples, benchmark, compare, report = () => {}) {
+  if (!team.length || best.trials >= raidCopyVerifyTrials) return null;
+  const byKey = new Map();
+  for (const {team: lineup, result} of samples) {
+    const key = raidLineupKey(lineup);
+    if (result && (!byKey.has(key) || byKey.get(key).trials < result.trials)) byKey.set(key, result);
+  }
+  const baseRate = best.wins / best.trials;
+  const choices = [];
+  for (const [slot, original] of team.entries()) {
+    for (const copy of pool) {
+      if (copy.mon.id !== original.mon.id || copy.mon.rosterIndex === original.mon.rosterIndex ||
+        !team.every((other, index) => index === slot || compatible(copy, other))) continue;
+      const lineup = team.slice();
+      lineup[slot] = copy;
+      const sample = byKey.get(raidLineupKey(lineup));
+      // Do not spend extra time on clearly inferior copies. A missing sample
+      // may be a stronger owned copy excluded by an early shortlist.
+      if (sample) {
+        const p = sample.wins / sample.trials;
+        const noise = Math.min(.15, Math.max(.05, 2.5 * Math.sqrt(
+          (baseRate * (1 - baseRate) + .005) / best.trials +
+          (p * (1 - p) + .005) / sample.trials)));
+        if (baseRate - p > noise) continue;
+      } else if (!(original.mon.lent && !copy.mon.lent) && !raidStatDominates(copy, original)) continue;
+      choices.push({lineup, sample, ownReplacement: original.mon.lent && !copy.mon.lent});
+    }
+  }
+  choices.sort((a,b) => {
+    if (a.sample && b.sample) return compare(a.sample,b.sample) || Number(b.ownReplacement)-Number(a.ownReplacement);
+    return Number(Boolean(b.sample))-Number(Boolean(a.sample)) || Number(b.ownReplacement)-Number(a.ownReplacement);
+  });
+  const rivals = choices.slice(0, raidCopyVerifyLimit);
+  if (!rivals.length) return null;
+  let selected = team;
+  report(0, rivals.length + 1);
+  let result = yield* benchmark(team, raidCopyVerifyTrials, (done,total)=>report(done/total,rivals.length+1));
+  for (const [index, {lineup}] of rivals.entries()) {
+    report(index + 1, rivals.length + 1);
+    const alternative = yield* benchmark(lineup, raidCopyVerifyTrials, (done,total)=>report(index+1+done/total,rivals.length+1));
+    if (compare(alternative,result) < 0) {
+      selected = lineup;
+      result = alternative;
+    }
+  }
+  report(rivals.length + 1, rivals.length + 1);
+  return {team:selected, result, checked:rivals.length + 1};
+}
+
+// Expose only already evaluated exact lineups that replace same-species copies
+// at two or more positions. Never create the Cartesian product or run battles.
+function raidCachedMultiCopies(team, groups, samples) {
+  if (groups.length < 2) return [];
+  const allowed = new Map(groups.map(group => [group.slot,new Set(group.alternatives.map(({member}) => member.id))]));
+  const byKey = new Map();
+  for (const {team:lineup,result} of samples) {
+    if (!result || lineup.length !== team.length) continue;
+    const changes = [];
+    for (let i=0;i<team.length;i++) {
+      const original=team[i].mon, copy=lineup[i].mon;
+      if (original.id !== copy.id || original.rosterIndex !== copy.rosterIndex && !allowed.get(i)?.has(copy.rosterIndex)) {
+        changes.length=0; break;
+      }
+      if (original.rosterIndex !== copy.rosterIndex) changes.push([i,copy.rosterIndex]);
+    }
+    if (changes.length < 2) continue;
+    const key=changes.map(change=>change.join(":")).join(",");
+    if (!byKey.has(key) || byKey.get(key).result.trials < result.trials) byKey.set(key,{key,result:{
+      wins:result.wins,trials:result.trials,clearSeconds:result.clearSeconds,clearActions:result.clearActions,
+      lossSeconds:result.lossSeconds,damage:result.damage}});
+  }
+  return [...byKey.values()];
 }
 
 function raidCanEvolve(mon, stone, inventory) {
@@ -919,7 +1001,7 @@ function raidShortTeam(team, best, run, compare, report = () => {}) {
   return pkcDrainTask(raidShortTeamTask(team, best, run, compare, report));
 }
 function* raidShortTeamTask(team, best, run, compare, report = () => {}) {
-  if (team.length !== 6 || best.wins !== trials || best.clearSeconds == null) return null;
+  if (team.length !== 6 || best.wins !== (best.trials ?? trials) || best.clearSeconds == null) return null;
   const tested = new Map();
   let faster = null;
   let parents = [{team, clearSeconds: best.clearSeconds}];
@@ -1280,7 +1362,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
 
   const compare = (a, b) => compareBattleSuccess(a, b) ||
     b.damage - a.damage || (b.lossSeconds ?? 0) - (a.lossSeconds ?? 0);
-  const progress = searchProgress(["개체별 전투", "교체 조합 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`, "적은 인원 검증", "메가 대안 비교"],
+  const progress = searchProgress(["개체별 전투", "교체 조합 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`, "동종 개체 재검증", "적은 인원 검증", "메가 대안 비교"],
     progressContext.index, progressContext.total, progressContext.label);
   if (screen.fillProjection) {
     const fixedEntries = entries;
@@ -1313,12 +1395,16 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     .map(({entry, ...result}) => ({id: entry.mon.rosterIndex, level: entry.mon.level, ...result}));
 
   const verifiedSamples = [];
-  const benchmarkTeam = function* (team) {
-    const result = {team: team.map(raidMember), ...(yield* runRaidTask(run, team, trials))};
+  const verifiedByKey = new Map();
+  const benchmarkTeam = function* (team, count = trials, report) {
+    const key = raidLineupKey(team) + "|" + count;
+    if (verifiedByKey.has(key)) return verifiedByKey.get(key);
+    const result = {team: team.map(raidMember), ...(yield* runRaidTask(run, team, count, report))};
     verifiedSamples.push({team, result});
+    verifiedByKey.set(key,result);
     return result;
   };
-  const current = currentEntries.length ? yield* benchmarkTeam(currentEntries) : null;
+  let current = currentEntries.length ? yield* benchmarkTeam(currentEntries) : null;
   const compatible = (a, b) => a.mon.rosterIndex !== b.mon.rosterIndex &&
     (elite ? eliteGrowthCompatible(a.mon, b.mon) && (!screen.fullDexProjection || !projectionTeamError([a.mon,b.mon], false))
       : regional ? teamRaidCompatible(a.mon, b.mon)
@@ -1441,10 +1527,22 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
       }
     }
   }
-  progress(4, 0, 0);
-  yield;
-  const shortTeam = size === 6 ? yield* raidShortTeamTask(team, best, run, compare, (_, done) => progress(4, done, 62)) : null;
+  // Recheck a small number of close same-species rivals together, even if
+  // neither dominates all stats (e.g. physical attacker with lower SpA).
+  const copyVerification = yield* raidCopyRecheckTask(team,best,pool,compatible,
+    [...previews.values(),...intermediate,...verifiedSamples],benchmarkTeam,compare,
+    (done,total) => progress(4,Math.round(done*2000),total*2000));
+  if (copyVerification) {
+    team = copyVerification.team;
+    best = copyVerification.result;
+    const currentVerified = verifiedByKey.get(raidLineupKey(currentEntries) + "|" + raidCopyVerifyTrials);
+    if (currentVerified) current = currentVerified;
+    keepCurrent = Boolean(incumbent && raidLineupKey(team) === raidLineupKey(currentEntries));
+  }
   progress(5, 0, 0);
+  yield;
+  const shortTeam = size === 6 ? yield* raidShortTeamTask(team, best, run, compare, (_, done) => progress(5, done, 62)) : null;
+  progress(6, 0, 0);
   yield;
   const megaAlternatives = (yield* raidMegaAlternativesTask(team, pool, compatible, run, compare, deep))
     .filter((option) => compareBattleSuccess(option, best) < 0);
@@ -1454,8 +1552,12 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   const samples = [...previews.values(), ...intermediate, ...verifiedSamples];
   const currentCopies = raidCachedCopyGroups(currentEntries, pool, compatible, samples);
   const bestCopies = keepCurrent ? [] : raidCachedCopyGroups(team, pool, compatible, samples);
+  const currentMultiCopies = raidCachedMultiCopies(currentEntries,currentCopies,samples);
+  const bestMultiCopies = raidCachedMultiCopies(team,bestCopies,samples);
   return {rows, size, best, current, keepCurrent, shortTeam, megaAlternatives, alternatives, chroma: screen.chroma,
+    ...(copyVerification ? {copyVerification:{trials:raidCopyVerifyTrials,checked:copyVerification.checked},searchTrials:trials} : {}),
     ...(currentCopies.length ? {currentCopies} : {}), ...(bestCopies.length ? {bestCopies} : {}),
+    ...(currentMultiCopies.length ? {currentMultiCopies} : {}), ...(bestMultiCopies.length ? {bestMultiCopies} : {}),
     compared: finalists.size, legendaryMega: screen.legendaryMega, timedMega: Boolean(timedRaid), regional, allyCount: allies.length};
 }
 

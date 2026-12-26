@@ -33,3 +33,42 @@ test("no new work or output when no compatible same-species copy",()=>{
   assert.equal(raidCachedCopyGroups(team,[friend,distinct],()=>true,[]).length,0);
   assert.equal(raidCachedCopyGroups([],[],()=>true,[]).length,0);
 });
+
+const extended=worker.slice(worker.indexOf("function raidMember("),worker.indexOf("function raidCanEvolve("));
+const compareCode=worker.slice(worker.indexOf("function compareBattleSuccess("),worker.indexOf("// v0.4.85: cooperative"));
+const {raidCopyRecheckTask,raidCachedMultiCopies,compareBattleSuccess}=vm.runInNewContext(compareCode+extended+"\n({raidCopyRecheckTask,raidCachedMultiCopies,compareBattleSuccess})");
+test("near-tie recheck can reverse 100-trial noise without comparing raw win counts",()=>{
+  friend.mon.lent=true;
+  const base=result(100,100),alt=result(100,97);
+  const calls=[];
+  function* bench(lineup,n) {
+    calls.push([lineup[0].mon.rosterIndex,n]);
+    return lineup[0]===friend ? {...result(n,1947),clearSeconds:494} : {...result(n,1966),clearSeconds:489};
+  }
+  const task=raidCopyRecheckTask(team,base,[friend,mine,distinct],(a,b)=>a!==b,[
+    {team,result:base},{team:[mine,distinct],result:alt}
+  ],bench,compareBattleSuccess);
+  let step=task.next();while(!step.done)step=task.next();
+  assert.equal(step.value.team[0],mine);
+  assert.equal(step.value.result.wins,1966);
+  assert.deepEqual(calls,[[2,2000],[1,2000]]);
+  assert.ok(compareBattleSuccess(result(2000,1966),result(100,100))>0);
+});
+test("clearly inferior copies do not consume additional simulation",()=>{
+  const task=raidCopyRecheckTask(team,result(100,100),[friend,mine,distinct],(a,b)=>a!==b,[
+    {team:[mine,distinct],result:result(100,20)}
+  ],function*(){throw Error("unexpected simulation");},compareBattleSuccess);
+  assert.equal(task.next().value,null);
+});
+test("multi-slot selection looks up only existing exact lineups",()=>{
+  const replacement=copy(8,437);
+  const groups=raidCachedCopyGroups(team,[friend,mine,distinct,replacement],(a,b)=>a!==b,[]);
+  const variants=raidCachedMultiCopies(team,groups,[
+    {team:[mine,replacement],result:result(20,18)},
+    {team:[mine,replacement],result:result(100,95)},
+    {team:[replacement,mine],result:result(200,200)}
+  ]);
+  assert.equal(variants.length,1);
+  assert.equal(variants[0].key,"0:1,1:8");
+  assert.equal(variants[0].result.trials,100);
+});

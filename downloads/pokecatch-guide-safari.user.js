@@ -9285,7 +9285,9 @@ function raidResult(wins, winningActions, losingActions, totalDamage, count) {
 function compareBattleSuccess(a, b) {
   const timeA = a.clearSeconds ?? Infinity;
   const timeB = b.clearSeconds ?? Infinity;
-  return b.wins - a.wins || (timeA === timeB ? 0 : timeA - timeB);
+  const winDifference = a.trials > 0 && b.trials > 0 && a.trials !== b.trials
+    ? b.wins / b.trials - a.wins / a.trials : b.wins - a.wins;
+  return winDifference || (timeA === timeB ? 0 : timeA - timeB);
 }
 
 // v0.4.85: cooperative tasks for the Safari inline fallback (see
@@ -10145,7 +10147,7 @@ function raidCachedCopyGroups(team, pool, compatible, samples) {
       entry.mon.rosterIndex !== original.mon.rosterIndex &&
       team.every((other, index) => index === slot || compatible(entry, other)));
     if (!copies.length) return [];
-    return [{member: raidMember(original), alternatives: copies.map(copy => {
+    return [{slot, member: raidMember(original), alternatives: copies.map(copy => {
       const lineup = team.slice();
       lineup[slot] = copy;
       const sample = byKey.get(raidLineupKey(lineup));
@@ -10154,6 +10156,86 @@ function raidCachedCopyGroups(team, pool, compatible, samples) {
       return {member: raidMember(copy), result};
     })}];
   });
+}
+
+// Same-species differences in a 100/200/500 trial search can be sampling noise.
+// Recheck only up to two close one-slot copies against the same selected lineup.
+// The display-only cache functions above never invoke run().
+const raidCopyVerifyTrials = 2000;
+const raidCopyVerifyLimit = 2;
+
+function* raidCopyRecheckTask(team, best, pool, compatible, samples, benchmark, compare, report = () => {}) {
+  if (!team.length || best.trials >= raidCopyVerifyTrials) return null;
+  const byKey = new Map();
+  for (const {team: lineup, result} of samples) {
+    const key = raidLineupKey(lineup);
+    if (result && (!byKey.has(key) || byKey.get(key).trials < result.trials)) byKey.set(key, result);
+  }
+  const baseRate = best.wins / best.trials;
+  const choices = [];
+  for (const [slot, original] of team.entries()) {
+    for (const copy of pool) {
+      if (copy.mon.id !== original.mon.id || copy.mon.rosterIndex === original.mon.rosterIndex ||
+        !team.every((other, index) => index === slot || compatible(copy, other))) continue;
+      const lineup = team.slice();
+      lineup[slot] = copy;
+      const sample = byKey.get(raidLineupKey(lineup));
+      // Do not spend extra time on clearly inferior copies. A missing sample
+      // may be a stronger owned copy excluded by an early shortlist.
+      if (sample) {
+        const p = sample.wins / sample.trials;
+        const noise = Math.min(.15, Math.max(.05, 2.5 * Math.sqrt(
+          (baseRate * (1 - baseRate) + .005) / best.trials +
+          (p * (1 - p) + .005) / sample.trials)));
+        if (baseRate - p > noise) continue;
+      } else if (!(original.mon.lent && !copy.mon.lent) && !raidStatDominates(copy, original)) continue;
+      choices.push({lineup, sample, ownReplacement: original.mon.lent && !copy.mon.lent});
+    }
+  }
+  choices.sort((a,b) => {
+    if (a.sample && b.sample) return compare(a.sample,b.sample) || Number(b.ownReplacement)-Number(a.ownReplacement);
+    return Number(Boolean(b.sample))-Number(Boolean(a.sample)) || Number(b.ownReplacement)-Number(a.ownReplacement);
+  });
+  const rivals = choices.slice(0, raidCopyVerifyLimit);
+  if (!rivals.length) return null;
+  let selected = team;
+  report(0, rivals.length + 1);
+  let result = yield* benchmark(team, raidCopyVerifyTrials, (done,total)=>report(done/total,rivals.length+1));
+  for (const [index, {lineup}] of rivals.entries()) {
+    report(index + 1, rivals.length + 1);
+    const alternative = yield* benchmark(lineup, raidCopyVerifyTrials, (done,total)=>report(index+1+done/total,rivals.length+1));
+    if (compare(alternative,result) < 0) {
+      selected = lineup;
+      result = alternative;
+    }
+  }
+  report(rivals.length + 1, rivals.length + 1);
+  return {team:selected, result, checked:rivals.length + 1};
+}
+
+// Expose only already evaluated exact lineups that replace same-species copies
+// at two or more positions. Never create the Cartesian product or run battles.
+function raidCachedMultiCopies(team, groups, samples) {
+  if (groups.length < 2) return [];
+  const allowed = new Map(groups.map(group => [group.slot,new Set(group.alternatives.map(({member}) => member.id))]));
+  const byKey = new Map();
+  for (const {team:lineup,result} of samples) {
+    if (!result || lineup.length !== team.length) continue;
+    const changes = [];
+    for (let i=0;i<team.length;i++) {
+      const original=team[i].mon, copy=lineup[i].mon;
+      if (original.id !== copy.id || original.rosterIndex !== copy.rosterIndex && !allowed.get(i)?.has(copy.rosterIndex)) {
+        changes.length=0; break;
+      }
+      if (original.rosterIndex !== copy.rosterIndex) changes.push([i,copy.rosterIndex]);
+    }
+    if (changes.length < 2) continue;
+    const key=changes.map(change=>change.join(":")).join(",");
+    if (!byKey.has(key) || byKey.get(key).result.trials < result.trials) byKey.set(key,{key,result:{
+      wins:result.wins,trials:result.trials,clearSeconds:result.clearSeconds,clearActions:result.clearActions,
+      lossSeconds:result.lossSeconds,damage:result.damage}});
+  }
+  return [...byKey.values()];
 }
 
 function raidCanEvolve(mon, stone, inventory) {
@@ -10182,7 +10264,7 @@ function raidShortTeam(team, best, run, compare, report = () => {}) {
   return pkcDrainTask(raidShortTeamTask(team, best, run, compare, report));
 }
 function* raidShortTeamTask(team, best, run, compare, report = () => {}) {
-  if (team.length !== 6 || best.wins !== trials || best.clearSeconds == null) return null;
+  if (team.length !== 6 || best.wins !== (best.trials ?? trials) || best.clearSeconds == null) return null;
   const tested = new Map();
   let faster = null;
   let parents = [{team, clearSeconds: best.clearSeconds}];
@@ -10543,7 +10625,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
 
   const compare = (a, b) => compareBattleSuccess(a, b) ||
     b.damage - a.damage || (b.lossSeconds ?? 0) - (a.lossSeconds ?? 0);
-  const progress = searchProgress(["개체별 전투", "교체 조합 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`, "적은 인원 검증", "메가 대안 비교"],
+  const progress = searchProgress(["개체별 전투", "교체 조합 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`, "동종 개체 재검증", "적은 인원 검증", "메가 대안 비교"],
     progressContext.index, progressContext.total, progressContext.label);
   if (screen.fillProjection) {
     const fixedEntries = entries;
@@ -10576,12 +10658,16 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     .map(({entry, ...result}) => ({id: entry.mon.rosterIndex, level: entry.mon.level, ...result}));
 
   const verifiedSamples = [];
-  const benchmarkTeam = function* (team) {
-    const result = {team: team.map(raidMember), ...(yield* runRaidTask(run, team, trials))};
+  const verifiedByKey = new Map();
+  const benchmarkTeam = function* (team, count = trials, report) {
+    const key = raidLineupKey(team) + "|" + count;
+    if (verifiedByKey.has(key)) return verifiedByKey.get(key);
+    const result = {team: team.map(raidMember), ...(yield* runRaidTask(run, team, count, report))};
     verifiedSamples.push({team, result});
+    verifiedByKey.set(key,result);
     return result;
   };
-  const current = currentEntries.length ? yield* benchmarkTeam(currentEntries) : null;
+  let current = currentEntries.length ? yield* benchmarkTeam(currentEntries) : null;
   const compatible = (a, b) => a.mon.rosterIndex !== b.mon.rosterIndex &&
     (elite ? eliteGrowthCompatible(a.mon, b.mon) && (!screen.fullDexProjection || !projectionTeamError([a.mon,b.mon], false))
       : regional ? teamRaidCompatible(a.mon, b.mon)
@@ -10704,10 +10790,22 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
       }
     }
   }
-  progress(4, 0, 0);
-  yield;
-  const shortTeam = size === 6 ? yield* raidShortTeamTask(team, best, run, compare, (_, done) => progress(4, done, 62)) : null;
+  // Recheck a small number of close same-species rivals together, even if
+  // neither dominates all stats (e.g. physical attacker with lower SpA).
+  const copyVerification = yield* raidCopyRecheckTask(team,best,pool,compatible,
+    [...previews.values(),...intermediate,...verifiedSamples],benchmarkTeam,compare,
+    (done,total) => progress(4,Math.round(done*2000),total*2000));
+  if (copyVerification) {
+    team = copyVerification.team;
+    best = copyVerification.result;
+    const currentVerified = verifiedByKey.get(raidLineupKey(currentEntries) + "|" + raidCopyVerifyTrials);
+    if (currentVerified) current = currentVerified;
+    keepCurrent = Boolean(incumbent && raidLineupKey(team) === raidLineupKey(currentEntries));
+  }
   progress(5, 0, 0);
+  yield;
+  const shortTeam = size === 6 ? yield* raidShortTeamTask(team, best, run, compare, (_, done) => progress(5, done, 62)) : null;
+  progress(6, 0, 0);
   yield;
   const megaAlternatives = (yield* raidMegaAlternativesTask(team, pool, compatible, run, compare, deep))
     .filter((option) => compareBattleSuccess(option, best) < 0);
@@ -10717,8 +10815,12 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   const samples = [...previews.values(), ...intermediate, ...verifiedSamples];
   const currentCopies = raidCachedCopyGroups(currentEntries, pool, compatible, samples);
   const bestCopies = keepCurrent ? [] : raidCachedCopyGroups(team, pool, compatible, samples);
+  const currentMultiCopies = raidCachedMultiCopies(currentEntries,currentCopies,samples);
+  const bestMultiCopies = raidCachedMultiCopies(team,bestCopies,samples);
   return {rows, size, best, current, keepCurrent, shortTeam, megaAlternatives, alternatives, chroma: screen.chroma,
+    ...(copyVerification ? {copyVerification:{trials:raidCopyVerifyTrials,checked:copyVerification.checked},searchTrials:trials} : {}),
     ...(currentCopies.length ? {currentCopies} : {}), ...(bestCopies.length ? {bestCopies} : {}),
+    ...(currentMultiCopies.length ? {currentMultiCopies} : {}), ...(bestMultiCopies.length ? {bestMultiCopies} : {}),
     compared: finalists.size, legendaryMega: screen.legendaryMega, timedMega: Boolean(timedRaid), regional, allyCount: allies.length};
 }
 
@@ -13822,7 +13924,7 @@ function renderRaidTeam(title, result, note, parent, labelMember, offline = fals
   return card;
 }
 
-function renderRaidCachedCopies(card, groups, labelMember, baseline, offline) {
+function renderRaidCachedCopies(card, groups, labelMember, baseline, offline, multi = []) {
   if (!groups?.length) return;
   const details = document.createElement("details");
   const summary = document.createElement("summary");
@@ -13840,11 +13942,39 @@ function renderRaidCachedCopies(card, groups, labelMember, baseline, offline) {
       const metric = document.createElement("small");
       metric.style.display = "block";
       metric.textContent = result
-        ? `${result.trials}회 · 승률 ${simulationWinRate(result)}${clearTimeLabel(result, true)}${offline ? offlineBossTimeLabel(result) : ""} · 피해 ${Math.round(result.damage * 100)}%${result.trials < baseline.trials ? " (탐색 표본)" : ""}`
+        ? `${result.trials}회 · 승률 ${simulationWinRate(result)}${clearTimeLabel(result, true)}${offline ? offlineBossTimeLabel(result) : ""} · 피해 ${Math.round(result.damage * 100)}%${result.trials < baseline.trials ? " (기준보다 적은 표본)" : ""}`
         : "이미 계산한 교체 결과 없음";
       row.append(metric);
       details.append(row);
     }
+  }
+  if (groups.length > 1) {
+    const controls = document.createElement("div");
+    simulationLine(controls, "여러 자리 함께 바꾸기 · 기존 계산 결과만");
+    const selects = groups.map(group => {
+      const label = document.createElement("label");
+      const select = document.createElement("select");
+      addOption(select, simulationMember(group.member), String(group.member.id));
+      for (const {member} of group.alternatives) addOption(select, simulationMember(member), String(member.id));
+      label.append(select);
+      controls.append(label);
+      return {group,select};
+    });
+    const metric = document.createElement("p");
+    const cached = new Map(multi.map(row => [row.key,row.result]));
+    function refresh() {
+      const changed = selects.filter(({group,select}) => String(group.member.id) !== select.value);
+      const result = changed.length === 0 ? baseline : changed.length === 1
+        ? changed[0].group.alternatives.find(({member})=>String(member.id)===changed[0].select.value)?.result
+        : cached.get(changed.map(({group,select})=>group.slot+":"+select.value).join(","));
+      metric.textContent = result
+        ? `${result.trials}회 · 승률 ${simulationWinRate(result)}${clearTimeLabel(result,true)}${offline ? offlineBossTimeLabel(result) : ""} · 피해 ${Math.round(result.damage*100)}%`
+        : "이 조합은 미계산이거나 출전 불가입니다. 추가 계산은 실행하지 않아요.";
+    }
+    for (const {select} of selects) select.addEventListener("change",refresh);
+    controls.append(metric);
+    refresh();
+    details.append(controls);
   }
   card.append(details);
 }
@@ -13856,11 +13986,11 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
   const currentCard = renderRaidTeam("내 팀", current, current ?
     `${usesAdventureTeam ? "모험 팀 기준" : "계산 당시 편성"} · ${current.team.length}/${size}마리` :
     "팀 편성 화면을 열고 다시 비교하면 내 팀 결과도 볼 수 있어요.", parent, labelMember, offline);
-  renderRaidCachedCopies(currentCard, result.currentCopies, labelMember, current, offline);
+  renderRaidCachedCopies(currentCard, result.currentCopies, labelMember, current, offline, result.currentMultiCopies);
   const legendaryCap = kind === "elite" || result.legendaryMega || result.regional || kind === "daily-raid";
   const rules = `${legendaryCap ? "전설·환상 최대 1마리 · " : ""}메가·원시 최대 1마리`;
   const hasLent = Boolean(best?.team?.some((member) => candidates.find((entry) => entry.rosterIndex === member.id)?.lent));
-  const note = best ? `${rules} · 후보 편성 ${compared}개를 각각 ${best.trials ?? 100}회 비교` +
+  const note = best ? `${rules} · 후보 편성 ${compared}개를 각각 ${result.searchTrials ?? best.trials ?? 100}회 비교` +
     (best.team.length < size ? ` · 출전 가능 ${best.team.length}/${size}마리` : "") +
     (hasLent ? " · 대여 1마리 포함(대여 능력치 보너스 없음)" : "") +
     (!best.wins ? " · 비교한 편성 중 승리 없음" : "") : "추천할 후보가 없어요.";
@@ -13870,12 +14000,13 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
     simulationLine(card, `비교한 후보 ${compared}개 중 계산 당시 편성이 가장 좋았어요. 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${offline ? offlineBossTimeLabel(best) : ""}`);
   } else {
     const card = renderRaidTeam("추천팀", best, note, parent, labelMember, offline);
-    renderRaidCachedCopies(card, result.bestCopies, labelMember, best, offline);
-    if (best?.wins && best.wins === current?.wins && best.clearSeconds < current.clearSeconds) {
+    renderRaidCachedCopies(card, result.bestCopies, labelMember, best, offline, result.bestMultiCopies);
+    if (best?.wins && current?.trials && best.wins / best.trials === current.wins / current.trials && best.clearSeconds < current.clearSeconds) {
       const saved = current.clearSeconds - best.clearSeconds;
       simulationLine(card, `계산 당시 편성과 승률이 같고, 1배속 평균 ${saved < 1 ? "1초 미만" : battleTime(saved)} 더 빨라요.`);
     }
   }
+  if (result.copyVerification) simulationLine(parent, `같은 종 근소한 후보 ${result.copyVerification.checked}편성을 각각 ${result.copyVerification.trials.toLocaleString("ko-KR")}회 재검증했어요. 교체 보기 자체는 추가 계산하지 않습니다.`);
   if (result.shortTeam?.better?.team) {
     const {better} = result.shortTeam;
     const card = renderRaidTeam(`인원 줄인 추천팀 · ${better.team.length}마리`, better,
@@ -13887,12 +14018,12 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
     }
   }
   const megaAlternatives = result.megaAlternatives?.filter((option) => best &&
-    (option.wins > best.wins || option.wins === best.wins && option.clearSeconds != null &&
-      best.clearSeconds != null && option.clearSeconds < best.clearSeconds) &&
+    (option.wins / option.trials > best.wins / best.trials || option.wins / option.trials === best.wins / best.trials &&
+      option.clearSeconds != null && best.clearSeconds != null && option.clearSeconds < best.clearSeconds) &&
     option.changes.some(({from, to}) => gameData.dex[from].name !== gameData.dex[to].name));
   if (megaAlternatives?.length) {
     const card = simulationCard("메가 편성 대안", parent);
-    simulationLine(card, `기준 편성 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${offline ? offlineBossTimeLabel(best) : ""} · 대안도 각 ${best.trials ?? 100}회 비교`);
+    simulationLine(card, `기준 편성 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${offline ? offlineBossTimeLabel(best) : ""} · 대안도 각 ${megaAlternatives[0].trials ?? 100}회 비교`);
     for (const option of megaAlternatives) {
       const line = document.createElement("p");
       const names = option.changes.map(({from, to}) => gameData.dex[from].name + " → " + gameData.dex[to].name);
@@ -14262,7 +14393,7 @@ function renderSimulation(kind, result) {
       members: compactRosterMembers(best?.team),
     }], {screen:recommendationScreen});
     $("#sim-status").textContent = [opponent,
-      `후보 ${result.rows.length}마리 · 개체당 ${result.best?.trials ?? selectedSimulationTrials()}회 · 승률순`].filter(Boolean).join(" · ");
+      `후보 ${result.rows.length}마리 · 개체당 ${result.searchTrials ?? result.best?.trials ?? selectedSimulationTrials()}회 · 승률순`].filter(Boolean).join(" · ");
     renderRaidOutput(kind, result, parent, game.screen.usesAdventureTeam, (node, member) =>
       member.formFrom ? globalThis.pokemonIcons.label(node, member.speciesId, simulationMember(member),
         candidates.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)));

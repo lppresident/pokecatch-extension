@@ -929,7 +929,7 @@ function renderRaidTeam(title, result, note, parent, labelMember, offline = fals
   return card;
 }
 
-function renderRaidCachedCopies(card, groups, labelMember, baseline, offline) {
+function renderRaidCachedCopies(card, groups, labelMember, baseline, offline, multi = []) {
   if (!groups?.length) return;
   const details = document.createElement("details");
   const summary = document.createElement("summary");
@@ -947,11 +947,39 @@ function renderRaidCachedCopies(card, groups, labelMember, baseline, offline) {
       const metric = document.createElement("small");
       metric.style.display = "block";
       metric.textContent = result
-        ? `${result.trials}회 · 승률 ${simulationWinRate(result)}${clearTimeLabel(result, true)}${offline ? offlineBossTimeLabel(result) : ""} · 피해 ${Math.round(result.damage * 100)}%${result.trials < baseline.trials ? " (탐색 표본)" : ""}`
+        ? `${result.trials}회 · 승률 ${simulationWinRate(result)}${clearTimeLabel(result, true)}${offline ? offlineBossTimeLabel(result) : ""} · 피해 ${Math.round(result.damage * 100)}%${result.trials < baseline.trials ? " (기준보다 적은 표본)" : ""}`
         : "이미 계산한 교체 결과 없음";
       row.append(metric);
       details.append(row);
     }
+  }
+  if (groups.length > 1) {
+    const controls = document.createElement("div");
+    simulationLine(controls, "여러 자리 함께 바꾸기 · 기존 계산 결과만");
+    const selects = groups.map(group => {
+      const label = document.createElement("label");
+      const select = document.createElement("select");
+      addOption(select, simulationMember(group.member), String(group.member.id));
+      for (const {member} of group.alternatives) addOption(select, simulationMember(member), String(member.id));
+      label.append(select);
+      controls.append(label);
+      return {group,select};
+    });
+    const metric = document.createElement("p");
+    const cached = new Map(multi.map(row => [row.key,row.result]));
+    function refresh() {
+      const changed = selects.filter(({group,select}) => String(group.member.id) !== select.value);
+      const result = changed.length === 0 ? baseline : changed.length === 1
+        ? changed[0].group.alternatives.find(({member})=>String(member.id)===changed[0].select.value)?.result
+        : cached.get(changed.map(({group,select})=>group.slot+":"+select.value).join(","));
+      metric.textContent = result
+        ? `${result.trials}회 · 승률 ${simulationWinRate(result)}${clearTimeLabel(result,true)}${offline ? offlineBossTimeLabel(result) : ""} · 피해 ${Math.round(result.damage*100)}%`
+        : "이 조합은 미계산이거나 출전 불가입니다. 추가 계산은 실행하지 않아요.";
+    }
+    for (const {select} of selects) select.addEventListener("change",refresh);
+    controls.append(metric);
+    refresh();
+    details.append(controls);
   }
   card.append(details);
 }
@@ -963,11 +991,11 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
   const currentCard = renderRaidTeam("내 팀", current, current ?
     `${usesAdventureTeam ? "모험 팀 기준" : "계산 당시 편성"} · ${current.team.length}/${size}마리` :
     "팀 편성 화면을 열고 다시 비교하면 내 팀 결과도 볼 수 있어요.", parent, labelMember, offline);
-  renderRaidCachedCopies(currentCard, result.currentCopies, labelMember, current, offline);
+  renderRaidCachedCopies(currentCard, result.currentCopies, labelMember, current, offline, result.currentMultiCopies);
   const legendaryCap = kind === "elite" || result.legendaryMega || result.regional || kind === "daily-raid";
   const rules = `${legendaryCap ? "전설·환상 최대 1마리 · " : ""}메가·원시 최대 1마리`;
   const hasLent = Boolean(best?.team?.some((member) => candidates.find((entry) => entry.rosterIndex === member.id)?.lent));
-  const note = best ? `${rules} · 후보 편성 ${compared}개를 각각 ${best.trials ?? 100}회 비교` +
+  const note = best ? `${rules} · 후보 편성 ${compared}개를 각각 ${result.searchTrials ?? best.trials ?? 100}회 비교` +
     (best.team.length < size ? ` · 출전 가능 ${best.team.length}/${size}마리` : "") +
     (hasLent ? " · 대여 1마리 포함(대여 능력치 보너스 없음)" : "") +
     (!best.wins ? " · 비교한 편성 중 승리 없음" : "") : "추천할 후보가 없어요.";
@@ -977,12 +1005,13 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
     simulationLine(card, `비교한 후보 ${compared}개 중 계산 당시 편성이 가장 좋았어요. 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${offline ? offlineBossTimeLabel(best) : ""}`);
   } else {
     const card = renderRaidTeam("추천팀", best, note, parent, labelMember, offline);
-    renderRaidCachedCopies(card, result.bestCopies, labelMember, best, offline);
-    if (best?.wins && best.wins === current?.wins && best.clearSeconds < current.clearSeconds) {
+    renderRaidCachedCopies(card, result.bestCopies, labelMember, best, offline, result.bestMultiCopies);
+    if (best?.wins && current?.trials && best.wins / best.trials === current.wins / current.trials && best.clearSeconds < current.clearSeconds) {
       const saved = current.clearSeconds - best.clearSeconds;
       simulationLine(card, `계산 당시 편성과 승률이 같고, 1배속 평균 ${saved < 1 ? "1초 미만" : battleTime(saved)} 더 빨라요.`);
     }
   }
+  if (result.copyVerification) simulationLine(parent, `같은 종 근소한 후보 ${result.copyVerification.checked}편성을 각각 ${result.copyVerification.trials.toLocaleString("ko-KR")}회 재검증했어요. 교체 보기 자체는 추가 계산하지 않습니다.`);
   if (result.shortTeam?.better?.team) {
     const {better} = result.shortTeam;
     const card = renderRaidTeam(`인원 줄인 추천팀 · ${better.team.length}마리`, better,
@@ -994,12 +1023,12 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
     }
   }
   const megaAlternatives = result.megaAlternatives?.filter((option) => best &&
-    (option.wins > best.wins || option.wins === best.wins && option.clearSeconds != null &&
-      best.clearSeconds != null && option.clearSeconds < best.clearSeconds) &&
+    (option.wins / option.trials > best.wins / best.trials || option.wins / option.trials === best.wins / best.trials &&
+      option.clearSeconds != null && best.clearSeconds != null && option.clearSeconds < best.clearSeconds) &&
     option.changes.some(({from, to}) => gameData.dex[from].name !== gameData.dex[to].name));
   if (megaAlternatives?.length) {
     const card = simulationCard("메가 편성 대안", parent);
-    simulationLine(card, `기준 편성 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${offline ? offlineBossTimeLabel(best) : ""} · 대안도 각 ${best.trials ?? 100}회 비교`);
+    simulationLine(card, `기준 편성 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${offline ? offlineBossTimeLabel(best) : ""} · 대안도 각 ${megaAlternatives[0].trials ?? 100}회 비교`);
     for (const option of megaAlternatives) {
       const line = document.createElement("p");
       const names = option.changes.map(({from, to}) => gameData.dex[from].name + " → " + gameData.dex[to].name);
@@ -1369,7 +1398,7 @@ function renderSimulation(kind, result) {
       members: compactRosterMembers(best?.team),
     }], {screen:recommendationScreen});
     $("#sim-status").textContent = [opponent,
-      `후보 ${result.rows.length}마리 · 개체당 ${result.best?.trials ?? selectedSimulationTrials()}회 · 승률순`].filter(Boolean).join(" · ");
+      `후보 ${result.rows.length}마리 · 개체당 ${result.searchTrials ?? result.best?.trials ?? selectedSimulationTrials()}회 · 승률순`].filter(Boolean).join(" · ");
     renderRaidOutput(kind, result, parent, game.screen.usesAdventureTeam, (node, member) =>
       member.formFrom ? globalThis.pokemonIcons.label(node, member.speciesId, simulationMember(member),
         candidates.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)));
