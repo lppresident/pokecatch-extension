@@ -10,13 +10,13 @@
 | 버전 확인 JSON | https://lppresident.github.io/pokecatch-extension/downloads/extension-version.json |
 | Releases (버전별 백업) | https://github.com/lppresident/pokecatch-extension/releases |
 
-`main` 브랜치에 푸시하면 GitHub Actions(`.github/workflows/deploy-pages.yml`)가 사이트를 자동으로 다시 배포합니다.
+GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 회귀 테스트와 설치 파일 검증을 실행합니다.
 
 ## 저장소 구조
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.85 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.86 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -31,9 +31,15 @@
 │   ├── friend-emojis.json             # 친구 이모지 이스터에그 {"아이디#태그":"이모지"} — 한 줄 추가로 서버 반영
 │   └── versions/<버전>/               # 이전 버전 보관본 (사이트의 "이전 버전 다운로드" 링크용)
 ├── extension/                         # 크롬 확장 압축 해제 소스 (ZIP과 바이트 단위 동일)
-├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
+├── .github/workflows/verify.yml       # PR 자동 검증
+├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## Safari 시뮬레이션 응답성 및 회귀 검증 (v0.4.86)
+- 육성·엘리트 리그·파밍·오늘의 레이드·포록·사탕공장의 작업을 분할하며, 지하통로 표본과 편성 탐색, 타워 층, 레이드 표본에도 재개 지점을 추가합니다.
+- Safari 인라인 작업은 페이지 메시지 핸들러와 분리되며 취소와 첫 렌더링 양보를 지원합니다.
+- 로컬에서 `node --test tests/*.test.cjs`와 `python3 scripts/verify-release.py`를 실행해 회귀와 Chrome/Safari 패키지 일치를 검증하세요. Chrome ZIP 재빌드는 `python3 scripts/build-extension.py`로 실행할 수 있습니다.
 
 ## Safari 인라인 폴백 프로그레스·양보 개선, 이로치 교환 랭크 있는 포켓몬 보내기 옵션 (v0.4.85)
 - **Safari 인라인 폴백 프로그레스·양보**: `safariSimulationWorker` 인라인 실행을 ~16ms 조각으로 나눠(생성기 작업 `__pkcTask` + `pumpInline` + `requestAnimationFrame`) 프로그레스 바·경과 시간이 계산 중에 그려지고 `terminate()`가 즉시 먹게 했습니다. 대상: `planShinyTradesTask`·`raidBenchmarksTask`·`rankFiveFillBenchmarkTask`·`raidShortTeamTask`·`raidMegaAlternativesTask`·`raidEntryAlternativesTask`·`slotTeamsTask`·`completeExpeditionPlansTask`·`addExpeditionExchangesTask`·`dailyExpeditionPlanTask`·`expeditionThemeAuditTask`·`towerBenchmarksTask`. 동기 래퍼(`pkcDrainTask`)와 Chrome/정상 blob 워커 경로·결과는 그대로.
@@ -132,13 +138,13 @@
    - `downloads/extension-version.json`을 `{"version":"새 버전"}`으로 갱신합니다.
    - 모든 JS 파일 `node --check` 통과 확인.
 3. **페이지** — `index.html`의 버전 배지와 `변경사항` 절을 새 버전으로 갱신합니다.
-4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
+4. **커밋 & PR** — 회귀 테스트와 패키지를 검증하고 PR을 머지합니다. Pages 설정에 따라 배포됩니다.
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.85 \
+   gh release create v0.4.86 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.85" --notes-file RELEASE_NOTES.md
+     --title "v0.4.86" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 

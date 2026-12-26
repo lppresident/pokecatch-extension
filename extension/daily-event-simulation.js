@@ -54,21 +54,29 @@ function filteredEventTeam(entries, current, restrictCandidates) {
 }
 
 function searchEventLineups(kind, entries, current, size, deep, score, run, compare, restrictCandidates) {
+  return pkcDrainTask(searchEventLineupsTask(kind, entries, current, size, deep, score,
+    function* (team, count) { return run(team, count); }, compare, restrictCandidates));
+}
+function* searchEventLineupsTask(kind, entries, current, size, deep, score, run, compare, restrictCandidates) {
   const report = searchProgress(["후보 편성 탐색", `유력 편성 ${trials}회 비교`], 0, 1, kind);
   const searchTeam = filteredEventTeam(entries, current, restrictCandidates);
   const ranked = [...new Set([...entries, ...searchTeam])].map((entry) => ({entry, score: score(entry)}))
     .sort((a, b) => b.score - a.score).map(({entry}) => entry);
   const lineups = eventLineups(ranked, searchTeam, size, deep);
-  const scored = lineups.map((team, i) => {
+  const scored = [];
+  for (const [i, team] of lineups.entries()) {
     if (i % 5 === 0) report(0, i, lineups.length);
-    return {team, ...run(team, deep ? 14 : 8)};
-  }).sort(compare);
+    scored.push({team, ...(yield* run(team, deep ? 14 : 8))});
+  }
+  scored.sort(compare);
   const finalists = scored.slice(0, deep ? 15 : 8).map(({team}) => team);
   if (current.length && !finalists.includes(current)) finalists.push(current);
-  const results = finalists.map((team, i) => {
+  const results = [];
+  for (const [i, team] of finalists.entries()) {
     report(1, i, finalists.length);
-    return {team, ...run(team, trials)};
-  }).sort(compare);
+    results.push({team, ...(yield* run(team, trials))});
+  }
+  results.sort(compare);
   const baseline = results.find(({team}) => team === current);
   const leader = results.find(({team}) => team !== current || searchTeam === current);
   const best = baseline && searchTeam === current && compare(baseline, leader) <= 0 ? baseline : leader;
@@ -90,7 +98,8 @@ function eventDamage(attacker, defender, move, minimumMatchup = 0) {
   return base * (attacker.types.includes(type) ? 1.5 : 1) * Math.max(minimumMatchup, matchup(type, defender.types));
 }
 
-function blocBossBenchmarks(entries, current, screen, deep) {
+function blocBossBenchmarks(...args) { return pkcDrainTask(blocBossBenchmarksTask(...args)); }
+function* blocBossBenchmarksTask(entries, current, screen, deep) {
   const boss = gameData.dex[screen.target];
   const phases = (screen.taste === "all" ? blocWeekendPhases : blocPhases)
     .map(([level, rank, blocks, candy, hpScale = 1]) => {
@@ -117,10 +126,11 @@ function blocBossBenchmarks(entries, current, screen, deep) {
     encounters.set(entry, result);
     return result;
   }
-  function run(team, count) {
+  function* run(team, count) {
     let cleared = 0, blocks = 0, candy = 0, progress = 0, damage = 0;
     const pairings = team.map(pairing);
     for (let trial = 0; trial < count; trial++) {
+      yield;
       const random = dice((trial + 1) * 130363 + screen.target);
       const hp = team.map(({unit}) => unit.hp);
       const hitAt = team.map((_, i) => .3 + i * 1.1 / team.length);
@@ -173,7 +183,7 @@ function blocBossBenchmarks(entries, current, screen, deep) {
     return stats.outgoing * Math.min(150, 5 * entry.unit.hp /
       Math.max(1, stats.incoming.reduce((sum, hit) => sum + hit, 0) / moves.length) * 3);
   };
-  return searchEventLineups("포록 보스", entries, current, screen.size, deep, score, run,
+  return yield* searchEventLineupsTask("포록 보스", entries, current, screen.size, deep, score, run,
     (a, b) => b.step - a.step || b.progress - a.progress || b.damage - a.damage, screen.restrictCandidates);
 }
 
@@ -214,7 +224,8 @@ function candyRareRewards(from, cleared) {
   return count * CANDY_RARE.count;
 }
 
-function candyFactoryBenchmarks(entries, current, screen, deep) {
+function candyFactoryBenchmarks(...args) { return pkcDrainTask(candyFactoryBenchmarksTask(...args)); }
+function* candyFactoryBenchmarksTask(entries, current, screen, deep) {
   const ceiling = 220;
   const caps = [151, 251, 386, 493, 649, 721];
   const fallbackCap = caps.find((cap) => cap > screen.dexEnd && cap <= 493 && candySpeciesPools[cap]?.[screen.type]?.length);
@@ -286,15 +297,17 @@ function candyFactoryBenchmarks(entries, current, screen, deep) {
     }
     return false;
   }
-  function run(team, count) {
+  function* run(team, count) {
     const members = team.map(({unit}) => unit);
     const floors = [];
     let rewards = 0;
     for (let trial = 0; trial < count; trial++) {
+      yield;
       const random = dice((trial + 1) * 130363 + screen.from);
       const hp = members.map((unit) => unit.hp);
       let floor = screen.from;
       for (; floor <= ceiling; floor++) {
+        yield;
         if (floor % 5 === 0) {
           members.forEach((unit, i) => { hp[i] = unit.hp; });
           continue;
@@ -321,8 +334,8 @@ function candyFactoryBenchmarks(entries, current, screen, deep) {
     });
     return results.reduce((sum, value) => sum + value, 0) / results.length;
   };
-  return {...searchEventLineups("사탕공장", entries, current, screen.size, deep, score, run,
-    (a, b) => b.median - a.median || b.lower - a.lower || b.mean - a.mean, screen.restrictCandidates), ceiling};
+  return {...(yield* searchEventLineupsTask("사탕공장", entries, current, screen.size, deep, score, run,
+    (a, b) => b.median - a.median || b.lower - a.lower || b.mean - a.mean, screen.restrictCandidates)), ceiling};
 }
 
 function raidTeamCompatible(first, second) {
@@ -340,7 +353,8 @@ function raidTeamCompatible(first, second) {
   return teamRaidCompatible(a, b);
 }
 
-function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, battle) {
+function dailyRaidBenchmarks(...args) { return pkcDrainTask(dailyRaidBenchmarksTask(...args)); }
+function* dailyRaidBenchmarksTask(entries, current, screen, deep, makeEntry, boss, battle) {
   const report = searchProgress(["내 포켓몬 편성 탐색", "레이드 대여 조합 탐색", "유력 조합 재검증", `최종 조합 ${trials}회 비교`], 0, 1, "오늘의 레이드");
   function helperEntry(helper) {
     const units = helper.mons.filter(({id}) => gameData.dex[id]).map((mon) =>
@@ -392,22 +406,25 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
     return (timeA === timeB ? 0 : timeA - timeB) || b.wins - a.wins ||
       b.damage - a.damage || (b.lossSeconds ?? 0) - (a.lossSeconds ?? 0);
   }
-  function run(team, support, count) {
+  function* run(team, support, count) {
+    yield;
     const own = team.map(({combatant}) => combatant);
     const allyUnits = support.flatMap(({units}) => units ?? []);
     const allyCount = allyUnits.length;
     const units = [...own, ...allyUnits];
     // Raid aura (app.js wa()): own raid mons keep their aura; every ally slot
     // (lent copy, friend or NPC helper) counts as 1. Boss HP scales by aura only.
-    const result = battle(units, count, null, {mode: "hp", own: own.length, allies: allyCount});
+    const result = yield* runRaidTask(battle, units, count, null, {mode: "hp", own: own.length, allies: allyCount});
     const expectedSeconds = result.wins
       ? result.clearSeconds + (result.lossSeconds ?? 0) * (count - result.wins) / result.wins : null;
     return {team, support, expectedSeconds, ...result};
   }
-  const bestTeams = teams.map((team, i) => {
+  const testedTeams = [];
+  for (const [i, team] of teams.entries()) {
     if (i % 5 === 0) report(0, i, teams.length);
-    return run(team, initialSupport, deep ? 16 : 10);
-  }).sort(compare).slice(0, deep ? 22 : 12);
+    testedTeams.push(yield* run(team, initialSupport, deep ? 16 : 10));
+  }
+  const bestTeams = testedTeams.sort(compare).slice(0, deep ? 22 : 12);
   if (searchTeam.length && !bestTeams.some(({team}) => team === searchTeam)) bestTeams.push({team: searchTeam});
 
   const supportPool = [...helpers.values()];
@@ -497,7 +514,7 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
       if (done % 10 === 0) report(1, done, total);
       done++;
       if (!supportCompatible(team, support)) continue;
-      sampled.push(run(team, support, deep ? 10 : 6));
+      sampled.push(yield* run(team, support, deep ? 10 : 6));
     }
   }
   sampled.sort(compare);
@@ -514,7 +531,7 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
       if (completed % 10 === 0) report(2, completed, finalChoices.length * bestTeams.length);
       completed++;
       if (!supportCompatible(team, support)) continue;
-      refined.push(run(team, support, deep ? 22 : 14));
+      refined.push(yield* run(team, support, deep ? 22 : 14));
     }
   }
   refined.sort(compare);
@@ -524,10 +541,12 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
     if (row && !finalists.includes(row)) finalists.push(row);
   }
   if (current.length) finalists.push({team: current, support: initialSupport, baseline: true});
-  const rows = finalists.map(({team, support, baseline}, i) => {
+  const rows = [];
+  for (const [i, {team, support, baseline}] of finalists.entries()) {
     report(3, i, finalists.length);
-    return {...run(team, support, trials), baseline};
-  }).sort(compare);
+    rows.push({...(yield* run(team, support, trials)), baseline});
+  }
+  rows.sort(compare);
   const baseline = rows.find((row) => row.baseline);
   const targetUnits = Math.max(0, ...choices.map(supportUnits));
   const fullSupport = (row) => Boolean(row) && supportUnits(row.support) === targetUnits;

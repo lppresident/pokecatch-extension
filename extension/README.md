@@ -1,3 +1,8 @@
+## v0.4.86 · Safari 시뮬레이션 응답성 및 회귀 검증
+- 육성 가이드, 파밍/대체 편성, 엘리트 리그, 오늘의 레이드 및 이벤트 계산을 재개 가능한 작업으로 실행. 지하통로 표본·편성 탐색, 레이드 표본, 타워 층 등 긴 반복 안에서도 양보합니다. 동일 시드·반복 횟수·계산 순서 유지.
+- Safari 인라인 워커는 독립 실행 스코프를 사용하며, 입력 스냅샷과 첫 화면 갱신 후 실행, 취소·대기열 정리를 지원합니다.
+- Node 회귀 테스트 및 설치 파일 검증 스크립트를 저장소에 추가했습니다.
+
 ## v0.4.85 · Safari 인라인 폴백 프로그레스·양보 개선, 이로치 교환 랭크 있는 포켓몬 보내기 옵션
 - `simulation-worker.js`: 작업 진입(`simulationTask`)과 진행률을 보고하는 주요 시뮬레이션을 재개 가능한 generator 작업(`*Task`)으로 바꾸고, 같은 이름의 동기 래퍼가 `pkcDrainTask`로 한 번에 drain합니다(결과·순서 동일). `__pkcTask` 메시지는 작업 객체를 돌려줍니다.
 - `tower-simulation.js`(`towerBenchmarksTask`), `expedition-daily-plan.js`(`dailyExpeditionPlanTask`·`adaptiveExpeditionPlan`·`expeditionThemeAuditTask`), `shiny-trade-plan.js`(`planShinyTradesTask`)도 같은 규칙.
