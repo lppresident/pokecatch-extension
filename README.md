@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.88 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.89 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,12 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 오프라인 리그 파밍 시간 (v0.4.89)
+
+- 완료한 일반 리그의 파밍 분석에 온라인(기본)/오프라인 선택을 추가했습니다. 오프라인은 1.12초/행동, 관장전 및 화면 연출 제외 기준을 적용하며 편성 추천에도 같은 조건을 사용합니다.
+- 포획/이로치 보스의 승리 전투 시간을 오프라인 기준으로 별도 표시합니다. 포획 성공까지의 총 시간은 아닙니다.
+- 자세한 근거와 한계: [오프라인 시간 모델](docs/offline-timing-v06332.md).
 
 ## 레이드 날씨 및 상태이상 재검증 (v0.4.88)
 
@@ -152,10 +158,10 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 4. **커밋 & PR** — 회귀 테스트와 패키지를 검증하고 PR을 머지합니다. Pages 설정에 따라 배포됩니다.
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.88 \
+   gh release create v0.4.89 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.88" --notes-file RELEASE_NOTES.md
+     --title "v0.4.89" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 

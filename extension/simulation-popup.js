@@ -773,6 +773,14 @@ function clearTimeLabel(result) {
   return time ? ` · 예상 클리어 ${time}` : "";
 }
 
+// Offline raid/zone replay uses at least 2.5x pace (ACTION_MS 2800 / OFFLINE_STEP_MS 1120).
+// This is boss combat only, not the duration of a capture attempt or a full zone loop.
+function offlineBossTimeLabel(result) {
+  const seconds = Number.isFinite(result?.clearActions) ? result.clearActions * 1.12 : null;
+  const time = battleTime(seconds);
+  return time ? ` · 오프라인 보스전 ${time}` : "";
+}
+
 function regionalRaidNote(allyCount) {
   return allyCount ? `게임에서 읽은 동료 ${allyCount}마리와 함께 계산했습니다.`
     : "동료 정보가 없어 내 포켓몬만 출전하는 경우로 계산했어요.";
@@ -868,7 +876,7 @@ function renderExpeditionCurrentTeams(parent, teams, automatic) {
   if (!teams.length) simulationLine(parent, "현재 팀 · 이 테마의 빈 슬롯에 저장된 편성 없음");
 }
 
-function renderRaidTeam(title, result, note, parent, labelMember) {
+function renderRaidTeam(title, result, note, parent, labelMember, offline = false) {
   const card = simulationCard(title, parent);
   if (note) simulationLine(card, note);
   if (!result) return card;
@@ -877,7 +885,7 @@ function renderRaidTeam(title, result, note, parent, labelMember) {
     card.append(labelMember(line, member));
   }
   const wins = result.trials >= 2000 ? ` (${result.wins.toLocaleString("ko-KR")}/${result.trials.toLocaleString("ko-KR")}승)` : "";
-  simulationLine(card, `승률 ${simulationWinRate(result)}${wins}${clearTimeLabel(result)} · 평균 보스 HP ${Math.round(result.damage * 100)}% 피해`);
+  simulationLine(card, `승률 ${simulationWinRate(result)}${wins}${clearTimeLabel(result)}${offline ? offlineBossTimeLabel(result) : ""} · 평균 보스 HP ${Math.round(result.damage * 100)}% 피해`);
   if (result.bossHp) simulationLine(card, `보스 최대 HP ${result.bossHp.toLocaleString("ko-KR")}`);
   if (result.lossSeconds !== null) simulationLine(card, `패배 평균 ${battleTime(result.lossSeconds)}`);
   return card;
@@ -885,9 +893,12 @@ function renderRaidTeam(title, result, note, parent, labelMember) {
 
 function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) {
   const {rows, size, best, compared, current} = result;
+  const stage = result.opponentStage ?? chosenOpponentTier(false) ?? raidOpponentStage(game.screen, kind);
+  const offline = !game.screen.worldBoss && !game.screen.timedMega && !result.regional &&
+    (kind === "capture" || kind === "elite" && stage === 6);
   renderRaidTeam("내 팀", current, current ?
     `${usesAdventureTeam ? "모험 팀 기준" : "계산 당시 편성"} · ${current.team.length}/${size}마리` :
-    "팀 편성 화면을 열고 다시 비교하면 내 팀 결과도 볼 수 있어요.", parent, labelMember);
+    "팀 편성 화면을 열고 다시 비교하면 내 팀 결과도 볼 수 있어요.", parent, labelMember, offline);
   const legendaryCap = kind === "elite" || result.legendaryMega || result.regional || kind === "daily-raid";
   const rules = `${legendaryCap ? "전설·환상 최대 1마리 · " : ""}메가·원시 최대 1마리`;
   const hasLent = Boolean(best?.team?.some((member) => candidates.find((entry) => entry.rosterIndex === member.id)?.lent));
@@ -900,7 +911,7 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
     const card = simulationCard("현재 팀 유지", parent);
     simulationLine(card, `비교한 후보 ${compared}개 중 계산 당시 편성이 가장 좋았어요. 승률 ${simulationWinRate(best)}${clearTimeLabel(best)}`);
   } else {
-    const card = renderRaidTeam("추천팀", best, note, parent, labelMember);
+    const card = renderRaidTeam("추천팀", best, note, parent, labelMember, offline);
     if (best?.wins && best.wins === current?.wins && best.clearSeconds < current.clearSeconds) {
       const saved = current.clearSeconds - best.clearSeconds;
       simulationLine(card, `계산 당시 편성과 승률이 같고, 평균 ${saved < 1 ? "1초 미만" : battleTime(saved)} 더 빨라요.`);
@@ -909,7 +920,7 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
   if (result.shortTeam?.better?.team) {
     const {better} = result.shortTeam;
     const card = renderRaidTeam(`인원 줄인 추천팀 · ${better.team.length}마리`, better,
-      `${better.trials ?? 100}전 전승 유지 · 평균 ${battleTime(best.clearSeconds - better.clearSeconds)} 단축`, parent, labelMember);
+      `${better.trials ?? 100}전 전승 유지 · 평균 ${battleTime(best.clearSeconds - better.clearSeconds)} 단축`, parent, labelMember, offline);
     for (const member of better.removed) {
       const label = labelMember(document.createElement("p"), member);
       label.append(" 제외");
@@ -937,6 +948,7 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
   if (result.regional) simulationLine(parent, regionalRaidNote(result.allyCount));
   if (rows.length) renderRaidClones(rows, size, parent, labelMember);
   simulationLine(parent, raidTimingNote);
+  if (offline) simulationLine(parent, "오프라인 보스전은 1.12초/행동 기준의 승리 전투만 환산한 값이며, 진입·재시도·포획 및 구역 이동 시간은 제외합니다.");
   simulationLine(parent, kind === "elite"
     ? "게임의 기술 선택과 상태이상, 지형 날씨를 반영한 추정치입니다. 엘리트 단계 초과 랭크는 10%만 반영됩니다."
     : result.timedMega ? "레이드별 날씨와 보스 배율, 아군에 따른 보스 강화를 반영한 추정치입니다. 승률은 보스를 쓰러뜨린 비율입니다."

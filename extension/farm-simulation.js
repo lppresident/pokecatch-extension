@@ -27,11 +27,28 @@ function farmLeaguePresentation(pace, teamSize) {
   };
 }
 
+// v0.6.332 offline replay (Dr): completed leagues skip their final leader node
+// before charging a step. The offline clock is independent of the visible speed.
+function farmOfflineLeague(settings, route = farmData.routes[settings.chapter]) {
+  return settings.timingMode === "offline" && !settings.eliteReplay && !!route?.league &&
+    !!settings.completedLeagueRegions?.includes(route.region);
+}
+
+function farmReplayRoutes(settings) {
+  const route = farmData.routes[settings.chapter];
+  const chapters = settings.eliteReplay ?? (route.league
+    ? farmData.leagues[route.region].map(chapter => farmData.routes[chapter]) : [route]);
+  return farmOfflineLeague(settings, route) ? chapters.map(chapter => ({
+    ...chapter, steps: chapter.steps.slice(0, -1),
+  })) : chapters;
+}
+
 function farmForecast(...args) { return pkcDrainTask(farmForecastTask(...args)); }
 function* farmForecastTask(team, settings, hours = farmHours, report) {
   const route = farmData.routes[settings.chapter];
   if (!route || !team.length) throw new Error("Missing farming inputs");
-  const replay = settings.eliteReplay ?? (route.league ? farmData.leagues[route.region].map((chapter) => farmData.routes[chapter]) : [route]);
+  const offline = farmOfflineLeague(settings, route);
+  const replay = farmReplayRoutes(settings);
   const templates = new Map();
   const initial = team.map((mon) => ({mon, unit: fighter(mon)}));
   const adventureCap = farmLevelCap(settings);
@@ -39,8 +56,8 @@ function* farmForecastTask(team, settings, hours = farmHours, report) {
   const penalty = Math.min(3, Math.max(0, farmRegions.indexOf(settings.activeRegion) - farmRegions.indexOf(route.region)));
   const goldMultiplier = [1, .75, .6, .5][penalty];
   const pace = settings.speed === 4 ? 2.5 : 1;
-  const actionSeconds = modeledBattleActionSeconds / pace;
-  const presentation = route.league && !settings.eliteReplay ? farmLeaguePresentation(pace, team.length) : null;
+  const actionSeconds = offline ? 1.12 : modeledBattleActionSeconds / pace;
+  const presentation = !offline && route.league && !settings.eliteReplay ? farmLeaguePresentation(pace, team.length) : null;
   const leaderSteps = presentation ? new Set(replay.map(chapter => chapter.steps.filter(step => step[0] === 2).at(-1))) : null;
   const totals = {gold: 0, trainingXp: 0, clearXp: 0, clearSeconds: 0, items: {}, runs: 0, defeats: 0};
 
@@ -299,7 +316,7 @@ function* farmForecastTask(team, settings, hours = farmHours, report) {
       }
       if (settings.eliteReplay || settings.singleClear) break;
       restoreTeam();
-      elapsed += actionSeconds;
+      if (!offline) elapsed += actionSeconds;
     }
   }
 
@@ -319,8 +336,7 @@ function* farmForecastTask(team, settings, hours = farmHours, report) {
 }
 
 function rankFarmCandidates(pool, settings) {
-  const route = farmData.routes[settings.chapter];
-  const chapters = route.league ? farmData.leagues[route.region].map((id) => farmData.routes[id]) : [route];
+  const chapters = farmReplayRoutes(settings);
   const opponents = new Map();
   for (const chapter of chapters) {
     for (const step of chapter.steps) {

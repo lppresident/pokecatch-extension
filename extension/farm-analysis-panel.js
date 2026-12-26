@@ -16,6 +16,31 @@ const farmDecimal = new Intl.NumberFormat("ko-KR", {minimumFractionDigits: 1, ma
 const farmItemRate = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 2});
 const farmRank = ["0", "I", "II", "III", "IV", "V"];
 
+function farmOfflineAvailable(screen) {
+  const route = farmData.routes[screen?.chapter];
+  return !!route?.league && !!screen.completedLeagueRegions?.includes(route.region);
+}
+
+function ensureFarmTimingMode(screen) {
+  let select = $("#farm-timing-mode");
+  if (!select) {
+    const label = document.createElement("label");
+    label.id = "farm-timing-row";
+    label.textContent = "파밍 시간 기준 ";
+    select = document.createElement("select");
+    select.id = "farm-timing-mode";
+    addOption(select, "온라인 (화면 켜짐)", "online");
+    addOption(select, "오프라인 (관장전 제외)", "offline");
+    label.append(select);
+    $("#farm-analysis-map").after(label);
+    select.addEventListener("change", resetFarmAnalysis);
+  }
+  const available = farmOfflineAvailable(screen);
+  $("#farm-timing-row").hidden = !available;
+  if (!available) select.value = "online";
+  return available && select.value === "offline";
+}
+
 function readFarmAnalysisContext() {
   const screen = game.screen;
   const route = farmData.routes[screen.chapter];
@@ -31,7 +56,8 @@ function readFarmAnalysisContext() {
   const activeRegion = screen.activeRegion ?? Object.keys(farmData.caps).reverse()
     .find((region) => farmData.caps[region][0][0] <= screen.unlocked) ?? route.region;
   return {roster: byIndex, pool: candidates.filter((mon) => mon.farmEligible), team: error ? [] : team, error,
-    settings: {...screen, chapter: screen.leagueStart ?? screen.chapter, activeRegion, autoSwitch: game.autoSwitch},
+    settings: {...screen, chapter: screen.leagueStart ?? screen.chapter, activeRegion, autoSwitch: game.autoSwitch,
+      timingMode: farmOfflineAvailable(screen) && $("#farm-timing-mode")?.value === "offline" ? "offline" : "online"},
     growth: {...game.growthInventory, owned: game.ownedDex, dexEnd: game.dexEnd, autoSwitch: game.autoSwitch}};
 }
 
@@ -84,6 +110,7 @@ function setFarmWorking(task) {
         : kind === "substitutes" && targetCount > 1 ? `${targetCount}마리 대체 편성 비교` : label;
   }
   $("#farm-trials").disabled = Boolean(task);
+  if ($("#farm-timing-mode")) $("#farm-timing-mode").disabled = Boolean(task);
   $("#farm-rank-basis").disabled = Boolean(task) || $("#farm-rank-basis").options.length < 2;
   $("#farm-rank-targets").disabled = Boolean(task);
   for (const box of $("#farm-exclude-list").querySelectorAll("input")) box.disabled = Boolean(task);
@@ -111,9 +138,10 @@ function resetFarmAnalysis() {
   $("#farm-long-term").open = false;
   const screen = game.screen;
   const route = farmData.routes[screen.chapter];
+  const offline = ensureFarmTimingMode(screen);
   const title = route?.league ? `포켓몬 리그 ${farmData.leagues[route.region].length}전` : route?.name;
   $("#farm-analysis-map").textContent = title
-    ? `${title} · ${screen.speedLabel} · 모험 팀 ${screen.teamSize}마리` : "현재 챕터의 모험 표본을 찾지 못했어요.";
+    ? `${title} · ${offline ? "오프라인" : screen.speedLabel} · 모험 팀 ${screen.teamSize}마리` : "현재 챕터의 모험 표본을 찾지 못했어요.";
   $("#farm-rank-basis").value = "current";
   addFarmRankMembers(readFarmAnalysisContext(), []);
   setFarmWorking(null);
@@ -224,7 +252,9 @@ function renderFarmBaseline(baseline, context) {
   card.append(metrics);
   const league = farmData.routes[context.settings.chapter]?.league;
   simulationLine(card, `${baseline.hours}시간 모의 계산 · 육성 XP는 비전투 팀원 1마리 기준`);
-  if (league) simulationLine(card, "리그 완주 시간은 게임 화면을 켜 둔 상태의 기본 전투 연출을 포함한 추정치예요.");
+  if (league) simulationLine(card, context.settings.timingMode === "offline"
+    ? "오프라인 1.12초/행동, 클리어한 리그의 관장전과 화면 연출은 제외합니다. 현재 리그 반복 기준의 추정치이며 실제 정산과 다를 수 있어요."
+    : "리그 완주 시간은 게임 화면을 켜 둔 상태의 기본 전투 연출을 포함한 추정치예요.");
   farmTeamSummary(farmDetail(card, "현재 편성 보기"), context.team);
   const rewards = farmDetail(card, "시간당 파밍 보상");
   simulationLine(rewards, `골드 ${farmCount.format(baseline.gold)} · 완주 ${farmDecimal.format(baseline.runs)}회`);
