@@ -116,3 +116,40 @@
 .gb-week strong { color: var(--gb-ink); font-size: 1rem; }
 .gb-version { color: var(--gb-accent); font-size: .875rem; }
 .gb-legacy.gb-hidden-for-updates { display: none; }
+
+/* v0.4.82 — 최신 패치노트 가독성 개편: 한눈에 보기 요약 박스 · 소제목 · 불릿 리스트 */
+.gb-key-points {
+  display: grid;
+  gap: 5px;
+  padding: 11px 13px;
+  border: 1px solid #3c4f72;
+  border-left: 4px solid var(--gb-accent);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #24324e, #18233a);
+  color: var(--gb-ink);
+  font-size: .9rem;
+  line-height: 1.55;
+}
+.gb-key-points > strong { color: var(--gb-accent); font-size: .78rem; font-weight: 780; letter-spacing: .06em; }
+.gb-key-points ul { display: grid; gap: 3px; margin: 0; padding-left: 1.15em; }
+.gb-key-points li { margin: 0; }
+.gb-key-points li::marker { color: var(--gb-accent); }
+.gb-patch-grid.gb-patch-grid--detail { grid-template-columns: 1fr; gap: 14px; }
+.gb-patch-grid--detail > div { gap: 12px; padding: 15px; }
+.gb-patch-grid--detail > div > h4 { line-height: 1.4; }
+.gb-patch-section { display: grid; gap: 6px; }
+.gb-patch-section + .gb-patch-section { margin-top: 2px; }
+.gb-patch-section > h4, .gb-patch-section > h5 { margin: 0; color: var(--gb-accent); font-size: .95rem; font-weight: 760; line-height: 1.4; }
+.gb-patch-list { display: grid; gap: 5px; margin: 0; padding-left: 1.15em; color: var(--gb-ink); font-size: .93rem; line-height: 1.62; }
+.gb-patch-list > li::marker { color: var(--gb-accent); }
+.gb-patch-list ul { display: grid; gap: 3px; margin: 4px 0 0; padding-left: 1.1em; color: var(--gb-muted); font-size: .9rem; line-height: 1.55; }
+.gb-patch-list ul li::marker { color: #8492b0; }
+@media (max-width: 560px) {
+  .gb-patch-grid.gb-patch-grid--detail { gap: 12px; }
+  .gb-patch-grid--detail > div { gap: 13px; padding: 13px 12px; }
+  .gb-key-points { padding: 10px 12px; font-size: .9rem; line-height: 1.58; }
+  .gb-patch-section { gap: 7px; }
+  .gb-patch-section + .gb-patch-section { margin-top: 6px; }
+  .gb-patch-list { gap: 6px; padding-left: 1.2em; line-height: 1.68; }
+  .gb-patch-list ul { gap: 4px; line-height: 1.6; }
+}

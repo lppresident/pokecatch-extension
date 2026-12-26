@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.81 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.82 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -34,6 +34,11 @@
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## 공략 게시판 최신 패치노트 모바일 가독성 개선 (v0.4.82)
+- `index.html` 공략 게시판: `#guide-patch-notes` 최신 3개 상세(v0.6.331 / v0.6.33 / v0.6.32)와 `#guide-patch-0633` · `#guide-patch-06331` · `#guide-patch-0632` · `#guide-patch-market` 카드의 통짜 문단을 카테고리 소제목 + 짧은 불릿 리스트로 분리. 최신 3개 상세와 최근 패치 카드 맨 위에 ‘한눈에 보기’ 요약 박스 추가(내용·수치 변경 없음).
+- `guide-board.css`: `.gb-key-points`(요약 박스) · `.gb-patch-section`(소제목) · `.gb-patch-list`(불릿) · `.gb-patch-grid--detail`(1열 상세) 스타일과 390px 폭 줄간격·여백 추가.
+- 확장 로직 변경 없음(버전 0.4.82 범프·manifest/README만 갱신, Safari 유저스크립트 버전 0.4.82, Chrome ZIP 276엔트리 재빌드).
 
 ## 디스코드 게임 업데이트 v0.6.33·v0.6.331 공략 게시판 반영 (v0.4.81)
 - `index.html` 공략 게시판(`details.gb-post[data-guide-category="patch"]`): 새 카드 `#guide-patch-0633`(주얼 분쇄·전설 밸런스와 이로치 교환 조정, 8칸)와 핫픽스 카드 `#guide-patch-06331`(v0.6.331, PC 성능·이로치 오퍼 3건 복귀·친구 선물·헬가나이트 밤 드롭) 추가, `#guide-patch-notes` 기준을 v0.6.331(12/26) · 변경 기록 135건으로 갱신(최신 3개 v0.6.331 / v0.6.33 / v0.6.32 상세 + v0.6.313·v0.6.312 한 줄, 3 + 132 = 135), `#guide-patch-market`에 v0.6.33·v0.6.331 교환 조정(‘수요 높음’ 최대 2시간, 이로치 오퍼 동시 1건→다시 3건) 반영.
@@ -115,10 +120,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.81 \
+   gh release create v0.4.82 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.81" --notes-file RELEASE_NOTES.md
+     --title "v0.4.82" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 
