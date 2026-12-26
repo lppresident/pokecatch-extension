@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.93</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.94</span></a>
       </nav>
     </div>
   </header>
@@ -1768,24 +1768,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.93</span>
+        <span class="version-badge" title="최신 버전">v0.4.94</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.93</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.94</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.93</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.94</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.93</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.94</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -1809,7 +1809,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.93</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.94</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -1867,6 +1867,15 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.94 · 2대2 배틀 자동 선택 반영 (게임 v0.6.33 ya)</summary>
+        <ul>
+          <li>게임 <strong>v0.6.33</strong> 편의성 패치의 <strong>2대2 배틀 자동 선택</strong>을 확장 시뮬레이터에 반영했습니다. 두 상대가 있을 때는 <code>log2(최선의 KO 속도 ÷ 두 상대 KO 속도의 합)</code>으로 비교하고, 상대 기술에 <strong>4배 약점 −1.5 · 2배 약점 −0.5</strong>를 깎습니다(실게임 <code>xt()</code>·<code>ya()</code> 이식).</li>
+          <li>모험 파밍(<code>farm-simulation.js</code>)·배틀타워(<code>tower-simulation.js</code>)·사탕공장(<code>daily-event-simulation.js</code>)이 같은 교체 점수(<code>switchScoreAll</code>)를 씁니다. 1대1과 무리 배틀(horde)은 실게임처럼 기존 평균식을 유지하고, 3대3도 같은 식을 씁니다.</li>
+          <li>사탕공장 시뮬레이터는 자체 근사식 대신 실게임 자동 선택식으로 맞췄습니다(1대1 정렬도 같은 식으로 바뀝니다).</li>
+          <li>배틀타워 골든만 갱신, 회귀 테스트 4개 추가(총 78개), Chrome ZIP 276엔트리 재빌드.</li>
+        </ul>
+      </details>
+      <details>
         <summary>v0.4.93 · 게임 v0.6.34 반영 — 마나피 이로치 알·교환 규칙 정리 (공략 카드·교환 데이터)</summary>
         <ul>
           <li>공략 게시판에 게임 <strong>v0.6.34</strong> 패치 카드(<code>#guide-patch-0634</code>)를 추가하고 공식 업데이트 내역을 <strong>137건 · v0.6.34(12/27) 기준</strong>으로 올렸습니다. v0.6.33 상세는 한 줄 요약으로 내렸습니다.</li>

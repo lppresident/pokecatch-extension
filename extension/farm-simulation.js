@@ -131,10 +131,12 @@ function* farmForecastTask(team, settings, hours = farmHours, report) {
       if (!results.has(unit.level)) {
         const incoming = bestAttack(foe.unit, unit);
         const outgoing = bestAttack(unit, foe.unit);
+        const pair = switchPair(unit, foe, outgoing, incoming);
         const pairing = {
           incoming: {...incoming, damage: incoming.damage * foe.enemyPower},
           outgoing,
-          switchScore: switchScore(unit, foe, outgoing, incoming),
+          switchScore: pair.score,
+          switchPair: pair,
         };
         if (!settings.eliteReplay) {
           pairing.incomingFinishers = finishingMoves(foe.unit, unit, foe.enemyPower);
@@ -193,8 +195,8 @@ function* farmForecastTask(team, settings, hours = farmHours, report) {
         if (settings.autoSwitch !== false) {
           available = available.map((i) => ({
             i,
-            score: enemy.reduce((sum, id) => sum + matchupFor(foes[id], i).switchScore, 0) /
-              enemy.length + (!settings.eliteReplay && activeAllies.includes(i) ? .1 : 0),
+            score: switchScoreAll(enemy.map((id) => matchupFor(foes[id], i).switchPair)) +
+              (!settings.eliteReplay && activeAllies.includes(i) ? .1 : 0),
           })).sort((a, b) => b.score - a.score).map(({i}) => i);
         }
         const selected = available.slice(0, slots);

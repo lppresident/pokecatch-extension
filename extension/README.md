@@ -1,3 +1,10 @@
+## v0.4.94 · 2대2 배틀 자동 선택 반영 (게임 v0.6.33 ya)
+- `simulation-worker.js`: `switchPair`(게임 `xt()` — `{score, out, in, weak}`) · `switchScoreAll(pairs, horde=false)`(게임 `ya()` — 2마리 이상은 `log2(max(1/out) ÷ Σ(1/in)) − (4배 1.5 · 2배 0.5)`, 1마리·horde는 `Sa` 평균) · `doubleSwitchWeakPenalty {4:1.5, 2:.5}`.
+- `farm-simulation.js`: `chooseAllies`가 `switchScoreAll(enemy.map(...switchPair))` 사용(`matchupFor`가 `switchPair` 저장).
+- `tower-simulation.js`: 자동 선택 정렬을 `switchScoreAll(foes.map(...switchPair))`로. 폼 선택 `towerChooseForm`은 `Sa` 평균 그대로.
+- `daily-event-simulation.js`(사탕공장): 자체 근사식(`damage/foe.hp − 0.45×damage/own.hp`) 대신 `switchScoreAll` 사용.
+- `manifest.json` 0.4.94, Safari 유저스크립트 `@version` 0.4.94, `towerBenchmarks` 골든 갱신, 회귀 테스트 4개 추가, Chrome ZIP 재빌드.
+
 ## v0.4.93 · 게임 v0.6.34 반영 — 마나피 이로치 알·교환 규칙 정리 (공략 카드·교환 데이터)
 - `shiny-trade-data.js`: v0.6.34 상수 동기화 — `build` `3a36937a76`, `shinyNew [[0,0.15]]`, `shinyMore: 3`, `shinyMyst`(`EVERY`·`FIRST`·`P`·`BANDS`·`POP`). 수요·대기·가중치 계산 변경 없음.
 - 공략 게시판 `#guide-patch-0634` 추가, `#guide-patch-notes` 137건·v0.6.34 기준 갱신, 교환 규칙·마나피 퀘스트·리그 XP 배율 안내 정정.

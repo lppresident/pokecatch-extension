@@ -337,14 +337,14 @@ function* towerBenchmarksTask(roster, {week, autoSwitch}, count, report) {
           const active = allyKey || foeKey;
           const outgoing = bestAttack(player, unit, 1, active ? {attacker: allyState.effect, defender: foeState.effect} : null);
           const incoming = bestAttack(unit, player, .9, active ? {attacker: foeState.effect, defender: allyState.effect} : null);
-          // Wa() strips statuses before scoring the switch.
+          // xt() strips statuses before scoring the switch (app.js v0.6.34).
           let plain = pairs.get("~" + ally + ":" + form);
           if (!plain) {
-            plain = {score: switchScore(player, unit, active ? bestAttack(player, unit) : outgoing,
-              bestAttack(unit, player))};
+            plain = switchPair(player, unit, active ? bestAttack(player, unit) : outgoing,
+              bestAttack(unit, player));
             pairs.set("~" + ally + ":" + form, plain);
           }
-          entry = {outgoing, incoming, score: plain.score};
+          entry = {outgoing, incoming, score: plain.score, switchPair: plain};
           pairs.set(key, entry);
         }
         return entry;
@@ -364,7 +364,7 @@ function* towerBenchmarksTask(roster, {week, autoSwitch}, count, report) {
           hp[i] = Math.min(hp[i], playerUnit(i).hp);
         }
         if (autoSwitch) {
-          const score = i => foes.reduce((total, foe) => total + pair(foe, i).score, 0);
+          const score = i => switchScoreAll(foes.map(foe => pair(foe, i).switchPair));
           allies.sort((a, b) => score(b) - score(a));
         }
         allies = allies.slice(0, slots);

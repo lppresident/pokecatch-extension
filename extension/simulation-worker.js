@@ -122,9 +122,31 @@ function damage(hit, random, status, certain = false) {
 }
 
 // The game's auto-switch favors favorable KO races using each combatant's full HP.
-function switchScore(ally, enemy, outgoing, incoming) {
+// app.js v0.6.34 xt(): actions = turns to KO (damage at the .925 roll, scaled by accuracy,
+// min 1, 1000 when the hit deals no damage); Sa() = log2(incoming / outgoing). `weak`
+// keeps the opponent best move's type multiplier against the ally for ya().
+function switchPair(ally, enemy, outgoing, incoming) {
   const actions = (hp, hit) => hit.damage > 0 ? Math.max(1, hp / (hit.damage * hit.accuracy * .925)) : 1000;
-  return Math.log2(actions(ally.hp, incoming) / actions(enemy.hp, outgoing));
+  const out = actions(enemy.hp, outgoing), turns = actions(ally.hp, incoming);
+  return {score: Math.log2(turns / out), out, in: turns, weak: incoming.eff ?? 0};
+}
+function switchScore(ally, enemy, outgoing, incoming) {
+  return switchPair(ally, enemy, outgoing, incoming).score;
+}
+// app.js v0.6.34 ya(): single opponents and hordes average Sa() over the opponents. In a
+// double/triple battle the ally's best KO rate is weighed against the summed incoming KO
+// rates, minus a weakness penalty when an opponent's best move hits the ally for 4x (1.5)
+// or 2x (.5).
+const doubleSwitchWeakPenalty = {4: 1.5, 2: .5};
+function switchScoreAll(pairs, horde = false) {
+  if (pairs.length < 2 || horde) return pairs.reduce((sum, pair) => sum + pair.score, 0) / pairs.length;
+  let incoming = 0, outgoing = 0, weak = 0;
+  for (const pair of pairs) {
+    incoming += 1 / pair.in;
+    outgoing = Math.max(outgoing, 1 / pair.out);
+    weak = Math.max(weak, pair.weak);
+  }
+  return Math.log2(outgoing / incoming) - (weak >= 4 ? doubleSwitchWeakPenalty[4] : weak >= 2 ? doubleSwitchWeakPenalty[2] : 0);
 }
 
 // app.js v0.6.311 (build 3d4b31f6fd) status rules for Underground "Sauvage"/"Gardien" battles (non-boss).
