@@ -471,11 +471,17 @@ function restoreExpeditionSnapshot() {
   const liveRoster = candidates;
   try {
     candidates = snapshot.roster;
-    optimizationResults.set(snapshot.key, snapshot.result);
+    optimizationResults.set(snapshot.key, {result:snapshot.result,roster:snapshot.roster});
     renderSimulation(snapshot.kind, snapshot.result);
     $("#sim-status").textContent += " · 계산 시점 고정";
     expeditionAutoArmed = true;
   } finally { candidates = liveRoster; }
+}
+
+function renderWithCalculationRoster(kind,result,roster) {
+  const liveRoster=candidates;
+  try { candidates=roster; renderSimulation(kind,result); }
+  finally { candidates=liveRoster; }
 }
 
 function resetSimulation() {
@@ -497,8 +503,8 @@ function selectSimulationView(next) {
     if (growthResult) renderGrowthGuide(growthResult);
   } else {
     const cached = optimizationResults.get(simulationResultKey());
-    if (cached && mode === "expedition" && frozenExpedition?.result === cached) restoreExpeditionSnapshot();
-    else if (cached) renderSimulation(teamComparisonKind(), cached);
+    if (cached && mode === "expedition" && frozenExpedition?.result === cached.result) restoreExpeditionSnapshot();
+    else if (cached) renderWithCalculationRoster(teamComparisonKind(),cached.result,cached.roster);
   }
 }
 
@@ -527,8 +533,8 @@ function setSimulationLevel(level100) {
   teamAtLevel100 = level100;
   clearSimulation();
   const cached = optimizationResults.get(simulationResultKey());
-  if (cached && mode === "expedition" && frozenExpedition?.result === cached) restoreExpeditionSnapshot();
-  else if (cached) renderSimulation(teamComparisonKind(), cached);
+  if (cached && mode === "expedition" && frozenExpedition?.result === cached.result) restoreExpeditionSnapshot();
+  else if (cached) renderWithCalculationRoster(teamComparisonKind(),cached.result,cached.roster);
   else if (hasRun && mode !== "expedition") startSimulation();
 }
 
@@ -898,6 +904,58 @@ function renderExpeditionLoot(parent, forecasts) {
   parent.append(region);
 }
 
+function renderExpeditionCopyComparison(parent, plan, baseline = plan) {
+  const {groups, multi} = plan?.copyComparison ?? {};
+  if (!groups?.length) return;
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "내 개체 · 친구 대여 교체 비교";
+  details.append(summary);
+  simulationLine(details,"같은 종·폼, 나머지 자리와 순서 고정 · 기존 계산만 사용 (추가 전투 0회). 다른 추천팀에 배정된 개체는 제외합니다.");
+  const label = member => {
+    const rank=member.rank ? " · 랭크 "+["","I","II","III","IV","V"][member.rank] : "";
+    const shiny=member.shiny ? " · 이로치"+(member.shinyBonus!=null?" +"+Math.round(member.shinyBonus*100)+"%":"") : "";
+    return member.name+" · "+(member.lent ? "대여"+(member.friendName?"("+member.friendName+")":"") : "내 개체")+
+      " · Lv."+member.level+rank+shiny;
+  };
+  function metric(result) {
+    if (!result) return "이미 계산한 교체 결과 없음";
+    const delta=result.mean-baseline.mean;
+    const diff=(delta>=0?"+":"")+delta.toFixed(1);
+    return floorSummary(result)+" · 기준 대비 "+diff+"층 · 대여 보너스 +"+Math.round((result.lootBonus??0)*100)+"%"+
+      (result.trials < (baseline.trials??100) ? " (적은 표본 · 참고용)" : "");
+  }
+  for (const group of groups) {
+    simulationLine(details,"기준: "+label(group.member));
+    for (const row of group.alternatives) {
+      simulationLine(details,label(row.member));
+      simulationLine(details,row.legal ? metric(row.result) : "이 자리만 교체하면 출전 불가");
+    }
+  }
+  if(groups.length>1) {
+    simulationLine(details,"여러 자리 함께 바꾸기 · 기존 계산 결과만");
+    const selects=groups.map(group=>{
+      const select=document.createElement("select");
+      addOption(select,label(group.member),String(group.member.id));
+      for(const {member} of group.alternatives) addOption(select,label(member),String(member.id));
+      details.append(select);
+      return {group,select};
+    });
+    const line=document.createElement("p");
+    const cache=new Map(multi.map(row=>[row.key,row.result]));
+    const refresh=()=>{
+      const changed=selects.filter(({group,select})=>String(group.member.id)!==select.value);
+      const result=!changed.length ? baseline : changed.length===1
+        ? changed[0].group.alternatives.find(({member})=>String(member.id)===changed[0].select.value)?.result
+        : cache.get(changed.map(({group,select})=>group.slot+":"+select.value).join(","));
+      line.textContent=result?metric(result):"미계산 또는 출전 불가 · 추가 계산 없음";
+    };
+    for(const {select} of selects) select.addEventListener("change",refresh);
+    details.append(line); refresh();
+  }
+  parent.append(details);
+}
+
 function renderExpeditionCurrentTeams(parent, teams, automatic) {
   const reasons = {empty: "저장된 편성 없음", incomplete: "편성에 3마리가 필요해요",
     unreadable: "일부 개체의 전투 데이터를 읽지 못했어요", unavailable: "편성에 출전할 수 없는 개체가 있어요"};
@@ -910,6 +968,7 @@ function renderExpeditionCurrentTeams(parent, teams, automatic) {
     simulationTeamLine(parent, heading, current.team);
     simulationLine(parent, floorSummary(current));
     renderExpeditionLoot(parent, current.loot);
+    renderExpeditionCopyComparison(parent,current);
   }
   if (!teams.length) simulationLine(parent, "현재 팀 · 이 테마의 빈 슬롯에 저장된 편성 없음");
 }
@@ -1080,6 +1139,7 @@ function renderDailyExpedition(result) {
     if (scenario) simulationLine(card,floorSummary(scenario));
     if (objective!=="floors" && plan.bestFrom) simulationLine(card,`${objectiveNames[objective]} 기준 추천 출발 · ${plan.bestFrom}층`);
     renderExpeditionLoot(card,plan.loot);
+    if(scenario) renderExpeditionCopyComparison(card,plan,scenario);
     if (plan.lootBonus > 0) simulationLine(card, `대여 보너스 · 전리품 +${Math.round(plan.lootBonus * 100)}% (팀 내 최대값)`);
     if(plan.waitRaid) simulationLine(card,"레이드 종료 후 출전 가능 여부를 확인하세요.");
     if(plan.stage==="next")simulationLine(card,"현재 출전하지 말고 다음 테마가 확정되면 확인하세요.");
@@ -1149,6 +1209,7 @@ function renderThemeExpedition(result) {
     simulationTeamLine(card,"추천팀",plan.team);
     simulationLine(card,floorSummary(plan.scenarios[0]));
     renderExpeditionLoot(card,plan.loot);
+    renderExpeditionCopyComparison(card,plan,plan.scenarios[0]);
     if (plan.lootBonus > 0) simulationLine(card, `대여 보너스 · 전리품 +${Math.round(plan.lootBonus * 100)}% (팀 내 최대값)`);
   }
   showCompactRecommendation(independent ? "지하탐험 · 테마별 최고층 추천" : "지하탐험 · 테마별 추천", plans.map(plan => ({
@@ -1298,6 +1359,10 @@ function renderRankFillResult(result) {
 }
 
 function renderSimulation(kind, result) {
+  // Every member id in a cached result is a rosterIndex of the roster that was simulated.
+  // Callbacks created below (saving entries, importing lineups) must resolve against that
+  // same roster even after a poll replaced the live `candidates` order or list.
+  const resultRoster = candidates;
   if (kind === "elite-rank-five-fill") return renderRankFillResult(result);
   if (kind === "elite-rank-five-all" || kind === "elite-rank-five-custom") return renderHypotheticalRaid(result);
   if (kind === "expedition-daily" || kind === "expedition-raid") return renderDailyExpedition(result);
@@ -1311,12 +1376,12 @@ function renderSimulation(kind, result) {
       const note = !best ? "출전 후보가 없어요." : best.wins
         ? `${best.wins}/${best.trials}회 승리 · 추천 편성` : `검증 ${best.trials}회에서 승리한 추천 편성을 찾지 못했어요.`;
       const card = renderRaidTeam(label, best, note, parent, (node, member) => {
-        const mon = candidates.find(entry => entry.rosterIndex === member.id);
+        const mon = resultRoster.find(entry => entry.rosterIndex === member.id);
         const rank = mon.rank < 5 ? `${["0", "I", "II", "III", "IV"][mon.rank]} → V` : "V";
         return simulationRosterLabel(node, member.id, `${simulationName(member.id)} · Lv.${member.level} · 랭크 ${rank}`);
       });
       if (best) {
-        const lookup=id=>{const mon=candidates.find(entry=>entry.rosterIndex===id);return mon&&{...mon,rank:5,level:100};};
+        const lookup=id=>{const mon=resultRoster.find(entry=>entry.rosterIndex===id);return mon&&{...mon,rank:5,level:100};};
         const actions=document.createElement("div");actions.className="rank-result-actions";
         actions.append(rankButton("직접 편성으로 가져오기",()=>rankImportTeam(best.team,lookup,stage)),
           rankButton("엔트리 저장",()=>rankSaveEntry(label,best,lookup,{tier:stage})));
@@ -1377,7 +1442,7 @@ function renderSimulation(kind, result) {
       const line = document.createElement("p");
       card.append(simulationRosterLabel(line, member.id, simulationMember(member)));
     }
-    card.append(rankButton("엔트리 저장",()=>rankSaveEntry("엘리트 리그 "+tier,best,id=>candidates.find(mon=>mon.rosterIndex===id),{boss:game.screen.region,tier:game.screen.tier})));
+    card.append(rankButton("엔트리 저장",()=>rankSaveEntry("엘리트 리그 "+tier,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),{boss:game.screen.region,tier:game.screen.tier})));
     const progress = simulationCard("상대별 누적 돌파");
     bouts.forEach((name, index) => simulationLine(progress, `${name} · ${best.stageWins[index]}/${result.trials ?? 100}회`));
     simulationLine($("#sim-results"), "리그 순서와 회복 지점, 초과 랭크 보정을 적용한 추정치입니다. 상태이상은 반영하지 않습니다.");
@@ -1401,10 +1466,10 @@ function renderSimulation(kind, result) {
       `후보 ${result.rows.length}마리 · 개체당 ${result.searchTrials ?? result.best?.trials ?? selectedSimulationTrials()}회 · 승률순`].filter(Boolean).join(" · ");
     renderRaidOutput(kind, result, parent, game.screen.usesAdventureTeam, (node, member) =>
       member.formFrom ? globalThis.pokemonIcons.label(node, member.speciesId, simulationMember(member),
-        candidates.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)));
+        resultRoster.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)));
     if(best) {
       const action=document.createElement("div");action.className="rank-result-actions";
-      action.append(rankButton("추천 엔트리 저장",()=>rankSaveEntry(title,best,id=>candidates.find(mon=>mon.rosterIndex===id),{tier:stage})));
+      action.append(rankButton("추천 엔트리 저장",()=>rankSaveEntry(title,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),{tier:stage})));
       parent.append(action);
     }
     if (game.screen.worldBoss) {
@@ -1473,6 +1538,7 @@ function renderSimulation(kind, result) {
     }
     simulationLine(card, floorSummary(slot.plan));
     renderExpeditionLoot(card, slot.plan.loot);
+    renderExpeditionCopyComparison(card,slot.plan);
     if (slot.plan.lootBonus > 0) simulationLine(card, `대여 보너스 · 전리품 +${Math.round(slot.plan.lootBonus * 100)}% (팀 내 최대값)`);
     if (!keepCurrent && slot.currentTeams.some(({reason}) => !reason)) {
       const detail = document.createElement("details");
@@ -1642,7 +1708,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       growthResult = data.result;
       return renderGrowthGuide(growthResult);
     }
-    optimizationResults.set(simulationResultKey(inputs.kind, level100), data.result);
+    optimizationResults.set(simulationResultKey(inputs.kind, level100), {result:data.result,roster:calculationRoster});
     if (mode === "expedition") frozenExpedition = {kind:inputs.kind,key:simulationResultKey(inputs.kind,level100),
       roster:calculationRoster,result:data.result,tabId:gameTab?.id};
     const liveRoster = candidates;

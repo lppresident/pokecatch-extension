@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.91 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.92 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,14 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 지하통로 개체·친구 대여 교체 비교 · 폴링 중 계산 보호 (v0.4.92)
+
+- 지하통로 현재/추천팀, 하루 배정, 테마별 최고층, 레이드 고려 모드에서 같은 종·폼 내 내 개체/친구 대여 개체 교체 비교를 표시합니다. 기존 탐색·검증 결과만 재사용하며 추가 전투는 0회입니다.
+- 다른 추천팀에 배정된 개체·이미 출전/대여 중인 개체는 제외하고 팀당 대여 1마리 규칙을 유지합니다. 미계산·출전 불가·표본 수를 함께 표시합니다.
+- Safari 1.5초 폴링이 진행 중 시뮬레이션을 리셋하지 않도록 같은 전투(`battleKey`)면 계산을 유지하고, 보스·단계·이로치·날씨·레벨·크기·동료 등 계산 입력이 바뀌면 다시 계산합니다.
+- 완료 결과를 계산 시점 로스터와 함께 보관해 레벨 토글·뷰 전환·원정 스냅샷 복원 후 다시 그리기와 추천 엔트리 저장·편성 가져오기에서 개체가 어긋나지 않습니다.
+- 회귀 테스트 20개 추가(총 71개), `manifest.json`·Safari `@version`·`extension-version.json`·`index.html` 배지 0.4.92, Chrome ZIP 재빌드.
 
 ## 챕터 메가 레이드 날씨 출현 반영 (게임 v0.6.332) (v0.4.91)
 - 게임 v0.6.332(빌드 `e2057e16bb`) 번들 대조: 챕터 메가 레이드 등장 판정에 비·눈 노드 날씨 일치가 추가(메가야도란·메가샤크니아 비, 메가얼음귀신 눈).
@@ -171,10 +179,10 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 4. **커밋 & PR** — 회귀 테스트와 패키지를 검증하고 PR을 머지합니다. Pages 설정에 따라 배포됩니다.
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.91 \
+   gh release create v0.4.92 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.91" --notes-file RELEASE_NOTES.md
+     --title "v0.4.92" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 

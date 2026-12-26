@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.91</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.92</span></a>
       </nav>
     </div>
   </header>
@@ -1780,24 +1780,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.91</span>
+        <span class="version-badge" title="최신 버전">v0.4.92</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.91</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.92</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.91</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.92</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.91</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.92</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -1821,7 +1821,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.91</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.92</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -1879,12 +1879,23 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.92 · 지하통로 개체·친구 대여 교체 비교 · 폴링 중 계산 보호</summary>
+        <ul>
+          <li>지하통로 현재/추천팀, 하루 배정, 테마별 추천·테마별 최고층, 레이드 고려 모드에서 <strong>같은 종·폼 내 내 개체와 친구 대여 개체의 교체 비교</strong>를 볼 수 있습니다. 탐색·검증 때 이미 계산한 결과만 재사용하며 추가 전투는 0회입니다.</li>
+          <li>다른 추천팀에 배정된 개체·이미 출전/대여 중인 개체는 제외하고 팀당 대여 1마리 규칙을 유지합니다. 미계산 교체와 표본이 적은 결과를 구분해 표시합니다.</li>
+          <li>Safari에서 1.5초 백그라운드 갱신이 진행 중인 시뮬레이션을 중간에 리셋하던 문제를 고쳤습니다. 같은 전투가 이어지면 계산을 유지하고, 보스·단계·이로치·날씨·레벨·크기 등 계산 조건이 바뀌면 정상적으로 다시 계산합니다.</li>
+          <li>완료된 결과는 계산 시점 로스터와 함께 보관해, 레벨 기준 토글·뷰 전환·원정 스냅샷 복원 후의 다시 그리기와 추천 엔트리 저장·편성 가져오기에서 개체가 어긋나지 않습니다.</li>
+          <li>회귀 테스트 20개 추가(총 71개), Chrome ZIP 276엔트리 재빌드.</li>
+        </ul>
+      </details>
+      <details>
         <summary>v0.4.91 · 챕터 메가 레이드 날씨 출현 반영 (게임 v0.6.332)</summary>
         <ul>
           <li>공략 게시판에 게임 <strong>v0.6.332</strong> 패치 카드(<code>#guide-patch-06332</code>)를 추가하고 공식 업데이트 내역을 <strong>136건 · v0.6.332(12/26) 기준</strong>으로 올렸습니다.</li>
           <li>오늘 브리핑의 시간제 메가 레이드 타임테이블이 v0.6.332 규칙(비·눈 구간은 레이드 등장)으로 계산됩니다.</li>
           <li>확장 계산에 챕터 메가 레이드 3종(메가야도란·메가샤크니아 비, 메가얼음귀신 눈)의 장 기후·노드 기후를 반영하고, 확장·Safari 유저스크립트를 동기화했습니다.</li>
           <li>회귀 테스트 6개 추가, Chrome ZIP 276엔트리 재빌드.</li>
+          <li>이전 설치 파일: <a href="https://raw.githubusercontent.com/lppresident/pokecatch-extension/fbce8866e0d497d3004cfa3067c15bd24415aa0f/downloads/pokecatch-guide-extension.zip">Chrome ZIP</a> · <a href="https://raw.githubusercontent.com/lppresident/pokecatch-extension/fbce8866e0d497d3004cfa3067c15bd24415aa0f/downloads/pokecatch-guide-safari.user.js">Safari</a></li>
         </ul>
       </details>
       <details>
