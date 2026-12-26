@@ -5315,7 +5315,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
     for (let trial = 0; trial < count; trial++) {
       yield;
       const random = dice((trial + 1) * 362436069 + 20261209);
-      const newFighter = (unit) => ({unit, hp: unit.maxHp, status: null, duration: 0, resistance: 0, lockCooldown: 0, confusion: 0, missed: false});
+      const newFighter = (unit) => ({unit, hp: unit.maxHp, status: null, duration: 0, bit: 0, resistance: 0, lockCooldown: 0, confusion: 0, missed: false});
       const foe = newFighter(enemy);
       const party = team.map(newFighter);
       let charge = 0, rounds = 0, actions = 0, quietRounds = 0, activity = false;
@@ -5341,6 +5341,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
           return;
         }
         target.status = move.status;
+        target.bit = 0;
         if (lock) target.resistance++;
         const fatigue = Math.max(0, target.resistance - 1);
         const bossLock = Math.max(1, 2 - fatigue);
@@ -5388,6 +5389,8 @@ function makeEliteBattle(boss, zone, tier, night, options) {
       function canAct(fighter) {
         switch (fighter.status) {
           case "paralysis":
+            // Live game Bn(): bit++ on every turn, independent of the full-paralysis skip.
+            fighter.bit++;
             if (random() < .25) return false;
             break;
           case "sleep":
@@ -5408,8 +5411,12 @@ function makeEliteBattle(boss, zone, tier, night, options) {
         if (fighter.status === "burn" || fighter.status === "poison") {
           fighter.hp -= Math.max(1, Math.floor(fighter.unit.maxHp / (fighter === foe ? divisor : 8)));
           activity = true;
-        } else if (fighter.status !== "paralysis") return;
-        if (--fighter.duration <= 0) clear(fighter);
+          if (--fighter.duration <= 0) clear(fighter);
+        } else if (fighter.status === "paralysis") {
+          // Live game Mo(): compare the turn counter with the cap (stCap ?? 3) only on a turn
+          // the fighter could act; duration holds that cap for paralysis.
+          if (fighter.bit >= fighter.duration) clear(fighter);
+        }
       }
       function turn(attacker, target) {
         const best = pairMove(attacker, target);
@@ -5463,8 +5470,10 @@ function makeEliteBattle(boss, zone, tier, night, options) {
           if (actor.hp <= 0) continue;
           actions++;
           const target = actor === foe ? pick(living()) : foe;
-          const hit = canAct(actor) && turn(actor, target);
-          if (actor.hp > 0) tick(actor);
+          const acted = canAct(actor);
+          const hit = acted && turn(actor, target);
+          // Live game: Mo() (dot damage, paralysis expiry) is skipped on a turn the fighter skipped.
+          if (acted && actor.hp > 0) tick(actor);
           if (actor !== foe && hit && foe.hp > 0) retaliation();
         }
         quietRounds = activity ? 0 : quietRounds + 1;
