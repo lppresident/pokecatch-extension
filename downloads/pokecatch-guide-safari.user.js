@@ -8819,6 +8819,7 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
 
   // Run actual independent battle samples for every allocated team.
   const routes = Object.fromEntries(keys.map(theme => [theme, undergroundRoute(theme, data.dexEnd, from, data.autoSwitch)]));
+  const copyPreviews = new Map();
   if (allThemes && best.length) {
     // Matchup coverage is a fast heuristic, not an actual floor forecast.
     // Compare a handful of complete, disjoint assignments using real route
@@ -8833,7 +8834,12 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
     const previews = new Map();
     const average = plan => {
       const key=planKey(plan);
-      if (!previews.has(key)) previews.set(key,estimate(routes[plan.request.theme],plan.team.map(entry=>entry.unit),12,4000).mean);
+      if (!previews.has(key)) {
+        const sample=estimate(routes[plan.request.theme],plan.team.map(entry=>entry.unit),12,4000,true);
+        previews.set(key,sample.mean);
+        if(!copyPreviews.has(plan.request.theme)) copyPreviews.set(plan.request.theme,[]);
+        copyPreviews.get(plan.request.theme).push({team:plan.team.map(id),...sample});
+      }
       return previews.get(key);
     };
     let peak=-Infinity;
@@ -8862,6 +8868,11 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
     plans.push({...request, team: team.map(id), scenarios, loot:averageExpeditionLoot(scenarios.map(row=>row.loot)),
       lootBonus, mean: scenarios.reduce((sum, row) => sum + row.mean, 0) / scenarios.length});
     yield;
+  }
+  for (const plan of plans) {
+    const blocked = new Set(plans.filter(other=>other!==plan).flatMap(other=>other.team));
+    const samples = [...(copyPreviews.get(plan.theme)??[]),...plans.filter(other=>other.theme===plan.theme).map(other=>({team:other.team,...other.scenarios[0]}))];
+    Object.assign(plan, expeditionCopyComparison(plan.team, entries.map(entry=>entry.mon), samples, {blocked,starts,totals}));
   }
   return {plans, remaining, from, trials, excludedThemes};
 }
@@ -8960,11 +8971,15 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const paths = dailyCollisionPaths(Object.keys(themes),count,data.bays,activeRequests,excluded);
   const totals = expeditionLootTotals(data.undergroundPlates);
   const routes = Object.fromEntries(keys.map(theme => [theme, undergroundRoute(theme, data.dexEnd, from, data.autoSwitch)]));
+  const copySamples = new Map();
   function* evaluate(theme, team, n, seed) {
     const {clearedFloors, ...sample} = yield* estimateTask(routes[theme], team.map(entry => entry.unit), n, seed, true);
     // FriendLend: team max loot bonus (max, not sum) multiplies the expedition loot.
     const lootBonus = friendLootBonus(team.map(entry => entry.mon));
     const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus);
+    if (!copySamples.has(theme)) copySamples.set(theme,new Map());
+    const ids=team.map(id), cache=copySamples.get(theme), key=ids.join(",");
+    if (!cache.has(key) || cache.get(key).trials < sample.trials) cache.set(key,{team:ids,...sample,loot,lootBonus});
     if (objective === "floors") return {theme, ...sample, loot, value: sample.mean, lootBonus};
     const amount = row => objective === "totalLoot" ? grades.reduce((sum, grade) => sum + row[grade], 0) : row[objective];
     const best = loot.reduce((a, b) => amount(b) > amount(a) ? b : a);
@@ -9235,6 +9250,12 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     yield;
   }
   const assignedIds = new Set(plans.flatMap(plan => plan.team));
+  for (const plan of plans) {
+    const blocked=new Set(plans.filter(other=>other!==plan).flatMap(other=>other.team));
+    if (raidAware && !plan.waitRaid && plan.stage==="now") for (const id of raidIds) blocked.add(id);
+    Object.assign(plan,expeditionCopyComparison(plan.team,entries.map(entry=>entry.mon),
+      copySamples.get(plan.theme)?.values()??[],{blocked,starts,totals}));
+  }
   const candidateIds = entries.map(id).filter(key => !assignedIds.has(key));
   const future = best.future.flat();
   const uses = new Map();
@@ -9784,6 +9805,56 @@ function expeditionMatchups(theme, dexEnd, from, entries) {
   }, 0);
 }
 
+// Display-only underground copy comparison. Exact ordered lineup, same theme,
+ // and the largest available sample; no call to the battle engine.
+function expeditionCopyComparison(team, pool, samples, {blocked = new Set(), starts, totals} = {}) {
+  const byId = new Map(pool.map(mon => [mon.rosterIndex, mon]));
+  const available = pool.filter(mon => mon.expedition && !mon.usedToday && !mon.away && !blocked.has(mon.rosterIndex));
+  const eligible = new Set(available.map(mon => mon.rosterIndex));
+  const originals = team.map(id => byId.get(id));
+  if (originals.some(mon => !mon)) return {};
+  const legal = ids => new Set(ids).size === ids.length && ids.every((id, i) =>
+    ids.slice(0, i).every(other => expeditionCompatible(byId.get(id), byId.get(other))));
+  const key = ids => ids.join(",");
+  const cached = new Map();
+  for (const sample of samples) {
+    if (!sample || !Number.isFinite(sample.mean) || !sample.trials) continue;
+    const k = key(sample.team);
+    if (!cached.has(k) || cached.get(k).trials < sample.trials) cached.set(k, sample);
+  }
+  function member(mon) {
+    return {id:mon.rosterIndex, level:mon.level, name:mon.profile.name, rank:mon.rank,
+      shiny:mon.shiny, shinyBonus:mon.shinyBonus, lent:!!mon.lent, friendName:mon.friendName,
+      lootBonus:friendLootBonus([mon])};
+  }
+  function metric(ids) {
+    const sample = cached.get(key(ids));
+    if (!sample) return null;
+    const lootBonus = friendLootBonus(ids.map(id => byId.get(id)));
+    const loot = sample.loot ?? (sample.clearedFloors && starts && totals
+      ? expeditionLootForecast(sample.clearedFloors, starts, totals, lootBonus) : null);
+    return {mean:sample.mean, low:sample.low, high:sample.high, trials:sample.trials, lootBonus, loot};
+  }
+  const groups = originals.flatMap((original, slot) => {
+    const alternatives = available.filter(mon => mon.id === original.id && mon.rosterIndex !== original.rosterIndex &&
+      (mon.lent || original.lent)).map(mon => {
+        const ids = team.slice(); ids[slot] = mon.rosterIndex;
+        return {member:member(mon), result: legal(ids) ? metric(ids) : null, legal:legal(ids)};
+      });
+    return alternatives.length ? [{slot,member:member(original),alternatives}] : [];
+  });
+  if (!groups.length) return {};
+  const allowed = new Map(groups.map(group => [group.slot,new Set(group.alternatives.map(row => row.member.id))]));
+  const multi = [];
+  for (const sample of cached.values()) {
+    const ids = sample.team;
+    if (ids.length !== team.length || !ids.every((id,i) => id === team[i] || eligible.has(id) && allowed.get(i)?.has(id)) || !legal(ids)) continue;
+    const changes = ids.flatMap((id,i) => id === team[i] ? [] : [i+":"+id]);
+    if (changes.length > 1) multi.push({key:changes.join(","),result:metric(ids)});
+  }
+  return {copyComparison:{groups,multi}};
+}
+
 function slotTeams(request, candidates, dexEnd, level100, report = () => {}, deep = false, autoSwitch = true, options = {}) {
   return pkcDrainTask(slotTeamsTask(request, candidates, dexEnd, level100, report, deep, autoSwitch, options));
 }
@@ -9799,7 +9870,13 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
     .map((mon) => ({mon, score: score(mon)}))
     .sort((a, b) => expeditionScoreCompare(a.score, b.score, a.mon, b.mon));
   const route = undergroundRoute(theme, dexEnd, 1, autoSwitch);
-  const screen = (units) => estimate(route, units, 16, 2000).mean;
+  const copySamples = [];
+  const sample = (team, units, n, seed) => {
+    const result = estimate(route, units, n, seed, true);
+    copySamples.push({team,...result});
+    return result.mean;
+  };
+  const screen = (units, team) => sample(team, units, 16, 2000);
   const verify = (units) => estimateTask(route, units, trials, 0, true);
   // v0.4.79: equal combat previews put a friend-lent team (then higher loot bonus) first.
   const comboRank = (a, b) => Math.abs(b.preview - a.preview) > 1e-9 ? b.preview - a.preview :
@@ -9893,7 +9970,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   ])] : allPreviews;
   for (const [index, combo] of previewPool.entries()) {
     if (index % 24 === 0) report(1, index, previewPool.length);
-    combo.preview = estimate(route, combo.units, 5, 1000).mean;
+    combo.preview = sample(combo.team, combo.units, 5, 1000);
     yield;
   }
   const byPreview = comboRank;
@@ -9909,7 +9986,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   const refinedPool = [];
   for (const [index, combo] of [...refined].entries()) {
     if (index % 4 === 0) report(2, index, refined.size);
-    refinedPool.push({...combo, preview: screen(combo.units)});
+    refinedPool.push({...combo, preview: screen(combo.units, combo.team)});
     yield;
   }
   refinedPool.sort(byPreview);
@@ -9938,13 +10015,14 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   teams.sort(teamRank);
   const clones = entries.slice(0, 5).map(({mon, mean, low, high}) => ({id: mon.rosterIndex, mean, low, high}));
   const slot = {...request, currentTeams, teams, clones, tested: entries.length};
+  Object.defineProperty(slot, "copyCache", {value:{pool:pool.map(entry=>entry.mon),samples:copySamples,teams,currentTeams}});
   if (allowExchanges) {
     const previews = [...previewPool];
     const confirmed = new Map(teams.map((plan) => [plan.team.join(","), plan]));
     const probed = new Map(refinedPool.map(({team, preview}) => [team.join(","), preview]));
     for (const combo of selected) {
       if (candidatesByKey.has(keyOf(combo))) continue;
-      previews.push({...combo, preview: estimate(route, combo.units, 5, 1000).mean});
+      previews.push({...combo, preview: sample(combo.team, combo.units, 5, 1000)});
       yield;
     }
     previews.sort(byPreview);
@@ -9958,7 +10036,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
       },
       probe({team, units}) {
         const key = team.join(",");
-        if (!probed.has(key)) probed.set(key, screen(units));
+        if (!probed.has(key)) probed.set(key, screen(units, team));
         return probed.get(key);
       },
       add(combo) { return pkcDrainTask(this.addTask(combo)); },
@@ -10977,7 +11055,8 @@ function* simulationTask({data}) {
         if (!best) continue;
         const {team,clearedFloors,lootBonus,lent,...battle} = best;
         const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus);
-        plans.push({theme,team,mean:battle.mean,lootBonus,lent:lent??0,scenarios:[{theme,...battle,loot}],loot});
+        plans.push({theme,team,mean:battle.mean,lootBonus,lent:lent??0,scenarios:[{theme,...battle,loot}],loot,
+          ...expeditionCopyComparison(team, slot.copyCache.pool, [...slot.copyCache.samples,...slot.teams], {starts,totals})});
       }
       plans.sort((a,b)=>Math.abs(a.mean-b.mean)>1e-9?b.mean-a.mean:(b.lent??0)-(a.lent??0)||(b.lootBonus??0)-(a.lootBonus??0));
       self.postMessage({result:{plans,from:1,trials,independent:true,excludedThemes}});
@@ -11013,9 +11092,13 @@ function* simulationTask({data}) {
     }
     report(3, 0, 0);
     yield;
-    const result = plans.map(({plan, currentTeams, ...slot}) => ({
-      ...slot, plan: plan && withLoot(plan), currentTeams: currentTeams.map(withLoot),
-    }));
+    const result = plans.map(({plan, currentTeams, ...slot}, index) => {
+      const cache = slots[index].copyCache;
+      const blocked = new Set(plans.flatMap((other,i)=>i===index?[]:other.plan?.team??[]));
+      const compare = row => row?.team ? {...withLoot(row),
+        ...expeditionCopyComparison(row.team, cache.pool, [...cache.samples,...cache.teams,...cache.currentTeams], {blocked,starts,totals})} : row;
+      return {...slot, plan:plan && compare(plan), currentTeams:currentTeams.map(compare)};
+    });
     self.postMessage({result: {slots: result, trials, objective, excludedThemes:data.excludedThemes??[], skippedBays:data.skippedBays??[]}});
   } catch (error) {
     console.error(error);
@@ -13495,11 +13578,17 @@ function restoreExpeditionSnapshot() {
   const liveRoster = candidates;
   try {
     candidates = snapshot.roster;
-    optimizationResults.set(snapshot.key, snapshot.result);
+    optimizationResults.set(snapshot.key, {result:snapshot.result,roster:snapshot.roster});
     renderSimulation(snapshot.kind, snapshot.result);
     $("#sim-status").textContent += " · 계산 시점 고정";
     expeditionAutoArmed = true;
   } finally { candidates = liveRoster; }
+}
+
+function renderWithCalculationRoster(kind,result,roster) {
+  const liveRoster=candidates;
+  try { candidates=roster; renderSimulation(kind,result); }
+  finally { candidates=liveRoster; }
 }
 
 function resetSimulation() {
@@ -13521,8 +13610,8 @@ function selectSimulationView(next) {
     if (growthResult) renderGrowthGuide(growthResult);
   } else {
     const cached = optimizationResults.get(simulationResultKey());
-    if (cached && mode === "expedition" && frozenExpedition?.result === cached) restoreExpeditionSnapshot();
-    else if (cached) renderSimulation(teamComparisonKind(), cached);
+    if (cached && mode === "expedition" && frozenExpedition?.result === cached.result) restoreExpeditionSnapshot();
+    else if (cached) renderWithCalculationRoster(teamComparisonKind(),cached.result,cached.roster);
   }
 }
 
@@ -13551,8 +13640,8 @@ function setSimulationLevel(level100) {
   teamAtLevel100 = level100;
   clearSimulation();
   const cached = optimizationResults.get(simulationResultKey());
-  if (cached && mode === "expedition" && frozenExpedition?.result === cached) restoreExpeditionSnapshot();
-  else if (cached) renderSimulation(teamComparisonKind(), cached);
+  if (cached && mode === "expedition" && frozenExpedition?.result === cached.result) restoreExpeditionSnapshot();
+  else if (cached) renderWithCalculationRoster(teamComparisonKind(),cached.result,cached.roster);
   else if (hasRun && mode !== "expedition") startSimulation();
 }
 
@@ -13922,6 +14011,58 @@ function renderExpeditionLoot(parent, forecasts) {
   parent.append(region);
 }
 
+function renderExpeditionCopyComparison(parent, plan, baseline = plan) {
+  const {groups, multi} = plan?.copyComparison ?? {};
+  if (!groups?.length) return;
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "내 개체 · 친구 대여 교체 비교";
+  details.append(summary);
+  simulationLine(details,"같은 종·폼, 나머지 자리와 순서 고정 · 기존 계산만 사용 (추가 전투 0회). 다른 추천팀에 배정된 개체는 제외합니다.");
+  const label = member => {
+    const rank=member.rank ? " · 랭크 "+["","I","II","III","IV","V"][member.rank] : "";
+    const shiny=member.shiny ? " · 이로치"+(member.shinyBonus!=null?" +"+Math.round(member.shinyBonus*100)+"%":"") : "";
+    return member.name+" · "+(member.lent ? "대여"+(member.friendName?"("+member.friendName+")":"") : "내 개체")+
+      " · Lv."+member.level+rank+shiny;
+  };
+  function metric(result) {
+    if (!result) return "이미 계산한 교체 결과 없음";
+    const delta=result.mean-baseline.mean;
+    const diff=(delta>=0?"+":"")+delta.toFixed(1);
+    return floorSummary(result)+" · 기준 대비 "+diff+"층 · 대여 보너스 +"+Math.round((result.lootBonus??0)*100)+"%"+
+      (result.trials < (baseline.trials??100) ? " (적은 표본 · 참고용)" : "");
+  }
+  for (const group of groups) {
+    simulationLine(details,"기준: "+label(group.member));
+    for (const row of group.alternatives) {
+      simulationLine(details,label(row.member));
+      simulationLine(details,row.legal ? metric(row.result) : "이 자리만 교체하면 출전 불가");
+    }
+  }
+  if(groups.length>1) {
+    simulationLine(details,"여러 자리 함께 바꾸기 · 기존 계산 결과만");
+    const selects=groups.map(group=>{
+      const select=document.createElement("select");
+      addOption(select,label(group.member),String(group.member.id));
+      for(const {member} of group.alternatives) addOption(select,label(member),String(member.id));
+      details.append(select);
+      return {group,select};
+    });
+    const line=document.createElement("p");
+    const cache=new Map(multi.map(row=>[row.key,row.result]));
+    const refresh=()=>{
+      const changed=selects.filter(({group,select})=>String(group.member.id)!==select.value);
+      const result=!changed.length ? baseline : changed.length===1
+        ? changed[0].group.alternatives.find(({member})=>String(member.id)===changed[0].select.value)?.result
+        : cache.get(changed.map(({group,select})=>group.slot+":"+select.value).join(","));
+      line.textContent=result?metric(result):"미계산 또는 출전 불가 · 추가 계산 없음";
+    };
+    for(const {select} of selects) select.addEventListener("change",refresh);
+    details.append(line); refresh();
+  }
+  parent.append(details);
+}
+
 function renderExpeditionCurrentTeams(parent, teams, automatic) {
   const reasons = {empty: "저장된 편성 없음", incomplete: "편성에 3마리가 필요해요",
     unreadable: "일부 개체의 전투 데이터를 읽지 못했어요", unavailable: "편성에 출전할 수 없는 개체가 있어요"};
@@ -13934,6 +14075,7 @@ function renderExpeditionCurrentTeams(parent, teams, automatic) {
     simulationTeamLine(parent, heading, current.team);
     simulationLine(parent, floorSummary(current));
     renderExpeditionLoot(parent, current.loot);
+    renderExpeditionCopyComparison(parent,current);
   }
   if (!teams.length) simulationLine(parent, "현재 팀 · 이 테마의 빈 슬롯에 저장된 편성 없음");
 }
@@ -14104,6 +14246,7 @@ function renderDailyExpedition(result) {
     if (scenario) simulationLine(card,floorSummary(scenario));
     if (objective!=="floors" && plan.bestFrom) simulationLine(card,`${objectiveNames[objective]} 기준 추천 출발 · ${plan.bestFrom}층`);
     renderExpeditionLoot(card,plan.loot);
+    if(scenario) renderExpeditionCopyComparison(card,plan,scenario);
     if (plan.lootBonus > 0) simulationLine(card, `대여 보너스 · 전리품 +${Math.round(plan.lootBonus * 100)}% (팀 내 최대값)`);
     if(plan.waitRaid) simulationLine(card,"레이드 종료 후 출전 가능 여부를 확인하세요.");
     if(plan.stage==="next")simulationLine(card,"현재 출전하지 말고 다음 테마가 확정되면 확인하세요.");
@@ -14173,6 +14316,7 @@ function renderThemeExpedition(result) {
     simulationTeamLine(card,"추천팀",plan.team);
     simulationLine(card,floorSummary(plan.scenarios[0]));
     renderExpeditionLoot(card,plan.loot);
+    renderExpeditionCopyComparison(card,plan,plan.scenarios[0]);
     if (plan.lootBonus > 0) simulationLine(card, `대여 보너스 · 전리품 +${Math.round(plan.lootBonus * 100)}% (팀 내 최대값)`);
   }
   showCompactRecommendation(independent ? "지하탐험 · 테마별 최고층 추천" : "지하탐험 · 테마별 추천", plans.map(plan => ({
@@ -14428,7 +14572,8 @@ function renderSimulation(kind, result) {
         candidates.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)));
     if(best) {
       const action=document.createElement("div");action.className="rank-result-actions";
-      action.append(rankButton("추천 엔트리 저장",()=>rankSaveEntry(title,best,id=>candidates.find(mon=>mon.rosterIndex===id),{tier:stage})));
+      const resultRoster=candidates;
+      action.append(rankButton("추천 엔트리 저장",()=>rankSaveEntry(title,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),{tier:stage})));
       parent.append(action);
     }
     if (game.screen.worldBoss) {
@@ -14497,6 +14642,7 @@ function renderSimulation(kind, result) {
     }
     simulationLine(card, floorSummary(slot.plan));
     renderExpeditionLoot(card, slot.plan.loot);
+    renderExpeditionCopyComparison(card,slot.plan);
     if (slot.plan.lootBonus > 0) simulationLine(card, `대여 보너스 · 전리품 +${Math.round(slot.plan.lootBonus * 100)}% (팀 내 최대값)`);
     if (!keepCurrent && slot.currentTeams.some(({reason}) => !reason)) {
       const detail = document.createElement("details");
@@ -14667,7 +14813,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       growthResult = data.result;
       return renderGrowthGuide(growthResult);
     }
-    optimizationResults.set(simulationResultKey(inputs.kind, level100), data.result);
+    optimizationResults.set(simulationResultKey(inputs.kind, level100), {result:data.result,roster:calculationRoster});
     if (mode === "expedition") frozenExpedition = {kind:inputs.kind,key:simulationResultKey(inputs.kind,level100),
       roster:calculationRoster,result:data.result,tabId:gameTab?.id};
     const liveRoster = candidates;

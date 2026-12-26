@@ -492,6 +492,56 @@ function expeditionMatchups(theme, dexEnd, from, entries) {
   }, 0);
 }
 
+// Display-only underground copy comparison. Exact ordered lineup, same theme,
+ // and the largest available sample; no call to the battle engine.
+function expeditionCopyComparison(team, pool, samples, {blocked = new Set(), starts, totals} = {}) {
+  const byId = new Map(pool.map(mon => [mon.rosterIndex, mon]));
+  const available = pool.filter(mon => mon.expedition && !mon.usedToday && !mon.away && !blocked.has(mon.rosterIndex));
+  const eligible = new Set(available.map(mon => mon.rosterIndex));
+  const originals = team.map(id => byId.get(id));
+  if (originals.some(mon => !mon)) return {};
+  const legal = ids => new Set(ids).size === ids.length && ids.every((id, i) =>
+    ids.slice(0, i).every(other => expeditionCompatible(byId.get(id), byId.get(other))));
+  const key = ids => ids.join(",");
+  const cached = new Map();
+  for (const sample of samples) {
+    if (!sample || !Number.isFinite(sample.mean) || !sample.trials) continue;
+    const k = key(sample.team);
+    if (!cached.has(k) || cached.get(k).trials < sample.trials) cached.set(k, sample);
+  }
+  function member(mon) {
+    return {id:mon.rosterIndex, level:mon.level, name:mon.profile.name, rank:mon.rank,
+      shiny:mon.shiny, shinyBonus:mon.shinyBonus, lent:!!mon.lent, friendName:mon.friendName,
+      lootBonus:friendLootBonus([mon])};
+  }
+  function metric(ids) {
+    const sample = cached.get(key(ids));
+    if (!sample) return null;
+    const lootBonus = friendLootBonus(ids.map(id => byId.get(id)));
+    const loot = sample.loot ?? (sample.clearedFloors && starts && totals
+      ? expeditionLootForecast(sample.clearedFloors, starts, totals, lootBonus) : null);
+    return {mean:sample.mean, low:sample.low, high:sample.high, trials:sample.trials, lootBonus, loot};
+  }
+  const groups = originals.flatMap((original, slot) => {
+    const alternatives = available.filter(mon => mon.id === original.id && mon.rosterIndex !== original.rosterIndex &&
+      (mon.lent || original.lent)).map(mon => {
+        const ids = team.slice(); ids[slot] = mon.rosterIndex;
+        return {member:member(mon), result: legal(ids) ? metric(ids) : null, legal:legal(ids)};
+      });
+    return alternatives.length ? [{slot,member:member(original),alternatives}] : [];
+  });
+  if (!groups.length) return {};
+  const allowed = new Map(groups.map(group => [group.slot,new Set(group.alternatives.map(row => row.member.id))]));
+  const multi = [];
+  for (const sample of cached.values()) {
+    const ids = sample.team;
+    if (ids.length !== team.length || !ids.every((id,i) => id === team[i] || eligible.has(id) && allowed.get(i)?.has(id)) || !legal(ids)) continue;
+    const changes = ids.flatMap((id,i) => id === team[i] ? [] : [i+":"+id]);
+    if (changes.length > 1) multi.push({key:changes.join(","),result:metric(ids)});
+  }
+  return {copyComparison:{groups,multi}};
+}
+
 function slotTeams(request, candidates, dexEnd, level100, report = () => {}, deep = false, autoSwitch = true, options = {}) {
   return pkcDrainTask(slotTeamsTask(request, candidates, dexEnd, level100, report, deep, autoSwitch, options));
 }
@@ -507,7 +557,13 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
     .map((mon) => ({mon, score: score(mon)}))
     .sort((a, b) => expeditionScoreCompare(a.score, b.score, a.mon, b.mon));
   const route = undergroundRoute(theme, dexEnd, 1, autoSwitch);
-  const screen = (units) => estimate(route, units, 16, 2000).mean;
+  const copySamples = [];
+  const sample = (team, units, n, seed) => {
+    const result = estimate(route, units, n, seed, true);
+    copySamples.push({team,...result});
+    return result.mean;
+  };
+  const screen = (units, team) => sample(team, units, 16, 2000);
   const verify = (units) => estimateTask(route, units, trials, 0, true);
   // v0.4.79: equal combat previews put a friend-lent team (then higher loot bonus) first.
   const comboRank = (a, b) => Math.abs(b.preview - a.preview) > 1e-9 ? b.preview - a.preview :
@@ -601,7 +657,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   ])] : allPreviews;
   for (const [index, combo] of previewPool.entries()) {
     if (index % 24 === 0) report(1, index, previewPool.length);
-    combo.preview = estimate(route, combo.units, 5, 1000).mean;
+    combo.preview = sample(combo.team, combo.units, 5, 1000);
     yield;
   }
   const byPreview = comboRank;
@@ -617,7 +673,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   const refinedPool = [];
   for (const [index, combo] of [...refined].entries()) {
     if (index % 4 === 0) report(2, index, refined.size);
-    refinedPool.push({...combo, preview: screen(combo.units)});
+    refinedPool.push({...combo, preview: screen(combo.units, combo.team)});
     yield;
   }
   refinedPool.sort(byPreview);
@@ -646,13 +702,14 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   teams.sort(teamRank);
   const clones = entries.slice(0, 5).map(({mon, mean, low, high}) => ({id: mon.rosterIndex, mean, low, high}));
   const slot = {...request, currentTeams, teams, clones, tested: entries.length};
+  Object.defineProperty(slot, "copyCache", {value:{pool:pool.map(entry=>entry.mon),samples:copySamples,teams,currentTeams}});
   if (allowExchanges) {
     const previews = [...previewPool];
     const confirmed = new Map(teams.map((plan) => [plan.team.join(","), plan]));
     const probed = new Map(refinedPool.map(({team, preview}) => [team.join(","), preview]));
     for (const combo of selected) {
       if (candidatesByKey.has(keyOf(combo))) continue;
-      previews.push({...combo, preview: estimate(route, combo.units, 5, 1000).mean});
+      previews.push({...combo, preview: sample(combo.team, combo.units, 5, 1000)});
       yield;
     }
     previews.sort(byPreview);
@@ -666,7 +723,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
       },
       probe({team, units}) {
         const key = team.join(",");
-        if (!probed.has(key)) probed.set(key, screen(units));
+        if (!probed.has(key)) probed.set(key, screen(units, team));
         return probed.get(key);
       },
       add(combo) { return pkcDrainTask(this.addTask(combo)); },
@@ -1685,7 +1742,8 @@ function* simulationTask({data}) {
         if (!best) continue;
         const {team,clearedFloors,lootBonus,lent,...battle} = best;
         const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus);
-        plans.push({theme,team,mean:battle.mean,lootBonus,lent:lent??0,scenarios:[{theme,...battle,loot}],loot});
+        plans.push({theme,team,mean:battle.mean,lootBonus,lent:lent??0,scenarios:[{theme,...battle,loot}],loot,
+          ...expeditionCopyComparison(team, slot.copyCache.pool, [...slot.copyCache.samples,...slot.teams], {starts,totals})});
       }
       plans.sort((a,b)=>Math.abs(a.mean-b.mean)>1e-9?b.mean-a.mean:(b.lent??0)-(a.lent??0)||(b.lootBonus??0)-(a.lootBonus??0));
       self.postMessage({result:{plans,from:1,trials,independent:true,excludedThemes}});
@@ -1721,9 +1779,13 @@ function* simulationTask({data}) {
     }
     report(3, 0, 0);
     yield;
-    const result = plans.map(({plan, currentTeams, ...slot}) => ({
-      ...slot, plan: plan && withLoot(plan), currentTeams: currentTeams.map(withLoot),
-    }));
+    const result = plans.map(({plan, currentTeams, ...slot}, index) => {
+      const cache = slots[index].copyCache;
+      const blocked = new Set(plans.flatMap((other,i)=>i===index?[]:other.plan?.team??[]));
+      const compare = row => row?.team ? {...withLoot(row),
+        ...expeditionCopyComparison(row.team, cache.pool, [...cache.samples,...cache.teams,...cache.currentTeams], {blocked,starts,totals})} : row;
+      return {...slot, plan:plan && compare(plan), currentTeams:currentTeams.map(compare)};
+    });
     self.postMessage({result: {slots: result, trials, objective, excludedThemes:data.excludedThemes??[], skippedBays:data.skippedBays??[]}});
   } catch (error) {
     console.error(error);

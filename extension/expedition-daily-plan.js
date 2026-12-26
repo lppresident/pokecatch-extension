@@ -169,6 +169,7 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
 
   // Run actual independent battle samples for every allocated team.
   const routes = Object.fromEntries(keys.map(theme => [theme, undergroundRoute(theme, data.dexEnd, from, data.autoSwitch)]));
+  const copyPreviews = new Map();
   if (allThemes && best.length) {
     // Matchup coverage is a fast heuristic, not an actual floor forecast.
     // Compare a handful of complete, disjoint assignments using real route
@@ -183,7 +184,12 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
     const previews = new Map();
     const average = plan => {
       const key=planKey(plan);
-      if (!previews.has(key)) previews.set(key,estimate(routes[plan.request.theme],plan.team.map(entry=>entry.unit),12,4000).mean);
+      if (!previews.has(key)) {
+        const sample=estimate(routes[plan.request.theme],plan.team.map(entry=>entry.unit),12,4000,true);
+        previews.set(key,sample.mean);
+        if(!copyPreviews.has(plan.request.theme)) copyPreviews.set(plan.request.theme,[]);
+        copyPreviews.get(plan.request.theme).push({team:plan.team.map(id),...sample});
+      }
       return previews.get(key);
     };
     let peak=-Infinity;
@@ -212,6 +218,11 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
     plans.push({...request, team: team.map(id), scenarios, loot:averageExpeditionLoot(scenarios.map(row=>row.loot)),
       lootBonus, mean: scenarios.reduce((sum, row) => sum + row.mean, 0) / scenarios.length});
     yield;
+  }
+  for (const plan of plans) {
+    const blocked = new Set(plans.filter(other=>other!==plan).flatMap(other=>other.team));
+    const samples = [...(copyPreviews.get(plan.theme)??[]),...plans.filter(other=>other.theme===plan.theme).map(other=>({team:other.team,...other.scenarios[0]}))];
+    Object.assign(plan, expeditionCopyComparison(plan.team, entries.map(entry=>entry.mon), samples, {blocked,starts,totals}));
   }
   return {plans, remaining, from, trials, excludedThemes};
 }
@@ -310,11 +321,15 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const paths = dailyCollisionPaths(Object.keys(themes),count,data.bays,activeRequests,excluded);
   const totals = expeditionLootTotals(data.undergroundPlates);
   const routes = Object.fromEntries(keys.map(theme => [theme, undergroundRoute(theme, data.dexEnd, from, data.autoSwitch)]));
+  const copySamples = new Map();
   function* evaluate(theme, team, n, seed) {
     const {clearedFloors, ...sample} = yield* estimateTask(routes[theme], team.map(entry => entry.unit), n, seed, true);
     // FriendLend: team max loot bonus (max, not sum) multiplies the expedition loot.
     const lootBonus = friendLootBonus(team.map(entry => entry.mon));
     const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus);
+    if (!copySamples.has(theme)) copySamples.set(theme,new Map());
+    const ids=team.map(id), cache=copySamples.get(theme), key=ids.join(",");
+    if (!cache.has(key) || cache.get(key).trials < sample.trials) cache.set(key,{team:ids,...sample,loot,lootBonus});
     if (objective === "floors") return {theme, ...sample, loot, value: sample.mean, lootBonus};
     const amount = row => objective === "totalLoot" ? grades.reduce((sum, grade) => sum + row[grade], 0) : row[objective];
     const best = loot.reduce((a, b) => amount(b) > amount(a) ? b : a);
@@ -585,6 +600,12 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     yield;
   }
   const assignedIds = new Set(plans.flatMap(plan => plan.team));
+  for (const plan of plans) {
+    const blocked=new Set(plans.filter(other=>other!==plan).flatMap(other=>other.team));
+    if (raidAware && !plan.waitRaid && plan.stage==="now") for (const id of raidIds) blocked.add(id);
+    Object.assign(plan,expeditionCopyComparison(plan.team,entries.map(entry=>entry.mon),
+      copySamples.get(plan.theme)?.values()??[],{blocked,starts,totals}));
+  }
   const candidateIds = entries.map(id).filter(key => !assignedIds.has(key));
   const future = best.future.flat();
   const uses = new Map();
