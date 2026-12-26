@@ -348,12 +348,14 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     }));
   }
   const friendLendCacheOffersCount = friendLendCachedOffers.length;
+  // Volatile bookkeeping such as friendLendCacheUpdatedAt is deliberately left out: the
+  // cache timestamp is rewritten whenever the roster re-scrapes the page, even when no
+  // lending candidate, level or bonus changed, so it must not look like a new screen.
   const friendLendKey = JSON.stringify([rawFriendLend?.day ?? null, friendLendRaidDone,
     Object.keys(friendLendUsed).sort(), Object.keys(friendLendUnder).sort(), Object.keys(friendLendSteps).sort(),
     friendLendCopies.map((copy) => [copy.uid, copy.id, copy.level, copy.shiny ? 1 : 0, copy.rank, copy.points, copy.levelIndex, copy.sb ?? null, copy.usedToday ? 1 : 0, copy.legendary ? 1 : 0, copy.live ? 1 : 0]),
     Object.entries(friendLendFp).map(([uid, row]) => [uid, Array.isArray(row) ? Number(row[0]) || 0 : 0]).sort(),
     [...friendLendDomLevel.entries()].sort(),
-    friendLendCacheUpdatedAt,
     friendLendCachedOffers.map((offer) => [offer.uid, offer.id, offer.level, offer.shiny ? 1 : 0, offer.rank, offer.friendName, offer.points ?? null, offer.sb ?? null]),
     Object.entries(friendLendCacheFriends).map(([uid, info]) => [uid, info.name, info.level, info.levelName]).sort()]);
   function readBattleSprite(image) {
@@ -1438,12 +1440,17 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     for (let i = 0; i < serialized.length; i++) hash = Math.imul(hash ^ serialized.charCodeAt(i), 16777619);
     return hash >>> 0;
   }
-  const contextKey = JSON.stringify([screen?.mode, screen?.target ?? screen?.zone ?? screen?.title ?? screen?.moveTitle,
+  // battleKey is what the simulation itself depends on (fight target, stage, tier, night...).
+  // contextKey adds everything the screen may display (throws counter, trade view, friend-lend
+  // cache). An in-flight calculation must survive a contextKey change whose battleKey is equal.
+  const battleContext = [screen?.mode, screen?.target ?? screen?.zone ?? screen?.title ?? screen?.moveTitle,
     screen?.tier, screen?.chroma, screen?.night, screen?.leagueStart ?? screen?.chapter, screen?.region, screen?.timedMega,
-    screen?.megaShiny, screen?.legendaryMega, screen?.worldBoss, screen?.fixed, screen?.day, screen?.type, screen?.taste, screen?.running, screen?.week, screen?.throws,
+    screen?.megaShiny, screen?.legendaryMega, screen?.worldBoss, screen?.fixed, screen?.day, screen?.type, screen?.taste, screen?.running, screen?.week,
     screen?.mode === "expedition" ? [today, remaining, bayCount, [...occupiedBays].map(([bay, slot]) =>
       [bay, slot.theme, slot.id ?? slot.start ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
-    screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions] : null,
+    screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions] : null];
+  const battleKey = JSON.stringify(battleContext);
+  const contextKey = JSON.stringify([...battleContext, screen?.throws,
     tradeView ? [tradeView, tradeGuideFingerprint()] : null,
     friendLendKey]);
   if (knownContext === contextKey) return {contextKey, unchanged: true, expeditionPreview, expeditionUsed, usedCount, remaining, adventureRewards, megaRotation,
@@ -1691,7 +1698,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     linkedRegion: state.link?.to ?? null,
   } : null;
   return {
-    contextKey, expeditionPreview, adventureRewards, megaRotation, growthInventory, captured, bays, captureHistory, pendingLegendTries, dexEnd, registeredDex, registeredShinyDex, registeredCompletion,
+    contextKey, battleKey, expeditionPreview, adventureRewards, megaRotation, growthInventory, captured, bays, captureHistory, pendingLegendTries, dexEnd, registeredDex, registeredShinyDex, registeredCompletion,
     ownedDex: [...owned.values()], tradeGuide: tradeGuide ?? readTradeGuide(), shinyTrade, autoSwitch: state.autoSwitch !== false,
     undergroundBest: Number(under.best) || 0,
     undergroundPlates: Boolean(adv.badges?.includes("Maître Sinnoh") &&
