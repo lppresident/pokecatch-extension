@@ -356,6 +356,14 @@ function disconnectGame(message) {
 const farmLeagueStarts = Object.fromEntries(Object.values(farmData.leagues).flatMap(chapters =>
   chapters.map(chapter => [chapter, chapters[0]])));
 
+// A running calculation only stops when the fight it simulates changes. Incidental
+// refresh noise (friend-lend cache writes, throw counters, trade view, a transient
+// re-read) must not tear down the worker and its button mid-run.
+function simulationContinuesAcrossRefresh({sameTab, worker, previousBattleKey, nextBattleKey, previousMode, nextMode}) {
+  return Boolean(sameTab && worker && previousBattleKey != null && previousBattleKey === nextBattleKey &&
+    previousMode === nextMode);
+}
+
 async function readGame(force) {
   try {
     const [active] = await chrome.tabs.query({active: true, currentWindow: true});
@@ -407,6 +415,7 @@ async function readGame(force) {
       return true;
     }
     const previousMode = mode;
+    const previousBattleKey = game?.battleKey;
     const changed = !sameTab || next.contextKey !== game?.contextKey;
     if (!sameTab) { savedRaid = null; expeditionAutoArmed = false; frozenExpedition = null; }
     gameTab = tab;
@@ -442,6 +451,14 @@ async function readGame(force) {
         renderExpeditionStatus();
         renderExpeditionPreview(next.expeditionPreview);
         renderEventRules();
+      } else if (simulationContinuesAcrossRefresh({sameTab, worker: simulationWorker, previousBattleKey,
+          nextBattleKey: next.battleKey, previousMode, nextMode: mode})) {
+        // Only incidental data changed while the same boss calculation is running.
+        renderExpeditionStatus();
+        renderExpeditionPreview(mode === "expedition" ? next.expeditionPreview : null);
+        renderAdventureRewards(next.adventureRewards);
+        renderEventRules();
+        renderFriendLendSummary();
       } else {
         render();
       }
