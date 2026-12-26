@@ -255,6 +255,8 @@ function renderFarmBaseline(baseline, context) {
   if (league) simulationLine(card, context.settings.timingMode === "offline"
     ? "오프라인 1.12초/행동, 클리어한 리그의 관장전과 화면 연출은 제외합니다. 현재 리그 반복 기준의 추정치이며 실제 정산과 다를 수 있어요."
     : "리그 완주 시간은 게임 화면을 켜 둔 상태의 기본 전투 연출을 포함한 추정치예요.");
+  if (league && context.settings.completedLeagueRegions?.includes(farmData.routes[context.settings.chapter].region))
+    simulationLine(card, "완료한 리그의 일반 트레이너 XP는 첫 클리어 배수를 제거한 보상 기준입니다.");
   farmTeamSummary(farmDetail(card, "현재 편성 보기"), context.team);
   const rewards = farmDetail(card, "시간당 파밍 보상");
   simulationLine(rewards, `골드 ${farmCount.format(baseline.gold)} · 완주 ${farmDecimal.format(baseline.runs)}회`);
