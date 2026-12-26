@@ -1,3 +1,9 @@
+## v0.4.81 · 디스코드 게임 업데이트 v0.6.33·v0.6.331 공략 게시판 반영
+- 확장 모듈 코드 변경 없음 — 공략 게시판(`index.html`) 카드 갱신에 맞춘 버전 범프입니다.
+- `manifest.json` 0.4.81, Safari 유저스크립트 `@version` 0.4.81, Chrome ZIP 재빌드(276 엔트리).
+- 공략 게시판: 게임 v0.6.33 업데이트 카드 `#guide-patch-0633`, 핫픽스 v0.6.331 카드 `#guide-patch-06331` 추가, `#guide-patch-notes` 135건 갱신, `#guide-patch-market` v0.6.33·v0.6.331 교환 조정 반영.
+- 공략 게시판: `#guide-type-top5`(18개 타입별 최강 딜러 TOP 5)를 v0.6.331 데이터로 재계산(6개 타입 변경: 격투·비행·에스퍼·바위·악·페어리).
+
 ## v0.4.80 · 배틀타워 시뮬레이터 상태이상 로직 반영 (화상·독·마비·수면·얼음·혼란)
 - `tower-data.js`: `towerData.status` — 실게임 v0.6.32 `STATUS.MOVES` 80종(대표 75%·공격 기술 30%·상태이상기 75% 상한), `STATUS.immune`(불꽃·얼음·독·강철 + 전기 마비 면역), 260종 상태이상기 학습 목록.
 - `tower-simulation.js`: `towerStatusRules`·`towerStatusMove`·`towerStatusStat`·`towerSpeed`·`towerCanGet`·`towerInflict`·`towerResistFactor`·`towerResistRecord`·`towerStatusMoveList`·`towerSupportMove`·`towerBeforeMove`·`towerAfterMove`·`towerAct` 추가. `towerBenchmarks`가 상태이상(화상·독·마비·수면·얼음·혼란)을 부여·유지·도트 피해·행동 불가까지 처리하고, 층 사이 아군 상태이상을 이월합니다(혼란은 층 시작·교체 시 초기화).

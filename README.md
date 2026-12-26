@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.80 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.81 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -34,6 +34,11 @@
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## 디스코드 게임 업데이트 v0.6.33·v0.6.331 공략 게시판 반영 (v0.4.81)
+- `index.html` 공략 게시판(`details.gb-post[data-guide-category="patch"]`): 새 카드 `#guide-patch-0633`(주얼 분쇄·전설 밸런스와 이로치 교환 조정, 8칸)와 핫픽스 카드 `#guide-patch-06331`(v0.6.331, PC 성능·이로치 오퍼 3건 복귀·친구 선물·헬가나이트 밤 드롭) 추가, `#guide-patch-notes` 기준을 v0.6.331(12/26) · 변경 기록 135건으로 갱신(최신 3개 v0.6.331 / v0.6.33 / v0.6.32 상세 + v0.6.313·v0.6.312 한 줄, 3 + 132 = 135), `#guide-patch-market`에 v0.6.33·v0.6.331 교환 조정(‘수요 높음’ 최대 2시간, 이로치 오퍼 동시 1건→다시 3건) 반영.
+- `#guide-type-top5`(18개 타입별 최강 딜러 TOP 5): v0.6.331 번들(`app.b8edcb9121.js`, 빌드 `3590dc75ba`) 데이터로 재계산 — 격투(메가 요가램 5위)·비행(이벨타르 3위)·에스퍼(굴레를 벗어난 후파 3위)·바위(메가 디안시 다이아스톰)·악(굴레를 벗어난 후파 1위)·페어리(메가 입치트 3위) 6개 타입 변경, 나머지 12개 유지(v0.6.33과 동일). 검증 스크립트 `audit_type_top5_v0633.js`, 결과 `type_top5_audit_v0633.json`.
+- 확장 로직 변경 없음(버전 0.4.81 범프·manifest/README만 갱신, Safari 유저스크립트 버전 0.4.81, Chrome ZIP 276엔트리 재빌드).
 
 ## 배틀타워 시뮬레이터 상태이상 로직 반영 (화상·독·마비·수면·얼음·혼란) (v0.4.80)
 - `extension/tower-data.js`: `towerData.status` 추가 — 실게임 v0.6.32 `STATUS.MOVES` 80종(상한 확률·상태이상기 명중률·타입), `STATUS.immune`(전기 마비 면역 포함), 라이브 도감 학습 목록 기반 260종 상태이상기 학습 표.
@@ -110,10 +115,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.80 \
+   gh release create v0.4.81 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.80" --notes-file RELEASE_NOTES.md
+     --title "v0.4.81" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 
