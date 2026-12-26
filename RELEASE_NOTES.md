@@ -1,3 +1,31 @@
+## 포케캐치 가이드 v0.4.94 · 2대2 배틀 자동 선택 반영 (게임 v0.6.33 ya)
+
+게임 클라이언트 **v0.6.33**(`app.b88fc5fa8a.js`)~**v0.6.34**(빌드 `3a36937a76`, `app.dcec7d513c.js`)의 **2대2 배틀 자동 선택** 변경을 확장 시뮬레이터에 1:1로 반영했습니다.
+
+### 게임 대조 (v0.6.32 `app.84d26a2ecc.js` → v0.6.34 `app.dcec7d513c.js`)
+- 패치노트 v0.6.33 🧭 편의성: "2대2 배틀: 자동 선택이 두 상대를 모두 고려해서, 상대에게 아주 약한 포켓몬을 더 잘 피해."
+- `Wa(l,b)` → `xt(c,k)`(한 쌍의 `{v,in,out,weak}` 캐시) · `Sa=(c,k)=>xt(c,k).v`, `Ca={4:1.5,2:.5}` · `Gt(l,b,Ke)` → `ya(c,k)` + `ns(c,k,He)`.
+- `ya(c,k)`: 상대가 1마리(`k.length<2`)이거나 무리 배틀(`battle.horde`)이면 기존 `Sa` 평균. 2마리 이상이면
+  `log2( max_i(1/out_i) ÷ Σ_i(1/in_i) ) − (weak≥4 ? 1.5 : weak≥2 ? 0.5 : 0)`.
+  `in`/`out`은 행동 수(`max(1, hp/(damage×accuracy×.925))`, 피해 0이면 1000), `weak`는 상대 최적 기술의 아군 대상 타입 배율입니다.
+- 배틀타워 폼 선택 `Os(c)`(구 `Xt`)와 전투 시작 출전 순서 `Ts(c)`(구 `Us`)는 변경 없음 — 폼 선택은 여전히 `Sa` 평균입니다.
+- 타워·사탕공장 배틀은 `kind:"trainer"`(+`tower`)라 지역이 `null`이고 `In()`의 30% 2대2만 적용됩니다.
+
+### 확장 변경
+- `extension/simulation-worker.js`: `switchPair(ally, enemy, outgoing, incoming)`(`xt()` 이식) · `switchScore()` 유지 · `switchScoreAll(pairs, horde=false)`(`ya()` 이식) · `doubleSwitchWeakPenalty {4:1.5, 2:.5}`.
+- `extension/farm-simulation.js`: `chooseAllies`가 상대별 `switchScore` 평균 대신 `switchScoreAll(enemy.map(...switchPair))`를 사용(2대2·3대3 스텝).
+- `extension/tower-simulation.js`: 자동 선택 정렬을 `switchScoreAll(foes.map(...switchPair))`로 변경(타워 층 30% 2대2). 폼 선택 `towerChooseForm`은 그대로 `Sa` 평균.
+- `extension/daily-event-simulation.js`(사탕공장): 자체 근사식 `Σ(damage/foe.hp − 0.45×damage/own.hp)` 대신 실게임 `switchScoreAll`을 사용. 1대1 정렬도 게임식으로 바뀝니다.
+- 지하통로(상대 1마리)·엘리트/레이드(보스 1마리)·엘리트 리그(슬롯 1)는 변화 없음.
+- Safari 유저스크립트에 같은 변경을 동기화하고 Chrome ZIP을 재빌드했습니다.
+
+### 골든·검증
+- `tests/v0485-goldens.json`: `towerBenchmarks`만 갱신 — `ca8fbc57…` → `7da127f65caf916a6cc9a54de4a036038a80dcfacb3de51d400834d1b5541648` (`mean 31.5 → 32.5`). 나머지 골든은 그대로입니다.
+- 신규 `tests/doubles-auto-pick.test.cjs` 4개 — `xt`·`ya`·horde·약점 벌점·4배 약점 개체 회피 정렬·시뮬레이터 3곳 호출 확인. 수정 전 HEAD에서 실패 → 수정 후 통과.
+- `node --test tests/*.test.cjs` 78개 통과, `python3 scripts/verify-release.py` 통과.
+- 근거와 대조표: [docs/v0633-doubles-auto-pick.md](docs/v0633-doubles-auto-pick.md)
+- 이전 v0.4.93 설치 파일은 커밋 88361e6fc53a6d187b9a489d468e1fc8df03bdd7에서 다운로드 가능합니다.
+
 ## 포케캐치 가이드 v0.4.93 · 게임 v0.6.34 반영 — 마나피 이로치 알·교환 규칙 정리 (공략 카드·교환 데이터)
 
 게임 클라이언트 **v0.6.34**(빌드 `3a36937a76`, `app.dcec7d513c.js`)의 키우미집 두 번째 퀘스트·교환 규칙 변경을 공략 게시판과 확장 교환 데이터에 반영했습니다.

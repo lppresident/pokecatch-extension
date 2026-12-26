@@ -265,10 +265,10 @@ function* candyFactoryBenchmarksTask(entries, current, screen, deep) {
       if (!enemy.length) return true;
       const members = alive(hp);
       if (!members.length) return false;
-      const match = (i) => enemy.reduce((sum, index) => {
+      const match = (i) => switchScoreAll(enemy.map((index) => {
         const foe = enemies[index];
-        return sum + strikes(own[i], foe).damage / foe.hp - .45 * strikes(foe, own[i]).damage / own[i].hp;
-      }, 0);
+        return switchPair(own[i], foe, strikes(own[i], foe), strikes(foe, own[i]));
+      }));
       if (screen.autoSwitch) members.sort((a, b) => match(b) - match(a));
       members.length = Math.min(members.length, slots);
       const turn = [...members.map((i) => ({i, ally: true, speed: own[i].stats.spe})),

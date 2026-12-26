@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.93 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.94 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,12 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 2대2 배틀 자동 선택 반영 (게임 v0.6.33 ya) (v0.4.94)
+- 게임 v0.6.32 → v0.6.34 번들 대조: `Wa/Gt` → `xt/Sa/ya/ns`. 2대2·3대3에서 `log2(max(1/out) ÷ Σ(1/in)) − (4배 약점 1.5 · 2배 약점 0.5)`로 자동 선택(1대1·horde는 기존 `Sa` 평균, 타워 폼 선택 `Os` 변경 없음).
+- `extension/simulation-worker.js`에 `switchPair`·`switchScoreAll` 추가, `farm-simulation.js`·`tower-simulation.js`·`daily-event-simulation.js` 세 시뮬레이터가 사용(사탕공장은 자체 근사식을 게임식으로 교체).
+- `towerBenchmarks` 골든만 갱신, 회귀 테스트 4개 추가(총 78개), 버전 0.4.94, Safari 유저스크립트 동기화·Chrome ZIP 재빌드.
+- 자세한 대조표: [docs/v0633-doubles-auto-pick.md](docs/v0633-doubles-auto-pick.md)
 
 ## 게임 v0.6.34 반영 — 마나피 이로치 알·교환 규칙 정리 (공략 카드·교환 데이터) (v0.4.93)
 - 게임 v0.6.34(빌드 `3a36937a76`) 번들 대조: 데이터 스냅샷 동일, `CONFIG` 4곳 추가(`PENSION.SHINY_LOCK`·`UNDERGROUND.RECORD_FROM`·`WORLD_TRADE.SHINY_MORE`·`WORLD_TRADE.SHINY_MYST`), 타입 TOP 5 변동 없음.
@@ -185,10 +191,10 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 4. **커밋 & PR** — 회귀 테스트와 패키지를 검증하고 PR을 머지합니다. Pages 설정에 따라 배포됩니다.
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.93 \
+   gh release create v0.4.94 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.93" --notes-file RELEASE_NOTES.md
+     --title "v0.4.94" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 
