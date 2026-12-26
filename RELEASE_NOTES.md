@@ -1,3 +1,26 @@
+## 포케캐치 가이드 v0.4.82 · 공략 게시판 최신 패치노트 모바일 가독성 개선
+
+공략 게시판(`index.html`)의 최신 패치 상세가 모바일에서 한 문단에 길게 이어져 읽기 어렵다는 피드백에 따라, **내용은 그대로 두고 가독성·레이아웃만** 개편했습니다. `#guide-patch-notes`의 최신 3개 상세(v0.6.331 / v0.6.33 / v0.6.32)와 `#guide-patch-0633` · `#guide-patch-06331` · `#guide-patch-0632` · `#guide-patch-market` 카드의 통짜 문단을 카테고리 소제목 + 짧은 한 줄 불릿 리스트로 쪼갰습니다.
+
+### 요약
+- **한눈에 보기 요약 박스(`.gb-key-points`)** — `#guide-patch-notes` 최신 3개 상세와 `#guide-patch-0633` · `#guide-patch-06331` · `#guide-patch-0632` 카드 맨 위에 3~4줄 핵심 요약을 추가했습니다. 상세 소제목·불릿을 보기 전에 3초 안에 핵심을 파악할 수 있습니다.
+- **카테고리 소제목 + 불릿 리스트(`.gb-patch-section` · `.gb-patch-list`)** — 💎 주얼 · 🧭 편의 · ⚔️ 월드 보스 · ⚖️ 밸런스 · 🔁 교환 · ✨ 편의성 · 🐛 수정 등으로 나눴고, 전용기 위력·메가 공격력·새 기술 6종·주얼 조각 개수처럼 괄호로 길게 이어 쓰던 항목은 하위 불릿으로 풀었습니다.
+- **모바일 스타일** — `guide-board.css`에 요약 박스·소제목·불릿 목록 스타일을 추가하고, 390px 폭에서 줄간격(`line-height` 1.68)·섹션 여백·불릿 들여쓰기를 조정했습니다. 상세 블록은 `gb-patch-grid--detail`로 1열 배치합니다.
+- **내용 보존** — 팩트·수치 변경·누락 없음(기존 카드 문장의 숫자·고유명사·문장을 그대로 불릿으로 분리).
+- **버전 범프 v0.4.82** — `extension/manifest.json`, `downloads/extension-version.json`, Safari 유저스크립트(`@version`·`version`), Chrome ZIP 276엔트리 재빌드, `index.html` 배지·업데이트 기록, `README.md`, `RELEASE_NOTES.md`, `extension/README.md`. 확장 로직 변경 없음.
+
+### 검증
+- 신규 `test_v0482_guide_readability.js` — 최신 3개 상세와 최근 패치 카드의 요약 박스·소제목·불릿 구조, 통짜 문단 제거, 기존 팩트·수치 보존, CSS 규칙을 확인.
+- 기존 테스트 전부 통과(버전 단언 0.4.82 갱신).
+- Chrome ZIP 276엔트리 재빌드, `extension/` 전 파일 바이트 일치, Safari 유저스크립트 `node --check` 통과.
+- Pages 배포 후 라이브 4개 URL SHA-256 일치 확인.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.81 · 디스코드 게임 업데이트 v0.6.33·v0.6.331 공략 게시판 반영
 
 공식 디스코드의 게임 업데이트 **v0.6.33 · Balance**(2026-12-26 06:20 KST 공지, 07:06 수정)와 같은 날 나온 핫픽스 **v0.6.331 · Correctifs**(2026-12-26)를 공략 게시판(`index.html`의 `details.gb-post[data-guide-category="patch"]`)에 반영했습니다. 최종 라이브 번들 `app.b8edcb9121.js`(v0.6.331, 빌드 `3590dc75ba`; 직전 v0.6.33은 `app.b88fc5fa8a.js`, 빌드 `85caf67db8`)와 언어별 변경 기록 `notes/ko.json`(20건) + `notes/ko-old.json`(115건) = **135건**(2026-10-10 ~ 2026-12-26)을 기준으로 대조했습니다. v0.6.33부터 변경 기록은 번들이 아니라 `https://pokecatch-online.app/notes/{lang}.json`으로 나뉘어 제공됩니다.
