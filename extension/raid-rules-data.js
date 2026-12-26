@@ -49,10 +49,10 @@ const normalZoneRules = {
   "648": {"hp":5.15,"power":0.47,"weather":null},
   "649": {"hp":16.59,"power":0.45},
   "716": {"hp":6.05,"power":0.63,"weather":null,"burst":"moonblast"},
-  "717": {"hp":6.01,"power":0.505,"weather":null,"burst":"oblivion-wing"},
-  "718": {"hp":10.31,"power":0.582,"weather":null,"burst":"thousand-arrows"},
-  "719": {"hp":10.55,"power":0.866,"weather":null,"burst":"diamond-storm"},
-  "720": {"hp":20.84,"power":1.259,"weather":null,"burst":"hyperspace-hole"},
+  "717": {"hp":5.62,"power":0.439,"weather":null,"burst":"oblivion-wing"},
+  "718": {"hp":10.01,"power":0.53,"weather":null,"burst":"thousand-arrows"},
+  "719": {"hp":10.07,"power":0.826,"weather":null,"burst":"diamond-storm"},
+  "720": {"hp":19.94,"power":0.542,"weather":null,"burst":"hyperspace-hole"},
   "721": {"hp":6.72,"power":0.332,"weather":"snow","burst":"steam-eruption"},
   "38601": {"hp":17.61,"power":0.866,"burst":"psycho-boost","formKnobs":{"38601":{"hp":17.61,"power":0.866},"38602":{"hp":4.96,"power":1.048},"38603":{"hp":6.16,"power":1.152}}},
   "38602": {"hp":4.96,"power":1.048,"burst":"psycho-boost","formKnobs":{"38601":{"hp":17.61,"power":0.866},"38602":{"hp":4.96,"power":1.048},"38603":{"hp":6.16,"power":1.152}}},
@@ -69,7 +69,7 @@ const normalZoneRules = {
   "64902": {"hp":16.41,"power":0.46},
   "64903": {"hp":16.15,"power":0.46},
   "64904": {"hp":16.72,"power":0.43},
-  "72001": {"hp":18.41,"power":0.256,"weather":null,"burst":"hyperspace-hole"}
+  "72001": {"hp":20.17,"power":0.168,"weather":null,"burst":"hyperspace-hole"}
 };
 
 const regionalRaidRules = {

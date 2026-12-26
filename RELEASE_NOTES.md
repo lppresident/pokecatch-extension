@@ -1,3 +1,38 @@
+## 포케캐치 가이드 v0.4.83 · 포케캐치 v0.6.331 전체 동기화 — 친구 등급·대여 이로치 보너스·전용기·밤 보너스·교환 공식
+
+게임 클라이언트 **v0.6.331**(빌드 `3590dc75ba`)에 맞춰 확장·유저스크립트의 데이터와 계산 로직을 전수 동기화했습니다. 읽기 전용 감사(`AUDIT_REPORT.md`)에서 표시된 미반영 항목 A·B1·B2·C·D·E·F/G·K·L·M·N을 모두 반영했고, 새 날씨 `psyche`도 안전한 범위에서 추가했습니다.
+
+### 요약
+- **친구 우정 등급 복원 (버그)** — 실게임 게이지 마크업은 숫자 `fg-g1~4` 클래스가 아니라 `.fg-hb > span` 숫자입니다. 우선순위 ① `.fg-hb > span` 숫자 ② `fg-g max`→4 / `fg-g l0`→0 ③ 등급 이름 역매핑(한/영/불) ④ `<em>` 전리품 % ⑤ 브리지 RPC points로 등급을 복원하고, **DOM 실시간 등급을 우선**합니다(캐시 0등급이 섞여도 단짝 친구 +6%·베스트 프렌드 +15%로 정확히 계산). 친밀도 전투 보정은 오늘의 이로치 레이드 대여 슬롯에만 적용하고 전설 구역·엘리트·엘리트 리그·전설 메가·지하통로에는 적용하지 않습니다(지하통로는 전리품 보너스만).
+- **친구 대여 이로치 보너스 `sb`** — `friend-lend-collector.js`의 RPC 브리지 offers에 `sb`(주인 이로치 도감 %, 최대 20)를 저장하고, `roster.js`의 `friendLendMakeCopy`·`screen.lentMons`·`daily-event-simulation.js` 대여 spec이 `shinyBonus`를 전달합니다. 지하통로 시뮬레이션은 공통 `expeditionFighter → battleStats`가 `shinyBonus`를 곱하되 `statMult: 1`이라 친밀도는 곱하지 않습니다.
+- **종족값·전용기 신규 기술** — 메가입치트 atk 147 · 메가요가램 atk 140. `oblivion-wing` 150/.8000, `thousand-arrows`·`thousand-waves`·`lands-wrath` 110/.8727, `core-enforcer`·`diamond-storm`·`hyperspace-hole` 130/.8364, 신규 `hyperspace-fury`(dark·phys 105/.8818)를 `elite-rules-data.js`·`expedition-optimizer-data.js`·`game-data.js`에 반영.
+- **학습 레벨 10종** — 99·110·389·468·475·491·503·579·72001·74751의 `elite-rules-data`/`expedition-optimizer-data`/`status-data` 학습표와 `game-data.dex[].learn`을 v0.6.331과 맞췄습니다(다크라이 `hypnosis` → `dark-void` 28, `expedition-optimizer-data.learned["72001"]` 구 학습표 전체 정정).
+- **상태이상 `dark-void`** — `statusData.moves["dark-void"] = {effect:"sleep", name:"다크홀", type:"dark", power:0, chance:0.6, accuracy:0.6}`, 엘리트 `er.moves["dark-void"]` 추가.
+- **밤 보너스 범위 축소** — `screen.night`는 현재 전설 구역이 밤/달 구역 7종(484·644·64801·717·488·491·492)일 때만 `true`. 오늘의 레이드·시간제/전설 메가 레이드·월드 보스·일반 캡처는 `false`.
+- **헬가나이트 실내 밤 드롭** — `adventure-item-data.js`에 성도 지하(`Sous-sol`)·라디오타워(`Tour Radio`) 행을 `inside:true`로 재추가하고, `roster.js`의 `whenMatches`가 `inside`면 시계 기준 밤을 쓰도록 반영. 가이드 메가스톤 표·드롭 안내 문구도 갱신.
+- **전설 구역·엘리트 스펙** — `normalZoneRules` 5종(717 5.62/.439 · 718 10.01/.53 · 719 10.07/.826 · 720 19.94/.542 · 72001 20.17/.168)과 `simulationData.knobs` 12키 + 신규 `72001`([[1,1.19]×5]).
+- **엘리트 V 재도전** — `adv.zone.again === true`면 `screen.again`으로 표시하고 친구 대여 후보(`elite`/`eliteLeague`/`captureEligible`/`expedition`)에서 제외(ownTeam).
+- **이로치 교환 공식** — `shiny-trade-data.js`에 v0.6.331 `WORLD_TRADE` 상수(`shinyNew`·`shinyDaily`·`shinyDemand`·`shinyWait`·`shinyLast`·`shinyLastHalf`·`shinyOffers`·`shinyTick`·`shinySlow`·`shinyMin`·`shinyTarget`·`shinySure`), 721자 `worldShiny`(WORLD_SHINY), `latestRegion`(kalos)·`latestRegionSince`(2026-12-07)를 추가하고 `demand`를 WORLD_SHINY 가중치로 재생성. `shiny-trade-plan.js`는 `worldTradeRatio`(ot) → `worldTradeDemandLevel`(SHINY_DEMAND 임계값) → 이로치 `max(MIN, BASE×(SHINY_WAIT/1.2/ot)^K)`(수요 0이면 null)로 계산합니다. 패널 수요 표시는 `step.demand/ratio`를 사용합니다.
+- **새 날씨 `psyche`** — `daily-field-data.js`·`adventure-item-data.js`의 날씨 변환표·이름표에 추가하고, 전설 메가 레이드 71501/71502의 `weatherDamage`(psychic 1.1 + flying/fairy·bug/ghost 0.75)를 반영했습니다.
+- **공략 게시판 공유·딥링크** — `guide-board.js`가 `details.gb-post[id]` 카드마다 **공유** 버튼을 만들어 `origin+pathname+#id` 링크를 클립보드에 복사(모바일은 `navigator.share` 공유 시트)하고 "복사됨 ✓" 피드백을 보여 줍니다(`preventDefault`+`stopPropagation`으로 카드 접힘 토글과 충돌 방지). 해시 링크(`#guides`·`#guide-patch-notes`·`#guide-type-top5`·`#guide-patch-06331` 등)로 들어오면 해당 카드를 펼치고 스크롤하며, `hashchange`도 처리합니다. 확장 팝업에 **공략 게시판**(`#guides`) 바로가기 링크를 추가하고 사이트 헤더·제목을 "공략 게시판"으로 맞췄습니다.
+- **버전 범프 v0.4.83** — `extension/manifest.json`, `downloads/extension-version.json`, Safari 유저스크립트(`@version`·`version`), Chrome ZIP 276엔트리 재빌드, `index.html` 배지·업데이트 기록(v0.4.83 open / v0.4.82 closed), `README.md`, `RELEASE_NOTES.md`, `extension/README.md`.
+
+### 검증
+- 신규 `test_v0483_sync_v06331.js` — 데이터 동기화(A·B1·B2·C·M·L), 친구 등급 복원·sb·밤 보너스·again·모드별 statMult, 지하통로 전투 `shinyBonus`, 교환 상수·가중치·대기식, 공략 게시판 해시 펼침·공유 버튼·팝업 링크, 패키징을 실제 코드 실행으로 단언.
+- 기존 테스트 전부 통과(버전·드롭·팝업 링크 단언 갱신, rotom 시간 의존 3파일은 09:00 KST 고정).
+- Chrome ZIP 276엔트리 재빌드, `extension/` 전 파일 바이트 일치, Safari 유저스크립트 `node --check` 통과.
+- Pages 배포 후 라이브 4개 URL SHA-256 일치 확인.
+
+### 한계·보류
+- 일반(비이로치) 교환의 대기 시간은 게임 내부 종족 파워 `F()`(HABITATS·WORLD_POP·진화 계보 기반)를 확장이 모델링하지 않아 수요 가중치 비율 근사식을 유지합니다(MAX 60분 초과 null 절단은 반영).
+- 확장이 다루지 않는 항목(주얼 분쇄 `GEM_SHARDS`, `LEGEND_PITY`, 애터열매 2시간, 2대2 자동 선택 등)은 이번에도 대상 밖입니다.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.82 · 공략 게시판 최신 패치노트 모바일 가독성 개선
 
 공략 게시판(`index.html`)의 최신 패치 상세가 모바일에서 한 문단에 길게 이어져 읽기 어렵다는 피드백에 따라, **내용은 그대로 두고 가독성·레이아웃만** 개편했습니다. `#guide-patch-notes`의 최신 3개 상세(v0.6.331 / v0.6.33 / v0.6.32)와 `#guide-patch-0633` · `#guide-patch-06331` · `#guide-patch-0632` · `#guide-patch-market` 카드의 통짜 문단을 카테고리 소제목 + 짧은 한 줄 불릿 리스트로 쪼갰습니다.

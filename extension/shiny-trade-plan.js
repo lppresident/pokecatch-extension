@@ -41,16 +41,44 @@ function shinyTradeQuota(snapshot) {
   return {caps, used, pending, left: caps.map((cap, grade) => Math.max(0, cap - used[grade] - pending[grade]))};
 }
 
-function worldTradeDelay(give, take) {
-  const weight = id => shinyTradeData.demand[tradeBase(id)] ?? 1;
+// v0.6.331 WORLD_TRADE: species demand weight = WORLD_SHINY base62 char + latest-region
+// multiplier (1 + (SHINY_LAST-1) * 0.5^(days since region since / SHINY_LAST_HALF)).
+const tradeShinyAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+function shinyTradeLatestMultiplier(now = Date.now()) {
+  const last = Number(shinyTradeData.shinyLast ?? 1) || 1;
+  const since = Date.parse(shinyTradeData.latestRegionSince ?? "");
+  const days = Number.isFinite(since) ? Math.max(0, Math.floor((now - since) / 864e5)) : 0;
+  const half = Number(shinyTradeData.shinyLastHalf) || Infinity;
+  return 1 + (last - 1) * Math.pow(.5, days / half);
+}
+function worldTradeWeight(id, now = Date.now()) {
+  const base = tradeBase(id);
+  const index = tradeShinyAlphabet.indexOf(String(shinyTradeData.worldShiny ?? "")[base - 1] ?? "-");
+  const weight = index < 0 ? 1 : Math.exp(index / 61 * 3.6 - 1.8);
+  return weight * (tradeRegionOf(base) === shinyTradeData.latestRegion ? shinyTradeLatestMultiplier(now) : 1);
+}
+// Game ot(give, take) = i(give)/i(take) * (De(give)/F(give)) / (De(take, ivs null)/F(take))
+// = i(give)/i(take) * (0.9 + 0.2 * iv).
+function worldTradeRatio(give, take) {
+  const iv = Number.isFinite(give.iv) ? give.iv : .5;
+  return worldTradeWeight(give.id) / worldTradeWeight(take) * (.9 + .2 * iv);
+}
+function worldTradeDelay(give, take, {shiny = true} = {}) {
   const {min, max, base, exponent} = shinyTradeData.delay;
-  const ratio = weight(take) / (weight(give.id) * (.9 + .2 * give.iv));
-  const delay = Math.max(min, base * ratio ** exponent);
+  const ratio = worldTradeRatio(give, take);
+  if (shiny) {
+    if (!worldTradeDemandLevel(ratio)) return null;
+    return Math.max(min, base * (shinyTradeData.shinyWait / 1.2 / ratio) ** exponent);
+  }
+  // Normal trades use the species power ratio (not modelled) — keep the demand ratio shape.
+  const delay = Math.max(min, base * (1 / ratio) ** exponent);
   return delay <= max ? delay : null;
 }
 
-function worldTradeDemandLevel(wait) {
-  return wait === null ? 0 : wait <= 5 ? 3 : wait <= 20 ? 2 : 1;
+function worldTradeDemandLevel(ratio) {
+  if (ratio == null || !Number.isFinite(ratio)) return 0;
+  const thresholds = shinyTradeData.shinyDemand ?? [.45, .8, 2.5];
+  return thresholds.filter(value => ratio >= value).length;
 }
 
 function compareTradeCoverage(a, b, focus = "") {
@@ -284,6 +312,7 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
         const choices = [];
         for (const candidate of candidates[grade]) {
           if (ready.visited.includes(candidate.id)) continue;
+          const ratio = worldTradeRatio(ready, candidate.id);
           const wait = worldTradeDelay(ready, candidate.id);
           if (wait === null) continue;
           const unneeded = ready.gain.includes(candidate.id) || registered.has(candidate.id) || reserved.has(tradeBase(candidate.id));
@@ -293,15 +322,15 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
             ? candidate.focusPotential * 2 + candidate.potential * .3 + Number(stillNeeded) * 1.2 + Number(stillOther) * .35
             : candidate.potential + Number(stillNeeded) * .5) + Number(candidate.climbs) * .4 +
             Number(candidate.matching && !hitsTarget(ready.gain)) * 3 - wait / 170;
-          choices.push({candidate, wait, priority});
+          choices.push({candidate, wait, ratio, demand: worldTradeDemandLevel(ratio), priority});
         }
         choices.sort((a, b) => b.priority - a.priority);
-        for (const {candidate, wait, priority} of choices.slice(0, depth ? 12 : 7)) {
+        for (const {candidate, wait, ratio, demand, priority} of choices.slice(0, depth ? 12 : 7)) {
           const spend = ready.spend.map((used, index) => used + Number(index === grade));
           const received = withRegistration({...ready, id: candidate.id, rank: 0, iv: .5, spend, tradeCount: depth + 1,
             wait: ready.wait + wait, visited: [...ready.visited, candidate.id],
             firstTarget: ready.firstTarget ?? candidate.id,
-            steps: [...ready.steps, {type: "trade", from: ready.id, to: candidate.id, grade, wait}]}, candidate.id);
+            steps: [...ready.steps, {type: "trade", from: ready.id, to: candidate.id, grade, wait, ratio, demand}]}, candidate.id);
           const automatic = evolutions[candidate.id]?.find(rule => rule.item === "link-cable");
           const after = automatic ? evolve(received, automatic, true) ?? received : received;
           next.push({path: after, score: (focus ? tradeFocusCount(after.gain, focus) * 12 : 0) + after.gain.length * 3 +
@@ -498,11 +527,12 @@ function levelTradeRoutes(game, {region = "", target = 0, localOnly = true} = {}
       for (const {id, automatic} of choices) {
         if (path.visited.some(visited => tradeBase(visited) === id) ||
           automatic && path.visited.includes(automatic.to)) continue;
-        const wait = worldTradeDelay(path, id);
-        const demand = worldTradeDemandLevel(wait);
+        const ratio = worldTradeRatio(path, id);
+        const wait = worldTradeDelay(path, id, {shiny: false});
+        const demand = worldTradeDemandLevel(ratio);
         if (demand < 2) continue;
         const received = stepTo(path, {type: "trade", from: path.id, to: id, grade, wait,
-          demand, iv: path.iv, estimatedIv: path.estimatedIv, disappears: Boolean(automatic)});
+          demand, ratio, iv: path.iv, estimatedIv: path.estimatedIv, disappears: Boolean(automatic)});
         const result = automatic ? evolveTo(received, automatic, true) : received;
         remember(result);
         if (depth > 0 || grade === 2 || !(evolutions[result.id]?.length) && !automatic) continue;
