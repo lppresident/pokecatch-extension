@@ -1,3 +1,8 @@
+## v0.4.93 · 게임 v0.6.34 반영 — 마나피 이로치 알·교환 규칙 정리 (공략 카드·교환 데이터)
+- `shiny-trade-data.js`: v0.6.34 상수 동기화 — `build` `3a36937a76`, `shinyNew [[0,0.15]]`, `shinyMore: 3`, `shinyMyst`(`EVERY`·`FIRST`·`P`·`BANDS`·`POP`). 수요·대기·가중치 계산 변경 없음.
+- 공략 게시판 `#guide-patch-0634` 추가, `#guide-patch-notes` 137건·v0.6.34 기준 갱신, 교환 규칙·마나피 퀘스트·리그 XP 배율 안내 정정.
+- `manifest.json` 0.4.93, Safari 유저스크립트 `@version` 0.4.93, 회귀 테스트 3개 추가, Chrome ZIP 재빌드.
+
 ## v0.4.92 · 지하통로 개체·친구 대여 교체 비교 · 폴링 중 계산 보호
 - `expedition-daily-plan.js`·`simulation-worker.js`: `expeditionCopyComparison` 추가 — 같은 종·폼 내 개체·대여 개체 교체 비교를 기존 계산 표본만으로 계산(추가 전투 0회). 다른 팀 배정 개체 제외, 팀당 대여 1마리 규칙 유지.
 - `simulation-popup.js`: 교체 비교 접이식 UI, 완료 결과를 `{result, roster}`로 보관하고 재렌더·저장/가져오기 콜백을 계산 시점 로스터로 고정.

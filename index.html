@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.92</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.93</span></a>
       </nav>
     </div>
   </header>
@@ -159,7 +159,7 @@
       <details class="fold" id="shiny-trade-guide" open>
         <summary>월드 트레이너 교환과 이로치 도감 채우기</summary>
         <p>게임의 <strong>활동 → 교환</strong>에서 월드 트레이너와 거래합니다. 로그인 없이 이용할 수 있고, 일반·이로치 제안은 합쳐 최대 3건을 올릴 수 있습니다. 내 제안에서 수요와 남은 시간을 확인하고 철회할 수 있어요. 희망 목록에는 최대 5종을 넣을 수 있습니다.</p>
-        <p>이로치 제안은 특정 종, 미보유 이로치, 미스터리 이로치로 나뉩니다. 희귀도가 같은 포켓몬끼리 교환하며, 특정 이로치를 받으려면 그 포켓몬의 일반판이 도감에 등록돼 있어야 합니다. 비비용 18가지 무늬와 같은 종의 다른 폼도 교환할 수 있습니다. 퀘스트 포켓몬은 포획·퀘스트 조건을 충족한 뒤 열립니다.</p>
+        <p>이로치 제안은 특정 종, 미보유 이로치, 미스터리 이로치로 나뉩니다. 희귀도가 같은 포켓몬끼리 교환합니다. v0.6.34부터 특정 이로치를 받을 때 그 포켓몬의 일반 모습을 미리 잡아 둘 필요가 없습니다(이전 조건은 삭제). 비비용 18가지 무늬와 같은 종의 다른 폼도 교환할 수 있습니다. 퀘스트 포켓몬은 포획·퀘스트 조건을 충족한 뒤 열립니다.</p>
         <p><strong>칼로스까지 클리어한 세이브의 일일 상한은 흔함 5회, 조금 드묾 2회, 드묾 1회</strong>입니다. 흔함은 처음 2회이며 성도·신오·칼로스 리그를 클리어할 때마다 1회씩 늘어납니다. 파리 자정에 초기화됩니다. v0.6.241에서는 트레이너의 제안·요청·미스터리 제안이 더 일정하게 나오고 더 오래 유지됩니다.</p>
         <p><strong>내 도감 → 교환 → 이로치 도감 → 최대 도감 채우기</strong>는 각 교환 전후에 이어지는 진화를 조합합니다. 오늘 남은 교환 횟수를 기준으로 새로 등록할 종이 많은 순서로 추천하며, 진화 레벨과 도구는 준비된 것으로 가정합니다. <strong>특정 포켓몬 등록</strong>에서는 이름을 입력해 교환 횟수가 적은 경로를 찾을 수 있습니다.</p>
         <p><strong>Lv.100 도우미</strong>에서 받을 포켓몬을 고르고 <strong>게임에 표시</strong>를 누르면, 게임 교환 화면에서 받을 종과 보낼 수 있는 여분을 찾을 수 있습니다. 교환 화면에서 대상을 선택하고 직접 확정하세요.</p>
@@ -202,6 +202,7 @@
       <details class="fold">
         <summary>키우미집과 금색라즈 실제 확률</summary>
         <p>메타몽이 이로치여도 알 확률을 정하는 건 실제로 선택된 상대 부모예요. 일반 부모는 알당 1/512, 이로치 부모는 1/16입니다. 규볼열매는 다음 알 하나의 확률을 두 배로 올리고, 최대 네 개를 예약할 수 있습니다.</p>
+        <p><strong>마나피(490)는 부화 알로 이로치가 나오지 않습니다</strong>(<code>SHINY_LOCK</code>). 대신 마나피를 부화시킨 뒤 <strong>알 100개를 더 부화시키고 마나피를 팀에 넣은 채 신오의 수로(220·223·226번수로)</strong>로 가면 두 번째 퀘스트 알을 받는데, 이 알은 반드시 이로치로 나옵니다. 마나피가 이미 이로치라면 두 번째 알은 일반 모습으로 나옵니다. <a href="#guide-patch-0634">v0.6.34 카드</a></p>
         <p>금색라즈를 사용하면 기본 1% 레이드의 실제 포획률은 1.5%이며 화면에는 2%로 표시됩니다. 일반 전설 구역은 약 1.176%에서 약 1.765%로 오릅니다. 아르세우스 월드보스와 엘리트 이로치 포획은 볼당 1% 고정입니다.</p>
       </details>
     </section>
@@ -453,16 +454,41 @@
           <summary>
             <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
             <span class="gb-summary">
-              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-26">12/26</time></span>
-              <strong>게임 공식 업데이트 내역 (개발자 패치노트)</strong><span class="gb-sub">인게임 변경 기록 136건 · v0.6.332(12/26) 기준 · 최신순 한국어 정리</span>
+              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-27">12/27</time></span>
+              <strong>게임 공식 업데이트 내역 (개발자 패치노트)</strong><span class="gb-sub">인게임 변경 기록 137건 · v0.6.34(12/27) 기준 · 최신순 한국어 정리</span>
             </span>
-            <span class="gb-impact">v0.6.332</span><span class="gb-expand" aria-hidden="true"></span>
+            <span class="gb-impact">v0.6.34</span><span class="gb-expand" aria-hidden="true"></span>
           </summary>
           <div class="gb-body">
-            <p class="gb-version">기준 v0.6.332 · 2026-12-26 · 인게임 설정 → 변경 기록(Changelog) 원문</p>
-            <p>개발자(Julien / SireChaussette)가 게임 안 <strong>설정 → 변경 기록</strong>에 직접 남긴 공식 패치노트를 프랑스어 원문에서 옮겨 정리했습니다. v0.6.33부터 변경 기록이 언어별 파일(<code>notes/ko.json</code>)로 나뉘어, 앱이 불러오는 기록은 <strong>136건 · 2026-10-10 ~ 2026-12-26</strong>입니다. 원문에 없는 내용은 넣지 않았고 최신 버전부터 이어집니다. 최근 3개 버전(v0.6.332 / v0.6.331 / v0.6.33)은 자세히, 그 앞은 버전별 한 줄 요약입니다.</p>
-            <h4>최신 · v0.6.33 ~ v0.6.332 (12/25~26)</h4>
+            <p class="gb-version">기준 v0.6.34 · 2026-12-27 · 인게임 설정 → 변경 기록(Changelog) 원문</p>
+            <p>개발자(Julien / SireChaussette)가 게임 안 <strong>설정 → 변경 기록</strong>에 직접 남긴 공식 패치노트를 프랑스어 원문에서 옮겨 정리했습니다. v0.6.33부터 변경 기록이 언어별 파일(<code>notes/ko.json</code>)로 나뉘어, 앱이 불러오는 기록은 <strong>137건 · 2026-10-10 ~ 2026-12-26</strong>입니다. 원문에 없는 내용은 넣지 않았고 최신 버전부터 이어집니다. 최근 3개 버전(v0.6.34 / v0.6.332 / v0.6.331)은 자세히, 그 앞은 버전별 한 줄 요약입니다.</p>
+            <h4>최신 · v0.6.34 ~ v0.6.331 (12/26~27)</h4>
             <div class="gb-patch-grid gb-patch-grid--detail">
+              <div><h4>v0.6.34 · 키우미집 마나피 이로치 알·교환 규칙 정리 (12/27)</h4>
+                <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+                  <li>🥚 마나피 부화 뒤 알 100개를 부화하고 마나피와 신오 수로로 가면 확정 이로치 알</li>
+                  <li>🔁 이로치를 받으려면 일반 모습을 잡아 둬야 하던 규칙 삭제</li>
+                  <li>🐛 지하통로 기록 0부터 재시작 · 꺼 둔 동안의 키우미집 사탕 XP 수정</li>
+                  <li>📱 iPhone·iPad 이미지·글자 높이 수정</li>
+                </ul></div>
+                <section class="gb-patch-section"><h5>🥚 키우미집</h5><ul class="gb-patch-list">
+                  <li>마나피가 부화하면 도감 페이지에 두 번째 퀘스트가 열립니다. 알 100개를 부화시킨 다음 마나피를 팀에 넣고 신오의 수로로 돌아가면 반드시 이로치가 나오는 알을 받습니다.</li>
+                  <li>이미 마나피가 있으면 그 뒤로 부화시킨 알도 이미 세어져 있고, 마나피가 이로치라면 두 번째 알은 일반 모습으로 나옵니다.</li>
+                  <li>게임을 꺼 둔 동안 얻은 사탕의 경험치가 잘못 계산돼 오래 자리를 비우면 훨씬 적게 받던 문제를 고쳤습니다.</li>
+                </ul></section>
+                <section class="gb-patch-section"><h5>🔁 교환</h5><ul class="gb-patch-list">
+                  <li>포켓몬의 일반 모습을 잡은 적이 있어야 이로치를 받을 수 있던 규칙을 없앴습니다.</li>
+                  <li>이로치를 원하는 교환은 그 포켓몬을 얻은 뒤에도 게시판에 남고, 새로고침으로 사라지던 문제를 고쳤습니다.</li>
+                  <li>미스터리 이로치를 새 교환 방식에 맞게 고치고, 수요 막대를 모든 화면에서 같게 표시합니다.</li>
+                  <li>가이드의 이로치 교환 유지 시간을 3시간으로 정정했습니다.</li>
+                </ul></section>
+                <section class="gb-patch-section"><h5>🐛 수정</h5><ul class="gb-patch-list">
+                  <li>지하통로 기록이 0부터 다시 시작합니다. 12월 7일부터 깊은 층이 어려워져 예전 기록과 비교할 수 없게 됐고, 출발 층·의상·‘주얼 광맥’ 테두리는 유지됩니다.</li>
+                  <li>자리를 비운 동안 잡은 이로치·전설·레이드 보스는 로딩이 끝나기 전에 페이지를 닫아도 사라지지 않습니다.</li>
+                  <li>길에서 받은 알 메시지가 ×3 속도에서도 충분히 표시됩니다.</li>
+                  <li>iPhone·iPad 배경·큰 이미지, 네트워크로 못 불러온 이미지 재시도, 날씨·챕터 라벨·상점·도감 글자 높이, 챕터 보상 금액만 표시, 프랑스어 큰 숫자 천 단위를 고쳤습니다.</li>
+                </ul></section>
+              </div>
               <div><h4>v0.6.332 · 챕터 메가 레이드 날씨 출현 수정 (12/26)</h4>
                 <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
                   <li>🐛 날씨가 맞는데도 챕터 메가 레이드가 나타나지 않던 버그 수정</li>
@@ -502,97 +528,9 @@
                   <li>다크라이의 다크홀이 최면술을 제대로 대신하고, 포켓몬 칸의 희귀도 빛이 둥근 모서리에 더 잘 맞습니다.</li>
                 </ul></section>
               </div>
-              <div><h4>v0.6.33 · 주얼 분쇄·전설·이로치 교환 밸런스 (12/26)</h4>
-                <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
-                  <li>💎 주얼을 다시 조각으로 분쇄(흔한 5·조금 드문 10·드문 20·전설 50개, 지존 제외) · 합성·분쇄 창 개편</li>
-                  <li>⚔️ 1월 1일 회차부터 아르세우스 이후에도 월드 보스 계속</li>
-                  <li>⚖️ 전설 포획 250볼 이후 확률 상승 · 메가입치트 147 · 메가요가램 140 · 새 기술 6종</li>
-                  <li>🔁 이로치 교환 조정 · 내 제안 동시 1건(v0.6.331에서 3건 복귀) · ‘수요 높음’ 최대 2시간</li>
-                </ul></div>
-                <section class="gb-patch-section"><h5>💎 주얼</h5><ul class="gb-patch-list">
-                  <li>지하통로 주얼을 다시 조각으로 부술 수 있어요.
-                    <ul>
-                      <li>흔한 5개</li>
-                      <li>조금 드문 10개</li>
-                      <li>드문 20개</li>
-                      <li>전설 50개</li>
-                      <li>지존은 부술 수 없음</li>
-                    </ul>
-                  </li>
-                  <li>합성·분쇄 창은 타입 색과 전후 보유 개수를 보여 줍니다.</li>
-                </ul></section>
-                <section class="gb-patch-section"><h5>🧭 편의</h5><ul class="gb-patch-list">
-                  <li>포켓몬을 길게 눌러(PC 우클릭) 정보 열기</li>
-                  <li>클리어한 엘리트 V 재도전(보상 없음·친구 대여 불가)</li>
-                  <li>애터열매로 챕터 메가 레이드 2시간(기존 1시간)</li>
-                  <li>변경 기록 모든 언어 지원</li>
-                </ul></section>
-                <section class="gb-patch-section"><h5>⚔️ 월드 보스</h5><ul class="gb-patch-list">
-                  <li>1월 1일 회차부터 아르세우스를 잡아도 월드 보스가 끝나지 않고, 회차마다 다른 새 시련과 새 보상이 이어집니다.</li>
-                </ul></section>
-                <section class="gb-patch-section"><h5>⚖️ 밸런스</h5><ul class="gb-patch-list">
-                  <li>같은 전설에 볼 250개를 놓친 뒤부터 볼마다 포획 확률이 조금씩 상승(이로치·아르세우스·메가 레이드 제외).</li>
-                  <li>이벨타르·지가르데·디안시·후파·굴레를 벗어난 후파 구역을 엘리트 포함 재조정(후파는 Lv.100 좋은 팀으로 가능).</li>
-                  <li>전용기 위력
-                    <ul>
-                      <li>데스윙 150</li>
-                      <li>사우전드애로·사우전드웨이브·그라운드포스 110</li>
-                      <li>코어퍼니셔·다이아스톰·이차원홀 130</li>
-                      <li>굴레를 벗어난 후파는 이차원러시(105)</li>
-                    </ul>
-                  </li>
-                  <li>메가 공격력
-                    <ul>
-                      <li>메가입치트 공격 147(105)</li>
-                      <li>메가요가램 140(100)</li>
-                    </ul>
-                  </li>
-                  <li>다크라이는 최면술 대신 다크홀(Lv.66)</li>
-                  <li>새 기술
-                    <ul>
-                      <li>토게키스 파동탄 40</li>
-                      <li>엘레이드 리프블레이드 50</li>
-                      <li>킹크랩 암해머 52</li>
-                      <li>또도가스 열풍 55</li>
-                      <li>토대부기 우드해머 75</li>
-                      <li>대검귀 메가혼 75</li>
-                      <li>란쿨루스 미래예지 60 앞당김</li>
-                      <li>토대부기 리프스톰 70 앞당김</li>
-                    </ul>
-                  </li>
-                </ul></section>
-                <section class="gb-patch-section"><h5>🔁 교환</h5><ul class="gb-patch-list">
-                  <li>교환 이로치가 예전 두 배를 넘어 첫 입수처가 돼 온라인 교환에 맞게 조정.</li>
-                  <li>교환 목록의 새 이로치 제안 비율과 수요 가치(찾는 종·지방 기준, 최신 지방 인기) 조정</li>
-                  <li>내 이로치 제안 동시 1건(v0.6.331에서 3건 복귀)</li>
-                  <li>‘수요 높음’은 대기 시간 조정 후 언제나·최대 2시간</li>
-                </ul></section>
-                <section class="gb-patch-section"><h5>✨ 편의성</h5><ul class="gb-patch-list">
-                  <li>전투 시간 표시</li>
-                  <li>2대2 자동 선택 개선</li>
-                  <li>전설 연출 첫 배틀만(업적 → 연출에서 재시청)</li>
-                  <li>메가스톤 수수께끼 6개 안내 명확</li>
-                  <li>진행도 메가스톤 보유 체크·이로치 전설 색·발광 희귀도</li>
-                  <li>전설 구역 ‘출현’ 다음 볼 포획 확률</li>
-                  <li>초상·모바일 탭 바·글꼴 6과 9·로딩 경량화</li>
-                </ul></section>
-                <section class="gb-patch-section"><h5>🐛 수정</h5><ul class="gb-patch-list">
-                  <li>저장 공간 부족 대응</li>
-                  <li>시간 계산 오류로 게임이 안 열리던 문제</li>
-                  <li>‘출현’ 흐림·확률 소수점</li>
-                  <li>공격 기술 없음 표시</li>
-                  <li>트레이너 카드 표시 유지</li>
-                  <li>밤 보너스 적용 범위(모험·밤의 구역만)</li>
-                  <li>메가스톤 무리 5마리 계산</li>
-                  <li>빌린 이로치 보너스 주인 도감 기준</li>
-                  <li>친구 선물 지방 가방·경험사탕·버치열매</li>
-                  <li>휴대폰 대여 포켓몬 크기</li>
-                  <li>밝은 테마 전투 요약</li>
-                  <li>코인 푸셔 주얼</li>
-                  <li>영어 Day Care 명칭</li>
-                </ul></section>
-              </div>
             </div>
+            <h4>12월 26일 · v0.6.33</h4>
+            <div class="gb-thread"><time datetime="2026-12-26">12/26</time><strong>v0.6.33 · 주얼 분쇄·전설 밸런스와 이로치 교환 조정</strong> 지하통로 주얼을 조각으로 분쇄하고 합성·분쇄 창을 개편했습니다(흔한 5·조금 드문 10·드문 20·전설 50개, 지존 제외). 1월 1일 회차부터 아르세우스 이후에도 월드 보스가 이어지고, 전설은 같은 개체에 볼을 250개 놓친 뒤부터 포획 확률이 조금씩 오르며 이로치·아르세우스·메가 레이드에는 적용되지 않습니다. 이벨타르·지가르데·디안시·후파 구역을 재조정했고, 전용기 위력(데스윙 150·사우전드애로·사우전드웨이브·그라운드포스 110·코어퍼니셔·다이아스톰·이차원홀 130)과 메가입치트·메가요가램 공격력(147·140), 새 기술 6종이 바뀌었습니다. 이로치 제안은 동시 1건·‘수요 높음’ 최대 2시간으로 조정되고 클리어한 엘리트 V 재도전·애터열매 2시간 연장·모든 언어 변경 기록이 추가됐습니다.</div>
             <h4>12월 25일 · v0.6.32</h4>
             <div class="gb-thread"><time datetime="2026-12-25">12/25</time><strong>v0.6.32 · 친구 정렬·메모와 메가 필터</strong> 친구 목록을 최근·우정·마지막 접속·이름 순으로 정렬하고, 기기에만 저장되는 친구 메모와 ‘내가 빌려준 포켓몬’의 대여 횟수가 붙었습니다. PC·키우미집·팀 선택기·도감에 ‘메가’ 필터가 생기고, 포록 보스의 오늘 공격 완료 초록 배지, ‘출현’ 화면의 메가스톤과 확률, 빌리기 전 ‘i’로 대여 정보 열기, 나무열매 최대 8시간 연장, 지하탐험 대여 포켓몬 우정 보너스 범위(원석 제외), 큰 화면 친구 페이지 2열, 가이드 배틀타워 ‘누가 싸울까?’ 표가 추가됐습니다. 트레이너 카드 팀에 지하탐험·키우미집에 보낸 포켓몬 포함, 전설 구역 기록 유지, 부재 중 전설이 떠나면 안내합니다.</div>
             <h4>12월 22일~24일 · v0.6.30 ~ v0.6.313</h4>
@@ -733,7 +671,7 @@
             <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>버그 사냥</strong> 도시 교환 컷신, 전투, 챕터 루프, 모바일 수정.</div>
             <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>교환 정상화</strong> 교환 접수 오류 긴급 수정과 메뉴 정리.</div>
             <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>온라인 교환과 살아있는 도시</strong> 플레이어 간 온라인 교환, 도시 연출, 무지개시티 카지노, 가방.</div>
-            <p class="gb-source">원문: 게임 v0.6.332 변경 기록(설정 → 변경 기록 · <code>notes/ko.json</code>) · 136건 전수 확인 · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">pokecatch-online.app</a></p>
+            <p class="gb-source">원문: 게임 v0.6.34 변경 기록(설정 → 변경 기록 · <code>notes/ko.json</code>) · 137건 전수 확인 · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">pokecatch-online.app</a></p>
           </div>
         </details>
         <details class="gb-post t5-post" id="guide-type-top5" data-guide-category="ranking">
@@ -815,6 +753,56 @@
             <h4>육성 우선순위</h4>
             <ul><li>고층에서 출전하려면 Lv.90 이상, 가능하면 Lv.100까지 육성하세요.</li><li>같은 종의 일반·이로치 중복 육성보다는 다양한 종과 메가의 랭크를 올리세요.</li><li>아르세우스는 대표 개체를 집중 육성하고 다양한 플레이트 형태를 모으면 유용합니다.</li></ul>
             <p class="gb-source">2026년 12월 22일 확인 · <a href="https://pokecatch-online.app/bundle/app.34dfb8a4eb.js" target="_blank" rel="noopener">게임 클라이언트 v0.6.292 코드</a> · 가이드 시뮬레이터는 예상 층수이며 실제 전투와 오차가 있을 수 있습니다.</p>
+          </div>
+        </details>
+        <details class="gb-post" id="guide-patch-0634" data-guide-category="patch">
+          <summary>
+            <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
+            <span class="gb-summary">
+              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-27">12/27</time></span>
+              <strong>마나피 이로치 알 퀘스트·일반 모습 교환 조건 삭제</strong><span class="gb-sub">v0.6.34 · 키우미집 두 번째 퀘스트, 이로치 교환 일반 모습 조건 삭제, 지하통로 기록 초기화</span>
+            </span>
+            <span class="gb-impact">v0.6.34</span><span class="gb-expand" aria-hidden="true"></span>
+          </summary>
+          <div class="gb-body">
+            <p class="gb-version">v0.6.34 · 2026-12-26 (파리) · 12/27 04시경 KST 반영 · 새 기능·버그 수정</p>
+            <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+              <li>🥚 마나피 부화 뒤 알 100개 부화 → 마나피와 신오 수로(220·223·226) → 확정 이로치 알</li>
+              <li>🔁 이로치를 받으려면 그 포켓몬의 일반 모습을 잡아 둬야 하던 규칙 삭제</li>
+              <li>🐛 지하통로 기록 0부터 재시작 · 꺼 둔 동안의 키우미집 사탕 XP 수정</li>
+              <li>📱 iPhone·iPad 이미지·글자 높이 수정 · 이미지 자동 재시도</li>
+            </ul></div>
+            <div class="gb-patch-grid">
+          <div class="gb-patch-section"><h4>🥚 키우미집: 마나피 두 번째 퀘스트</h4><ul class="gb-patch-list">
+            <li>마나피가 부화하면 도감 페이지에 두 번째 퀘스트가 열립니다.</li>
+            <li><strong>알 100개를 부화</strong>시킨 다음 <strong>마나피를 팀에 넣고 신오의 수로</strong>(220·223·226번수로)로 돌아가면 반드시 이로치가 나오는 알을 받습니다.</li>
+            <li>이미 마나피가 있으면 그 뒤로 부화시킨 알도 이미 세어져 있고, 마나피가 이로치라면 두 번째 알은 일반 모습으로 나옵니다.</li>
+            <li>게임을 꺼 둔 동안 얻은 사탕의 경험치가 잘못 계산돼 오래 자리를 비우면 훨씬 적게 받던 문제를 고쳤습니다.</li>
+          </ul></div>
+          <div class="gb-patch-section"><h4>🔁 이로치 교환 규칙 변경</h4><ul class="gb-patch-list">
+            <li>포켓몬의 <strong>일반 모습을 잡은 적이 있어야</strong> 그 포켓몬의 이로치를 받을 수 있던 규칙을 없앴습니다.</li>
+            <li>이로치를 원하는 교환은 그 포켓몬을 얻은 뒤에도 게시판에 남아 있고, 새로고침하면 사라지던 문제를 고쳤습니다.</li>
+            <li>미스터리 이로치가 새 교환 방식에 맞게 고쳐지고, 수요 막대가 모든 화면에서 같게 표시됩니다.</li>
+            <li>가이드의 이로치 교환 유지 시간을 3시간으로 정정했습니다.</li>
+          </ul></div>
+          <div class="gb-patch-section"><h4>🐛 버그 수정</h4><ul class="gb-patch-list">
+            <li><strong>지하통로</strong>: 모두의 기록이 0부터 다시 시작합니다(12월 7일부터 깊은 층이 어려워져 예전 기록과 비교 불가). 출발 층·의상·‘주얼 광맥’ 테두리는 유지됩니다.</li>
+            <li><strong>돌아올 때</strong>: 자리를 비운 동안 잡은 이로치·전설·레이드 보스는 로딩이 끝나기 전에 페이지를 닫아도 사라지지 않습니다.</li>
+            <li><strong>길에서 받은 알</strong> 메시지가 ×3 속도에서도 충분히 표시됩니다.</li>
+            <li><strong>iPhone·iPad</strong>: 일부 기기에서 배경과 큰 이미지가 안 보이던 문제, 프랑스어 큰 숫자의 천 단위 구분을 고쳤습니다.</li>
+            <li>네트워크가 잠깐 끊겨 못 불러온 이미지는 깨진 채로 남지 않고 자동으로 다시 불러옵니다.</li>
+            <li>날씨·챕터 라벨·상점·도감의 같은 줄 글자 높이를 맞추고, 챕터 보상은 금액만 표시합니다.</li>
+          </ul></div>
+          <div class="gb-patch-section"><h4>🔎 게임 코드에서 확인한 내용</h4><ul class="gb-patch-list">
+            <li><strong>마나피는 알 부화로 이로치가 나오지 않습니다.</strong> <code>PENSION.SHINY_LOCK</code>에 490(마나피)이 들어가 일반 알은 이로치가 될 수 없고, 두 번째 퀘스트 알(확정 이로치)로만 이로치 마나피를 받습니다. 퀘스트 데이터는 <code>after: 490</code>·<code>eggs: 100</code>·<code>team: [490]</code>·신오 마스터 배지입니다.</li>
+            <li><strong>공식 기록에 없는 상수 추가:</strong> <code>WORLD_TRADE.SHINY_MORE: 3</code> — 세계 트레이너 오퍼를 만들 때 기본 물량 × <code>BOARD_SHINY</code>(20%) × 3 = <strong>기본 물량의 60%를 확정 이로치 배치로 한 번 더</strong> 만듭니다. 기존의 무작위 20%에 더해져 이로치 오퍼가 크게 늘어납니다.</li>
+            <li><strong>미스터리 이로치</strong>는 새 <code>WORLD_TRADE.SHINY_MYST</code> 값으로 계산됩니다(진행 간격 7.5·15·10분, 첫 간격 2~8분, 확률 0.02~0.108, 가치 비율 구간 0.8~1.25·0.5~1·0~0.8, 인기도 기준 1/3·2/3).</li>
+            <li><strong>지하통로 기록</strong>: <code>UNDERGROUND.RECORD_FROM = 2026-12-08 UTC</code> — 그 전 기록은 최고층(<code>best</code>)에서 빠지고 최고 도달층(<code>top</code>)만 남습니다.</li>
+            <li><strong>직전 v0.6.33 잠수함 변경</strong>: 리그 트레이너 XP 배율(<code>LEAGUE_TRAINERS.xp</code> — 관동 ×2.4·성도 ×2.2·그 외 ×2)은 그 지방 리그를 클리어하기 전에만 적용됩니다. 클리어한 지방은 ×1.0으로 떨어집니다. 확장의 오프라인 리그 파밍 계산은 v0.4.89에서 이 규칙을 반영했습니다.</li>
+          </ul></div>
+            </div>
+            <aside class="gb-thread"><div><time datetime="2026-12-27">12/27</time> <strong>교환 경로 계산 공식은 그대로입니다</strong></div><p>수요 등급과 대기 시간 공식(<code>SHINY_DEMAND</code>·<code>SHINY_WAIT</code>·<code>WORLD_SHINY</code> 가중치)은 바뀌지 않았습니다. 이번에 달라진 것은 이로치 오퍼의 생성 양과 일반 모습 보유 조건 해제입니다.</p></aside>
+            <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1558176191184240682" target="_blank" rel="noopener">공식 Discord 변경 이력</a> · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">게임 v0.6.34 변경 기록(notes/ko.json)</a> · <a href="https://pokecatch-online.app/bundle/app.dcec7d513c.js" target="_blank" rel="noopener">클라이언트 번들 대조</a></p>
           </div>
         </details>
         <details class="gb-post" id="guide-patch-06332" data-guide-category="patch">
@@ -1159,7 +1147,7 @@
             <li>최근 한 주 온라인 교환과 세계 트레이너 교환을 비교하니 교환으로 얻는 이로치가 예전의 두 배를 넘어 첫 번째 입수처가 돼 있어, 온라인 교환에 가깝게 다시 맞췄어요.</li>
           </ul></div>
           <div class="gb-patch-section"><h4>등록 제안과 아이콘</h4><ul class="gb-patch-list">
-            <li>수락할 수 있는 이로치 오퍼는 그 포켓몬의 일반 폼을 보유했을 때 나와요.</li>
+            <li>수락할 수 있는 이로치 오퍼는 그 포켓몬의 일반 폼을 보유했을 때 나와요. <strong>v0.6.34에서 이 조건은 없어졌어요.</strong> <a href="#guide-patch-0634">v0.6.34 카드</a></li>
             <li>일반 교환은 비슷한 시장 가치끼리 제안해요.</li>
             <li>일반·이로치 아이콘 대부분이 새로 그려졌고 메가 아이콘은 기본 폼과 같은 크기로 표시돼요.</li>
           </ul></div>
@@ -1423,7 +1411,7 @@
           <tbody id="farm-body"></tbody>
         </table>
       </div>
-      <p class="muted footnote">77개 구간을 팀별 10회씩 가상 반복했습니다. 돈은 엔드게임 팀 중 최고치입니다. 전투 XP는 Lv.100·랭크 V 디아루가와 편성한 Lv.40~70 육성 포켓몬 5마리의 합산입니다. 관동 리그는 시간당 7,300만 XP이며, 확장 프로그램의 육성 1마리 XP는 대기 팀원 한 마리 기준입니다.</p>
+      <p class="muted footnote">77개 구간을 팀별 10회씩 가상 반복했습니다. 돈은 엔드게임 팀 중 최고치입니다. 전투 XP는 Lv.100·랭크 V 디아루가와 편성한 Lv.40~70 육성 포켓몬 5마리의 합산입니다. 관동 리그는 시간당 7,300만 XP이며, 확장 프로그램의 육성 1마리 XP는 대기 팀원 한 마리 기준입니다. <strong>v0.6.33부터</strong> 리그 트레이너의 지방별 XP 배율(관동 ×2.4·성도 ×2.2·그 외 ×2)은 그 지방 리그를 클리어하기 전에만 적용되고, 클리어하면 ×1.0이 됩니다.</p>
       <details class="fold" id="farm-details">
         <summary>자이언트홀·하드마운틴 비교와 사탕 구매</summary>
 
@@ -1780,24 +1768,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.92</span>
+        <span class="version-badge" title="최신 버전">v0.4.93</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.92</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.93</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.92</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.93</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.92</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.93</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -1821,7 +1809,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.92</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.93</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -1879,6 +1867,16 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.93 · 게임 v0.6.34 반영 — 마나피 이로치 알·교환 규칙 정리 (공략 카드·교환 데이터)</summary>
+        <ul>
+          <li>공략 게시판에 게임 <strong>v0.6.34</strong> 패치 카드(<code>#guide-patch-0634</code>)를 추가하고 공식 업데이트 내역을 <strong>137건 · v0.6.34(12/27) 기준</strong>으로 올렸습니다. v0.6.33 상세는 한 줄 요약으로 내렸습니다.</li>
+          <li>v0.6.34 교환 규칙에 맞춰 “이로치를 받으려면 일반 모습을 잡아 둬야 한다”는 안내를 정정하고, 키우미집 확률 안내에 마나피 확정 이로치 알 퀘스트를 추가했습니다.</li>
+          <li>교환 데이터 <code>shiny-trade-data.js</code>를 v0.6.34로 동기화했습니다(<code>SHINY_NEW</code> 0.15 · <code>SHINY_MORE</code> 3 · <code>SHINY_MYST</code>, 빌드 3a36937a76). 수요·대기 공식은 그대로입니다.</li>
+          <li>v0.6.33 잠수함 변경(리그 클리어 후 리그 트레이너 XP 배율 ×1.0)을 파밍 안내와 패치 카드에 기록했습니다.</li>
+          <li>회귀 테스트 3개 추가(총 74개), Chrome ZIP 276엔트리 재빌드.</li>
+        </ul>
+      </details>
+      <details>
         <summary>v0.4.92 · 지하통로 개체·친구 대여 교체 비교 · 폴링 중 계산 보호</summary>
         <ul>
           <li>지하통로 현재/추천팀, 하루 배정, 테마별 추천·테마별 최고층, 레이드 고려 모드에서 <strong>같은 종·폼 내 내 개체와 친구 대여 개체의 교체 비교</strong>를 볼 수 있습니다. 탐색·검증 때 이미 계산한 결과만 재사용하며 추가 전투는 0회입니다.</li>
@@ -1886,6 +1884,7 @@
           <li>Safari에서 1.5초 백그라운드 갱신이 진행 중인 시뮬레이션을 중간에 리셋하던 문제를 고쳤습니다. 같은 전투가 이어지면 계산을 유지하고, 보스·단계·이로치·날씨·레벨·크기 등 계산 조건이 바뀌면 정상적으로 다시 계산합니다.</li>
           <li>완료된 결과는 계산 시점 로스터와 함께 보관해, 레벨 기준 토글·뷰 전환·원정 스냅샷 복원 후의 다시 그리기와 추천 엔트리 저장·편성 가져오기에서 개체가 어긋나지 않습니다.</li>
           <li>회귀 테스트 20개 추가(총 71개), Chrome ZIP 276엔트리 재빌드.</li>
+          <li>이전 설치 파일: <a href="https://raw.githubusercontent.com/lppresident/pokecatch-extension/813254f16bd0d04389033de6643efc334f6e18c4/downloads/pokecatch-guide-extension.zip">Chrome ZIP</a> · <a href="https://raw.githubusercontent.com/lppresident/pokecatch-extension/813254f16bd0d04389033de6643efc334f6e18c4/downloads/pokecatch-guide-safari.user.js">Safari</a></li>
         </ul>
       </details>
       <details>
