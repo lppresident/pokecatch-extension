@@ -1,3 +1,8 @@
+## v0.4.84 · 이로치 교환 계산 실패 수정 — 페이지 CSP의 blob 워커 차단 대응
+- `simulation-worker.js` catch가 `{error:true, message}`를 함께 보내고, `shiny-trade-panel.js`·`simulation-popup.js`가 워커 오류를 `console.warn`으로 남깁니다(화면 문구 유지).
+- Safari 유저스크립트: `safariSimulationWorker`가 페이지 CSP(`worker-src 'self'`)로 blob: 워커가 막히면 같은 `safariSimulation`을 페이지 스레드에서 인라인 실행하도록 폴백(ready 핸드셰이크·5초 무응답 대응).
+- `manifest.json` 0.4.84, Safari 유저스크립트 `@version` 0.4.84, Chrome ZIP 재빌드(276 엔트리).
+
 ## v0.4.83 · 포케캐치 v0.6.331 전체 동기화 — 친구 등급·대여 이로치 보너스·전용기·밤 보너스·교환 공식
 - 확장 데이터·로직을 게임 v0.6.331과 동기화 — 친구 등급 복원(`.fg-hb > span` 숫자·등급명·전리품 %·points), 대여 이로치 `sb` 보너스(shinyBonus), 메가입치트 atk 147·메가요가램 atk 140, 전용기 7종 위력·명중 + `hyperspace-fury`, 10종 학습표 + `dark-void`, 밤 보너스 7개 전설 구역 한정, 엘리트 V 재도전(`adv.zone.again`) 대여 제외, 헬가나이트 실내 밤 드롭(`inside:true`), `normalZoneRules` 5종·`simulationData.knobs` 12키+72001, `WORLD_TRADE` 상수·`WORLD_SHINY` 가중치·교환 대기식, 날씨 `psyche`.
 - `popup.html`: 공략 게시판(`#guides`) 바로가기 링크 추가.

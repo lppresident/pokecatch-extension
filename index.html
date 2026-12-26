@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.83</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.84</span></a>
       </nav>
     </div>
   </header>
@@ -1761,24 +1761,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.83</span>
+        <span class="version-badge" title="최신 버전">v0.4.84</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.83</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.84</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.83</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.84</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.83</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.84</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -1802,7 +1802,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.83</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.84</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -1859,6 +1859,16 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.84 · 이로치 교환 계산 실패 수정 — 페이지 CSP의 blob 워커 차단 대응</summary>
+        <p>2026-12-26 게임 페이지(<code>pokecatch-online.app</code>) 응답 헤더에 <code>worker-src 'self'</code> CSP가 붙은 뒤 Safari 유저스크립트에서 <strong>이로치 교환 경로 계산이 “교환 경로를 계산하지 못했어요”로 실패하던 문제</strong>를 고쳤습니다.</p>
+        <ul>
+          <li><strong>원인</strong> — 페이지 CSP가 <code>blob:</code> 워커를 조용히 차단해 <code>safariSimulationWorker</code>가 만든 워커가 로드되지 못하고 <code>onerror</code>만 냈습니다. 확장 업데이트(v0.4.83) 전에도 같은 이유로 실패했고, Chrome 확장은 확장 자체 CSP를 써서 영향이 없습니다.</li>
+          <li><strong>Safari 워커 폴백</strong> — blob 워커 ready 핸드셰이크가 실패(오류·5초 무응답)하면 같은 <code>safariSimulation</code> 함수를 페이지 스레드에서 인라인 실행하는 대체 워커로 자동 전환합니다. 정상 환경은 기존 blob 워커 그대로이며, 교환 계산뿐 아니라 유저스크립트의 모든 워커 기반 시뮬레이션에 적용됩니다.</li>
+          <li><strong>진단 로그</strong> — 워커 catch에서 짧은 메시지를 함께 보내고, 교환·시뮬레이터 패널이 오류를 콘솔 경고로 남깁니다(화면 문구는 그대로).</li>
+        </ul>
+        <p class="muted"><a href="https://github.com/lppresident/pokecatch-extension/releases/tag/v0.4.84" target="_blank" rel="noopener">v0.4.84 릴리스 노트</a></p>
+      </details>
+      <details>
         <summary>v0.4.83 · 포케캐치 v0.6.331 전체 동기화 — 친구 등급·대여 이로치 보너스·전용기·밤 보너스·교환 공식</summary>
         <p>게임 클라이언트 <strong>v0.6.331</strong>(빌드 <code>3590dc75ba</code>)에 맞춰 확장·유저스크립트의 데이터와 계산 로직을 전수 동기화했습니다. 특히 <strong>친구 우정 등급이 “단짝 친구”로 보이는데 보너스가 +3%로 계산되던 버그</strong>와 친구 대여 이로치 보너스(주인 도감 <code>sb</code>%)를 고쳤습니다.</p>
         <ul>

@@ -515,10 +515,16 @@ const shinyTradePanel = (() => {
         stop();
         status.textContent = "교환 경로를 계산하지 못했어요. 다시 계산해 주세요.";
       };
-      active.onerror = fail;
+      active.onerror = event => {
+        console.warn("PokéCatch Guide / shiny trade worker", event?.message ?? event);
+        fail();
+      };
       active.onmessage = ({data}) => {
         if (worker !== active || data.searchProgress) return;
-        if (!data.result) return fail();
+        if (!data.result) {
+          if (data.error) console.warn("PokéCatch Guide / shiny trade", data.message ?? data.error);
+          return fail();
+        }
         stop();
         const mark = render(data.result);
         const recommended = data.result.best[0];

@@ -1469,6 +1469,6 @@ self.onmessage = ({data}) => {
     self.postMessage({result: {slots: result, trials, objective, excludedThemes:data.excludedThemes??[], skippedBays:data.skippedBays??[]}});
   } catch (error) {
     console.error(error);
-    self.postMessage({error: true});
+    self.postMessage({error: true, message: String(error?.message ?? error)});
   }
 };
