@@ -1157,11 +1157,17 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     battleOptions = {power: powerFactor * shinyPower};
     if (screen.legendaryMega) {
       battleOptions.burst = threat.rage?.key;
-      // v0.6.33: mega Mewtwo X/Y raid weather "psyche" (weatherDamage from the raid node).
-      battleOptions.weather = screen.target === 73841 ? {flying: 1.1}
-        : screen.target === 71501 ? {psychic: 1.1, flying: .75, fairy: .75}
-        : screen.target === 71502 ? {psychic: 1.1, bug: .75, ghost: .75}
-        : eliteRulesData.weather[{73821: "storm", 73831: "sun"}[screen.target]] ?? {};
+      // v0.6.331: legendary mega raid node weatherDamage (live CONFIG legendary mega raids).
+      battleOptions.weather = {
+        71501: {psychic: 1.1, flying: .75, fairy: .75},
+        71502: {psychic: 1.1, bug: .75, ghost: .75},
+        73801: {ice: .75, bug: .75},
+        73811: {ice: .75, bug: .75},
+        73821: {water: 1.1, fire: .9, grass: .75},
+        73831: {fire: 1.1, water: .5},
+        73841: {flying: 1.1, ice: .5, rock: .75},
+        77191: {steel: .5},
+      }[screen.target] ?? {};
     }
   } else if (timedRaid) {
     boss.hp = boss.stats.hp * raidLevelHp(cap) * 1.1 * 4.5 * timedRaid.hp;
