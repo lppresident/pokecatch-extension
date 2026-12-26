@@ -52,6 +52,9 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     LEVELS: [1, 15, 40, 80], BONUS: [1.03, 1.06, 1.1, 1.15], LOOT: [0.03, 0.06, 0.1, 0.15],
     SHINY_EGG: 0.01, MAX_LENT: 4, RAID_OWN: 2, RAID_LENT: 4,
   };
+  // v0.6.331 night bonus (ghost/dark +10%): only legendary zones that open at night or on
+  // the moon (484 펄기아 · 644 제크로무 · 64801 메로엣타 스텝폼 · 717 이벨타르 · 488 크레세리아 · 491 다크라이 · 492 쉐이미).
+  const nightLegendZones = new Set([484, 644, 64801, 717, 488, 491, 492]);
   // formBase fallback for Mega ids when shinyDex isn't passed (inline readers).
   const friendLendMegaBase = {70031:3,70061:6,70062:6,70091:9,70151:15,70181:18,70651:65,70801:80,70941:94,71001:710,71002:710,71003:710,71101:711,71102:711,71103:711,71151:115,71271:127,71301:130,71421:142,71501:150,71502:150,71811:181,72001:720,72081:208,72121:212,72141:214,72291:229,72481:248,72541:254,72571:257,72601:260,72821:282,73021:302,73031:303,73061:306,73081:308,73101:310,73191:319,73231:323,73341:334,73541:354,73591:359,73621:362,73731:373,73761:376,73801:380,73811:381,73821:382,73831:383,73841:384,74281:428,74451:445,74481:448,74601:460,74751:475,75311:531,77191:719};
   const friendLendDefaultProgress = [[151, 13, "Maître", "Blue"], [251, 29, "Maître Johto", "Peter"],
@@ -118,11 +121,39 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   function friendLendWriteCache(cache) {
     try { localStorage.setItem(FRIEND_LEND_CACHE_KEY, JSON.stringify(cache)); } catch {}
   }
-  function friendLendGroupLevel(element) {
+  function friendLendLevelFromName(name) {
+    const text = String(name ?? "").trim().toLowerCase();
+    if (!text || text === "amis") return 0;
+    const names = [
+      ["좋은 친구", "good friend", "bon ami"],
+      ["단짝 친구", "great friend", "super ami"],
+      ["울트라 친구", "ultra friend", "très bon ami", "tres bon ami"],
+      ["베스트 친구", "베스트 프렌드", "best friend", "meilleur ami"],
+    ];
+    const index = names.findIndex((list) => list.some((entry) => text === entry || text.startsWith(entry)));
+    return index >= 0 ? Math.min(friendLendRules.LEVELS.length, index + 1) : 0;
+  }
+  function friendLendLevelFromLoot(lootHint) {
+    if (lootHint == null || !Number.isFinite(Number(lootHint))) return 0;
+    const percent = Math.round(Number(lootHint) * 100);
+    const index = friendLendRules.LOOT.findIndex((value) => Math.abs(value * 100 - percent) < 0.5);
+    return index >= 0 ? index + 1 : 0;
+  }
+  // Game v0.6.331 friend gauge markup: `.fg-g` (or `fg-g max` / `fg-g l0`) with
+  // `.fg-hb > span` printing FriendGifts.level(); no numeric fg-gN classes exist.
+  function friendLendGroupLevel(element, levelName = "", lootHint = null) {
     const className = String(element?.className ?? "");
+    const badge = String(element?.querySelector?.(".fg-hb > span")?.textContent ?? "").trim();
+    if (/^\d+$/.test(badge)) return Math.min(friendLendRules.LEVELS.length, Math.max(0, Number(badge)));
+    if (/(?:^|\s)fg-g(?:\s|$)/.test(className) && /(?:^|\s)l0(?:\s|$)/.test(className)) return 0;
     if (/(?:^|\s)fg-g(?:\s|$)/.test(className) && /(?:^|\s)max(?:\s|$)/.test(className)) return friendLendRules.LEVELS.length;
     const match = className.match(/fg-g(\d)/);
-    return match ? Math.min(friendLendRules.LEVELS.length, Number(match[1])) : 0;
+    if (match) return Math.min(friendLendRules.LEVELS.length, Number(match[1]));
+    const named = friendLendLevelFromName(levelName || element?.querySelector?.("b, .fg-nm")?.textContent || "");
+    if (named) return named;
+    const fromLoot = friendLendLevelFromLoot(lootHint);
+    if (fromLoot) return fromLoot;
+    return 0;
   }
   function friendLendScrapeDom() {
     const offers = [], friends = {};
@@ -138,10 +169,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
         const next = head.nextElementSibling;
         const grid = next && /(?:^|\s)evt-lend-grid(?:\s|$)/.test(String(next.className ?? "")) ? next : null;
         if (!grid) continue;
-        const groupLevel = friendLendGroupLevel(head.querySelector(".fg-g"));
         const levelName = head.querySelector("b")?.textContent?.trim() ?? "";
         const percentMatch = (head.querySelector("em")?.textContent ?? "").match(/(\d+(?:[.,]\d+)?)\s*%/);
         const lootHint = percentMatch ? Number(percentMatch[1].replace(",", ".")) / 100 : null;
+        const groupLevel = friendLendGroupLevel(head.querySelector(".fg-g"), levelName, lootHint);
         for (const cell of grid.querySelectorAll?.(".pc-cell[data-uid]") ?? []) {
           const uid = String(cell.dataset?.uid ?? "");
           const parts = uid.split(":");
@@ -178,8 +209,8 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       if (!friendUid) continue;
       const name = tile.querySelector(".fr-nm")?.textContent?.trim() ?? "";
       const gauge = tile.querySelector(".fr-fl .fg-g") ?? tile.querySelector(".fg-g");
-      const level = friendLendGroupLevel(gauge);
       const levelName = gauge?.querySelector?.(".fg-nm")?.textContent?.trim() ?? "";
+      const level = friendLendGroupLevel(gauge, levelName);
       const entry = friends[friendUid] ?? (friends[friendUid] = {name: "", level: 0, levelName: "", lootHint: null, points: null});
       if (name) entry.name = name;
       if (level > entry.level) entry.level = level;
@@ -198,13 +229,15 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       levelName: String(info.levelName ?? ""),
       lootHint: info.lootHint != null && Number.isFinite(Number(info.lootHint)) ? Number(info.lootHint) : null,
       points: info.points != null && Number.isFinite(Number(info.points)) ? Math.max(0, Math.floor(Number(info.points))) : null,
+      since: info.since ?? null,
     };
   }
   for (const [friendUid, info] of Object.entries(friendLendScraped.friends)) {
-    const prev = friendLendCacheFriends[friendUid] ?? {name: "", level: 0, levelName: "", lootHint: null, points: null};
+    const prev = friendLendCacheFriends[friendUid] ?? {name: "", level: 0, levelName: "", lootHint: null, points: null, since: null};
     friendLendCacheFriends[friendUid] = {
       name: info.name || prev.name || "", level: Math.max(Number(info.level) || 0, Number(prev.level) || 0),
       levelName: info.levelName || prev.levelName || "", lootHint: info.lootHint ?? prev.lootHint ?? null, points: prev.points ?? null,
+      since: prev.since ?? info.since ?? null,
     };
   }
   for (const [friendUid, info] of Object.entries(friendLendCacheFriends)) {
@@ -222,6 +255,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
         friendName: offer.friendName || friendLendCacheFriends[offer.friendUid]?.name || prev?.friendName || "",
         source: prev?.source === "bridge" ? "bridge" : "picker",
         points: prev?.points ?? friendLendCacheFriends[offer.friendUid]?.points ?? null,
+        sb: prev?.sb ?? null,
       };
     });
   }
@@ -244,17 +278,29 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const friendLendTasteKeys = ["atk", "def", "spa", "spd", "spe"];
   const friendLendPointRow = (friendUid) => {
     const row = Array.isArray(friendLendFp[friendUid]) ? friendLendFp[friendUid] : null;
-    return row ? Math.max(0, Math.floor(Number(row[0]) || 0)) : 0;
+    if (!row) return 0;
+    const since = friendLendCacheFriends[friendUid]?.since ?? null;
+    if (since != null && row[1] != null && row[1] !== since) return 0;
+    return Math.max(0, Math.floor(Number(row[0]) || 0));
   };
-  const friendLendMakeCopy = ({uid, id, level, shiny, rank, taste, friendUid, friendName, points, live, source}) => {
+  const friendLendShinyBonus = (shiny, sb) => {
+    if (!shiny) return undefined;
+    const value = sb == null ? NaN : Number(sb);
+    return Number.isFinite(value) ? Math.min(20, Math.max(0, Math.floor(value))) / 100 : 0.1;
+  };
+  const friendLendMakeCopy = ({uid, id, level, shiny, rank, taste, friendUid, friendName, points, sb, live, source}) => {
     const exactPoints = points != null && Number.isFinite(Number(points)) ? Math.max(0, Math.floor(Number(points))) : null;
     const knownPoints = exactPoints != null ? exactPoints : friendLendPointRow(friendUid);
     const savedLevel = friendLendLevel(knownPoints);
-    const levelIndex = Math.min(friendLendRules.LEVELS.length, Math.max(savedLevel, friendLendDomLevel.get(friendUid) ?? 0));
+    // Live DOM level (badge number / level name / loot %) wins; cached points are the fallback.
+    const domLevel = friendLendDomLevel.get(friendUid) ?? 0;
+    const levelIndex = Math.min(friendLendRules.LEVELS.length, domLevel > 0 ? domLevel : savedLevel);
+    const shinySb = sb == null || !Number.isFinite(Number(sb)) ? null : Math.min(20, Math.max(0, Math.floor(Number(sb))));
     const lentRegion = friendLendRegionOf(id);
     const tasteKey = taste && friendLendTasteKeys.includes(taste.h) ? taste.h : null;
     return {
-      uid, id, level, shiny: Boolean(shiny),
+      uid, id, level, shiny: Boolean(shiny), sb: shinySb,
+      shinyBonus: friendLendShinyBonus(Boolean(shiny), shinySb),
       rank: Math.max(0, Math.min(5, Math.floor(Number(rank) || 0))),
       taste: tasteKey ? {h: tasteKey, up: Object.fromEntries(friendLendTasteKeys.map((key) => [key, Number(taste.up?.[key]) || 0]))} : null,
       friendUid, friendName: friendName || friendLendCacheFriends[friendUid]?.name || "",
@@ -279,7 +325,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       if (!friendUid) continue;
       friendLendSeen.add(uid);
       friendLendCopies.push(friendLendMakeCopy({
-        uid, id, level, shiny: copy.shiny, rank: copy.rank, taste: copy.taste,
+        uid, id, level, shiny: copy.shiny, rank: copy.rank, taste: copy.taste, sb: copy.sb,
         friendUid, friendName: String(copy.lent?.name ?? "").split("#")[0], points: null,
         live: false, source: "copy",
       }));
@@ -296,7 +342,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     if (friendLendLegendary.has(friendLendBaseOf(id))) continue;
     friendLendSeen.add(uid);
     friendLendCopies.push(friendLendMakeCopy({
-      uid, id, level, shiny: offer.shiny, rank: offer.rank, taste: offer.taste,
+      uid, id, level, shiny: offer.shiny, rank: offer.rank, taste: offer.taste, sb: offer.sb,
       friendUid, friendName: String(offer.friendName ?? "").split("#")[0],
       points: offer.points ?? null, live: true, source: offer.source === "bridge" ? "bridge" : "live",
     }));
@@ -304,11 +350,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const friendLendCacheOffersCount = friendLendCachedOffers.length;
   const friendLendKey = JSON.stringify([rawFriendLend?.day ?? null, friendLendRaidDone,
     Object.keys(friendLendUsed).sort(), Object.keys(friendLendUnder).sort(), Object.keys(friendLendSteps).sort(),
-    friendLendCopies.map((copy) => [copy.uid, copy.id, copy.level, copy.shiny ? 1 : 0, copy.rank, copy.points, copy.levelIndex, copy.usedToday ? 1 : 0, copy.legendary ? 1 : 0, copy.live ? 1 : 0]),
+    friendLendCopies.map((copy) => [copy.uid, copy.id, copy.level, copy.shiny ? 1 : 0, copy.rank, copy.points, copy.levelIndex, copy.sb ?? null, copy.usedToday ? 1 : 0, copy.legendary ? 1 : 0, copy.live ? 1 : 0]),
     Object.entries(friendLendFp).map(([uid, row]) => [uid, Array.isArray(row) ? Number(row[0]) || 0 : 0]).sort(),
     [...friendLendDomLevel.entries()].sort(),
     friendLendCacheUpdatedAt,
-    friendLendCachedOffers.map((offer) => [offer.uid, offer.id, offer.level, offer.shiny ? 1 : 0, offer.rank, offer.friendName, offer.points ?? null]),
+    friendLendCachedOffers.map((offer) => [offer.uid, offer.id, offer.level, offer.shiny ? 1 : 0, offer.rank, offer.friendName, offer.points ?? null, offer.sb ?? null]),
     Object.entries(friendLendCacheFriends).map(([uid, info]) => [uid, info.name, info.level, info.levelName]).sort()]);
   function readBattleSprite(image) {
     const source = image?.getAttribute("src") ?? "";
@@ -542,6 +588,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen.lentMons = raidLentAvailable.slice().sort((a, b) =>
       Number(raidLentTeam.includes(b.uid)) - Number(raidLentTeam.includes(a.uid)) || b.bonus - a.bonus || b.level - a.level)
       .map((copy) => ({id: copy.id, level: Math.min(100, copy.level), shiny: copy.shiny, rank: copy.rank,
+        shinyBonus: copy.shinyBonus,
         taste: copy.taste, statMult: copy.bonus, bannedMoves: [], uid: copy.uid, guideUid: copy.uid, friendUid: copy.friendUid,
         friendName: copy.friendName, friendLevel: copy.levelIndex, friendLevelName: copy.levelName || "",
         liveLent: Boolean(copy.live), selected: raidLentTeam.includes(copy.uid), lent: true}));
@@ -557,7 +604,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const zone = Number(moveButton?.dataset.lzMoves ?? battle?.id) || target;
     const chroma = eliteChromaStage(target, zone);
     screen = {
-      mode: "elite", target, zone, chroma,
+      mode: "elite", target, zone, chroma, again: Boolean(adventure?.zone?.again),
       tier: chroma ? 5 : eliteViewTier ?? (Number(battle?.elite) || null),
       types: Array.from(eliteHeader.querySelectorAll(".type[data-type]"), (badge) => badge.dataset.type),
       title: eliteHeader.querySelector("h2")?.textContent?.trim() ?? "",
@@ -575,14 +622,14 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const zone = Number(moveButton?.dataset.lzMoves) || target;
     const chroma = eliteChromaStage(target, zone);
     screen = {
-      mode: "elite", target, zone, chroma,
+      mode: "elite", target, zone, chroma, again: Boolean(adventure?.zone?.again),
       tier: chroma ? 5 : eliteViewTier,
       types: Array.from(eliteDetail.querySelectorAll(".ty[data-type]"), (badge) => badge.dataset.type),
       title: eliteDetail.querySelector("h3")?.textContent?.trim() ?? "",
     };
   } else if (!picker && battle) {
     screen = {mode: "elite", target: Number(battle.foe ?? battle.id) || null, zone: Number(battle.id) || null,
-      tier: Number(battle.elite) || null, chroma: battle.chroma ?? null};
+      tier: Number(battle.elite) || null, chroma: battle.chroma ?? null, again: Boolean(battle.again)};
   } else if (activeMega) {
     const [id, raid] = activeMega;
     const target = Number(id);
@@ -676,8 +723,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   }
 
   if (["elite","capture","daily-raid"].includes(screen?.mode) || screen?.timedMega || screen?.legendaryMega) {
-    const hour = new Date().getHours();
-    screen.night = hour >= 20 || hour < 8;
+    // v0.6.331: the ghost/dark night bonus applies only in the night/moon legendary zones —
+    // never in daily raids, timed/legendary mega raids, the world boss or other captures.
+    screen.night = ["elite", "capture"].includes(screen?.mode) && screen.encounter !== "raid" &&
+      !screen.worldBoss && !screen.timedMega && !screen.legendaryMega && nightLegendZones.has(Number(screen.zone));
   }
 
   if (drawer && ["elite", "capture"].includes(screen?.mode)) {
@@ -724,7 +773,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen = {mode:fixed.mode, target:fixed.target, zone:fixed.zone ?? fixed.target,
       tier:fixed.tier, chroma:fixed.chroma ?? null, legendaryMega:Boolean(fixed.legendaryMega),
       worldBoss:Boolean(fixed.worldBoss), level:100, size:6, encounter:"zone", region:fixed.region, fixed:true, title:fixed.title,
-      night: new Date().getHours() >= 20 || new Date().getHours() < 8};
+      night: nightLegendZones.has(Number(fixed.zone ?? fixed.target)), again: Boolean(fixed.again)};
     const saved = state.eventTeams?.[`zone:${screen.zone}`];
     screen.usesAdventureTeam = !Array.isArray(saved) || !saved.length;
     selectedTeam = screen.usesAdventureTeam ? state.team ?? [] : saved;
@@ -942,7 +991,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
 
     return row.spots.map((rule, order) => {
       const weather = weatherByRoute.get(rule.raw) ?? {};
-      const whenMatches = !rule.when || (rule.when === "night" ? night : weather.key === rule.when);
+      // `inside` drops use the clock night (indoor nodes have no weather slot), like the game's
+      // M(rule, weatherSet) = weatherSet.has("night") || (rule.inside && night).
+      const nightMatches = rule.inside ? night : night || weather.key === "night";
+      const whenMatches = !rule.when || (rule.when === "night" ? nightMatches : weather.key === rule.when);
       const missingTeam = rule.team.filter(id => !team.has(id));
       // The first matching stone owns the draw, even while that stone is on cooldown.
       const prior = row.spots.slice(0, order).find((other, index) =>
@@ -1020,7 +1072,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const rotomRules = adventureItems.mapStoneWeather ?? {slotMs: 3600000, chance: 0.54, raidChance: 0.075,
       daylight: ["sun"],
       translate: {rain: ["snow"], storm: ["rain", "snow"], snow: ["rain", "blizzard"], sun: [], sand: [], ash: [],
-        fog: [], blizzard: ["snow", "rain"], breeze: [], gale: []}};
+        fog: [], blizzard: ["snow", "rain"], breeze: [], gale: [], psyche: []}};
     const gameNow = Math.max(Date.now(), Number(localStorage.getItem("pokecatch.clock")) || 0);
     const gameHour = new Date(gameNow).getHours();
     const night = gameHour >= 20 || gameHour < 8;
@@ -1504,10 +1556,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const captureRegionOk = !captureRegion || friendLendRegionDone(captureRegion);
     const expeditionRegionOk = friendLendRegionDone("sinnoh");
     const leagueRegionOk = !screen?.region || friendLendRegionDone(screen.region);
+    const replayOwnTeam = screen?.again === true; // elite V replay (adv.zone.again) = ownTeam, no friend lend
     // a.FriendLend.stepBorrow is offered by the live game for every zone/elite/mega-raid
     // team (only the Arceus world boss `Et.wb` has no borrow) and for the elite league;
     // the daily shiny raid keeps its own 4 lent slots (screen.lentMons, `raidMode`).
-    const captureBorrow = !raidMode && !screen?.worldBoss && available && captureRegionOk;
+    const captureBorrow = !raidMode && !screen?.worldBoss && !replayOwnTeam && available && captureRegionOk;
     if (Array.isArray(selectedTeam)) comparison.set(copy.uid, captured.length);
     if (reserved.has(copy.uid)) expeditionMembers.set(copy.uid, captured.length);
     captured.push({
@@ -1516,13 +1569,13 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       reservedBays: reserved.get(copy.uid) ?? [], bannedMoves: [],
       usedToday: copy.usedToday, away: false, raidActive: false,
       tower: false, farmEligible: false,
-      expedition: available && expeditionRegionOk,
-      eliteLeague: available && leagueRegionOk,
-      elite: available && eliteRegionOk,
+      expedition: available && expeditionRegionOk && !replayOwnTeam,
+      eliteLeague: available && leagueRegionOk && !replayOwnTeam,
+      elite: available && eliteRegionOk && !replayOwnTeam,
       eliteProjection: false,
       eventEligible: false,
       captureEligible: captureBorrow,
-      shinyBonus: copy.shiny ? 0.1 : undefined, // SHINY_STAT_BONUS .1 for borrowed shiny copies
+      shinyBonus: copy.shinyBonus, // owner shiny-dex bonus (sb%) or SHINY_STAT_BONUS .1 fallback
       lent: true, lentFrom: copy.friendUid, friendName: copy.friendName, friendLevelName: copy.levelName || "",
       friendPoints: copy.points, friendLevel: copy.levelIndex, friendBonus: copy.bonus, raidStatMult: copy.bonus, lootBonus: copy.loot,
       lentRegion: copy.region, lentRegionOk: copy.regionOk,

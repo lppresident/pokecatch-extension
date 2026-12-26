@@ -366,7 +366,7 @@ function dailyRaidBenchmarks(entries, current, screen, deep, makeEntry, boss, ba
   const lentEntries = (screen.lentMons ?? []).filter((mon) => gameData.dex[mon.id] && mon.legendary !== true)
     .flatMap((mon, index) => {
       const spec = {id: mon.id, level: Math.min(100, mon.level), shiny: Boolean(mon.shiny), rank: mon.rank ?? 0,
-        taste: mon.taste, statMult: mon.statMult, bannedMoves: mon.bannedMoves ?? [],
+        shinyBonus: mon.shinyBonus, taste: mon.taste, statMult: mon.statMult, bannedMoves: mon.bannedMoves ?? [],
         uid: mon.uid, guideUid: mon.guideUid ?? mon.uid, friendName: mon.friendName,
         friendUid: mon.friendUid, friendLevel: mon.friendLevel, lent: true, selected: Boolean(mon.selected)};
       const entry = makeEntry({...spec, profile: gameData.dex[spec.id]});

@@ -137,7 +137,8 @@ const renderAdventureRewards = (() => {
       row(results, itemName(reward.key), [source, gate, percent(reward.rate), "보유 " + reward.have + "/" + reward.need + "개"].join(" · "));
     }
     for (const reward of showMega ? drops : []) {
-      row(results, names(reward.keys), [reward.place, pokemon(reward.pokemon) + " 격파", reward.when && weather(reward.when),
+      row(results, names(reward.keys), [reward.place, pokemon(reward.pokemon) + " 격파",
+        reward.when && (weather(reward.when) + (reward.inside ? "(실내 포함)" : "")),
         megaStoneDropRateLabel(reward),
         reward.kalosDone === false && "칼로스 리그 클리어 필요"].filter(Boolean).join(" · "));
     }

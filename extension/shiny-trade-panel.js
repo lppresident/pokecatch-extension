@@ -334,10 +334,12 @@ const shinyTradePanel = (() => {
       line(edge, name(step.from) + " → " + name(step.to), "strong");
       if (step.type === "trade" && !shiny) {
         const estimate = Number.isFinite(step.wait) ? "예상 " + minutes.format(step.wait) + "분" : "시간 추정 없음";
-        const demand = Number.isFinite(step.wait) ? shinyTradeDemand[worldTradeDemandLevel(step.wait)] + " · " : "";
+        const demandLevel = Number.isFinite(step.demand) ? step.demand : worldTradeDemandLevel(step.ratio);
+        const demand = Number.isFinite(step.wait) ? shinyTradeDemand[demandLevel] + " · " : "";
         line(edge, "교환 · " + (shinyTradeGrades[step.grade] ?? "희귀도 미확인") + " · " + demand + estimate, "small");
       } else if (step.type === "trade") {
-        const demand = shinyTradeDemand[worldTradeDemandLevel(step.wait)];
+        const demandLevel = Number.isFinite(step.demand) ? step.demand : worldTradeDemandLevel(step.ratio);
+        const demand = shinyTradeDemand[demandLevel];
         const estimate = "제안 약 " + minutes.format(step.wait) + "분";
         line(edge, "교환 · " + shinyTradeGrades[step.grade] + " · " + demand + " · " + estimate, "small");
       } else {

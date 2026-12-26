@@ -38,6 +38,7 @@
         levelName: String(info.levelName || ""),
         lootHint: info.lootHint != null && Number.isFinite(Number(info.lootHint)) ? Number(info.lootHint) : null,
         points: info.points != null && Number.isFinite(Number(info.points)) ? Math.max(0, Math.floor(Number(info.points))) : null,
+        since: info.since ?? null,
       };
     }
     return out;
@@ -46,11 +47,12 @@
     const cache = readCache();
     const friends = normalizeFriends(cache.friends);
     for (const [uid, info] of Object.entries(normalizeFriends(newFriends))) {
-      const prev = friends[uid] || {name: "", level: 0, levelName: "", lootHint: null, points: null};
+      const prev = friends[uid] || {name: "", level: 0, levelName: "", lootHint: null, points: null, since: null};
       friends[uid] = {
         name: info.name || prev.name || "", level: Math.max(info.level, prev.level),
         levelName: info.levelName || prev.levelName || "", lootHint: info.lootHint != null ? info.lootHint : prev.lootHint,
         points: info.points != null ? info.points : prev.points,
+        since: info.since != null ? info.since : prev.since ?? null,
       };
     }
     let nextOffers = cache.offers;
@@ -85,7 +87,7 @@
       const points = Math.max(0, Math.floor((Number(friend.pts) || 0) + (friend.since ? localRow + incoming : 0)));
       const level = LEVELS.filter((need) => points >= need).length;
       const name = String(friend.name || "").split("#")[0];
-      friends[friend.uid] = {name, level, levelName: "", lootHint: null, points};
+      friends[friend.uid] = {name, level, levelName: "", lootHint: null, points, since: friend.since ?? null};
       for (const mon of Array.isArray(friend.lend) ? friend.lend : []) {
         const id = Number(mon?.id), lvl = Number(mon?.level);
         if (!mon || mon.u == null || !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(lvl) || lvl < 1 || lvl > 100) continue;
@@ -93,6 +95,7 @@
           uid: `f:${friend.uid}:${mon.u}`, monUid: String(mon.u), id, level: lvl, shiny: Boolean(mon.shiny),
           rank: Math.max(0, Math.min(5, Number(mon.rank) || 0)),
           taste: mon.taste && typeof mon.taste === "object" ? mon.taste : null,
+          sb: Number.isFinite(Number(mon.sb)) ? Math.min(20, Math.max(0, Math.floor(Number(mon.sb)))) : null,
           friendUid: friend.uid, friendName: name, source: "bridge", points,
         });
       }
@@ -122,11 +125,39 @@
   } catch {}
 
   // ---- 2. DOM observer: "친구가 빌려준 포켓몬" picker tab + 친구 tab ------------------------
-  function groupLevel(element) {
+  function levelFromName(name) {
+    const text = String(name || "").trim().toLowerCase();
+    if (!text || text === "amis") return 0;
+    const names = [
+      ["좋은 친구", "good friend", "bon ami"],
+      ["단짝 친구", "great friend", "super ami"],
+      ["울트라 친구", "ultra friend", "très bon ami", "tres bon ami"],
+      ["베스트 친구", "베스트 프렌드", "best friend", "meilleur ami"],
+    ];
+    const index = names.findIndex((list) => list.some((entry) => text === entry || text.startsWith(entry)));
+    return index >= 0 ? Math.min(LEVELS.length, index + 1) : 0;
+  }
+  function levelFromLoot(lootHint) {
+    if (lootHint == null || !Number.isFinite(Number(lootHint))) return 0;
+    const percent = Math.round(Number(lootHint) * 100);
+    const index = [3, 6, 10, 15].findIndex((value) => Math.abs(value - percent) < 0.5);
+    return index >= 0 ? index + 1 : 0;
+  }
+  // v0.6.331 friend gauge: `.fg-g` / `.fg-g max` / `.fg-g l0` with `.fg-hb > span` badge text
+  // (FriendGifts.level()). No numeric fg-gN classes exist in the live game.
+  function groupLevel(element, levelName = "", lootHint = null) {
     const className = String(element?.className ?? "");
+    const badge = String(element?.querySelector?.(".fg-hb > span")?.textContent ?? "").trim();
+    if (/^\d+$/.test(badge)) return Math.min(LEVELS.length, Math.max(0, Number(badge)));
+    if (/(?:^|\s)fg-g(?:\s|$)/.test(className) && /(?:^|\s)l0(?:\s|$)/.test(className)) return 0;
     if (/(?:^|\s)fg-g(?:\s|$)/.test(className) && /(?:^|\s)max(?:\s|$)/.test(className)) return LEVELS.length;
     const match = className.match(/fg-g(\d)/);
-    return match ? Math.min(LEVELS.length, Number(match[1])) : 0;
+    if (match) return Math.min(LEVELS.length, Number(match[1]));
+    const named = levelFromName(levelName || element?.querySelector?.("b, .fg-nm")?.textContent || "");
+    if (named) return named;
+    const fromLoot = levelFromLoot(lootHint);
+    if (fromLoot) return fromLoot;
+    return 0;
   }
   function scrapeDom() {
     const offers = [], friends = {};
@@ -142,10 +173,10 @@
         const next = head.nextElementSibling;
         const grid = next && /(?:^|\s)evt-lend-grid(?:\s|$)/.test(String(next.className ?? "")) ? next : null;
         if (!grid) continue;
-        const level = groupLevel(head.querySelector(".fg-g"));
         const levelName = head.querySelector("b")?.textContent?.trim() ?? "";
         const percentMatch = (head.querySelector("em")?.textContent ?? "").match(/(\d+(?:[.,]\d+)?)\s*%/);
         const lootHint = percentMatch ? Number(percentMatch[1].replace(",", ".")) / 100 : null;
+        const level = groupLevel(head.querySelector(".fg-g"), levelName, lootHint);
         for (const cell of grid.querySelectorAll(".pc-cell[data-uid]")) {
           const uid = String(cell.dataset?.uid ?? "");
           const parts = uid.split(":");
@@ -166,7 +197,7 @@
           if (!Number.isSafeInteger(id) || id < 1) continue;
           const shiny = sprite.shiny || Boolean(cell.querySelector(".mon-sh, .shiny-ico"));
           const rank = Math.max(0, RANK_NAMES.indexOf(cell.querySelector(".rk-n")?.textContent?.trim() ?? ""));
-          const entry = friends[friendUid] || (friends[friendUid] = {name: "", level: 0, levelName: "", lootHint: null, points: null});
+          const entry = friends[friendUid] || (friends[friendUid] = {name: "", level: 0, levelName: "", lootHint: null, points: null, since: null});
           if (friendName && !entry.name) entry.name = friendName;
           if (level > entry.level) entry.level = level;
           if (levelName) entry.levelName = levelName;
@@ -182,9 +213,9 @@
       if (!friendUid) continue;
       const name = tile.querySelector(".fr-nm")?.textContent?.trim() ?? "";
       const gauge = tile.querySelector(".fr-fl .fg-g") || tile.querySelector(".fg-g");
-      const level = groupLevel(gauge);
       const levelName = gauge?.querySelector?.(".fg-nm")?.textContent?.trim() ?? "";
-      const entry = friends[friendUid] || (friends[friendUid] = {name: "", level: 0, levelName: "", lootHint: null, points: null});
+      const level = groupLevel(gauge, levelName);
+      const entry = friends[friendUid] || (friends[friendUid] = {name: "", level: 0, levelName: "", lootHint: null, points: null, since: null});
       if (name) entry.name = name;
       if (level > entry.level) entry.level = level;
       if (levelName) entry.levelName = levelName;
@@ -204,7 +235,7 @@
         const offers = scraped.offers.map((offer) => {
           const prev = byUid.get(offer.uid);
           return {...offer, taste: prev?.taste ?? null, source: prev?.source === "bridge" ? "bridge" : "picker",
-            points: prev?.points ?? null, friendName: offer.friendName || prev?.friendName || ""};
+            points: prev?.points ?? null, sb: prev?.sb ?? null, friendName: offer.friendName || prev?.friendName || ""};
         });
         saveMerged(offers, scraped.friends, "picker-dom", true);
       } else {

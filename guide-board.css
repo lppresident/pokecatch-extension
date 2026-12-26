@@ -36,7 +36,12 @@
 .gb-post[data-guide-category="ranking"] { --gb-accent: var(--gb-gold); --gb-tint: #40342a; }
 .gb-post[data-guide-category="underground"] { --gb-accent: #c5b8ff; --gb-tint: #352b56; }
 .gb-post[data-guide-category="training"] { --gb-accent: #f5bde5; --gb-tint: #422d4a; }
-.gb-post > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 13px; align-items: center; list-style: none; padding: 13px 16px; }
+.gb-post > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 13px; align-items: center; list-style: none; padding: 13px 16px; }
+/* v0.4.83 — 카드 링크 복사·공유 버튼 */
+.gb-share { justify-self: end; min-height: 30px; padding: 3px 9px; border: 1px solid var(--gb-line); border-radius: 8px; background: var(--gb-bg); color: var(--gb-muted); font-size: .78rem; font-weight: 650; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+.gb-share:hover { border-color: #937449; color: var(--gb-gold); }
+.gb-share[data-state="copied"] { border-color: #937449; color: var(--gb-gold); }
+.gb-share[data-state="failed"] { border-color: #a85b5b; color: #ffb3b3; }
 .gb-post > summary::-webkit-details-marker { display: none; }
 .gb-post > summary:hover { background: #ffffff07; border-radius: inherit; }
 .gb-art { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 11px; background: var(--gb-tint); }
@@ -91,7 +96,8 @@
 @media (max-width: 560px) {
   .gb-filters { gap: 5px; }
   .gb-filters button { padding-inline: 9px; }
-  .gb-post > summary { grid-template-columns: auto minmax(0,1fr) auto; gap: 9px; padding: 10px; }
+  .gb-post > summary { grid-template-columns: auto minmax(0,1fr) auto auto; gap: 9px; padding: 10px; }
+  .gb-share { min-height: 28px; padding: 3px 7px; font-size: .72rem; }
   .gb-art { width: 38px; height: 38px; }
   .gb-art img { width: 26px; height: 26px; }
   .gb-impact { display: none; }
