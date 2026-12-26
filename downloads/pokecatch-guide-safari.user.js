@@ -1472,15 +1472,27 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     for (let i = 0; i < serialized.length; i++) hash = Math.imul(hash ^ serialized.charCodeAt(i), 16777619);
     return hash >>> 0;
   }
-  // battleKey is what the simulation itself depends on (fight target, stage, tier, night...).
-  // contextKey adds everything the screen may display (throws counter, trade view, friend-lend
-  // cache). An in-flight calculation must survive a contextKey change whose battleKey is equal.
+  // battleKey is what the simulation itself depends on (fight target, stage, tier, night,
+  // level/size, weather, allies and the other screen values the worker reads). contextKey adds
+  // everything the screen may display (throws counter, trade view, friend-lend cache).
+  // An in-flight calculation must survive a contextKey change whose battleKey is equal.
+  const adv = state.adv ?? {};
+  const lastRegion = regionProgress.at(-1)?.[1];
+  const dexEnd = Math.max(151, ...regionProgress.filter(([, chapter, badge, leader]) =>
+    Number(adv.unlocked) > chapter || (badge && adv.badges?.includes(badge)) ||
+    (chapter === lastRegion && leader && adv.paidLeaders?.[`${chapter}:${leader}`])
+  ).map(([end]) => end));
   const battleContext = [screen?.mode, screen?.target ?? screen?.zone ?? screen?.title ?? screen?.moveTitle,
+    screen?.title, screen?.moveTitle,
     screen?.tier, screen?.chroma, screen?.night, screen?.leagueStart ?? screen?.chapter, screen?.region, screen?.timedMega,
     screen?.megaShiny, screen?.legendaryMega, screen?.worldBoss, screen?.fixed, screen?.day, screen?.type, screen?.taste, screen?.running, screen?.week,
+    screen?.from, screen?.level, screen?.size, screen?.encounter, screen?.megaInChapter, screen?.types, screen?.moves,
+    screen?.battleWeather, screen?.battleWeatherKey, screen?.raidWeather, screen?.raidWeatherKey,
+    screen?.raidPower, screen?.raidHpPower, screen?.raidAllies,
+    state.autoSwitch !== false, dexEnd,
     screen?.mode === "expedition" ? [today, remaining, bayCount, [...occupiedBays].map(([bay, slot]) =>
       [bay, slot.theme, slot.id ?? slot.start ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
-    screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions] : null];
+    screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions, screen.unlocked, screen.badges, screen.activeRegion] : null];
   const battleKey = JSON.stringify(battleContext);
   const contextKey = JSON.stringify([...battleContext, screen?.throws,
     tradeView ? [tradeView, tradeGuideFingerprint()] : null,
@@ -1678,12 +1690,6 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen.teamSize = farmTeam.length;
     screen.buddy = farmMembers.get(state.buddy?.uid) ?? null;
   }
-  const adv = state.adv ?? {};
-  const lastRegion = regionProgress.at(-1)?.[1];
-  const dexEnd = Math.max(151, ...regionProgress.filter(([, chapter, badge, leader]) =>
-    Number(adv.unlocked) > chapter || (badge && adv.badges?.includes(badge)) ||
-    (chapter === lastRegion && leader && adv.paidLeaders?.[`${chapter}:${leader}`])
-  ).map(([end]) => end));
   const registeredCompletion = dexEntries?.flatMap(([id, entry]) => entry ? [Number(id)] : []) ?? null;
   const registeredDex = dexEntries?.flatMap(([id, entry]) =>
     Number(Array.isArray(entry) ? entry[0] : entry?.caught) > 0 ? [Number(id)] : []) ?? null;
