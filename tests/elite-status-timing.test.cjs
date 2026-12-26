@@ -1,8 +1,7 @@
 // Live-game status timing for the elite battle engine (PokéCatch client v0.6.331, build 3590dc75ba).
-//  - Bn(): a skipped turn (full paralysis, sleep/freeze, confusion self-hit) ends before Mo(),
-//    so dot damage and the paralysis expiry check do not run on that turn.
-//  - Mo(): paralysis ends when the turn counter `bit` (incremented in Bn on every turn, skipped
-//    or not) reaches the cap `stCap ?? 3`, checked only on a turn the fighter could act.
+//  - Bn() gates the attack, not Mo(): the comma-expression runs Mo() on every turn
+//    while the actor is alive and the battle is ongoing (bundle L1, offset 1257999).
+//  - Mo() clears paralysis at bit >= stCap ?? 3 even after a full-paralysis skip.
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -47,12 +46,11 @@ function burnConfusionBattle(allyMaxHp) {
   return {result, reads: count};
 }
 
-test("live game: burn dot tick is skipped on a confused self-hit turn", () => {
+test("live game: burn dot ticks even on a confused self-hit turn", () => {
   // Seeded trial 1: the ally is burned on round 1, acts on round 2, then a confusion self-hit
-  // makes it skip round 3. Live game skips Mo() on that turn, so the burn ticks 7 times before
-  // the 100 HP ally dies (8 maxHp reads). v0.4.86 ticked on the skipped turn too (9 reads).
+  // makes it skip round 3. Mo() still runs, resulting in 9 maxHp reads.
   const {result, reads} = burnConfusionBattle(100);
-  assert.equal(reads, 8);
+  assert.equal(reads, 9);
   assert.equal(result.wins, 0);
 });
 
@@ -85,17 +83,15 @@ function paralysisBattle(script) {
   }
 }
 
-test("live game: paralysis counts every turn and ends only on a turn the fighter could act", () => {
-  // The ally is paralyzed on round 1 and rolls full paralysis on turns 2–5 (bit 1–4). Live game
-  // keeps the status through turn 5 and clears it after the acting 6th turn (bit 5 ≥ cap 3):
-  // hits land on rounds 1, 6, 7, 8 → the 8 HP boss falls on the 15th action.
-  // v0.4.86 decremented a duration on skipped turns, cleared after turn 4 and won in 13 actions.
+test("live game: paralysis expires at cap even on a fully paralyzed turn", () => {
+  // The ally is paralyzed on round 1. Mo() clears it on the third skipped turn (round 4).
+  // The boss falls on the 13th action rather than the v0.4.87 result of 15.
   const result = paralysisBattle(PARALYSIS_ROLLS);
   assert.equal(result.wins, 1);
-  assert.equal(result.clearActions, 15);
+  assert.equal(result.clearActions, 13);
 });
 
-test("Xerneas 716 shiny V screenshot team: win rate matches the live-game model", () => {
+test("Xerneas 716 shiny V screenshot team: repeatable fixed-seed engine result", () => {
   const {fighter, eliteCombatant, makeEliteBattle, gameData} = engine;
   const raidLevelHp = level => Math.min(2.5, 1 + 1.5 * level / 100);
   const tier = 5, level = 100, target = gameData.dex[716];
@@ -114,14 +110,56 @@ test("Xerneas 716 shiny V screenshot team: win rate matches the live-game model"
   const trials = 4000;
   const {wins, bossHp} = battle(units, trials);
   assert.equal(bossHp, 54000);
-  const rate = wins / trials;
-  // Live-game rule model (game_sim.js port of app-b8edcb9121.js, 16,000 seeded trials): 72.3%.
-  // v0.4.86 (tick on skip turns, duration-counted paralysis): 80.9% → +8.6pp optimistic.
-  assert.ok(Math.abs(rate - .723) < .035, `win rate ${(rate * 100).toFixed(1)}% is outside 3.5pp of 72.3%`);
+  // The previous 72.3% external model used an incorrect skip-tick assumption; it
+  // is not a validated live-game reference. Record the fixed-seed simulation result only.
+  assert.equal(wins, 3179); // 79.475%, deterministic simulator result, not a live win rate.
 });
 
 test("Safari userscript embeds the same elite battle engine as the extension", () => {
   const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
   const source = extension("elite-battle.js").replace(/^"use strict";\n\n/, "").trim();
   assert.ok(safari.includes(source));
+});
+
+// Capture the actual options passed by the worker rather than testing a disconnected table.
+function raidWeatherOptions(kind, id, extra = {}) {
+  const original = context.makeEliteBattle;
+  const stop = {};
+  let captured;
+  context.makeEliteBattle = (...args) => { captured = args[4]; throw stop; };
+  try {
+    const target = engine.gameData.dex[id];
+    const threat = {target, foeTypes: target.types, tier: 5, available: []};
+    const task = context.raidBenchmarksTask(kind, [], threat,
+      {target: id, zone: id, level: 100, size: 6, ...extra}, false);
+    assert.throws(() => task.next(), error => error === stop);
+    return JSON.parse(JSON.stringify(captured));
+  } finally {
+    context.makeEliteBattle = original;
+  }
+}
+
+test("v0.6.331 all eight legendary Mega weatherDamage overrides reach the battle engine", () => {
+  const expected = {
+    71501: {psychic: 1.1, flying: .75, fairy: .75},
+    71502: {psychic: 1.1, bug: .75, ghost: .75},
+    73801: {ice: .75, bug: .75}, 73811: {ice: .75, bug: .75},
+    73821: {water: 1.1, fire: .9, grass: .75},
+    73831: {fire: 1.1, water: .5},
+    73841: {flying: 1.1, ice: .5, rock: .75},
+    77191: {steel: .5},
+  };
+  for (const [id, weather] of Object.entries(expected)) {
+    assert.deepEqual(raidWeatherOptions("elite", Number(id), {legendaryMega: true,
+      battleWeather: {water: 99}, battleWeatherKey: "storm"}).weather, weather, id);
+  }
+});
+
+test("ordinary zone weather respects explicit damage override, clear and ambient key", () => {
+  assert.deepEqual(raidWeatherOptions("capture", 382).weather, {water:1.1,electric:1.1,fire:.9});
+  assert.deepEqual(raidWeatherOptions("capture", 382, {battleWeatherKey: null}).weather, {});
+  assert.deepEqual(raidWeatherOptions("elite", 716, {battleWeatherKey: "psyche"}).weather, {psychic:1.1});
+  assert.deepEqual(raidWeatherOptions("elite", 382, {battleWeather: {}, battleWeatherKey: "storm"}).weather, {});
+  assert.deepEqual(raidWeatherOptions("capture", 151, {battleWeather: {fire:.5}, battleWeatherKey:"rain"}).weather, {fire:.5});
+  assert.deepEqual(raidWeatherOptions("capture", 493, {worldBoss:true, battleWeatherKey:"storm"}).weather, {});
 });

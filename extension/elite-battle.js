@@ -262,8 +262,10 @@ function makeEliteBattle(boss, zone, tier, night, options) {
           const target = actor === foe ? pick(living()) : foe;
           const acted = canAct(actor);
           const hit = acted && turn(actor, target);
-          // Live game: Mo() (dot damage, paralysis expiry) is skipped on a turn the fighter skipped.
-          if (acted && actor.hp > 0) tick(actor);
+          // Live game v0.6.331: Mo() is a separate comma-expression after the
+          // skip-gated attack, so status ticks run even when Bn() skips the action,
+          // provided the actor is alive and the battle has not ended.
+          if (actor.hp > 0 && foe.hp > 0 && (actor !== foe || living().length)) tick(actor);
           if (actor !== foe && hit && foe.hp > 0) retaliation();
         }
         quietRounds = activity ? 0 : quietRounds + 1;

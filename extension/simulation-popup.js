@@ -642,6 +642,7 @@ function simulationInputs(growth = false) {
       legendaryMega: game.screen.legendaryMega,
       restrictCandidates: !projection && !growth && hasSimulationRestrictions(),
       raidAllies: game.screen.raidAllies, raidWeather: game.screen.raidWeather,
+      battleWeather: game.screen.battleWeather, battleWeatherKey: game.screen.battleWeatherKey,
       timedMega: game.screen.timedMega, megaShiny: game.screen.megaShiny, megaInChapter: game.screen.megaInChapter,
       megaInventory: projection ? null : {...game.growthInventory, owned: game.ownedDex}, formCandidates,
       currentTeam: projection ? [] : readableTeam}};
