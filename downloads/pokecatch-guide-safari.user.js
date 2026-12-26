@@ -14472,6 +14472,10 @@ function renderRankFillResult(result) {
 }
 
 function renderSimulation(kind, result) {
+  // Every member id in a cached result is a rosterIndex of the roster that was simulated.
+  // Callbacks created below (saving entries, importing lineups) must resolve against that
+  // same roster even after a poll replaced the live `candidates` order or list.
+  const resultRoster = candidates;
   if (kind === "elite-rank-five-fill") return renderRankFillResult(result);
   if (kind === "elite-rank-five-all" || kind === "elite-rank-five-custom") return renderHypotheticalRaid(result);
   if (kind === "expedition-daily" || kind === "expedition-raid") return renderDailyExpedition(result);
@@ -14485,12 +14489,12 @@ function renderSimulation(kind, result) {
       const note = !best ? "출전 후보가 없어요." : best.wins
         ? `${best.wins}/${best.trials}회 승리 · 추천 편성` : `검증 ${best.trials}회에서 승리한 추천 편성을 찾지 못했어요.`;
       const card = renderRaidTeam(label, best, note, parent, (node, member) => {
-        const mon = candidates.find(entry => entry.rosterIndex === member.id);
+        const mon = resultRoster.find(entry => entry.rosterIndex === member.id);
         const rank = mon.rank < 5 ? `${["0", "I", "II", "III", "IV"][mon.rank]} → V` : "V";
         return simulationRosterLabel(node, member.id, `${simulationName(member.id)} · Lv.${member.level} · 랭크 ${rank}`);
       });
       if (best) {
-        const lookup=id=>{const mon=candidates.find(entry=>entry.rosterIndex===id);return mon&&{...mon,rank:5,level:100};};
+        const lookup=id=>{const mon=resultRoster.find(entry=>entry.rosterIndex===id);return mon&&{...mon,rank:5,level:100};};
         const actions=document.createElement("div");actions.className="rank-result-actions";
         actions.append(rankButton("직접 편성으로 가져오기",()=>rankImportTeam(best.team,lookup,stage)),
           rankButton("엔트리 저장",()=>rankSaveEntry(label,best,lookup,{tier:stage})));
@@ -14551,7 +14555,7 @@ function renderSimulation(kind, result) {
       const line = document.createElement("p");
       card.append(simulationRosterLabel(line, member.id, simulationMember(member)));
     }
-    card.append(rankButton("엔트리 저장",()=>rankSaveEntry("엘리트 리그 "+tier,best,id=>candidates.find(mon=>mon.rosterIndex===id),{boss:game.screen.region,tier:game.screen.tier})));
+    card.append(rankButton("엔트리 저장",()=>rankSaveEntry("엘리트 리그 "+tier,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),{boss:game.screen.region,tier:game.screen.tier})));
     const progress = simulationCard("상대별 누적 돌파");
     bouts.forEach((name, index) => simulationLine(progress, `${name} · ${best.stageWins[index]}/${result.trials ?? 100}회`));
     simulationLine($("#sim-results"), "리그 순서와 회복 지점, 초과 랭크 보정을 적용한 추정치입니다. 상태이상은 반영하지 않습니다.");
@@ -14575,10 +14579,9 @@ function renderSimulation(kind, result) {
       `후보 ${result.rows.length}마리 · 개체당 ${result.searchTrials ?? result.best?.trials ?? selectedSimulationTrials()}회 · 승률순`].filter(Boolean).join(" · ");
     renderRaidOutput(kind, result, parent, game.screen.usesAdventureTeam, (node, member) =>
       member.formFrom ? globalThis.pokemonIcons.label(node, member.speciesId, simulationMember(member),
-        candidates.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)));
+        resultRoster.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)));
     if(best) {
       const action=document.createElement("div");action.className="rank-result-actions";
-      const resultRoster=candidates;
       action.append(rankButton("추천 엔트리 저장",()=>rankSaveEntry(title,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),{tier:stage})));
       parent.append(action);
     }
