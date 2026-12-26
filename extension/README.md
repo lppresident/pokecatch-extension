@@ -1,3 +1,9 @@
+## v0.4.92 · 지하통로 개체·친구 대여 교체 비교 · 폴링 중 계산 보호
+- `expedition-daily-plan.js`·`simulation-worker.js`: `expeditionCopyComparison` 추가 — 같은 종·폼 내 개체·대여 개체 교체 비교를 기존 계산 표본만으로 계산(추가 전투 0회). 다른 팀 배정 개체 제외, 팀당 대여 1마리 규칙 유지.
+- `simulation-popup.js`: 교체 비교 접이식 UI, 완료 결과를 `{result, roster}`로 보관하고 재렌더·저장/가져오기 콜백을 계산 시점 로스터로 고정.
+- `roster.js`: `battleKey`에 워커가 읽는 화면 입력(레벨·크기·날씨·레이드 보정·동료·타입·기술 등) 추가, `friendLendKey`에서 갱신 시각 제거, `popup.js`에 `simulationContinuesAcrossRefresh` 가드.
+- `manifest.json` 0.4.92, Safari 유저스크립트 `@version` 0.4.92, 회귀 테스트 20개 추가, Chrome ZIP 재빌드.
+
 ## v0.4.91 · 챕터 메가 레이드 날씨 출현 반영 (게임 v0.6.332)
 - `daily-field-data.js`: `megaChapter`(메가야도란 rain `ch4` · 메가얼음귀신 snow `ch38` · 메가샤크니아 rain `ch39`의 장 종합 기후·노드 기후) 추가.
 - `daily-field.js`: `megaRaidWeather`(게임 `WEATHER.roll` 이식) 추가, `megaRaidActive(key, slot, hourAt)`가 해시 판정에 비·눈 노드 날씨 일치를 더해 판정(게임 v0.6.332).
