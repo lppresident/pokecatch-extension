@@ -1,3 +1,22 @@
+## 포케캐치 가이드 v0.4.91 · 챕터 메가 레이드 날씨 출현 반영 (게임 v0.6.332)
+
+게임 클라이언트 **v0.6.332**(빌드 `e2057e16bb`, `app.c66a5bfb29.js`)의 **챕터 메가 레이드 날씨 출현 수정**을 공략 게시판과 오늘 브리핑 타임테이블, 확장 계산에 반영했습니다.
+
+### 게임 v0.6.332 대조
+- 공식 변경 기록 136건(`notes/ko.json` 20 + `notes/ko-old.json` 116, 2026-10-10 ~ 2026-12-26) — 직전 135건에서 1건 추가.
+- 번들 데이터 스냅샷(POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·FORMS·STATUS)는 v0.6.331과 동일. `CONFIG`는 `WORLD_TRADE.SHINY_NEW` 0.05 → 0.15 한 곳만 변경됐습니다(공식 변경 기록에 없음).
+- 코드 변경은 `MegaChapters` 모듈: `active(key, slot)`가 `"mraid:<key>"` 해시 판정에 더해, `when`이 **rain/snow**인 레이드(메가야도란·메가샤크니아 비, 메가얼음귀신 눈)는 그 노드의 자연 날씨 롤(`WEATHER.roll(node, slot)`)이 해당 날씨면 등장합니다. 레이드 종료 시각은 연속으로 등장하는 시간대만큼 늘어 최대 12시간 뒤까지가 됩니다.
+- 타입별 최강 딜러 TOP 5는 v0.6.332 번들로 다시 계산해도 18타입 모두 변동 없습니다.
+
+### 확장·사이트 변경
+- `daily-field-data.js`(및 `extension/` 사본): `megaChapter` — 세 raid의 장 종합 기후·노드 기후 추가.
+- `daily-field.js`(및 `extension/`·Safari 사본): `megaRaidWeather`(게임 `WEATHER.roll` 이식) 추가, `megaRaidActive`가 비·눈 노드 날씨 일치를 함께 판정. 로토무 날씨의 `megaRaidActive`(메가눈설왕 눈보라)는 대상이 아니어서 결과가 그대로입니다.
+- `briefing.js`(및 `extension/guide/` 사본): 시간제 메가 레이드 타임테이블이 `dailyField.megaRaidActive`를 사용.
+- `index.html`: 새 패치 카드 `#guide-patch-06332`, `#guide-patch-notes` 기준 v0.6.332·136건 갱신(v0.6.32는 한 줄 요약으로 이동), 메가 레이드 보상 안내 한 줄 보완, 변경된 스크립트 캐시 버스터.
+- 회귀 테스트 `tests/chapter-mega-raid-weather.test.cjs`(6개) 추가. 버전 범프 v0.4.91, Chrome ZIP 276엔트리 재빌드.
+- 근거와 대조표: [docs/chapter-mega-raid-weather-v06332.md](docs/chapter-mega-raid-weather-v06332.md)
+- 이전 v0.4.90 설치 파일은 커밋 247c09b006b7d1746eed11c39a8fae3254ae50e2에서 다운로드 가능합니다.
+
 ## 포케캐치 가이드 v0.4.90 · 같은 종 교체 비교
 
 - 동일 개체 비교 표에서 같은 종·폼의 내 포켓몬/친구 대여 개체를 묶어 펼쳐 볼 수 있습니다.

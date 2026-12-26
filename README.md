@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.90 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.91 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,12 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 챕터 메가 레이드 날씨 출현 반영 (게임 v0.6.332) (v0.4.91)
+- 게임 v0.6.332(빌드 `e2057e16bb`) 번들 대조: 챕터 메가 레이드 등장 판정에 비·눈 노드 날씨 일치가 추가(메가야도란·메가샤크니아 비, 메가얼음귀신 눈).
+- `daily-field.js`의 `megaRaidActive`·새 `megaRaidWeather`와 `briefing.js` 타임테이블이 같은 규칙으로 계산합니다(데이터 `dailyFieldData.megaChapter`).
+- 공략 게시판 `#guide-patch-06332` 추가, `#guide-patch-notes` 136건·v0.6.332 기준 갱신, 타입 TOP 5 변동 없음, 회귀 테스트 6개 추가.
+- 자세한 대조표: [docs/chapter-mega-raid-weather-v06332.md](docs/chapter-mega-raid-weather-v06332.md)
 
 ## 같은 종 교체 비교 (v0.4.90)
 
@@ -165,10 +171,10 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 4. **커밋 & PR** — 회귀 테스트와 패키지를 검증하고 PR을 머지합니다. Pages 설정에 따라 배포됩니다.
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.90 \
+   gh release create v0.4.91 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.90" --notes-file RELEASE_NOTES.md
+     --title "v0.4.91" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 
