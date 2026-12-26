@@ -1,3 +1,32 @@
+## 포케캐치 가이드 v0.4.84 · 이로치 교환 계산 실패 수정 — 페이지 CSP의 blob 워커 차단 대응
+
+2026-12-26 게임 페이지(`pokecatch-online.app`) 응답 헤더에 `default-src 'none'; … worker-src 'self'` CSP가 추가된 뒤, Safari 유저스크립트에서 **이로치 교환 경로 계산**이 `"교환 경로를 계산하지 못했어요. 다시 계산해 주세요."`로 실패하던 문제를 수정했습니다.
+
+### 원인
+- 페이지 CSP가 **blob: 워커 생성을 조용히 차단**합니다(`new Worker(blobURL)`은 정상 반환되지만 로드되지 못하고 `error` 이벤트만 발생 — `try/catch`에 안 잡힘).
+- Safari 유저스크립트의 교환 계산은 `safariSimulationWorker(safariSimulation)`이 만든 blob 워커에서 `planShinyTrades`를 실행하는데, 이 워커가 로드되지 못해 `active.onerror = fail` → `"교환 경로를 계산하지 못했어요…"`가 표시됐습니다.
+- 확장 업데이트(v0.4.83) 전에도 같은 이유로 실패했고, Chrome 확장 팝업은 확장 자체 CSP(`chrome-extension://…/simulation-worker.js`)를 써서 영향이 없습니다.
+- `planShinyTrades` 자체는 Chrome·Safari 워커 양쪽에서 실제 실행(전체 도감·지방 고정·폼 ID 145종·이름 908종 전수·랜덤 180케이스)해도 예외가 없었습니다.
+
+### 변경
+- **`safariSimulationWorker` 폴백 (Safari 유저스크립트)** — blob 워커에 `__pkcWorkerReady` 핸드셰이크를 넣고, 로드 실패(`error`·생성자 예외·5초 무응답) 시 같은 `safariSimulation` 함수를 페이지 스레드에서 인라인 실행하는 워커 대체물로 자동 폴백합니다. 정상 환경은 기존 blob 워커를 그대로 사용하며, 교환 계산뿐 아니라 유저스크립트의 모든 워커 기반 시뮬레이션(추천·시뮬레이터)이 CSP 차단에서도 동작합니다.
+- **원인 진단 로그** — `simulation-worker.js` catch가 `{error:true, message}`를 함께 보내고, `shiny-trade-panel.js`·`simulation-popup.js`의 `onerror/onmessage`가 짧은 원인을 `console.warn`으로 남깁니다(화면 문구는 그대로).
+- 버전 범프 v0.4.84 — `extension/manifest.json`, `downloads/extension-version.json`, Safari 유저스크립트(`@version`·`version`), Chrome ZIP 276엔트리 재빌드, `index.html` 배지·업데이트 기록(v0.4.84 open / v0.4.83 closed), `README.md`, `RELEASE_NOTES.md`, `extension/README.md`.
+
+### 검증
+- 신규 `test_v0484_shiny_trade_fix.js` — 실제 유저스크립트에서 꺼낸 `safariSimulationWorker`·`safariSimulation`으로 CSP 차단(조용한 실패)·정상 워커·생성자 예외·5초 무응답을 실행해 이로치 교환 결과 전달, ready 메시지 필터, 전역(`self.onmessage`·`self.postMessage`) 복원 확인.
+- 기존 테스트 전부 통과(버전·문서 단언 0.4.84 갱신), Chrome ZIP 276엔트리·`extension/` 바이트 일치, Safari 유저스크립트 `node --check` 통과.
+- Pages 배포 후 라이브 4개 URL SHA-256 일치 확인.
+
+### 한계
+- CSP로 워커가 막힌 환경의 인라인 폴백은 메인 스레드에서 동기 실행됩니다(교환 계산은 수백 ms~수 초, 무거운 최적화는 그만큼 화면이 멈출 수 있음). 게임 페이지가 `worker-src`에 `blob:`을 허용하면 기존 워커 경로로 돌아갑니다.
+
+### 설치 파일
+- `pokecatch-guide-safari.user.js` — Safari 유저스크립트 (Userscripts / Stay)
+- `pokecatch-guide-extension.zip` — Chrome 확장 (압축 해제 후 개발자 모드로 로드)
+
+배포 페이지: https://lppresident.github.io/pokecatch-extension/
+
 ## 포케캐치 가이드 v0.4.83 · 포케캐치 v0.6.331 전체 동기화 — 친구 등급·대여 이로치 보너스·전용기·밤 보너스·교환 공식
 
 게임 클라이언트 **v0.6.331**(빌드 `3590dc75ba`)에 맞춰 확장·유저스크립트의 데이터와 계산 로직을 전수 동기화했습니다. 읽기 전용 감사(`AUDIT_REPORT.md`)에서 표시된 미반영 항목 A·B1·B2·C·D·E·F/G·K·L·M·N을 모두 반영했고, 새 날씨 `psyche`도 안전한 범위에서 추가했습니다.

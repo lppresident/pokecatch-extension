@@ -1495,7 +1495,10 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   }
   worker.onmessage = ({data}) => {
     if (worker !== simulationWorker) return;
-    if (data.error) return fail();
+    if (data.error) {
+      console.warn("PokéCatch Guide / simulation worker", data.message ?? data.error);
+      return fail();
+    }
     if (data.searchProgress) {
       const {stage, done, total, fraction, segment, segments} = data.searchProgress;
       if (inputs.kind.startsWith("elite-rank-five") && segments > 1) {
@@ -1544,7 +1547,10 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     if (mode === "expedition") status.textContent += " · 계산 시점 고정";
     if (raidRun) saveRaidResult(raidRun, data.result);
   };
-  worker.onerror = () => { if (worker === simulationWorker) fail(); };
+  worker.onerror = event => {
+    console.warn("PokéCatch Guide / simulation worker", event?.message ?? event);
+    if (worker === simulationWorker) fail();
+  };
   worker.postMessage({...inputs, level100, deep: !automatic, quickRefresh: automatic, trials});
 }
 
