@@ -3,6 +3,14 @@
 const farmHours = 100;
 const farmHour = 3600;
 const farmRegions = ["kanto", "johto", "hoenn", "sinnoh", "unova", "kalos"];
+// farm-data samples include the first-clear route-trainer bonus, not on leaders.
+const farmLeagueFirstClearXp = {kanto: 2.4, johto: 2.2, hoenn: 2, sinnoh: 2, unova: 2, kalos: 2};
+
+function farmReplayXp(sampleXp, region, completed, leader, eliteReplay) {
+  // Undo the sampled bonus before applying active/buddy/berry multipliers.
+  // Sample XP was rounded, so the reconstructed base may differ by ~1 XP.
+  return completed && !leader && !eliteReplay ? sampleXp / (farmLeagueFirstClearXp[region] ?? 1) : sampleXp;
+}
 
 function farmLevelCap(settings) {
   return farmData.caps[settings.activeRegion]?.find(([chapter, , badge]) =>
@@ -27,11 +35,28 @@ function farmLeaguePresentation(pace, teamSize) {
   };
 }
 
+// v0.6.332 offline replay (Dr): completed leagues skip their final leader node
+// before charging a step. The offline clock is independent of the visible speed.
+function farmOfflineLeague(settings, route = farmData.routes[settings.chapter]) {
+  return settings.timingMode === "offline" && !settings.eliteReplay && !!route?.league &&
+    !!settings.completedLeagueRegions?.includes(route.region);
+}
+
+function farmReplayRoutes(settings) {
+  const route = farmData.routes[settings.chapter];
+  const chapters = settings.eliteReplay ?? (route.league
+    ? farmData.leagues[route.region].map(chapter => farmData.routes[chapter]) : [route]);
+  return farmOfflineLeague(settings, route) ? chapters.map(chapter => ({
+    ...chapter, steps: chapter.steps.slice(0, -1),
+  })) : chapters;
+}
+
 function farmForecast(...args) { return pkcDrainTask(farmForecastTask(...args)); }
 function* farmForecastTask(team, settings, hours = farmHours, report) {
   const route = farmData.routes[settings.chapter];
   if (!route || !team.length) throw new Error("Missing farming inputs");
-  const replay = settings.eliteReplay ?? (route.league ? farmData.leagues[route.region].map((chapter) => farmData.routes[chapter]) : [route]);
+  const offline = farmOfflineLeague(settings, route);
+  const replay = farmReplayRoutes(settings);
   const templates = new Map();
   const initial = team.map((mon) => ({mon, unit: fighter(mon)}));
   const adventureCap = farmLevelCap(settings);
@@ -39,14 +64,18 @@ function* farmForecastTask(team, settings, hours = farmHours, report) {
   const penalty = Math.min(3, Math.max(0, farmRegions.indexOf(settings.activeRegion) - farmRegions.indexOf(route.region)));
   const goldMultiplier = [1, .75, .6, .5][penalty];
   const pace = settings.speed === 4 ? 2.5 : 1;
-  const actionSeconds = modeledBattleActionSeconds / pace;
-  const presentation = route.league && !settings.eliteReplay ? farmLeaguePresentation(pace, team.length) : null;
-  const leaderSteps = presentation ? new Set(replay.map(chapter => chapter.steps.filter(step => step[0] === 2).at(-1))) : null;
+  const actionSeconds = offline ? 1.12 : modeledBattleActionSeconds / pace;
+  const presentation = !offline && route.league && !settings.eliteReplay ? farmLeaguePresentation(pace, team.length) : null;
+  const normalLeague = route.league && !settings.eliteReplay;
+  const completedLeague = normalLeague && settings.completedLeagueRegions?.includes(route.region);
+  // Use the original chapters: after offline skipping the last trainer is not a leader.
+  const leaderSteps = normalLeague ? new Set(farmData.leagues[route.region].map(id =>
+    farmData.routes[id].steps.filter(step => step[0] === 2).at(-1))) : null;
   const totals = {gold: 0, trainingXp: 0, clearXp: 0, clearSeconds: 0, items: {}, runs: 0, defeats: 0};
 
   const stageWins = replay.map(() => 0);
   let leagueDamage = 0;
-  function prepare(definition, enemyPower) {
+  function prepare(definition, enemyPower, leader) {
     const [id, level, hpMultiplier, type, category, power, xp] = definition;
     const [types, stats] = farmData.dex[id] ?? [];
     const fallback = [type, category, power, .95];
@@ -56,14 +85,14 @@ function* farmForecastTask(team, settings, hours = farmHours, report) {
     return {
       unit,
       hp: Math.floor(unit.hp * hpMultiplier),
-      xp,
+      xp: farmReplayXp(xp, route.region, completedLeague, leader, settings.eliteReplay),
       enemyPower, pairings: initial.map(() => new Map()),
     };
   }
 
   for (const chapter of replay) {
     for (const step of chapter.steps) {
-      if (step[0] === 2) templates.set(step, step[2].map((definition) => prepare(definition, step[4])));
+      if (step[0] === 2) templates.set(step, step[2].map((definition) => prepare(definition, step[4], leaderSteps?.has(step))));
     }
   }
 
@@ -299,7 +328,7 @@ function* farmForecastTask(team, settings, hours = farmHours, report) {
       }
       if (settings.eliteReplay || settings.singleClear) break;
       restoreTeam();
-      elapsed += actionSeconds;
+      if (!offline) elapsed += actionSeconds;
     }
   }
 
@@ -319,8 +348,7 @@ function* farmForecastTask(team, settings, hours = farmHours, report) {
 }
 
 function rankFarmCandidates(pool, settings) {
-  const route = farmData.routes[settings.chapter];
-  const chapters = route.league ? farmData.leagues[route.region].map((id) => farmData.routes[id]) : [route];
+  const chapters = farmReplayRoutes(settings);
   const opponents = new Map();
   for (const chapter of chapters) {
     for (const step of chapter.steps) {

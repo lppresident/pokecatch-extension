@@ -690,6 +690,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     };
     screen = {mode: "farm", chapter: adventure.chapter, leagueStart: leagueStarts[adventure.chapter], unlocked: Number(adventure.unlocked) || 0,
       speed, speedLabel: speedLabel || (speed === 4 ? "×3" : "×1"), badges: adventure.badges ?? [],
+      completedLeagueRegions: friendLendRegionKeys.filter(friendLendRegionDone),
       activeRegion: state.link?.side === "from" ? state.link.from : state.link?.to ?? null,
       buffs: {xp: remainingBuff("xp", "pinap-berry"), money: remainingBuff("money", "lansat-berry")}};
   }
@@ -1442,6 +1443,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen?.megaShiny, screen?.legendaryMega, screen?.worldBoss, screen?.fixed, screen?.day, screen?.type, screen?.taste, screen?.running, screen?.week, screen?.throws,
     screen?.mode === "expedition" ? [today, remaining, bayCount, [...occupiedBays].map(([bay, slot]) =>
       [bay, slot.theme, slot.id ?? slot.start ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
+    screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions] : null,
     tradeView ? [tradeView, tradeGuideFingerprint()] : null,
     friendLendKey]);
   if (knownContext === contextKey) return {contextKey, unchanged: true, expeditionPreview, expeditionUsed, usedCount, remaining, adventureRewards, megaRotation,
