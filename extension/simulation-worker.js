@@ -863,6 +863,36 @@ function raidMember({mon}) {
     ...(mon.formFrom ? {speciesId: mon.id, formFrom: mon.formFrom} : {})};
 }
 
+// Use only results already produced during search. Order and the exact form
+// are part of the key: a different slot order is not the same experiment.
+function raidLineupKey(team) {
+  return team.map(({mon}) => mon.rosterIndex + ":" + mon.id).join(",");
+}
+
+function raidCachedCopyGroups(team, pool, compatible, samples) {
+  if (!team?.length) return [];
+  const byKey = new Map();
+  for (const {team: lineup, result} of samples) {
+    if (!result) continue;
+    const key = raidLineupKey(lineup);
+    if (!byKey.has(key) || byKey.get(key).trials < result.trials) byKey.set(key, result);
+  }
+  return team.flatMap((original, slot) => {
+    const copies = pool.filter(entry => entry.mon.id === original.mon.id &&
+      entry.mon.rosterIndex !== original.mon.rosterIndex &&
+      team.every((other, index) => index === slot || compatible(entry, other)));
+    if (!copies.length) return [];
+    return [{member: raidMember(original), alternatives: copies.map(copy => {
+      const lineup = team.slice();
+      lineup[slot] = copy;
+      const sample = byKey.get(raidLineupKey(lineup));
+      const result = sample ? {wins: sample.wins, trials: sample.trials, clearSeconds: sample.clearSeconds,
+        clearActions: sample.clearActions, lossSeconds: sample.lossSeconds, damage: sample.damage} : null;
+      return {member: raidMember(copy), result};
+    })}];
+  });
+}
+
 function raidCanEvolve(mon, stone, inventory) {
   const stock = mon.shiny ? inventory.shinyStones : inventory.normalStones;
   return (stock?.[stone.key] ?? 0) > 0 &&
@@ -1282,7 +1312,12 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   const rows = ranked.filter(({entry}) => !entry.mon.formFrom)
     .map(({entry, ...result}) => ({id: entry.mon.rosterIndex, level: entry.mon.level, ...result}));
 
-  const benchmarkTeam = function* (team) {return {team: team.map(raidMember), ...(yield* runRaidTask(run, team, trials))};};
+  const verifiedSamples = [];
+  const benchmarkTeam = function* (team) {
+    const result = {team: team.map(raidMember), ...(yield* runRaidTask(run, team, trials))};
+    verifiedSamples.push({team, result});
+    return result;
+  };
   const current = currentEntries.length ? yield* benchmarkTeam(currentEntries) : null;
   const compatible = (a, b) => a.mon.rosterIndex !== b.mon.rosterIndex &&
     (elite ? eliteGrowthCompatible(a.mon, b.mon) && (!screen.fullDexProjection || !projectionTeamError([a.mon,b.mon], false))
@@ -1416,7 +1451,11 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   yield;
   const alternatives=screen.projectionAlternatives ? yield* raidEntryAlternativesTask(team,ranked,compatible,preview,run,compare) : [];
   yield;
+  const samples = [...previews.values(), ...intermediate, ...verifiedSamples];
+  const currentCopies = raidCachedCopyGroups(currentEntries, pool, compatible, samples);
+  const bestCopies = keepCurrent ? [] : raidCachedCopyGroups(team, pool, compatible, samples);
   return {rows, size, best, current, keepCurrent, shortTeam, megaAlternatives, alternatives, chroma: screen.chroma,
+    ...(currentCopies.length ? {currentCopies} : {}), ...(bestCopies.length ? {bestCopies} : {}),
     compared: finalists.size, legendaryMega: screen.legendaryMega, timedMega: Boolean(timedRaid), regional, allyCount: allies.length};
 }
 

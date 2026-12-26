@@ -810,14 +810,45 @@ function renderRaidClones(rows, size, parent, labelMember) {
     header.append(cell);
   }
   const body = table.createTBody();
+  // Rows are already ranked. Keep each species' strongest row visible and
+  // reveal the remaining owned/lent copies on demand without running battles.
+  const species = new Map(candidates.map(mon => [mon.rosterIndex, mon.id]));
+  const groups = new Map();
   for (const row of rows) {
+    const key = species.get(row.id) ?? "unknown:" + row.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  function addRow(row) {
     const line = body.insertRow();
-    labelMember(line.insertCell(), row);
+    const cell = line.insertCell();
+    labelMember(cell, row);
     line.insertCell().textContent = `${simulationWinRate(row)}`;
     for (const value of [row.clearSeconds, row.lossSeconds]) {
       line.insertCell().textContent = battleTime(value) || "—";
     }
     line.insertCell().textContent = `${Math.round(row.damage * 100)}%`;
+    return {line, cell};
+  }
+  for (const group of groups.values()) {
+    const {cell} = addRow(group[0]);
+    if (group.length < 2) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = `다른 개체 ${group.length - 1}마리 ▾`;
+    button.setAttribute("aria-expanded", "false");
+    const details = group.slice(1).map(row => {
+      const {line} = addRow(row);
+      line.style.display = "none";
+      return line;
+    });
+    button.addEventListener("click", () => {
+      const open = button.getAttribute("aria-expanded") !== "true";
+      button.setAttribute("aria-expanded", String(open));
+      button.textContent = `다른 개체 ${group.length - 1}마리 ${open ? "▴" : "▾"}`;
+      for (const line of details) line.style.display = open ? "" : "none";
+    });
+    cell.append(document.createTextNode(" "), button);
   }
   region.append(table);
   card.append(region);
@@ -898,13 +929,41 @@ function renderRaidTeam(title, result, note, parent, labelMember, offline = fals
   return card;
 }
 
+function renderRaidCachedCopies(card, groups, labelMember, baseline, offline) {
+  if (!groups?.length) return;
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "같은 종 개체 교체 비교";
+  details.append(summary);
+  simulationLine(details, "나머지 팀원과 순서를 고정한 기존 계산 결과만 표시합니다. 추가 계산은 없어요.");
+  for (const {member, alternatives} of groups) {
+    const heading = document.createElement("p");
+    heading.append("기준: ");
+    labelMember(heading, member);
+    details.append(heading);
+    for (const {member: copy, result} of alternatives) {
+      const row = document.createElement("p");
+      labelMember(row, copy);
+      const metric = document.createElement("small");
+      metric.style.display = "block";
+      metric.textContent = result
+        ? `${result.trials}회 · 승률 ${simulationWinRate(result)}${clearTimeLabel(result, true)}${offline ? offlineBossTimeLabel(result) : ""} · 피해 ${Math.round(result.damage * 100)}%${result.trials < baseline.trials ? " (탐색 표본)" : ""}`
+        : "이미 계산한 교체 결과 없음";
+      row.append(metric);
+      details.append(row);
+    }
+  }
+  card.append(details);
+}
+
 function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) {
   const {rows, size, best, compared, current} = result;
   const stage = result.opponentStage ?? chosenOpponentTier(false) ?? raidOpponentStage(game.screen, kind);
   const offline = hasOfflineBossTiming(kind, game.screen, stage);
-  renderRaidTeam("내 팀", current, current ?
+  const currentCard = renderRaidTeam("내 팀", current, current ?
     `${usesAdventureTeam ? "모험 팀 기준" : "계산 당시 편성"} · ${current.team.length}/${size}마리` :
     "팀 편성 화면을 열고 다시 비교하면 내 팀 결과도 볼 수 있어요.", parent, labelMember, offline);
+  renderRaidCachedCopies(currentCard, result.currentCopies, labelMember, current, offline);
   const legendaryCap = kind === "elite" || result.legendaryMega || result.regional || kind === "daily-raid";
   const rules = `${legendaryCap ? "전설·환상 최대 1마리 · " : ""}메가·원시 최대 1마리`;
   const hasLent = Boolean(best?.team?.some((member) => candidates.find((entry) => entry.rosterIndex === member.id)?.lent));
@@ -918,6 +977,7 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
     simulationLine(card, `비교한 후보 ${compared}개 중 계산 당시 편성이 가장 좋았어요. 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${offline ? offlineBossTimeLabel(best) : ""}`);
   } else {
     const card = renderRaidTeam("추천팀", best, note, parent, labelMember, offline);
+    renderRaidCachedCopies(card, result.bestCopies, labelMember, best, offline);
     if (best?.wins && best.wins === current?.wins && best.clearSeconds < current.clearSeconds) {
       const saved = current.clearSeconds - best.clearSeconds;
       simulationLine(card, `계산 당시 편성과 승률이 같고, 1배속 평균 ${saved < 1 ? "1초 미만" : battleTime(saved)} 더 빨라요.`);
