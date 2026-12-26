@@ -365,7 +365,7 @@ function* towerBenchmarksTask(roster, {week, autoSwitch}, count, report) {
         }
         if (autoSwitch) {
           const score = i => switchScoreAll(foes.map(foe => pair(foe, i).switchPair));
-          allies.sort((a, b) => score(b) - score(a));
+          allies = rankSwitchCandidates(allies, score, active);
         }
         allies = allies.slice(0, slots);
         // Us(): an ally switched out of the field loses confusion; the rest keep status and HP.

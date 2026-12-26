@@ -73,10 +73,10 @@ function ns(c,k,He=[]){if(n.S.autoSwitch===!1||!k.length)return c;
 
 | 개체 | 상대 1 `(out, in, weak)` | 상대 2 `(out, in, weak)` | 이전 평균 `Sa` | 새 `ya` |
 |---|---|---|---|---|
-| A | `(1, 2, 1)` → `+1` | `(1, 0.5, 4)` → `−1` | `0` | `log2(1 / 2.5) − 1.5 = −2.82` |
-| B | `(5, 4, 1)` → `−0.32` | `(5, 4, 1)` → `−0.32` | `−0.32` | `log2(0.2 / 0.5) = −1.32` |
+| A | `(1, 2, 1)` → `+1` | `(1, 1, 4)` → `0` | `0.5` | `log2(1 / 1.5) − 1.5 = −2.08` |
+| B | `(4, 4, 1)` → `0` | `(4, 4, 1)` → `0` | `0` | `log2(0.25 / 0.5) = −1` |
 
-이전 평균식은 A를 1순위로 골랐지만(0 > −0.32), v0.6.33 이후는 B가 1순위입니다(−1.32 > −2.82).
+이전 평균식은 A를 1순위로 골랐지만(0.5 > 0), v0.6.33 이후는 B가 1순위입니다(−1 > −2.08).
 
 ## 3. 확장 반영 위치
 
@@ -92,9 +92,11 @@ function ns(c,k,He=[]){if(n.S.autoSwitch===!1||!k.length)return c;
 - 엘리트 리그(`eliteLeagueData`)는 모든 상대 `slots: 1` → 변화 없음.
 - 사탕공장 시뮬레이터는 초기 이관(v0.4.57)부터 위 근사식을 쓰고 있었습니다. 실게임의 사탕공장 배틀은 일반 트레이너 배틀(`kind:"trainer"`, `tower` 지정)과 같은 `Ts → ns → ya` 경로를 타므로, 이번에 `ya`와 1:1로 맞추면서 **1대1 정렬식도** 게임식으로 바뀝니다.
 
+타워와 사탕공장에서도 `rankSwitchCandidates`로 `ns`의 현재 출전 +0.1 가산점 및 동점 원래 순서를 반영합니다. 새 전투에서는 출전 목록이 비어 있고, 이후 선택된 개체를 추적합니다. 후보당 점수는 한 번만 계산합니다.
+
 ## 4. 골든·동작 변화
 
-- `tests/v0485-goldens.json`: `towerBenchmarks`만 변경 — `ca8fbc57…` → `7da127f65caf916a6cc9a54de4a036038a80dcfacb3de51d400834d1b5541648` (`mean 31.5 → 32.5`, `next.floor 32 → 33`). 타워 층의 30% 2대2 배틀에서 자동 선택 순서가 바뀐 결과입니다.
+- `tests/v0485-goldens.json`: `towerBenchmarks`만 변경 — `ca8fbc57…` → `7da127f65caf916a6cc9a54de4a036038a80dcfacb3de51d400834d1b5541648` (`mean 31.5 → 32.5`, `next.floor 32 → 33`). 이후 현재 출전 +0.1 가산점 반영으로 `dce0b089a01809aa1fd24458ec111836f649cb62f47779e53a11560ac8b168eb`가 됐습니다(`mean 32.5 → 31.5`, `next.floor 33 → 31`; 동일 2회 시드 직접 비교). 결과 개선을 보장하는 변경이 아니라 실게임 선택 규칙 정합성을 위한 변경입니다.
 - 나머지 골든은 그대로입니다.
   - `farmForecast` 골든의 챕터 0(관동 첫 루트)은 2대2 스텝이 없고, `eliteLeagueBenchmarks`·`leagueGrowth`는 슬롯 1인 엘리트 리그, `adventureGrowth`는 챕터 0 기준입니다.
   - 2대2·3대3 스텝이 있는 일반 챕터(블루배지 등 — 전체 102개 루트의 배틀 스텝 1,888개 중 2마리 160개·3마리 9개)의 파밍 계산은 새 식을 씁니다.
@@ -102,11 +104,12 @@ function ns(c,k,He=[]){if(n.S.autoSwitch===!1||!k.length)return c;
 
 ## 5. 검증
 
-- 신규 `tests/doubles-auto-pick.test.cjs` 4개
+- 신규 `tests/doubles-auto-pick.test.cjs` 5개
   - `switchPair` — `xt()`의 행동 수·`log2(in/out)`·`weak`·피해 0/무효/1행동 하한/명중률 반영
   - `switchScoreAll` — 1대1=`Sa`, horde=평균, 2대2·3대3=`ya`, 약점 벌점 1.5/0.5/0
   - 4배 약점 개체 회피 — 이전 평균식은 A를 1순위, 새 식은 B를 1순위
+  - 현재 출전 가산점 +0.1, 동점 순서, 후보별 점수 1회 계산
   - 확장 3개 시뮬레이터의 `switchScoreAll` 호출과 Safari 사본 4곳 확인
   - 수정 전 HEAD(`88361e6`)에서 실패(`ReferenceError: switchPair is not defined`) → 수정 후 통과
-- `node --test tests/*.test.cjs` 78개 전부 통과
+- `node --test tests/*.test.cjs` 79개 검증 대상 (최종 CI 결과는 PR 체크 참조)
 - `python3 scripts/verify-release.py` 통과(ZIP 275파일=276엔트리 일치, Safari 임베드 엔진 = extension 소스, JS 구문 검사)

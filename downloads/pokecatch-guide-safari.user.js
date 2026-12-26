@@ -6778,17 +6778,19 @@ function* candyFactoryBenchmarksTask(entries, current, screen, deep) {
     const ownMiss = own.map(() => false);
     const enemyMiss = enemies.map(() => false);
     const alive = (values) => values.flatMap((value, i) => value > 0 ? [i] : []);
+    let active = [];
     for (let round = 0; round < 80; round++) {
       const enemy = alive(enemyHp).slice(0, slots);
       if (!enemy.length) return true;
-      const members = alive(hp);
+      let members = alive(hp);
       if (!members.length) return false;
       const match = (i) => switchScoreAll(enemy.map((index) => {
         const foe = enemies[index];
         return switchPair(own[i], foe, strikes(own[i], foe), strikes(foe, own[i]));
       }));
-      if (screen.autoSwitch) members.sort((a, b) => match(b) - match(a));
+      if (screen.autoSwitch) members = rankSwitchCandidates(members, match, active);
       members.length = Math.min(members.length, slots);
+      active = members;
       const turn = [...members.map((i) => ({i, ally: true, speed: own[i].stats.spe})),
         ...enemy.map((i) => ({i, ally: false, speed: enemies[i].stats.spe}))]
         .sort((a, b) => b.speed - a.speed || Number(b.ally) - Number(a.ally));
@@ -7746,7 +7748,7 @@ function* towerBenchmarksTask(roster, {week, autoSwitch}, count, report) {
         }
         if (autoSwitch) {
           const score = i => switchScoreAll(foes.map(foe => pair(foe, i).switchPair));
-          allies.sort((a, b) => score(b) - score(a));
+          allies = rankSwitchCandidates(allies, score, active);
         }
         allies = allies.slice(0, slots);
         // Us(): an ally switched out of the field loses confusion; the rest keep status and HP.
@@ -9470,6 +9472,12 @@ function switchScoreAll(pairs, horde = false) {
     weak = Math.max(weak, pair.weak);
   }
   return Math.log2(outgoing / incoming) - (weak >= 4 ? doubleSwitchWeakPenalty[4] : weak >= 2 ? doubleSwitchWeakPenalty[2] : 0);
+}
+
+// ns(): prefer a currently deployed ally by .1; equal scores keep input order.
+function rankSwitchCandidates(candidates, scoreFor, active = []) {
+  return candidates.map((i, order) => ({i, order, score: scoreFor(i) + (active.includes(i) ? .1 : 0)}))
+    .sort((a, b) => b.score - a.score || a.order - b.order).map(({i}) => i);
 }
 
 // app.js v0.6.311 (build 3d4b31f6fd) status rules for Underground "Sauvage"/"Gardien" battles (non-boss).

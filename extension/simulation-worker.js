@@ -149,6 +149,12 @@ function switchScoreAll(pairs, horde = false) {
   return Math.log2(outgoing / incoming) - (weak >= 4 ? doubleSwitchWeakPenalty[4] : weak >= 2 ? doubleSwitchWeakPenalty[2] : 0);
 }
 
+// ns(): prefer a currently deployed ally by .1; equal scores keep input order.
+function rankSwitchCandidates(candidates, scoreFor, active = []) {
+  return candidates.map((i, order) => ({i, order, score: scoreFor(i) + (active.includes(i) ? .1 : 0)}))
+    .sort((a, b) => b.score - a.score || a.order - b.order).map(({i}) => i);
+}
+
 // app.js v0.6.311 (build 3d4b31f6fd) status rules for Underground "Sauvage"/"Gardien" battles (non-boss).
 // Mirrors STATUS_FX (STAT/DOT_TURNS/PARA_TURNS), STATUS_MOVE_CHANCE, STATUS_RESIST, FULL_PARA_CHANCE,
 // THAW_CHANCE, CONFUSION_SELF_HIT and STATUS.MOVES capOf (status 75 / damaging 30 / signature 75).
