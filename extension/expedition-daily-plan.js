@@ -18,6 +18,13 @@ function dailyExpeditionRequests(bays, remaining) {
 }
 
 function dailyExpeditionPlan(data, level100, report = () => {}) {
+  const task = dailyExpeditionPlanTask(data, level100, report);
+  let step = task.next();
+  while (!step.done) step = task.next();
+  return step.value;
+}
+// Cooperative task for the Safari inline fallback (yield = repaint/cancel point).
+function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
   const excludedThemes = excludedExpeditionThemes(data.excludedThemes);
   const keys = allowedExpeditionThemes(excludedThemes);
   const allThemes = data.kind === "expedition-themes";
@@ -38,6 +45,7 @@ function dailyExpeditionPlan(data, level100, report = () => {}) {
   const coverage = {};
   for (const [i, theme] of keys.entries()) {
     report(0, i, keys.length);
+    yield;
     const themeEntries = entries.map(entry => {
       const profile = {mon: entry.mon, unit: entry.unit};
       entry.profiles[theme] = profile;
@@ -58,7 +66,7 @@ function dailyExpeditionPlan(data, level100, report = () => {}) {
   const id = entry => entry.mon.rosterIndex;
   const legal = team => team.every((entry, index) => compatible(team.slice(0, index), entry));
 
-  if (!allThemes) return adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100});
+  if (!allThemes) return yield* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100});
 
   function recommend(request, taken) {
     const available = ranked.get(request.theme).filter(entry => !taken.has(id(entry)));
@@ -119,17 +127,19 @@ function dailyExpeditionPlan(data, level100, report = () => {}) {
   }
   let best = [];
   const allocations = [];
-  orders.forEach((order, i) => {
+  for (const [i, order] of orders.entries()) {
     report(1, i, orders.length);
     const plans = assign(order);
     if (allThemes) allocations.push(plans);
     if (better(plans, best)) best = plans;
-  });
+    yield;
+  }
 
   // Improve the total by exchanging individuals across disjoint teams, then
   // consider strong unused individuals; never consume a used individual twice.
   for (let a = 0; a < best.length; a++) {
     report(2, a, best.length);
+    yield;
     for (let b = a + 1; b < best.length; b++) {
       const first = best[a], second = best[b];
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
@@ -179,6 +189,7 @@ function dailyExpeditionPlan(data, level100, report = () => {}) {
     let peak=-Infinity;
     for(const [i,plans] of [...options.values()].entries()) {
       report(2,i,options.size);
+      yield;
       const total=plans.reduce((sum,plan)=>sum+average(plan),0);
       if(Number.isFinite(peak) && Math.abs(total-peak)<=1e-9 ? expeditionAllocationTieBreak(plans,best)<0 : total>peak){peak=Math.max(peak,total);best=plans;}
     }
@@ -188,16 +199,20 @@ function dailyExpeditionPlan(data, level100, report = () => {}) {
     || (allThemes ? keys.indexOf(a.request.theme)-keys.indexOf(b.request.theme) : (a.request.bay ?? 0) - (b.request.bay ?? 0)));
   const totalScenarios = best.reduce((sum, {request}) => sum + groupKeys(request).length, 0);
   let completed = 0;
-  const plans = best.map(({request, team}) => {
+  const plans = [];
+  for (const {request, team} of best) {
     const lootBonus = friendLootBonus(team.map(entry => entry.mon));
-    const scenarios = groupKeys(request).map(theme => {
+    const scenarios = [];
+    for (const theme of groupKeys(request)) {
       report(3, completed++, totalScenarios);
+      yield;
       const {clearedFloors, ...result} = estimate(routes[theme], team.map(entry => entry.unit), trials, 0, true);
-      return {theme, ...result, loot: expeditionLootForecast(clearedFloors, starts, totals, lootBonus)};
-    });
-    return {...request, team: team.map(id), scenarios, loot:averageExpeditionLoot(scenarios.map(row=>row.loot)),
-      lootBonus, mean: scenarios.reduce((sum, row) => sum + row.mean, 0) / scenarios.length};
-  });
+      scenarios.push({theme, ...result, loot: expeditionLootForecast(clearedFloors, starts, totals, lootBonus)});
+    }
+    plans.push({...request, team: team.map(id), scenarios, loot:averageExpeditionLoot(scenarios.map(row=>row.loot)),
+      lootBonus, mean: scenarios.reduce((sum, row) => sum + row.mean, 0) / scenarios.length});
+    yield;
+  }
   return {plans, remaining, from, trials, excludedThemes};
 }
 
@@ -278,7 +293,7 @@ function dailyCollisionPaths(keys,count,bays,requests,excluded = new Set()) {
   return paths;
 }
 
-function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100}) {
+function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100}) {
   const grades = ["uncommon", "rare", "legendary"];
   const objective = [...grades, "totalLoot"].includes(data.dailyObjective) ? data.dailyObjective : "floors";
   const excludedThemes=excludedExpeditionThemes(data.excludedThemes);
@@ -402,8 +417,10 @@ function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entrie
   // greedy selection can miss entire high-performing teams (e.g. saved teams).
   // Mix actual optimizer leaders, coverage counters, and existing teams.
   const byId = new Map(entries.map(entry => [id(entry), entry]));
-  const currentSlots = now.map((request, index) => {
+  const currentSlots = [];
+  for (const [index, request] of now.entries()) {
     report(0, index, now.length);
+    yield;
     const coverageOrder = ranked.get(request.theme);
     let optimizerOrder = coverageOrder;
     try {
@@ -438,8 +455,9 @@ function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entrie
       all.filter(({team})=>!team.includes(lead)).slice(0,4).forEach(({team})=>add(team));
     }
     const fallback=pick(request.theme,new Set());if(fallback)add(fallback.team);
-    const sampled=[...probe.values()].map(choice=>({choice, sample:evaluate(request.theme,choice.team,5,1000)}))
-      .sort((a,b)=>{
+    const sampled=[];
+    for (const choice of probe.values()) { sampled.push({choice, sample:evaluate(request.theme,choice.team,5,1000)}); yield; }
+    sampled.sort((a,b)=>{
         if (Math.abs(a.sample.value-b.sample.value)>1e-9) return b.sample.value-a.sample.value;
         if (Math.abs(b.sample.mean-a.sample.mean)>1e-9) return b.sample.mean-a.sample.mean;
         return expeditionTeamTieBreak(a.choice.team,b.choice.team);
@@ -452,13 +470,17 @@ function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entrie
     for(const lead of sampled[0]?.choice.team??[]){
       sampled.filter(({choice})=>!choice.team.includes(lead)).slice(0,3).forEach(({choice})=>finalists.add(choice));
     }
-    const verified=[...finalists].map(choice=>{
+    const verified=[];
+    for (const choice of finalists) {
       const sample=evaluate(request.theme,choice.team,Math.min(32,trials),2000);
-      return {team:choice.team.map(id),mean:sample.value,choice,
-        lent:expeditionTeamLent(choice.team),lootBonus:expeditionTeamLootBonus(choice.team)};
-    }).sort((a,b)=>Math.abs(a.mean-b.mean)>1e-9?b.mean-a.mean:expeditionTeamTieBreak(a.choice.team,b.choice.team));
-    return {request, teams:verified};
-  });
+      verified.push({team:choice.team.map(id),mean:sample.value,choice,
+        lent:expeditionTeamLent(choice.team),lootBonus:expeditionTeamLootBonus(choice.team)});
+      yield;
+    }
+    verified.sort((a,b)=>Math.abs(a.mean-b.mean)>1e-9?b.mean-a.mean:expeditionTeamTieBreak(a.choice.team,b.choice.team));
+    currentSlots.push({request, teams:verified});
+    yield;
+  }
   const anchorCurrent=assignSlots(currentSlots,Math.min(remaining,now.length),"sum")
     .flatMap(slot=>slot.plan?[{request:slot.request,choice:slot.plan.choice}]:[]);
   const anchor=propose(next,[],anchorCurrent);
@@ -487,7 +509,7 @@ function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entrie
   // Screen against one balanced block, then replay the finalists against
   // the full set. Use common battle seeds, share identical team previews,
   // and spend extra samples on teams used on many different paths.
-  function screen(candidates, pathCount, phase, budget) {
+  function* screen(candidates, pathCount, phase, budget) {
     const weights = new Map();
     const add = (choice, weight) => weights.set(choice, (weights.get(choice) ?? 0) + weight);
     const divisor = Math.max(1, pathCount);
@@ -502,6 +524,7 @@ function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entrie
       if (done++ % 5 === 0) report(phase, done, weights.size);
       const n = Math.min(phase === 1 ? 10 : 24, 1 + Math.floor(scale * Math.sqrt(weight)));
       if (!choice.preview || choice.preview.trials < n) choice.preview = evaluate(choice.theme, choice.team, n, 4000);
+      yield;
     }
     for (const option of candidates) {
       option.now = option.assigned.filter(immediate).length;
@@ -517,9 +540,9 @@ function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entrie
     }
     return candidates.sort(compare);
   }
-  const screened = screen([...options.values()], Math.min(paths.length, Object.keys(themes).length), 1, data.quickRefresh ? 160 : 420);
+  const screened = yield* screen([...options.values()], Math.min(paths.length, Object.keys(themes).length), 1, data.quickRefresh ? 160 : 420);
   const readyAnchor = raidPlanning ? screened.find(option=>option.now>0) : null;
-  const finalOptions = screen([...new Set([anchor, ...(readyAnchor?[readyAnchor]:[]), ...screened.slice(0,data.quickRefresh?2:4)])], paths.length, 2, data.quickRefresh?300:650);
+  const finalOptions = yield* screen([...new Set([anchor, ...(readyAnchor?[readyAnchor]:[]), ...screened.slice(0,data.quickRefresh?2:4)])], paths.length, 2, data.quickRefresh?300:650);
   // Recheck current assignments on identical final seeds before exchanging
   // today's guaranteed performance for uncertain future benefits.
   const confirmed=new Map();
@@ -533,6 +556,7 @@ function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entrie
     option.currentFloors=sum(current,({choice})=>verify(choice).mean);
     option.futureValue=sum(option.assigned.filter(({request})=>request.stage!=="now"),({choice})=>choice.preview.value)
       +sum(option.future,rows=>sum(rows,choice=>choice.preview.value))/Math.max(1,paths.length);
+    yield;
   }
   const strongest=[...finalOptions].sort((a,b)=>b.now-a.now||b.currentValue-a.currentValue||b.currentFloors-a.currentFloors||b.lent-a.lent||b.lootBonus-a.lootBonus)[0];
   function worthwhile(option){
@@ -549,12 +573,15 @@ function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entrie
     finalOptions.filter(worthwhile).sort((a,b)=>b.now-a.now||
     (b.currentValue+b.futureValue)-(a.currentValue+a.futureValue)||b.currentValue-a.currentValue||b.runs-a.runs||b.lent-a.lent||b.lootBonus-a.lootBonus)[0]??strongest;
 
-  const plans = best.assigned.map(({request, choice}, i) => {
+  const plans = [];
+  for (const [i, {request, choice}] of best.assigned.entries()) {
     report(3, i, best.assigned.length);
+    yield;
     const result = verify(choice);
-    return {...request, ...(raidAware?{waitRaid:waitsForRaid(choice)}:{}), team: choice.team.map(id), scenarios: [result], mean: result.mean,
-      loot: result.loot, lootBonus: result.lootBonus, bestFrom: result.bestFrom, expectedValue: result.value};
-  });
+    plans.push({...request, ...(raidAware?{waitRaid:waitsForRaid(choice)}:{}), team: choice.team.map(id), scenarios: [result], mean: result.mean,
+      loot: result.loot, lootBonus: result.lootBonus, bestFrom: result.bestFrom, expectedValue: result.value});
+    yield;
+  }
   const assignedIds = new Set(plans.flatMap(plan => plan.team));
   const candidateIds = entries.map(id).filter(key => !assignedIds.has(key));
   const future = best.future.flat();
@@ -582,6 +609,13 @@ function adaptiveExpeditionPlan({data, remaining, from, starts, requests, entrie
 // Audit reoptimizes the entire remaining team allocation for each single
 // exclusion, rather than subtracting a weak team's score from a fixed result.
 function expeditionThemeAudit(data, level100, report=()=>{}) {
+  const task = expeditionThemeAuditTask(data, level100, report);
+  let step = task.next();
+  while (!step.done) step = task.next();
+  return step.value;
+}
+// Cooperative task for the Safari inline fallback (yield = repaint/cancel point).
+function* expeditionThemeAuditTask(data, level100, report=()=>{}) {
   const excludedThemes=excludedExpeditionThemes(data.excludedThemes);
   const keys=allowedExpeditionThemes(excludedThemes);
   const summarize=(plan,targetCount)=>{
@@ -590,11 +624,13 @@ function expeditionThemeAudit(data, level100, report=()=>{}) {
       average:plan.plans.length?total/plan.plans.length:0};
   };
   const scenarios=[null,...(keys.length>1?keys:[])];
-  const results=scenarios.map((theme,i)=>{
+  const results=[];
+  for (const [i, theme] of scenarios.entries()) {
     const excluded=theme?[...excludedThemes,theme]:excludedThemes;
-    return {...summarize(dailyExpeditionPlan({...data,kind:"expedition-themes",excludedThemes:excluded,quickRefresh:true},level100,
-      (stage,done,total)=>report(i,scenarios.length,stage,done,total)),keys.length-(theme?1:0)),theme};
-  });
+    results.push({...summarize(yield* dailyExpeditionPlanTask({...data,kind:"expedition-themes",excludedThemes:excluded,quickRefresh:true},level100,
+      (stage,done,total)=>report(i,scenarios.length,stage,done,total)),keys.length-(theme?1:0)),theme});
+    yield;
+  }
   const baseline=results[0];
   const alternatives=results.slice(1).map(row=>({...row,delta:row.average-baseline.average,totalDelta:row.total-baseline.total}))
     .sort((a,b)=>Number(b.teamCount===b.targetCount)-Number(a.teamCount===a.targetCount)||b.delta-a.delta||b.total-a.total);

@@ -282,7 +282,14 @@ function towerPairStatusKey(state) {
   }
 }
 
-function towerBenchmarks(roster, {week, autoSwitch}, count, report) {
+function towerBenchmarks(roster, screen, count, report) {
+  const task = towerBenchmarksTask(roster, screen, count, report);
+  let step = task.next();
+  while (!step.done) step = task.next();
+  return step.value;
+}
+// Cooperative task for the Safari inline fallback (yield = repaint/cancel point).
+function* towerBenchmarksTask(roster, {week, autoSwitch}, count, report) {
   const army = towerArmy(roster);
   const finished = [];
   const floorCache = new Map();
@@ -299,6 +306,7 @@ function towerBenchmarks(roster, {week, autoSwitch}, count, report) {
   }
   for (let trial = 0; trial < count && army.length; trial++) {
     if (trial % 5 === 0) report(0, trial, count);
+    yield;
     const random = dice((trial + 1) * 130363);
     const hp = army.map(({unit}) => unit.hp);
     // Ally statuses follow the run like HP (healTeam() is skipped inside the tower) and are
@@ -394,6 +402,7 @@ function towerBenchmarks(roster, {week, autoSwitch}, count, report) {
       if (foeHp.some(value => value > 0)) break;
     }
     finished.push(floor - 1);
+    yield;
   }
   finished.sort((a, b) => a - b);
   const first = army.filter(({mon}) => mon.level >= towerData.rules.LEVEL_START - towerData.rules.MARGIN).slice(0, 6).map(({mon}) => mon.rosterIndex);

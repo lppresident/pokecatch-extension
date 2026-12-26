@@ -16,7 +16,7 @@
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.84 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.85 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -34,6 +34,11 @@
 ├── .github/workflows/deploy-pages.yml # GitHub Pages 자동 배포
 └── README.md
 ```
+
+## Safari 인라인 폴백 프로그레스·양보 개선, 이로치 교환 랭크 있는 포켓몬 보내기 옵션 (v0.4.85)
+- **Safari 인라인 폴백 프로그레스·양보**: `safariSimulationWorker` 인라인 실행을 ~16ms 조각으로 나눠(생성기 작업 `__pkcTask` + `pumpInline` + `requestAnimationFrame`) 프로그레스 바·경과 시간이 계산 중에 그려지고 `terminate()`가 즉시 먹게 했습니다. 대상: `planShinyTradesTask`·`raidBenchmarksTask`·`rankFiveFillBenchmarkTask`·`raidShortTeamTask`·`raidMegaAlternativesTask`·`raidEntryAlternativesTask`·`slotTeamsTask`·`completeExpeditionPlansTask`·`addExpeditionExchangesTask`·`dailyExpeditionPlanTask`·`expeditionThemeAuditTask`·`towerBenchmarksTask`. 동기 래퍼(`pkcDrainTask`)와 Chrome/정상 blob 워커 경로·결과는 그대로.
+- **이로치 교환 랭크 옵션**: 기본 OFF로 `rank > 0` 이로치는 보내기 후보(`snapshot.pool`)·시작 이로치 목록에서 제외, 계산 방식 아래 “랭크 있는 포켓몬도 보내기” 체크 시(`includeRanked: true`) 기존처럼 포함.
+- 버전 0.4.85 범프, Safari 유저스크립트 동기화, Chrome ZIP 276엔트리 재빌드.
 
 ## 이로치 교환 계산 실패 수정 — 페이지 CSP의 blob 워커 차단 대응 (v0.4.84)
 - **원인**: 게임 페이지 CSP(`worker-src 'self'`)가 Safari 유저스크립트의 blob: 워커를 조용히 차단 → `safariSimulationWorker` 워커가 로드 실패(`onerror`) → 이로치 교환 계산 `"교환 경로를 계산하지 못했어요"`. 확장 업데이트 전에도 동일, Chrome 확장은 영향 없음.
@@ -130,10 +135,10 @@
 4. **커밋 & 푸시** — `main`에 푸시하면 Actions가 페이지를 자동 배포합니다. (Actions 탭 → *Deploy GitHub Pages* → *Run workflow*로 수동 실행도 가능.)
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.84 \
+   gh release create v0.4.85 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.84" --notes-file RELEASE_NOTES.md
+     --title "v0.4.85" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 

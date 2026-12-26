@@ -180,7 +180,10 @@ function shinyTradeReservedTargets(snapshot) {
   return reserved;
 }
 
-function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}, report = () => {}) {
+// Cooperative task: `yield` marks a point where the Safari inline fallback
+// (see simulation-worker.js `__pkcTask`) may repaint or cancel. Sync callers
+// and native workers drain the same task through planShinyTrades below.
+function* planShinyTradesTask(snapshot, {startId, query = "", objective, region = "", includeRanked = false}, report = () => {}) {
   const {left} = shinyTradeQuota(snapshot);
   const maxTrades = left.reduce((sum, count) => sum + count, 0);
   const maximize = objective === "max";
@@ -281,6 +284,9 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
   const bySpecies = new Map();
   for (const mon of snapshot.pool) {
     if (!maximize && startId && mon.id !== startId || blocked(mon.id)) continue;
+    // v0.4.85: ranked copies (rank > 0) stay out of the offer candidates by default;
+    // the panel's "랭크 있는 포켓몬도 보내기" option turns them back on.
+    if (!includeRanked && (Number(mon.rank) || 0) > 0) continue;
     const prior = bySpecies.get(mon.id);
     const score = entry => entry.iv * 5 - Number(entry.inCare) * 10 - (entry.rank ? 200 : 0);
     if (!prior || score(mon) > score(prior)) {
@@ -303,8 +309,10 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
   let beam = start;
   for (let depth = 0; depth <= maxTrades && beam.length; depth++) {
     report(depth, maxTrades + 1);
+    yield;
     const next = [];
     for (const path of beam) {
+      yield;
       for (const ready of prepare(path)) {
         remember(ready);
         const grade = tradeGrade(ready.id);
@@ -355,6 +363,7 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
     }
     beam = [...kept.values()];
   }
+  yield;
 
   const paths = [...outcomes.values()].sort(comparePlan);
   const sorted = maximize ? combineShinyTradePaths(paths, {}, left, true, focus) : paths;
@@ -371,6 +380,13 @@ function planShinyTrades(snapshot, {startId, query = "", objective, region = ""}
     }
   }
   return {best, efficient, targetCount: targets.size, queuedTargetCount, region:focus};
+}
+
+function planShinyTrades(snapshot, options, report = () => {}) {
+  const task = planShinyTradesTask(snapshot, options, report);
+  let step = task.next();
+  while (!step.done) step = task.next();
+  return step.value;
 }
 
 function levelTradeMapScope(game) {
