@@ -16,9 +16,9 @@
   <script src="pokemon-icon-data.js" defer></script>
   <script src="pokemon-icons.js?v=0.2.98" defer></script>
   <script src="guide-art.js" defer></script>
-  <script src="daily-field-data.js?v=0.4.74" defer></script>
-  <script src="daily-field.js?v=0.4.74" defer></script>
-  <script src="briefing.js?v=0.4.74" defer></script>
+  <script src="daily-field-data.js?v=0.4.91" defer></script>
+  <script src="daily-field.js?v=0.4.91" defer></script>
+  <script src="briefing.js?v=0.4.91" defer></script>
   <script src="location-index.js?v=0.2.125" defer></script>
   <script src="location-search.js?v=0.2.125" defer></script>
   <script src="visit.js" defer></script>
@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.90</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.91</span></a>
       </nav>
     </div>
   </header>
@@ -256,7 +256,7 @@
           </table>
         </div>
         <h3 class="subhead">메가 레이드 보상</h3>
-        <p>시간제 메가 레이드는 보통 한 번에 1시간 열리며 해당 구간의 날씨가 적용됩니다. 보스는 스톤을 드롭합니다. <strong>기본 드롭률은 같은 색 보스 승리당 3%</strong>이고, 일반·이로치의 연속 미획득 횟수를 따로 계산합니다. 일반 스톤은 30번째 승리부터 승리마다 +0.5%p, 이로치 스톤은 10번째 승리부터 승리마다 +1%p가 붙습니다. 일반 스톤을 얻으면 이후 보스는 항상 이로치로 나옵니다. 메가루카리오는 별도 규칙으로 첫 승리 시 이로치 스톤을 확정 지급합니다. <a href="#mega-raids">오늘의 메가 레이드 타임테이블</a></p>
+        <p>시간제 메가 레이드는 보통 한 번에 1시간 열리며 해당 구간의 날씨가 적용됩니다. 보스는 스톤을 드롭합니다. <strong>기본 드롭률은 같은 색 보스 승리당 3%</strong>이고, 일반·이로치의 연속 미획득 횟수를 따로 계산합니다. 일반 스톤은 30번째 승리부터 승리마다 +0.5%p, 이로치 스톤은 10번째 승리부터 승리마다 +1%p가 붙습니다. 일반 스톤을 얻으면 이후 보스는 항상 이로치로 나옵니다. 메가루카리오는 별도 규칙으로 첫 승리 시 이로치 스톤을 확정 지급합니다. <strong>v0.6.332부터</strong> 비·눈이 필요한 메가야도란·메가샤크니아·메가얼음귀신은 구간 날씨가 비·눈이면 등장 판정과 상관없이 레이드가 나타나고, 레이드가 연속으로 이어지면 남은 시간 표시도 최대 12시간 뒤까지 늘어납니다. <a href="#mega-raids">오늘의 메가 레이드 타임테이블</a></p>
         <div class="table-shell guide-table" tabindex="0" role="region" aria-label="메가 레이드 드롭">
           <table>
             <caption class="sr-only">메가 레이드 드롭</caption>
@@ -454,15 +454,31 @@
             <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
             <span class="gb-summary">
               <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-26">12/26</time></span>
-              <strong>게임 공식 업데이트 내역 (개발자 패치노트)</strong><span class="gb-sub">인게임 변경 기록 135건 · v0.6.331(12/26) 기준 · 최신순 한국어 정리</span>
+              <strong>게임 공식 업데이트 내역 (개발자 패치노트)</strong><span class="gb-sub">인게임 변경 기록 136건 · v0.6.332(12/26) 기준 · 최신순 한국어 정리</span>
             </span>
-            <span class="gb-impact">v0.6.331</span><span class="gb-expand" aria-hidden="true"></span>
+            <span class="gb-impact">v0.6.332</span><span class="gb-expand" aria-hidden="true"></span>
           </summary>
           <div class="gb-body">
-            <p class="gb-version">기준 v0.6.331 · 2026-12-26 · 인게임 설정 → 변경 기록(Changelog) 원문</p>
-            <p>개발자(Julien / SireChaussette)가 게임 안 <strong>설정 → 변경 기록</strong>에 직접 남긴 공식 패치노트를 프랑스어 원문에서 옮겨 정리했습니다. v0.6.33부터 변경 기록이 언어별 파일(<code>notes/ko.json</code>)로 나뉘어, 앱이 불러오는 기록은 <strong>135건 · 2026-10-10 ~ 2026-12-26</strong>입니다. 원문에 없는 내용은 넣지 않았고 최신 버전부터 이어집니다. 최근 3개 버전(v0.6.331 / v0.6.33 / v0.6.32)은 자세히, 그 앞은 버전별 한 줄 요약입니다.</p>
-            <h4>최신 · v0.6.32 ~ v0.6.331 (12/24~26)</h4>
+            <p class="gb-version">기준 v0.6.332 · 2026-12-26 · 인게임 설정 → 변경 기록(Changelog) 원문</p>
+            <p>개발자(Julien / SireChaussette)가 게임 안 <strong>설정 → 변경 기록</strong>에 직접 남긴 공식 패치노트를 프랑스어 원문에서 옮겨 정리했습니다. v0.6.33부터 변경 기록이 언어별 파일(<code>notes/ko.json</code>)로 나뉘어, 앱이 불러오는 기록은 <strong>136건 · 2026-10-10 ~ 2026-12-26</strong>입니다. 원문에 없는 내용은 넣지 않았고 최신 버전부터 이어집니다. 최근 3개 버전(v0.6.332 / v0.6.331 / v0.6.33)은 자세히, 그 앞은 버전별 한 줄 요약입니다.</p>
+            <h4>최신 · v0.6.33 ~ v0.6.332 (12/25~26)</h4>
             <div class="gb-patch-grid gb-patch-grid--detail">
+              <div><h4>v0.6.332 · 챕터 메가 레이드 날씨 출현 수정 (12/26)</h4>
+                <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+                  <li>🐛 날씨가 맞는데도 챕터 메가 레이드가 나타나지 않던 버그 수정</li>
+                  <li>🌧️ 메가야도란(비) · 메가샤크니아(비) · 메가얼음귀신(눈) 3종</li>
+                  <li>☔ 구간 날씨가 비·눈이면 등장 판정과 상관없이 레이드가 열림</li>
+                </ul></div>
+                <section class="gb-patch-section"><h5>🐛 버그 수정</h5><ul class="gb-patch-list">
+                  <li>챕터의 메가 레이드가 해당 날씨가 되어도 레이드가 나타나지 않을 때가 있던 문제를 고쳤습니다.</li>
+                  <li>대상은 <strong>메가야도란</strong>(관동 · 12~13번도로 · 비), <strong>메가샤크니아</strong>(호연 · 124번수로 · 비), <strong>메가얼음귀신</strong>(호연 · 보내는불산 정상 · 눈) 3종입니다.</li>
+                </ul></section>
+                <section class="gb-patch-section"><h5>🔎 게임 코드에서 확인한 내용</h5><ul class="gb-patch-list">
+                  <li>원래는 시간대마다 정해진 등장 판정(해시)이 맞아야 레이드가 열렸는데, 이제 이 3종은 구간의 자연 날씨가 비·눈이면 그 판정과 상관없이 등장합니다.</li>
+                  <li>레이드 남은 시간도 연속으로 등장하는 시간대만큼 이어져 최대 12시간 뒤까지 표시됩니다.</li>
+                  <li>공식 변경 기록에 없는 코드 값 변경: 세계 트레이너 교환의 새 이로치 관련 상수 <code>SHINY_NEW</code> 0.05 → 0.15.</li>
+                </ul></section>
+              </div>
               <div><h4>v0.6.331 · PC 성능·이로치 오퍼 3건·친구 선물 수정 (12/26)</h4>
                 <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
                   <li>📱 iPhone·iPad PC 스크롤·팀 포켓몬 교체가 부드러워짐</li>
@@ -576,37 +592,9 @@
                   <li>영어 Day Care 명칭</li>
                 </ul></section>
               </div>
-              <div><h4>v0.6.32 · 친구 정렬·메모와 메가 필터 (12/25)</h4>
-                <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
-                  <li>👥 친구 정렬(최근·우정·마지막 접속·이름) · 친구 메모(기기에만 저장) · 빌려준 횟수</li>
-                  <li>🔍 PC·키우미집·팀 선택기·도감 ‘메가’ 필터</li>
-                  <li>🧭 포록 보스 초록 배지 · ‘출현’ 메가스톤과 확률 · 열매 최대 8시간</li>
-                  <li>🐛 트레이너 카드 팀 · 전설 구역 기록 유지 · 부재 중 전설 안내</li>
-                </ul></div>
-                <section class="gb-patch-section"><h5>👥 친구</h5><ul class="gb-patch-list">
-                  <li>목록을 최근·우정·마지막 접속·이름 순으로 정렬하고 친구마다 메모를 붙입니다.</li>
-                  <li>메모는 나만 보고 기기에만 저장됩니다.</li>
-                  <li>‘내가 빌려준 포켓몬’에는 각 포켓몬을 빌려준 횟수가 표시됩니다(반영에 약간 시차).</li>
-                </ul></section>
-                <section class="gb-patch-section"><h5>🔍 ‘메가’ 필터</h5><ul class="gb-patch-list">
-                  <li>PC·키우미집·팀 선택기·도감에서 메가진화 개체만 걸러 봅니다.</li>
-                </ul></section>
-                <section class="gb-patch-section"><h5>🧭 편의</h5><ul class="gb-patch-list">
-                  <li>포록 보스의 오늘 공격을 마치면 초록 배지</li>
-                  <li>‘출현’ 화면에 그 지역에서 나오는 메가스톤과 확률 표시</li>
-                  <li>빌리기 전에 팀 선택기의 ‘i’로 대여 포켓몬 정보 페이지 열기</li>
-                  <li>열매는 7시간 넘게 남아도 다시 먹여 최대 8시간까지 연장</li>
-                  <li>지하탐험 대여 포켓몬의 우정 보너스는 ₽·조각·도구에 적용되고 원석 수는 그대로</li>
-                  <li>큰 화면에서 친구 페이지 전체 너비 2열</li>
-                  <li>가이드 배틀타워에 ‘누가 싸울까?’ 표</li>
-                </ul></section>
-                <section class="gb-patch-section"><h5>🐛 수정</h5><ul class="gb-patch-list">
-                  <li>트레이너 카드 팀에 지하탐험·키우미집에 보낸 포켓몬도 포함</li>
-                  <li>전설 구역 기록이 게임을 다시 열어도 이전 전투를 유지</li>
-                  <li>부재 중 전설이 떠나면(밤·보름달이 끝날 때) 부재 요약이 안내합니다.</li>
-                </ul></section>
-              </div>
             </div>
+            <h4>12월 25일 · v0.6.32</h4>
+            <div class="gb-thread"><time datetime="2026-12-25">12/25</time><strong>v0.6.32 · 친구 정렬·메모와 메가 필터</strong> 친구 목록을 최근·우정·마지막 접속·이름 순으로 정렬하고, 기기에만 저장되는 친구 메모와 ‘내가 빌려준 포켓몬’의 대여 횟수가 붙었습니다. PC·키우미집·팀 선택기·도감에 ‘메가’ 필터가 생기고, 포록 보스의 오늘 공격 완료 초록 배지, ‘출현’ 화면의 메가스톤과 확률, 빌리기 전 ‘i’로 대여 정보 열기, 나무열매 최대 8시간 연장, 지하탐험 대여 포켓몬 우정 보너스 범위(원석 제외), 큰 화면 친구 페이지 2열, 가이드 배틀타워 ‘누가 싸울까?’ 표가 추가됐습니다. 트레이너 카드 팀에 지하탐험·키우미집에 보낸 포켓몬 포함, 전설 구역 기록 유지, 부재 중 전설이 떠나면 안내합니다.</div>
             <h4>12월 22일~24일 · v0.6.30 ~ v0.6.313</h4>
             <div class="gb-thread"><time datetime="2026-12-24">12/24</time><strong>v0.6.313 · 최적화·대여 목록·온라인 저장 수정</strong> v0.6.31부터 최적화가 처음 연 상대 기준의 같은 팀을 곳곳에 추천하던 문제를 고쳐, 레이드·전설 구역·지하탐험마다 그 전투에 맞는 최적 팀을 다시 고릅니다(‘추천’ 순서도 수정). 지하탐험·키우미집에 보낸 대여 포켓몬이 목록에 남아 친구가 계속 빌릴 수 있고 트레이너 카드 팀에도 보입니다. 미스터리 이로치 교환의 같은 계열 중복, 요청 포켓몬이 올 수 없을 때의 환급·당일 횟수 처리, 온라인 저장이 멈추던 문제를 고쳤습니다. 교환으로 얻는 새 이로치 비중을 조정했고, 친구는 추가 후 24시간 안에는 삭제할 수 없으며(남은 시간은 카드에 표시), 기술 목록에서 물리는 주황·특수는 파랑으로 표시합니다.</div>
             <div class="gb-thread"><time datetime="2026-12-23">12/23</time><strong>v0.6.312 · 대여 목록 변경은 파리 자정부터</strong> 빌려주는 목록을 바꾸거나 빼면 친구가 바로 새 포켓몬을 빌려 우정 포인트를 다음 날을 기다리지 않고 쌓을 수 있었습니다. 이제 변경·삭제는 파리 자정(한국 오전 8시)부터 적용되고, 같은 친구에게 하루 최대 3마리까지만 빌려줄 수 있습니다(빈 자리는 바로 채워짐). 친구가 빌려준 포켓몬이 지하탐험에 간 동안 내 포켓몬처럼 보이던 PC 표시 오류를 고쳤고, 트레이너 카드 번호는 이름이 길어도 전체가 표시됩니다. 전설 구역 ‘기록’ 탭에서 일부 iPhone의 버튼이 팀을 가리던 문제도 수정했습니다.</div>
@@ -745,7 +733,7 @@
             <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>버그 사냥</strong> 도시 교환 컷신, 전투, 챕터 루프, 모바일 수정.</div>
             <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>교환 정상화</strong> 교환 접수 오류 긴급 수정과 메뉴 정리.</div>
             <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>온라인 교환과 살아있는 도시</strong> 플레이어 간 온라인 교환, 도시 연출, 무지개시티 카지노, 가방.</div>
-            <p class="gb-source">원문: 게임 v0.6.331 변경 기록(설정 → 변경 기록 · <code>notes/ko.json</code>) · 135건 전수 확인 · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">pokecatch-online.app</a></p>
+            <p class="gb-source">원문: 게임 v0.6.332 변경 기록(설정 → 변경 기록 · <code>notes/ko.json</code>) · 136건 전수 확인 · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">pokecatch-online.app</a></p>
           </div>
         </details>
         <details class="gb-post t5-post" id="guide-type-top5" data-guide-category="ranking">
@@ -827,6 +815,37 @@
             <h4>육성 우선순위</h4>
             <ul><li>고층에서 출전하려면 Lv.90 이상, 가능하면 Lv.100까지 육성하세요.</li><li>같은 종의 일반·이로치 중복 육성보다는 다양한 종과 메가의 랭크를 올리세요.</li><li>아르세우스는 대표 개체를 집중 육성하고 다양한 플레이트 형태를 모으면 유용합니다.</li></ul>
             <p class="gb-source">2026년 12월 22일 확인 · <a href="https://pokecatch-online.app/bundle/app.34dfb8a4eb.js" target="_blank" rel="noopener">게임 클라이언트 v0.6.292 코드</a> · 가이드 시뮬레이터는 예상 층수이며 실제 전투와 오차가 있을 수 있습니다.</p>
+          </div>
+        </details>
+        <details class="gb-post" id="guide-patch-06332" data-guide-category="patch">
+          <summary>
+            <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
+            <span class="gb-summary">
+              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-26">12/26</time></span>
+              <strong>챕터 메가 레이드 날씨 출현 수정</strong><span class="gb-sub">v0.6.332 · 해당 날씨가 되어도 나타나지 않던 메가야도란·메가샤크니아·메가얼음귀신 레이드 수정</span>
+            </span>
+            <span class="gb-impact">v0.6.332</span><span class="gb-expand" aria-hidden="true"></span>
+          </summary>
+          <div class="gb-body">
+            <p class="gb-version">v0.6.332 · 2026-12-26 · 버그 수정 핫픽스</p>
+            <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+              <li>🐛 날씨가 맞는데도 챕터 메가 레이드가 나타나지 않던 버그 수정</li>
+              <li>🌧️ 메가야도란 · 메가샤크니아 · 메가얼음귀신 3종</li>
+              <li>☔ 구간 날씨가 비·눈이면 등장 판정과 상관없이 레이드가 열림</li>
+            </ul></div>
+            <div class="gb-patch-grid">
+          <div class="gb-patch-section"><h4>🐛 버그 수정</h4><ul class="gb-patch-list">
+            <li>챕터의 메가 레이드가 해당 날씨가 되어도 레이드가 나타나지 않을 때가 있던 문제를 고쳤습니다.</li>
+            <li><strong>메가야도란</strong>(관동 · 12~13번도로 · 비), <strong>메가샤크니아</strong>(호연 · 124번수로 · 비), <strong>메가얼음귀신</strong>(호연 · 보내는불산 정상 · 눈) 3종이 해당합니다.</li>
+          </ul></div>
+          <div class="gb-patch-section"><h4>🔎 게임 코드에서 확인한 내용</h4><ul class="gb-patch-list">
+            <li>원래는 시간대마다 정해진 등장 판정(해시)이 맞아야 레이드가 열렸는데, 이제 이 3종은 구간의 자연 날씨가 비·눈이면 그 판정과 상관없이 등장합니다.</li>
+            <li>레이드 남은 시간은 연속으로 등장하는 시간대만큼 이어져 최대 12시간 뒤까지 표시됩니다.</li>
+            <li>공식 변경 기록에 없는 코드 값 변경: 세계 트레이너 교환의 새 이로치 관련 상수 <code>SHINY_NEW</code> 0.05 → 0.15.</li>
+          </ul></div>
+            </div>
+            <aside class="gb-thread"><div><time datetime="2026-12-26">12/26</time> <strong>가이드 오늘 브리핑 타임테이블도 같은 규칙으로 계산합니다</strong></div><p>오늘 브리핑의 시간제 메가 레이드 타임테이블과 확장의 챕터 메가 레이드 계산을 v0.6.332 규칙(비·눈 구간은 레이드 등장)에 맞췄어요.</p></aside>
+            <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1558176191184240682" target="_blank" rel="noopener">공식 Discord 변경 이력</a> · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">게임 v0.6.332 변경 기록(notes/ko.json)</a></p>
           </div>
         </details>
         <details class="gb-post" id="guide-patch-06331" data-guide-category="patch">
@@ -1761,24 +1780,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.90</span>
+        <span class="version-badge" title="최신 버전">v0.4.91</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.90</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.91</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.90</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.91</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.90</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.91</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -1802,7 +1821,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.90</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.91</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -1860,12 +1879,22 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.91 · 챕터 메가 레이드 날씨 출현 반영 (게임 v0.6.332)</summary>
+        <ul>
+          <li>공략 게시판에 게임 <strong>v0.6.332</strong> 패치 카드(<code>#guide-patch-06332</code>)를 추가하고 공식 업데이트 내역을 <strong>136건 · v0.6.332(12/26) 기준</strong>으로 올렸습니다.</li>
+          <li>오늘 브리핑의 시간제 메가 레이드 타임테이블이 v0.6.332 규칙(비·눈 구간은 레이드 등장)으로 계산됩니다.</li>
+          <li>확장 계산에 챕터 메가 레이드 3종(메가야도란·메가샤크니아 비, 메가얼음귀신 눈)의 장 기후·노드 기후를 반영하고, 확장·Safari 유저스크립트를 동기화했습니다.</li>
+          <li>회귀 테스트 6개 추가, Chrome ZIP 276엔트리 재빌드.</li>
+        </ul>
+      </details>
+      <details>
         <summary>v0.4.90 · 같은 종 교체 비교</summary>
         <ul>
           <li>동일 개체 비교 표에서 같은 종·폼의 개체를 묶어 펼쳐 볼 수 있습니다.</li>
           <li>현재/추천팀 여러 자리를 같은 종으로 교체해 기존 계산 결과를 확인할 수 있습니다. 교체 보기에는 추가 전투 계산이 없습니다.
           </li>
           <li>동일 종의 근소한 추천 후보는 최대 2개를 2,000회 재검증해 작은 표본에 따른 추천 순위 뒤집힘을 줄입니다.</li>
+          <li>이전 설치 파일: <a href="https://raw.githubusercontent.com/lppresident/pokecatch-extension/247c09b006b7d1746eed11c39a8fae3254ae50e2/downloads/pokecatch-guide-extension.zip">Chrome ZIP</a> · <a href="https://raw.githubusercontent.com/lppresident/pokecatch-extension/247c09b006b7d1746eed11c39a8fae3254ae50e2/downloads/pokecatch-guide-safari.user.js">Safari</a></li>
         </ul>
       </details>
       <details>

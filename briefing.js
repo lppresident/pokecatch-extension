@@ -19,7 +19,7 @@ function safariType(day) {
   return safariTypes[(day % safariTypes.length + safariTypes.length) % safariTypes.length];
 }
 
-const {serverDay, nextReset, locationIndex, honeyForDay, sunWindows, weatherRoll} = dailyField;
+const {serverDay, nextReset, locationIndex, honeyForDay, sunWindows} = dailyField;
 const hoennFeebasRoutes = ["119번도로", "120번도로", "118번도로", "117번도로", "114번도로"];
 
 // MEGA_CHAPTER and MegaChapters.RAIDS.
@@ -40,9 +40,9 @@ function megaRaidWindows(firstSlot, hours) {
   const windows = [];
   for (let slot = firstSlot; slot < firstSlot + hours; slot++) {
     for (const [key, name, place, weather] of megaRaids) {
-      let streak = 0;
-      while (streak < 16 && weatherRoll(`mraid:${key}|${slot - streak}`) < dailyFieldData.weather.raidChance) streak++;
-      if (streak % 2) windows.push({ slot, name, place, weather });
+      // dailyField.megaRaidActive: "mraid:<key>" streak parity, plus since v0.6.332 a rain/snow node
+      // whose own weather roll matches (Mega Slowbro, Mega Sharpedo, Mega Froslass).
+      if (dailyField.megaRaidActive(key, slot)) windows.push({ slot, name, place, weather });
     }
   }
   return windows;

@@ -1,3 +1,9 @@
+## v0.4.91 · 챕터 메가 레이드 날씨 출현 반영 (게임 v0.6.332)
+- `daily-field-data.js`: `megaChapter`(메가야도란 rain `ch4` · 메가얼음귀신 snow `ch38` · 메가샤크니아 rain `ch39`의 장 종합 기후·노드 기후) 추가.
+- `daily-field.js`: `megaRaidWeather`(게임 `WEATHER.roll` 이식) 추가, `megaRaidActive(key, slot, hourAt)`가 해시 판정에 비·눈 노드 날씨 일치를 더해 판정(게임 v0.6.332).
+- `roster.js`·로토무 날씨 계산은 변경 없음(대상 raid이 없어 결과 동일), Safari 유저스크립트에 같은 변경 동기화.
+- `manifest.json` 0.4.91, Safari 유저스크립트 `@version` 0.4.91, Chrome ZIP 재빌드.
+
 ## v0.4.90 · 같은 종 교체 비교
 
 - 동일 개체 비교 표에서 같은 종·폼의 내 포켓몬/친구 대여 개체를 묶어 펼쳐 볼 수 있습니다.

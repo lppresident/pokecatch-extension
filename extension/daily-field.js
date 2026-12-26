@@ -3,7 +3,7 @@
 const dailyField = (() => {
   const hourMs = dailyFieldData.weather.slotMs;
   const dayMs = 86_400_000;
-  const {honey, larvesta, weather, rotom} = dailyFieldData;
+  const {honey, larvesta, weather, rotom, megaChapter} = dailyFieldData;
   const kstHour = at => new Date(at + 9 * 3_600_000).getUTCHours();
   const startDay = Date.parse(honey.from) / dayMs;
   const calendar = new Intl.DateTimeFormat("en-CA", {
@@ -112,12 +112,34 @@ const dailyField = (() => {
     return hour >= 20 || hour < 8;
   }
 
-  // MegaChapters.y(key, slot): "mraid:<key>" roll streak (CONFIG.MEGA_CHAPTER.EVENT = 0.075).
-  function megaRaidActive(key, slot) {
+  // WEATHER.roll(node, slot) for a chapter mega raid's own node (game v0.6.332): the chapter-wide
+  // climate draw gated by the "ch<chapter>|<slot>" chance streak, with the daylight filter at night.
+  function megaRaidWeather(raid, slot, hourAt = kstHour) {
+    const salt = raid.chapter;
+    let streak = 0;
+    while (streak < 64 && weatherRoll(salt + "|" + (slot - streak)) < weather.chance) streak++;
+    if (streak % 2 === 0) return null;
+    const night = isNightHour(hourAt(slot * hourMs));
+    const entries = Object.entries(raid.climate).filter(([key]) => !(night && weather.daylight.includes(key)));
+    if (!entries.length) return null;
+    const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+    let draw = weatherRoll(slot + "|" + salt) * total;
+    let selected = entries[0][0];
+    for (const [key, weight] of entries) if ((draw -= weight) <= 0) { selected = key; break; }
+    const valid = key => raid.node[key] > 0 && !(night && weather.daylight.includes(key));
+    return valid(selected) ? selected : (weather.translate[selected] || []).find(valid) || null;
+  }
+
+  // MegaChapters.active: "mraid:<key>" roll streak (CONFIG.MEGA_CHAPTER.EVENT = 0.075). Since game
+  // v0.6.332 a rain/snow chapter raid (Mega Slowbro, Mega Sharpedo, Mega Froslass) also appears
+  // whenever its node's own weather roll is that weather.
+  function megaRaidActive(key, slot, hourAt = kstHour) {
     const rolled = index => weatherRoll("mraid:" + key + "|" + index) < weather.raidChance;
     let streak = 0;
     while (streak < 16 && rolled(slot - streak)) streak++;
-    return streak % 2 === 1;
+    if (streak % 2 === 1) return true;
+    const raid = megaChapter?.raids?.[key];
+    return Boolean(raid && megaChapter.weatherWhen.includes(raid.when) && megaRaidWeather(raid, slot, hourAt) === raid.when);
   }
 
   // WEATHER.current(node) for the Sinnoh/Kalos rotom habitats (app.js v0.6.311).
@@ -204,5 +226,5 @@ const dailyField = (() => {
   }
 
   return {serverDay, nextReset, locationIndex, honeyForDay, desertWeather, sunWindows, weatherRoll,
-    isNightHour, megaRaidActive, rotomWeather, rotomSlot, rotomWindows, rotomStatus};
+    isNightHour, megaRaidWeather, megaRaidActive, rotomWeather, rotomSlot, rotomWindows, rotomStatus};
 })();
