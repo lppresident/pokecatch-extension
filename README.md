@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.89 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.90 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,12 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 같은 종 교체 비교 (v0.4.90)
+
+- 동일 개체 비교 표에서 같은 종·폼의 내 포켓몬/친구 대여 개체를 묶어 펼쳐 볼 수 있습니다.
+- 현재/추천팀의 같은 종 교체 비교는 기존 탐색·최종 검증 결과만 재사용합니다. 나머지 팀원과 순서가 완전히 일치할 때만 표시하고, 표본 횟수 및 미계산 상태를 명시합니다. 교체 보기 자체는 추가 전투 시뮬레이션을 실행하지 않으며, 여러 슬롯을 함께 바꿔도 이미 검증된 편성만 표시합니다.
+- 동일 종 후보의 승률이 근소할 경우 추천 계산의 마지막에 최대 2개 교체 후보와 기준 편성을 각각 2,000회로 재검증합니다. 승률은 표본 수로 정규화하며, 소유/대여 여부만으로 우선순위를 강제하지 않습니다.
 
 ## 오프라인 리그 파밍 시간 (v0.4.89)
 
@@ -159,10 +165,10 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 4. **커밋 & PR** — 회귀 테스트와 패키지를 검증하고 PR을 머지합니다. Pages 설정에 따라 배포됩니다.
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.89 \
+   gh release create v0.4.90 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.89" --notes-file RELEASE_NOTES.md
+     --title "v0.4.90" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 
