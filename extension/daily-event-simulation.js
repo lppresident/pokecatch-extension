@@ -260,17 +260,19 @@ function* candyFactoryBenchmarksTask(entries, current, screen, deep) {
     const ownMiss = own.map(() => false);
     const enemyMiss = enemies.map(() => false);
     const alive = (values) => values.flatMap((value, i) => value > 0 ? [i] : []);
+    let active = [];
     for (let round = 0; round < 80; round++) {
       const enemy = alive(enemyHp).slice(0, slots);
       if (!enemy.length) return true;
-      const members = alive(hp);
+      let members = alive(hp);
       if (!members.length) return false;
-      const match = (i) => enemy.reduce((sum, index) => {
+      const match = (i) => switchScoreAll(enemy.map((index) => {
         const foe = enemies[index];
-        return sum + strikes(own[i], foe).damage / foe.hp - .45 * strikes(foe, own[i]).damage / own[i].hp;
-      }, 0);
-      if (screen.autoSwitch) members.sort((a, b) => match(b) - match(a));
+        return switchPair(own[i], foe, strikes(own[i], foe), strikes(foe, own[i]));
+      }));
+      if (screen.autoSwitch) members = rankSwitchCandidates(members, match, active);
       members.length = Math.min(members.length, slots);
+      active = members;
       const turn = [...members.map((i) => ({i, ally: true, speed: own[i].stats.spe})),
         ...enemy.map((i) => ({i, ally: false, speed: enemies[i].stats.spe}))]
         .sort((a, b) => b.speed - a.speed || Number(b.ally) - Number(a.ally));
