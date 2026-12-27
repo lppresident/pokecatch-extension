@@ -19,3 +19,21 @@ jobs:
         run: python3 scripts/verify-release.py
       - name: Simulator and Safari fallback regression tests
         run: node --test tests/*.test.cjs
+  release:
+    needs: regression
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: extension-release-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Archive verified version without overwriting tags or assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/archive-release.sh

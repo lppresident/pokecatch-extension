@@ -220,7 +220,7 @@ function renderFriendLendSummary() {
   if (unknownShiny) {
     const hint = document.createElement("p");
     hint.className = "detail";
-    hint.textContent = `이로치 보정 미확인 ${unknownShiny}마리: +10%는 추정값입니다. 게임 친구 탭을 열어 목록을 새로 읽은 뒤 다시 계산하세요.`;
+    hint.textContent = `이로치 보정 미확인 ${unknownShiny}마리: +10%는 추정값입니다. 게임 친구 화면에서 ⟳(Actualiser) 버튼을 눌러 목록을 바로 갱신한 뒤 다시 계산하세요.`;
     details.append(hint);
   }
   if (!liveCount) {
