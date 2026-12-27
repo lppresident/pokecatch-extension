@@ -216,6 +216,13 @@ function renderFriendLendSummary() {
     (maxLoot > 0 ? ` · 전리품 +${Math.round(maxLoot * 100)}%` : "");
   if (isFriendLendExcluded()) summary.textContent = `친구 대여 후보 · 제외 중 (전체 ${copies.length}마리)`;
   details.append(summary);
+  const unknownShiny = copies.filter(copy => copy.shinyBonusEstimated).length;
+  if (unknownShiny) {
+    const hint = document.createElement("p");
+    hint.className = "detail";
+    hint.textContent = `이로치 보정 미확인 ${unknownShiny}마리: +10%는 추정값입니다. 게임 친구 탭을 열어 목록을 새로 읽은 뒤 다시 계산하세요.`;
+    details.append(hint);
+  }
   if (!liveCount) {
     const hint = document.createElement("p");
     hint.className = "detail";
@@ -236,7 +243,8 @@ function renderFriendLendSummary() {
     const levelName = copy.levelName ? ` · ${copy.levelName}` : "";
     const loot = copy.loot > 0 ? ` · 전리품 +${Math.round(copy.loot * 100)}%` : "";
     const bonus = copy.bonus > 1 ? ` · 레이드 능력치 +${Math.round((copy.bonus - 1) * 100)}%` : "";
-    const text = `${copy.shiny ? "✦ " : ""}${gameData.dex[copy.id]?.name ?? `도감 #${copy.id}`} Lv.${copy.level}${rank}` +
+    const shinyBonus = copy.shiny && copy.shinyBonus != null ? ` · 이로치 +${Math.round(copy.shinyBonus * 100)}%${copy.shinyBonusEstimated ? " (추정)" : ""}` : "";
+    const text = `${copy.shiny ? "✦ " : ""}${gameData.dex[copy.id]?.name ?? `도감 #${copy.id}`} Lv.${copy.level}${rank}${shinyBonus}` +
       ` · ${copy.friendName || "친구"}의 대여${levelName}${loot}${bonus} — ${statusText(copy)}`;
     if (globalThis.pokemonIcons?.label) globalThis.pokemonIcons.label(item, copy.id, text, Boolean(copy.shiny));
     else item.textContent = text;

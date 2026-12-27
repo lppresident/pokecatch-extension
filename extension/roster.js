@@ -248,14 +248,15 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   let friendLendCachedOffers = friendLendCached.offers.slice();
   if (friendLendScraped.pickerFound && !friendLendSearch) {
     friendLendCachedOffers = friendLendScraped.offers.map((offer) => {
-      const prev = friendLendCachedByUid.get(offer.uid);
+      const cached = friendLendCachedByUid.get(offer.uid);
+      const prev = cached && Number(cached.id) === offer.id && Boolean(cached.shiny) === offer.shiny ? cached : null;
       return {
         uid: offer.uid, monUid: offer.monUid, id: offer.id, level: offer.level, shiny: offer.shiny, rank: offer.rank,
         taste: prev?.taste ?? null, friendUid: offer.friendUid,
-        friendName: offer.friendName || friendLendCacheFriends[offer.friendUid]?.name || prev?.friendName || "",
+        friendName: offer.friendName || friendLendCacheFriends[offer.friendUid]?.name || cached?.friendName || "",
         source: prev?.source === "bridge" ? "bridge" : "picker",
-        points: prev?.points ?? friendLendCacheFriends[offer.friendUid]?.points ?? null,
-        sb: prev?.sb ?? null,
+        points: cached?.points ?? friendLendCacheFriends[offer.friendUid]?.points ?? null,
+        sb: prev?.sb ?? null, sbPresent: prev?.sbPresent,
       };
     });
   }
@@ -301,6 +302,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     return {
       uid, id, level, shiny: Boolean(shiny), sb: shinySb,
       shinyBonus: friendLendShinyBonus(Boolean(shiny), shinySb),
+      shinyBonusEstimated: Boolean(shiny) && shinySb == null,
       rank: Math.max(0, Math.min(5, Math.floor(Number(rank) || 0))),
       taste: tasteKey ? {h: tasteKey, up: Object.fromEntries(friendLendTasteKeys.map((key) => [key, Number(taste.up?.[key]) || 0]))} : null,
       friendUid, friendName: friendName || friendLendCacheFriends[friendUid]?.name || "",
@@ -339,7 +341,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const shiny = Boolean(offer.shiny);
     const sb = shiny && offer.sb != null && Number.isFinite(Number(offer.sb)) ? Number(offer.sb) : null;
     const taste = offer.taste && typeof offer.taste === "object" && friendLendTasteKeys.includes(offer.taste.h) ? offer.taste : null;
-    return {uid, id, level, shiny, rank: offer.rank, taste, sb, bridge: offer.source === "bridge",
+    return {uid, id, level, shiny, rank: offer.rank, taste, sb, bridge: offer.source === "bridge", sbPresent: offer.sbPresent,
       friendUid, friendName: String(offer.friendName ?? "").split("#")[0], points: offer.points ?? null};
   };
   if (rawFriendLend?.copies && typeof rawFriendLend.copies === "object") {
@@ -362,8 +364,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       }
       friendLendCopies.push(friendLendMakeCopy({
         uid, id: offer.id, level: offer.level, shiny: offer.shiny, rank: offer.rank,
-        taste: offer.taste ?? (offer.bridge ? null : copy.taste),
-        sb: offer.sb ?? (offer.bridge ? null : copy.sb),
+        taste: offer.taste ?? (offer.bridge || offer.id !== id || offer.shiny !== Boolean(copy.shiny) ? null : copy.taste),
+        // Missing field is not an authoritative null. A matching native saved
+        // copy can supply the value even when the network adapter omits sb.
+        sb: offer.sb ?? ((!offer.bridge || offer.sbPresent === false) && offer.id === id && offer.shiny === Boolean(copy.shiny) ? copy.sb : null),
         friendUid: offer.friendUid || friendUid,
         friendName: offer.friendName || String(copy.lent?.name ?? "").split("#")[0],
         points: offer.points, live: true, source: offer.bridge ? "bridge" : "live",
@@ -386,7 +390,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   // lending candidate, level or bonus changed, so it must not look like a new screen.
   const friendLendKey = JSON.stringify([rawFriendLend?.day ?? null, friendLendRaidDone,
     Object.keys(friendLendUsed).sort(), Object.keys(friendLendUnder).sort(), Object.keys(friendLendSteps).sort(),
-    friendLendCopies.map((copy) => [copy.uid, copy.id, copy.level, copy.shiny ? 1 : 0, copy.rank, copy.points, copy.levelIndex, copy.sb ?? null, copy.taste, copy.usedToday ? 1 : 0, copy.legendary ? 1 : 0, copy.live ? 1 : 0]),
+    friendLendCopies.map((copy) => [copy.uid, copy.id, copy.level, copy.shiny ? 1 : 0, copy.rank, copy.points, copy.levelIndex, copy.sb ?? null, copy.shinyBonusEstimated, copy.taste, copy.usedToday ? 1 : 0, copy.legendary ? 1 : 0, copy.live ? 1 : 0]),
     Object.entries(friendLendFp).map(([uid, row]) => [uid, Array.isArray(row) ? Number(row[0]) || 0 : 0]).sort(),
     [...friendLendDomLevel.entries()].sort(),
     friendLendCachedOffers.map((offer) => [offer.uid, offer.id, offer.level, offer.shiny ? 1 : 0, offer.rank, offer.friendName, offer.points ?? null, offer.sb ?? null]),
@@ -623,7 +627,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen.lentMons = raidLentAvailable.slice().sort((a, b) =>
       Number(raidLentTeam.includes(b.uid)) - Number(raidLentTeam.includes(a.uid)) || b.bonus - a.bonus || b.level - a.level)
       .map((copy) => ({id: copy.id, level: Math.min(100, copy.level), shiny: copy.shiny, rank: copy.rank,
-        shinyBonus: copy.shinyBonus,
+        shinyBonus: copy.shinyBonus, shinyBonusEstimated: copy.shinyBonusEstimated,
         taste: copy.taste, statMult: copy.bonus, bannedMoves: [], uid: copy.uid, guideUid: copy.uid, friendUid: copy.friendUid,
         friendName: copy.friendName, friendLevel: copy.levelIndex, friendLevelName: copy.levelName || "",
         liveLent: Boolean(copy.live), selected: raidLentTeam.includes(copy.uid), lent: true}));
@@ -1652,6 +1656,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       eventEligible: false,
       captureEligible: captureBorrow,
       shinyBonus: copy.shinyBonus, // owner shiny-dex bonus (sb%) or SHINY_STAT_BONUS .1 fallback
+      shinyBonusEstimated: copy.shinyBonusEstimated,
       lent: true, lentFrom: copy.friendUid, friendName: copy.friendName, friendLevelName: copy.levelName || "",
       friendPoints: copy.points, friendLevel: copy.levelIndex, friendBonus: copy.bonus, raidStatMult: copy.bonus, lootBonus: copy.loot,
       lentRegion: copy.region, lentRegionOk: copy.regionOk,

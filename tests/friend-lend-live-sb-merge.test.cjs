@@ -199,3 +199,82 @@ test("Chrome friends_list observer preserves null, omitted, explicit zero and po
   const cache = JSON.parse(store[CACHE_KEY]);
   assert.deepEqual(cache.offers.map(offer => offer.sb), [null, null, 0, 20]);
 });
+
+test("collector-identified missing sb preserves matching native copy; changed form does not borrow its value", () => {
+  const save = baseSave(savedCopy({sb: 16}));
+  const cache = bridgeCache({sb: null});
+  cache.offers[0].sbPresent = false;
+  const actual = readRoster(save, cache);
+  const copy = actual.friendLend.copies[0];
+  assert.equal(copy.shinyBonus, .16);
+  assert.equal(copy.shinyBonusEstimated, false);
+  assert.equal(actual.captured.find(mon => mon.guideUid === UID).shinyBonus, .16);
+  assert.equal(actual.captured.find(mon => mon.guideUid === UID).shinyBonusEstimated, false);
+  cache.offers[0].id = 149;
+  const changed = readRoster(save, cache);
+  assert.equal(changed.friendLend.copies[0].shinyBonus, .1);
+  assert.equal(changed.friendLend.copies[0].shinyBonusEstimated, true);
+});
+
+test("the actual +10%, explicit zero and unknown +10% remain distinct in the roster", () => {
+  const save = baseSave(savedCopy());
+  for (const [sb, bonus, estimated] of [[null, .1, true], [0, 0, false], [10, .1, false], [6, .06, false], [20, .2, false]]) {
+    const result = readRoster(save, bridgeCache({sb}));
+    const copy = result.friendLend.copies[0];
+    const captured = result.captured.find(mon => mon.guideUid === UID);
+    assert.equal(copy.shinyBonus, bonus);
+    assert.equal(copy.shinyBonusEstimated, estimated);
+    assert.equal(captured.shinyBonus, bonus);
+    assert.equal(captured.shinyBonusEstimated, estimated);
+  }
+});
+
+test("Safari includes the same passive observer at document-start ahead of DOM-ready guide mounting", () => {
+  const observer = fs.readFileSync(path.join(root, "extension/friend-lend-collector.js"), "utf8");
+  assert.ok(safari.includes(observer));
+  assert.match(safari, /@run-at\s+document-start/);
+  assert.match(safari, /@inject-into\s+auto/);
+  assert.ok(safari.indexOf(observer) < safari.indexOf("function startSafariGuide()"));
+  assert.ok(safari.includes('document.addEventListener("DOMContentLoaded", startSafariGuide, {once:true})'));
+});
+
+test("Chrome and embedded Safari XHR observer read matching response and ignore unrelated requests", () => {
+  const observer = fs.readFileSync(path.join(root, "extension/friend-lend-collector.js"), "utf8");
+  const payload = [{uid:"friendJ",status:"accepted",name:"정수",lend:
+    [6, 10, 20].map((sb,u)=>({u,id:612,level:100,shiny:true,sb}))}];
+  for (const code of [observer, safari.slice(safari.indexOf(observer), safari.indexOf(observer)+observer.length)]) {
+    const store = {};
+    class XHR {
+      open(method,url) {this.url=url;}
+      addEventListener(type,cb) {this.cb=cb;}
+      send() {this.status=200;this.responseType="json";this.response=payload;this.cb?.();}
+    }
+    const window = {XMLHttpRequest:XHR};
+    vm.runInNewContext(code,{window,localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v},
+      document:{querySelector:()=>null},setTimeout,clearTimeout});
+    const unrelated = new XHR();
+    unrelated.open("POST","https://example.invalid/other");unrelated.send();
+    assert.equal(store[CACHE_KEY],undefined);
+    const xhr = new XHR();
+    xhr.open("POST","https://example.invalid/rest/v1/rpc/friends_list");xhr.send();
+    assert.deepEqual(JSON.parse(store[CACHE_KEY]).offers.map(o=>o.sb),[6,10,20]);
+  }
+});
+
+test("underground fighter uses real bonus and cached copy comparisons preserve uncertainty", () => {
+  const ext = path.join(root,"extension");
+  const worker = fs.readFileSync(path.join(ext,"simulation-worker.js"),"utf8");
+  const imports=worker.match(/importScripts\(([\s\S]*?)\);/);
+  const code=[...imports[1].matchAll(/"([^"]+)"/g)].map(x=>fs.readFileSync(path.join(ext,x[1]),"utf8")).join("\n")+"\n"+worker.replace(imports[0],"");
+  const {gameData,expeditionFighter,expeditionCopyComparison}=new Function("self",code+"\nreturn {gameData,expeditionFighter,expeditionCopyComparison};")({postMessage(){}});
+  const save = baseSave(savedCopy());
+  const exact = readRoster(save,bridgeCache({sb:20})).captured.find(m=>m.guideUid===UID);
+  const fallback = readRoster(save,bridgeCache({sb:null})).captured.find(m=>m.guideUid===UID);
+  const a = {...exact,profile:gameData.dex[exact.id]};
+  const b = {...fallback,profile:gameData.dex[fallback.id]};
+  assert.ok(expeditionFighter(a,false).stats.atk > expeditionFighter(b,false).stats.atk);
+  assert.ok(worker.includes("shinyBonusEstimated:mon.shinyBonusEstimated"));
+  assert.equal(typeof expeditionCopyComparison,"function");
+  const popup = fs.readFileSync(path.join(ext,"simulation-popup.js"),"utf8");
+  assert.ok(popup.includes('member.shinyBonusEstimated?" (추정)"'));
+});

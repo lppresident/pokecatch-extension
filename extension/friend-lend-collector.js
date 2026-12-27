@@ -6,6 +6,11 @@
 // Persists the collected roster into localStorage["pkcg-friend-lend-v1"] on the game
 // origin, where the roster reader (roster.js) merges it with S.fl.copies.
 (() => {
+  // The same collector runs in Chrome MAIN and Safari's page context when available.
+  // Do not install duplicate listeners if the userscript is reinjected.
+  const guard = Symbol.for("pkcg.friend-lend.collector.v2");
+  if (window[guard]) return;
+  window[guard] = true;
   const CACHE_KEY = "pkcg-friend-lend-v1";
   const SAVE_KEY = "gachamon-save-v1";
   const LEVELS = [1, 15, 40, 80];
@@ -96,7 +101,8 @@
           rank: Math.max(0, Math.min(5, Number(mon.rank) || 0)),
           taste: mon.taste && typeof mon.taste === "object" ? mon.taste : null,
           // An explicit null is unknown, not zero; the roster uses the +10% shiny fallback.
-          sb: mon.sb != null && Number.isFinite(Number(mon.sb)) ? Math.min(20, Math.max(0, Math.floor(Number(mon.sb)))) : null,
+          sb: mon.sb != null && mon.sb !== "" && typeof mon.sb !== "boolean" && Number.isFinite(Number(mon.sb)) ? Math.min(20, Math.max(0, Math.floor(Number(mon.sb)))) : null,
+          sbPresent: Object.hasOwn(mon, "sb"),
           friendUid: friend.uid, friendName: name, source: "bridge", points,
         });
       }
@@ -121,6 +127,33 @@
           }
         } catch {}
         return pending;
+      };
+    }
+  } catch {}
+
+  // Some game / browser network adapters use XHR rather than fetch. Read only
+  // completed matching responses, never issue a request or alter its contents.
+  try {
+    const proto = window.XMLHttpRequest?.prototype;
+    if (proto?.open && proto?.send) {
+      const open = proto.open, send = proto.send, urls = new WeakMap();
+      proto.open = function(method, url) {
+        const result = open.apply(this, arguments);
+        urls.set(this, String(url ?? ""));
+        return result;
+      };
+      proto.send = function() {
+        if (RPC_PATTERN.test(urls.get(this) ?? "")) {
+          this.addEventListener("load", () => {
+            try {
+              if (this.status < 200 || this.status >= 300) return;
+              const body = this.responseType === "json" ? this.response :
+                (!this.responseType || this.responseType === "text" ? JSON.parse(this.responseText) : null);
+              if (body) applyFriendsPayload(body);
+            } catch {}
+          }, {once:true});
+        }
+        return send.apply(this, arguments);
       };
     }
   } catch {}
@@ -234,9 +267,11 @@
         const cache = readCache();
         const byUid = new Map(cache.offers.map((offer) => [offer.uid, offer]));
         const offers = scraped.offers.map((offer) => {
-          const prev = byUid.get(offer.uid);
+          const cached = byUid.get(offer.uid);
+          const prev = cached && Number(cached.id) === offer.id && Boolean(cached.shiny) === offer.shiny ? cached : null;
           return {...offer, taste: prev?.taste ?? null, source: prev?.source === "bridge" ? "bridge" : "picker",
-            points: prev?.points ?? null, sb: prev?.sb ?? null, friendName: offer.friendName || prev?.friendName || ""};
+            points: cached?.points ?? null, sb: prev?.sb ?? null, sbPresent: prev?.sbPresent,
+            friendName: offer.friendName || cached?.friendName || ""};
         });
         saveMerged(offers, scraped.friends, "picker-dom", true);
       } else {

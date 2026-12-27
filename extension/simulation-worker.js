@@ -539,7 +539,7 @@ function expeditionCopyComparison(team, pool, samples, {blocked = new Set(), sta
   }
   function member(mon) {
     return {id:mon.rosterIndex, level:mon.level, name:mon.profile.name, rank:mon.rank,
-      shiny:mon.shiny, shinyBonus:mon.shinyBonus, lent:!!mon.lent, friendName:mon.friendName,
+      shiny:mon.shiny, shinyBonus:mon.shinyBonus, shinyBonusEstimated:mon.shinyBonusEstimated, lent:!!mon.lent, friendName:mon.friendName,
       lootBonus:friendLootBonus([mon])};
   }
   function metric(ids) {

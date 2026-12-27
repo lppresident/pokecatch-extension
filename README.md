@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.96 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.97 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,11 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## v0.4.97 · 친구 대여 이로치 보정 수집 수정
+- Safari에 Chrome과 같은 읽기 전용 친구 목록 응답 수집기를 포함하고 document-start/auto로 실행, 기존 가이드는 DOM 준비 뒤 시작합니다.
+- Chrome/Safari fetch·XHR 응답 수집, DOM 캐시의 폼·이로치 일치 확인, 누락 필드와 명시 null 구분, 실제 +0%·+10% 유지.
+- 지하통로 개체 교체 비교 및 대여 목록에 실제 보정 미확인 시 +10% (추정) 표기; 친구 탭에서 재수집 안내. 페이지 접근 제한 시 저장본 폴백.
 
 ## 2대2 자동 선택 및 친구 대여 능력치 동기화 (v0.4.96)
 
@@ -198,10 +203,10 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 4. **커밋 & PR** — 회귀 테스트와 패키지를 검증하고 PR을 머지합니다. Pages 설정에 따라 배포됩니다.
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.96 \
+   gh release create v0.4.97 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.96" --notes-file RELEASE_NOTES.md
+     --title "v0.4.97" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 
