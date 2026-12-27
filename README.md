@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.93 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.95 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,13 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 게임 v0.6.341 반영 — 전설 메가 이로치 조정·교환 편의성 (공략 카드·시뮬레이터 배율) (v0.4.95)
+- 게임 v0.6.341(빌드 `2211e63b0a`, `app.69ed3ef602.js`) 번들 대조: 데이터 스냅샷·`CONFIG` 변경 0건, 타입 TOP 5 변동 없음.
+- 밸런스 "전설 메가 레이드의 색이 다른 버전" = 엘리트 이로치 배율표에 8종 추가: HP ×0.8 공통, 공격력 ×0.96~0.98(메가뮤츠X 0.965·메가뮤츠Y 0.97·메가라티아스 0.97·메가라티오스 0.98·원시가이오가·원시그란돈·메가레쿠쟈·메가디안시 0.96).
+- `extension/raid-rules-data.js`(Safari 포함) `shinyEliteKnobs`에 8종 추가 이로치 전설 메가 시뮬레이션에 적용, `extension/shiny-trade-data.js`는 빌드 표기만 v0.6.341로 갱신.
+- 공략 게시판 `#guide-patch-06341` 추가, `#guide-patch-notes` 138건·v0.6.341 기준 갱신(v0.6.331 상세는 한 줄 요약으로 이동), `#guide-patch-market`에 게임 가이드 수요·시장 확률표 추가.
+- 회귀 테스트 6개 추가(총 80개). 자세한 대조표: [docs/v06341-bundle-diff.md](docs/v06341-bundle-diff.md)
 
 ## 게임 v0.6.34 반영 — 마나피 이로치 알·교환 규칙 정리 (공략 카드·교환 데이터) (v0.4.93)
 - 게임 v0.6.34(빌드 `3a36937a76`) 번들 대조: 데이터 스냅샷 동일, `CONFIG` 4곳 추가(`PENSION.SHINY_LOCK`·`UNDERGROUND.RECORD_FROM`·`WORLD_TRADE.SHINY_MORE`·`WORLD_TRADE.SHINY_MYST`), 타입 TOP 5 변동 없음.
@@ -185,10 +192,10 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 4. **커밋 & PR** — 회귀 테스트와 패키지를 검증하고 PR을 머지합니다. Pages 설정에 따라 배포됩니다.
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.93 \
+   gh release create v0.4.95 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.93" --notes-file RELEASE_NOTES.md
+     --title "v0.4.95" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 
