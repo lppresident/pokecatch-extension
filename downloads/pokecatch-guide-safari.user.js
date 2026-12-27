@@ -19,7 +19,7 @@ if (window.top !== window.self) return;
 "use strict";
 
 // v0.4.58 · Poke'Catch friend-lend auto collector (Chrome, world MAIN, read-only).
-// Passively observes the game's own friends_list / friend_* RPC responses and the
+// Passively observes the game's own friends_list / cloud_load / friend_* RPC responses and the
 // "친구가 빌려준 포켓몬" picker / friends tab DOM. No game actions, no extra RPCs.
 // Persists the collected roster into localStorage["pkcg-friend-lend-v1"] on the game
 // origin, where the roster reader (roster.js) merges it with S.fl.copies.
@@ -33,7 +33,7 @@ if (window.top !== window.self) return;
   const SAVE_KEY = "gachamon-save-v1";
   const LEVELS = [1, 15, 40, 80];
   const RANK_NAMES = ["", "I", "II", "III", "IV", "V"];
-  const RPC_PATTERN = /\/rest\/v1\/rpc\/(friends_list|friend_request|friend_respond|friend_remove|friend_gift|friend_gift_open)(\?|$)/;
+  const RPC_PATTERN = /\/rest\/v1\/rpc\/(friends_list|cloud_load|friend_request|friend_respond|friend_remove|friend_gift|friend_gift_open)(\?|$)/;
 
   const parisDay = (time = Date.now()) => new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
@@ -93,9 +93,9 @@ if (window.top !== window.self) return;
     return true;
   }
 
-  // ---- 1. Passive friends_list RPC observer (own game requests only) --------------------
+  // ---- 1. Passive friends_list / cloud_load RPC observer (own game requests only) --------
   function applyFriendsPayload(body) {
-    const list = Array.isArray(body) ? body : Array.isArray(body?.list) ? body.list : null;
+    const list = Array.isArray(body) ? body : Array.isArray(body?.list) ? body.list : Array.isArray(body?.friends) ? body.friends : null;
     if (!Array.isArray(list) || !list.length) return false;
     if (!list.some((friend) => friend && typeof friend === "object" && typeof friend.uid === "string" && typeof friend.status === "string")) return false;
     let fl = null;
@@ -285,10 +285,11 @@ if (window.top !== window.self) return;
         const cache = readCache();
         const byUid = new Map(cache.offers.map((offer) => [offer.uid, offer]));
         const offers = scraped.offers.map((offer) => {
-          const cached = byUid.get(offer.uid);
-          const prev = cached && Number(cached.id) === offer.id && Boolean(cached.shiny) === offer.shiny ? cached : null;
-          return {...offer, taste: prev?.taste ?? null, source: prev?.source === "bridge" ? "bridge" : "picker",
-            points: cached?.points ?? null, sb: prev?.sb ?? null, sbPresent: prev?.sbPresent,
+          // The uid identifies the lent mon instance; keep sb/taste from the cached offer
+          // even when the picker's form id or shiny sprite differs.
+          const cached = byUid.get(offer.uid) ?? null;
+          return {...offer, taste: cached?.taste ?? null, source: cached?.source === "bridge" ? "bridge" : "picker",
+            points: cached?.points ?? null, sb: cached?.sb ?? null, sbPresent: cached?.sbPresent,
             friendName: offer.friendName || cached?.friendName || ""};
         });
         saveMerged(offers, scraped.friends, "picker-dom", true);
@@ -438,6 +439,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   // read-only whenever that picker (or the friends tab) is visible, persist it in
   // localStorage and merge it with the saved copies.
   const FRIEND_LEND_CACHE_KEY = "pkcg-friend-lend-v1";
+  const FRIEND_LEND_GAME_FRIENDS_KEY = "pokecatch-cloud-friends";
   const friendLendRankNames = ["", "I", "II", "III", "IV", "V"];
   function friendLendReadCache() {
     try {
@@ -454,6 +456,35 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   }
   function friendLendWriteCache(cache) {
     try { localStorage.setItem(FRIEND_LEND_CACHE_KEY, JSON.stringify(cache)); } catch {}
+  }
+  // Game (SOLO): Cloud writes localStorage["pokecatch-cloud-friends"] = {user, at, friends:[...]}
+  // after cloud_load / friends_list. Each accepted friend's lend[] carries {u,id,level,shiny?,sb?,rank?,taste?}
+  // with the owner's shiny-dex bonus (sb 0..20), even for Pokémon never placed in a team.
+  function friendLendReadGameFriends() {
+    try {
+      const raw = localStorage.getItem(FRIEND_LEND_GAME_FRIENDS_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+      if (!Array.isArray(parsed.friends) || typeof parsed.user !== "string" || !parsed.user) return null;
+      // Reject a cache left behind by another signed-in account (game _r() checks user too).
+      try {
+        const cloudUser = JSON.parse(localStorage.getItem("pokecatch-cloud-user") || "null");
+        if (cloudUser && typeof cloudUser === "object" && typeof cloudUser.user === "string" && cloudUser.user &&
+          cloudUser.user !== parsed.user) return null;
+      } catch {}
+      const at = Number(parsed.at);
+      return {at: Number.isFinite(at) ? at : 0, friends: parsed.friends};
+    } catch { return null; }
+  }
+  // Same freshness rule as the game's _r(): under 60 minutes and the same Europe/Paris day.
+  function friendLendGameCacheFresh(at) {
+    if (!Number.isFinite(at) || at <= 0) return false;
+    if (Math.abs(Date.now() - at) >= 60 * 60 * 1000) return false;
+    try {
+      const format = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit"});
+      return format.format(at) === format.format(Date.now());
+    } catch { return false; }
   }
   function friendLendLevelFromName(name) {
     const text = String(name ?? "").trim().toLowerCase();
@@ -553,6 +584,37 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     return {offers, friends, pickerFound};
   }
   const friendLendScraped = friendLendScrapeDom();
+  // Parse the game-written cloud friends cache with the collector's validation rules.
+  const friendLendGameCache = friendLendReadGameFriends();
+  const friendLendGameFresh = Boolean(friendLendGameCache) && friendLendGameCacheFresh(friendLendGameCache.at);
+  const friendLendGameOffers = [];
+  const friendLendGameFriends = {};
+  if (friendLendGameCache) {
+    for (const friend of friendLendGameCache.friends) {
+      if (!friend || friend.status !== "accepted" || typeof friend.uid !== "string" || !friend.uid) continue;
+      const localRow = Array.isArray(friendLendFp[friend.uid]) && friendLendFp[friend.uid][1] === friend.since ? Math.max(0, Math.floor(Number(friendLendFp[friend.uid][0]) || 0)) : 0;
+      const incoming = Array.isArray(friend.fpIn) && friend.fpIn[1] === friend.since ? Math.max(0, Math.floor(Number(friend.fpIn[0]) || 0)) : 0;
+      const points = Math.max(0, Math.floor((Number(friend.pts) || 0) + (friend.since ? localRow + incoming : 0)));
+      const name = String(friend.name || "").split("#")[0];
+      friendLendGameFriends[friend.uid] = {name, level: friendLendLevel(points), levelName: "", lootHint: null, points, since: friend.since ?? null};
+      for (const mon of Array.isArray(friend.lend) ? friend.lend : []) {
+        const id = Number(mon?.id), level = Number(mon?.level);
+        if (!mon || mon.u == null || !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) continue;
+        if (friendLendLegendary.has(friendLendBaseOf(id))) continue;
+        const rawSb = mon.sb;
+        // An explicit null is unknown, not zero; the roster uses the +10% shiny fallback.
+        const sb = rawSb != null && rawSb !== "" && typeof rawSb !== "boolean" && Number.isFinite(Number(rawSb)) ? Math.min(20, Math.max(0, Math.floor(Number(rawSb)))) : null;
+        const rawRank = Math.floor(Number(mon.rank));
+        const rank = Number.isFinite(rawRank) ? Math.max(0, Math.min(5, rawRank)) : 0;
+        friendLendGameOffers.push({
+          uid: `f:${friend.uid}:${mon.u}`, monUid: String(mon.u), id, level, shiny: Boolean(mon.shiny), rank,
+          taste: mon.taste && typeof mon.taste === "object" ? mon.taste : null,
+          sb, sbPresent: Object.hasOwn(mon, "sb"),
+          friendUid: friend.uid, friendName: name, source: "bridge", points,
+        });
+      }
+    }
+  }
   const friendLendDomLevel = new Map();
   const friendLendCached = friendLendReadCache() ?? {v: 1, updatedAt: 0, source: "", offers: [], friends: {}};
   const friendLendCacheFriends = {};
@@ -574,25 +636,49 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       since: prev.since ?? info.since ?? null,
     };
   }
+  for (const [friendUid, info] of Object.entries(friendLendGameFriends)) {
+    const prev = friendLendCacheFriends[friendUid] ?? {name: "", level: 0, levelName: "", lootHint: null, points: null, since: null};
+    friendLendCacheFriends[friendUid] = {
+      name: info.name || prev.name || "", level: Math.max(Number(info.level) || 0, Number(prev.level) || 0),
+      levelName: prev.levelName || info.levelName || "", lootHint: prev.lootHint ?? info.lootHint ?? null,
+      points: info.points ?? prev.points ?? null, since: info.since != null ? info.since : prev.since ?? null,
+    };
+  }
   for (const [friendUid, info] of Object.entries(friendLendCacheFriends)) {
     if (info.level > 0) friendLendDomLevel.set(friendUid, info.level);
   }
   const friendLendCachedByUid = new Map(friendLendCached.offers.map((offer) => [offer.uid, offer]));
+  const friendLendGameByUid = new Map(friendLendGameOffers.map((offer) => [offer.uid, offer]));
   const friendLendSearch = String(document.querySelector?.("#evt-search")?.value ?? "").trim();
+  const friendLendDomMode = friendLendScraped.pickerFound && !friendLendSearch;
   let friendLendCachedOffers = friendLendCached.offers.slice();
-  if (friendLendScraped.pickerFound && !friendLendSearch) {
+  if (friendLendDomMode) {
     friendLendCachedOffers = friendLendScraped.offers.map((offer) => {
       const cached = friendLendCachedByUid.get(offer.uid);
-      const prev = cached && Number(cached.id) === offer.id && Boolean(cached.shiny) === offer.shiny ? cached : null;
+      // The uid identifies the lent mon instance; keep hidden fields (sb, taste, source)
+      // even when the picker's form id/shiny differs from the cached offer.
+      const hidden = friendLendGameByUid.get(offer.uid) ?? cached ?? null;
       return {
         uid: offer.uid, monUid: offer.monUid, id: offer.id, level: offer.level, shiny: offer.shiny, rank: offer.rank,
-        taste: prev?.taste ?? null, friendUid: offer.friendUid,
-        friendName: offer.friendName || friendLendCacheFriends[offer.friendUid]?.name || cached?.friendName || "",
-        source: prev?.source === "bridge" ? "bridge" : "picker",
-        points: cached?.points ?? friendLendCacheFriends[offer.friendUid]?.points ?? null,
-        sb: prev?.sb ?? null, sbPresent: prev?.sbPresent,
+        taste: hidden?.taste ?? null, friendUid: offer.friendUid,
+        friendName: offer.friendName || hidden?.friendName || friendLendCacheFriends[offer.friendUid]?.name || "",
+        source: friendLendGameByUid.has(offer.uid) ? "bridge" : cached?.source === "bridge" ? "bridge" : "picker",
+        points: hidden?.points ?? friendLendCacheFriends[offer.friendUid]?.points ?? null,
+        sb: hidden?.sb ?? null, sbPresent: hidden?.sbPresent,
       };
     });
+    if (friendLendGameFresh) {
+      // Fresh cloud friends win over the DOM picker scrape (and fill mons the DOM missed).
+      const domIndex = new Map(friendLendCachedOffers.map((offer, index) => [offer.uid, index]));
+      for (const offer of friendLendGameOffers) {
+        if (domIndex.has(offer.uid)) friendLendCachedOffers[domIndex.get(offer.uid)] = {...offer};
+        else friendLendCachedOffers.push({...offer});
+      }
+    }
+  } else if (friendLendGameOffers.length) {
+    const byUid = new Map(friendLendCachedOffers.map((offer) => [offer.uid, offer]));
+    for (const offer of friendLendGameOffers) byUid.set(offer.uid, {...offer});
+    friendLendCachedOffers = [...byUid.values()];
   }
   for (const offer of friendLendCachedOffers) {
     if (!offer.friendName && friendLendCacheFriends[offer.friendUid]?.name) offer.friendName = friendLendCacheFriends[offer.friendUid].name;
@@ -603,8 +689,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   let friendLendCacheSource = friendLendCached.source;
   if (friendLendCacheNext !== friendLendCachePrevious) {
     friendLendCacheUpdatedAt = Date.now();
-    friendLendCacheSource = friendLendScraped.pickerFound && !friendLendSearch ? "picker-dom"
-      : Object.keys(friendLendScraped.friends).length ? "friends-dom" : friendLendCached.source;
+    friendLendCacheSource = friendLendDomMode ? "picker-dom"
+      : Object.keys(friendLendScraped.friends).length ? "friends-dom"
+      : (friendLendGameOffers.length || Object.keys(friendLendGameFriends).length) ? "cloud-friends"
+      : friendLendCached.source;
     friendLendWriteCache({v: 1, updatedAt: friendLendCacheUpdatedAt, source: friendLendCacheSource,
       offers: friendLendCachedOffers, friends: friendLendCacheFriends});
   }
@@ -2179,7 +2267,8 @@ return {readGameRoster, readFarmMeterSnapshot};
       out[uid] = {name: String(info.name || ""), level: Math.max(0, Math.floor(Number(info.level) || 0)),
         levelName: String(info.levelName || ""),
         lootHint: info.lootHint != null && Number.isFinite(Number(info.lootHint)) ? Number(info.lootHint) : null,
-        points: info.points != null && Number.isFinite(Number(info.points)) ? Math.max(0, Math.floor(Number(info.points))) : null};
+        points: info.points != null && Number.isFinite(Number(info.points)) ? Math.max(0, Math.floor(Number(info.points))) : null,
+        since: info.since ?? null};
     }
     return out;
   }
@@ -2282,18 +2371,21 @@ return {readGameRoster, readFarmMeterSnapshot};
     const cache = readCache();
     const friends = normalizeFriends(cache.friends);
     for (const [uid, info] of Object.entries(normalizeFriends(newFriends))) {
-      const prev = friends[uid] || {name: "", level: 0, levelName: "", lootHint: null, points: null};
+      const prev = friends[uid] || {name: "", level: 0, levelName: "", lootHint: null, points: null, since: null};
       friends[uid] = {name: info.name || prev.name || "", level: Math.max(info.level, prev.level),
         levelName: info.levelName || prev.levelName || "", lootHint: info.lootHint != null ? info.lootHint : prev.lootHint,
-        points: info.points != null ? info.points : prev.points};
+        points: info.points != null ? info.points : prev.points,
+        since: info.since != null ? info.since : prev.since ?? null};
     }
     let nextOffers = cache.offers;
     if (replaceOffers) {
       const byUid = new Map(cache.offers.map((offer) => [offer.uid, offer]));
       nextOffers = offers.map((offer) => {
+        // The picker DOM cannot show sb/taste/since; keep what the bridge/cache already knew.
         const prev = byUid.get(offer.uid);
         return {...offer, taste: prev?.taste ?? null, points: prev?.points ?? null,
           source: prev?.source === "bridge" ? "bridge" : "picker",
+          sb: prev?.sb ?? null, sbPresent: prev?.sbPresent,
           friendName: offer.friendName || friends[offer.friendUid]?.name || prev?.friendName || ""};
       });
     }
@@ -19150,7 +19242,7 @@ function renderFriendLendSummary() {
   if (unknownShiny) {
     const hint = document.createElement("p");
     hint.className = "detail";
-    hint.textContent = `이로치 보정 미확인 ${unknownShiny}마리: +10%는 추정값입니다. 게임 친구 탭을 열어 목록을 새로 읽은 뒤 다시 계산하세요.`;
+    hint.textContent = `이로치 보정 미확인 ${unknownShiny}마리: +10%는 추정값입니다. 게임 친구 화면에서 ⟳(Actualiser) 버튼을 눌러 목록을 바로 갱신한 뒤 다시 계산하세요.`;
     details.append(hint);
   }
   if (!liveCount) {

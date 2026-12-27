@@ -1,7 +1,7 @@
 "use strict";
 
 // v0.4.58 · Poke'Catch friend-lend auto collector (Chrome, world MAIN, read-only).
-// Passively observes the game's own friends_list / friend_* RPC responses and the
+// Passively observes the game's own friends_list / cloud_load / friend_* RPC responses and the
 // "친구가 빌려준 포켓몬" picker / friends tab DOM. No game actions, no extra RPCs.
 // Persists the collected roster into localStorage["pkcg-friend-lend-v1"] on the game
 // origin, where the roster reader (roster.js) merges it with S.fl.copies.
@@ -15,7 +15,7 @@
   const SAVE_KEY = "gachamon-save-v1";
   const LEVELS = [1, 15, 40, 80];
   const RANK_NAMES = ["", "I", "II", "III", "IV", "V"];
-  const RPC_PATTERN = /\/rest\/v1\/rpc\/(friends_list|friend_request|friend_respond|friend_remove|friend_gift|friend_gift_open)(\?|$)/;
+  const RPC_PATTERN = /\/rest\/v1\/rpc\/(friends_list|cloud_load|friend_request|friend_respond|friend_remove|friend_gift|friend_gift_open)(\?|$)/;
 
   const parisDay = (time = Date.now()) => new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
@@ -75,9 +75,9 @@
     return true;
   }
 
-  // ---- 1. Passive friends_list RPC observer (own game requests only) --------------------
+  // ---- 1. Passive friends_list / cloud_load RPC observer (own game requests only) --------
   function applyFriendsPayload(body) {
-    const list = Array.isArray(body) ? body : Array.isArray(body?.list) ? body.list : null;
+    const list = Array.isArray(body) ? body : Array.isArray(body?.list) ? body.list : Array.isArray(body?.friends) ? body.friends : null;
     if (!Array.isArray(list) || !list.length) return false;
     if (!list.some((friend) => friend && typeof friend === "object" && typeof friend.uid === "string" && typeof friend.status === "string")) return false;
     let fl = null;
@@ -267,10 +267,11 @@
         const cache = readCache();
         const byUid = new Map(cache.offers.map((offer) => [offer.uid, offer]));
         const offers = scraped.offers.map((offer) => {
-          const cached = byUid.get(offer.uid);
-          const prev = cached && Number(cached.id) === offer.id && Boolean(cached.shiny) === offer.shiny ? cached : null;
-          return {...offer, taste: prev?.taste ?? null, source: prev?.source === "bridge" ? "bridge" : "picker",
-            points: cached?.points ?? null, sb: prev?.sb ?? null, sbPresent: prev?.sbPresent,
+          // The uid identifies the lent mon instance; keep sb/taste from the cached offer
+          // even when the picker's form id or shiny sprite differs.
+          const cached = byUid.get(offer.uid) ?? null;
+          return {...offer, taste: cached?.taste ?? null, source: cached?.source === "bridge" ? "bridge" : "picker",
+            points: cached?.points ?? null, sb: cached?.sb ?? null, sbPresent: cached?.sbPresent,
             friendName: offer.friendName || cached?.friendName || ""};
         });
         saveMerged(offers, scraped.friends, "picker-dom", true);
