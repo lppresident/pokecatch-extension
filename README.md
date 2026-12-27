@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.98 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.99 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,13 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 게임 v0.6.342 반영 — 제안 취소 수수료 안내·교환 가이드 문구·iPad 메뉴 (공략 카드·교환 데이터) (v0.4.99)
+- 게임 v0.6.342(빌드 `89eb0ac82c`, `app.9cd34683c1.js`) 번들 대조: 데이터 스냅샷·`CONFIG` 변경 0건, 타입 TOP 5 변동 없음.
+- 교환 철회 창에 잃게 되는 수수료 경고(아무도 받지 않고 제안이 끝날 때만 환불)가 추가됐고, 게임 가이드 수요 표 위 문구와 iPad 왼쪽 메뉴 스크롤(`100dvh`·`overscroll-behavior-y: contain`)이 수정됐습니다.
+- 게임 `Clock` 보정·`Clock.steady` 전환은 교환·도감 시간 계산에만 쓰이며 확장 계산에는 영향이 없습니다. `extension/shiny-trade-data.js`는 빌드 표기만 `89eb0ac82c`로 갱신.
+- 공략 게시판 `#guide-patch-06342` 추가, `#guide-patch-notes` 139건·v0.6.342 기준 갱신(v0.6.332 상세는 한 줄 요약으로 이동), 교환 안내·시장 카드 보강.
+- 회귀 테스트 5개 추가(총 113개). 자세한 대조표: [docs/v06342-bundle-diff.md](docs/v06342-bundle-diff.md)
 
 ## v0.4.98 · 친구 대여 실측 이로치 보정 및 버전 보관
 - 게임이 직접 저장한 친구 목록에서 실제 이로치 보정·랭크·포록을 읽습니다. 최신 서버 스냅샷을 우선하고 오래된 캐시가 덮어쓰지 않도록 합니다.
