@@ -29,6 +29,7 @@
           v: 1, updatedAt: Number(parsed.updatedAt) || 0, source: String(parsed.source || ""),
           offers: Array.isArray(parsed.offers) ? parsed.offers.filter((entry) => entry && typeof entry.uid === "string") : [],
           friends: parsed.friends && typeof parsed.friends === "object" ? parsed.friends : {},
+          snapshot: parsed.snapshot && Array.isArray(parsed.snapshot.offers) ? parsed.snapshot : null,
         };
       }
     } catch {}
@@ -50,7 +51,12 @@
   }
   function saveMerged(offers, newFriends, source, replaceOffers) {
     const cache = readCache();
-    const friends = normalizeFriends(cache.friends);
+    const full = source === "bridge-rpc";
+    let account = null;
+    try { account = JSON.parse(localStorage.getItem("pokecatch-cloud-user") || "null")?.user ?? null; } catch {}
+    const prior = cache.snapshot ?? (cache.source === "bridge-rpc" ?
+      {at: cache.updatedAt, source: "bridge-rpc", user: account, offers: cache.offers, friends: cache.friends} : null);
+    const friends = normalizeFriends(full ? {} : cache.friends);
     for (const [uid, info] of Object.entries(normalizeFriends(newFriends))) {
       const prev = friends[uid] || {name: "", level: 0, levelName: "", lootHint: null, points: null, since: null};
       friends[uid] = {
@@ -61,7 +67,8 @@
       };
     }
     let nextOffers = cache.offers;
-    if (replaceOffers) {
+    const recent = prior && Math.abs(Date.now() - prior.at) < 60 * 60 * 1000 && parisDay(prior.at) === parisDay();
+    if (replaceOffers && (full || !recent)) {
       nextOffers = offers.map((offer) => ({...offer, friendName: offer.friendName || friends[offer.friendUid]?.name || ""}));
     }
     for (const offer of nextOffers) {
@@ -69,8 +76,10 @@
     }
     const previous = JSON.stringify([cache.offers, cache.friends]);
     const next = JSON.stringify([nextOffers, friends]);
-    if (previous === next) return false;
-    const payload = {v: 1, updatedAt: Date.now(), source, offers: nextOffers, friends};
+    const snapshot = full ? {at: Date.now(), source, user: account, offers: nextOffers, friends} : prior;
+    if (previous === next && JSON.stringify(snapshot) === JSON.stringify(cache.snapshot ?? null)) return false;
+    const payload = {v: 1, updatedAt: previous === next ? cache.updatedAt : Date.now(),
+      source: previous === next ? cache.source : source, offers: nextOffers, friends, snapshot};
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(payload)); } catch {}
     return true;
   }
@@ -78,8 +87,8 @@
   // ---- 1. Passive friends_list / cloud_load RPC observer (own game requests only) --------
   function applyFriendsPayload(body) {
     const list = Array.isArray(body) ? body : Array.isArray(body?.list) ? body.list : Array.isArray(body?.friends) ? body.friends : null;
-    if (!Array.isArray(list) || !list.length) return false;
-    if (!list.some((friend) => friend && typeof friend === "object" && typeof friend.uid === "string" && typeof friend.status === "string")) return false;
+    if (!Array.isArray(list)) return false;
+    if (list.length && !list.every((friend) => friend && typeof friend === "object" && typeof friend.uid === "string" && typeof friend.status === "string")) return false;
     let fl = null;
     try { fl = JSON.parse(localStorage.getItem(SAVE_KEY) || "null")?.fl || null; } catch {}
     const fresh = Boolean(fl) && fl.day === parisDay();
@@ -116,7 +125,7 @@
         const pending = originalFetch.apply(this, arguments);
         try {
           const url = typeof input === "string" ? input : String(input?.url ?? input ?? "");
-          if (RPC_PATTERN.test(url) && pending && typeof pending.then === "function") {
+          if (RPC_PATTERN.test(url) && /\/rpc\/(?:friends_list|cloud_load)(?:\?|$)/.test(url) && pending && typeof pending.then === "function") {
             pending.then((response) => {
               try {
                 if (response && typeof response.clone === "function") {
@@ -143,7 +152,7 @@
         return result;
       };
       proto.send = function() {
-        if (RPC_PATTERN.test(urls.get(this) ?? "")) {
+        if (/\/rpc\/(?:friends_list|cloud_load)(?:\?|$)/.test(urls.get(this) ?? "")) {
           this.addEventListener("load", () => {
             try {
               if (this.status < 200 || this.status >= 300) return;
@@ -267,11 +276,10 @@
         const cache = readCache();
         const byUid = new Map(cache.offers.map((offer) => [offer.uid, offer]));
         const offers = scraped.offers.map((offer) => {
-          // The uid identifies the lent mon instance; keep sb/taste from the cached offer
-          // even when the picker's form id or shiny sprite differs.
-          const cached = byUid.get(offer.uid) ?? null;
-          return {...offer, taste: cached?.taste ?? null, source: cached?.source === "bridge" ? "bridge" : "picker",
-            points: cached?.points ?? null, sb: cached?.sb ?? null, sbPresent: cached?.sbPresent,
+          const cached = byUid.get(offer.uid);
+          const prev = cached && Number(cached.id) === offer.id && Boolean(cached.shiny) === offer.shiny ? cached : null;
+          return {...offer, taste: prev?.taste ?? null, source: prev?.source === "bridge" ? "bridge" : "picker",
+            points: cached?.points ?? null, sb: prev?.sb ?? null, sbPresent: prev?.sbPresent,
             friendName: offer.friendName || cached?.friendName || ""};
         });
         saveMerged(offers, scraped.friends, "picker-dom", true);

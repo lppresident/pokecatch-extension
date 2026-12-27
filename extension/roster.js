@@ -116,6 +116,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
         v: 1, updatedAt: Number(parsed.updatedAt) || 0, source: String(parsed.source ?? ""),
         offers: Array.isArray(parsed.offers) ? parsed.offers.filter((entry) => entry && typeof entry === "object" && typeof entry.uid === "string") : [],
         friends: parsed.friends && typeof parsed.friends === "object" ? parsed.friends : {},
+        snapshot: parsed.snapshot && Array.isArray(parsed.snapshot.offers) && Number.isFinite(parsed.snapshot.at) ? parsed.snapshot : null,
       };
     } catch { return null; }
   }
@@ -139,7 +140,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
           cloudUser.user !== parsed.user) return null;
       } catch {}
       const at = Number(parsed.at);
-      return {at: Number.isFinite(at) ? at : 0, friends: parsed.friends};
+      return {at: Number.isFinite(at) ? at : 0, user: parsed.user, friends: parsed.friends};
     } catch { return null; }
   }
   // Same freshness rule as the game's _r(): under 60 minutes and the same Europe/Paris day.
@@ -251,7 +252,6 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const friendLendScraped = friendLendScrapeDom();
   // Parse the game-written cloud friends cache with the collector's validation rules.
   const friendLendGameCache = friendLendReadGameFriends();
-  const friendLendGameFresh = Boolean(friendLendGameCache) && friendLendGameCacheFresh(friendLendGameCache.at);
   const friendLendGameOffers = [];
   const friendLendGameFriends = {};
   if (friendLendGameCache) {
@@ -281,9 +281,24 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     }
   }
   const friendLendDomLevel = new Map();
-  const friendLendCached = friendLendReadCache() ?? {v: 1, updatedAt: 0, source: "", offers: [], friends: {}};
+  let friendLendCached = friendLendReadCache() ?? {v: 1, updatedAt: 0, source: "", offers: [], friends: {}, snapshot: null};
+  let account = null;
+  try { account = JSON.parse(localStorage.getItem("pokecatch-cloud-user") || "null")?.user ?? null; } catch {}
+  if (account && friendLendCached.snapshot?.user && account !== friendLendCached.snapshot.user) {
+    friendLendCached = {v: 1, updatedAt: 0, source: "", offers: [], friends: {}, snapshot: null};
+  }
+  // Snapshot time tracks the actual server/game list, not a subsequent DOM rewrite.
+  const cachedSnapshot = friendLendCached.snapshot ?? (friendLendCached.source === "bridge-rpc" ?
+    {at: friendLendCached.updatedAt, user: account, source: "bridge-rpc", offers: friendLendCached.offers, friends: friendLendCached.friends} : null);
+  const gameSnapshot = friendLendGameCache ? {at: friendLendGameCache.at, user: friendLendGameCache.user,
+    source: "cloud-friends", offers: friendLendGameOffers, friends: friendLendGameFriends} : null;
+  const gameWins = Boolean(gameSnapshot && (!cachedSnapshot || gameSnapshot.at >= cachedSnapshot.at));
+  const snapshot = gameWins ? gameSnapshot : cachedSnapshot;
+  const snapshotFresh = Boolean(snapshot && friendLendGameCacheFresh(snapshot.at));
+  const snapshotByUid = new Map((snapshot?.offers ?? []).map(offer => [offer.uid, offer]));
   const friendLendCacheFriends = {};
-  for (const [friendUid, info] of Object.entries(friendLendCached.friends)) {
+  const baseFriends = snapshotFresh ? snapshot.friends ?? {} : friendLendCached.friends;
+  for (const [friendUid, info] of Object.entries(baseFriends)) {
     if (!friendUid || !info || typeof info !== "object") continue;
     friendLendCacheFriends[friendUid] = {
       name: String(info.name ?? ""), level: Math.max(0, Math.floor(Number(info.level) || 0)),
@@ -294,6 +309,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     };
   }
   for (const [friendUid, info] of Object.entries(friendLendScraped.friends)) {
+    if (snapshotFresh && !Object.hasOwn(baseFriends, friendUid)) continue;
     const prev = friendLendCacheFriends[friendUid] ?? {name: "", level: 0, levelName: "", lootHint: null, points: null, since: null};
     friendLendCacheFriends[friendUid] = {
       name: info.name || prev.name || "", level: Math.max(Number(info.level) || 0, Number(prev.level) || 0),
@@ -301,49 +317,44 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       since: prev.since ?? info.since ?? null,
     };
   }
-  for (const [friendUid, info] of Object.entries(friendLendGameFriends)) {
-    const prev = friendLendCacheFriends[friendUid] ?? {name: "", level: 0, levelName: "", lootHint: null, points: null, since: null};
-    friendLendCacheFriends[friendUid] = {
-      name: info.name || prev.name || "", level: Math.max(Number(info.level) || 0, Number(prev.level) || 0),
-      levelName: prev.levelName || info.levelName || "", lootHint: prev.lootHint ?? info.lootHint ?? null,
-      points: info.points ?? prev.points ?? null, since: info.since != null ? info.since : prev.since ?? null,
-    };
+  if (!snapshotFresh && snapshot) for (const [friendUid, info] of Object.entries(snapshot.friends ?? {})) {
+    if (!Object.hasOwn(friendLendCacheFriends, friendUid)) friendLendCacheFriends[friendUid] = info;
   }
   for (const [friendUid, info] of Object.entries(friendLendCacheFriends)) {
     if (info.level > 0) friendLendDomLevel.set(friendUid, info.level);
   }
-  const friendLendCachedByUid = new Map(friendLendCached.offers.map((offer) => [offer.uid, offer]));
-  const friendLendGameByUid = new Map(friendLendGameOffers.map((offer) => [offer.uid, offer]));
+  const friendLendCachedByUid = new Map(friendLendCached.offers.map(offer => [offer.uid, offer]));
   const friendLendSearch = String(document.querySelector?.("#evt-search")?.value ?? "").trim();
   const friendLendDomMode = friendLendScraped.pickerFound && !friendLendSearch;
-  let friendLendCachedOffers = friendLendCached.offers.slice();
-  if (friendLendDomMode) {
-    friendLendCachedOffers = friendLendScraped.offers.map((offer) => {
+  const sameIdentity = (a, b) => a && Number(a.id) === Number(b.id) && Boolean(a.shiny) === Boolean(b.shiny);
+  let friendLendCachedOffers;
+  if (snapshotFresh) {
+    // A complete, current list is authoritative even when empty. Never union it
+    // with old offers or an out-of-date picker; that would resurrect withdrawals.
+    friendLendCachedOffers = snapshot.offers.map(offer => ({...offer}));
+  } else if (friendLendDomMode) {
+    // A visible unfiltered picker is the membership source when the snapshot is stale.
+    // Hidden values can only transfer for the same species/form and shiny state.
+    friendLendCachedOffers = friendLendScraped.offers.map(offer => {
+      const fromSnapshot = snapshotByUid.get(offer.uid);
       const cached = friendLendCachedByUid.get(offer.uid);
-      // The uid identifies the lent mon instance; keep hidden fields (sb, taste, source)
-      // even when the picker's form id/shiny differs from the cached offer.
-      const hidden = friendLendGameByUid.get(offer.uid) ?? cached ?? null;
-      return {
-        uid: offer.uid, monUid: offer.monUid, id: offer.id, level: offer.level, shiny: offer.shiny, rank: offer.rank,
-        taste: hidden?.taste ?? null, friendUid: offer.friendUid,
-        friendName: offer.friendName || hidden?.friendName || friendLendCacheFriends[offer.friendUid]?.name || "",
-        source: friendLendGameByUid.has(offer.uid) ? "bridge" : cached?.source === "bridge" ? "bridge" : "picker",
+      const hidden = sameIdentity(fromSnapshot, offer) ? fromSnapshot : sameIdentity(cached, offer) ? cached : null;
+      return {...offer, taste: hidden?.taste ?? null, source: hidden?.source === "bridge" ? "bridge" : "picker",
         points: hidden?.points ?? friendLendCacheFriends[offer.friendUid]?.points ?? null,
         sb: hidden?.sb ?? null, sbPresent: hidden?.sbPresent,
-      };
+        friendName: offer.friendName || hidden?.friendName || friendLendCacheFriends[offer.friendUid]?.name || ""};
     });
-    if (friendLendGameFresh) {
-      // Fresh cloud friends win over the DOM picker scrape (and fill mons the DOM missed).
-      const domIndex = new Map(friendLendCachedOffers.map((offer, index) => [offer.uid, index]));
-      for (const offer of friendLendGameOffers) {
-        if (domIndex.has(offer.uid)) friendLendCachedOffers[domIndex.get(offer.uid)] = {...offer};
-        else friendLendCachedOffers.push({...offer});
-      }
-    }
-  } else if (friendLendGameOffers.length) {
-    const byUid = new Map(friendLendCachedOffers.map((offer) => [offer.uid, offer]));
-    for (const offer of friendLendGameOffers) byUid.set(offer.uid, {...offer});
-    friendLendCachedOffers = [...byUid.values()];
+  } else if (snapshot && (snapshot.at >= friendLendCached.updatedAt || friendLendCached.source !== "picker-dom")) {
+    // Outside the picker, fall back to the last complete list, not a union with
+    // stale copies. It may be old, but an even older list cannot overwrite it.
+    friendLendCachedOffers = snapshot.offers.map(offer => ({...offer}));
+  } else {
+    friendLendCachedOffers = friendLendCached.offers.map(offer => {
+      const old = snapshotByUid.get(offer.uid);
+      if (!sameIdentity(old, offer) || offer.sb != null) return {...offer};
+      return {...offer, sb: old.sb, sbPresent: old.sbPresent, taste: offer.taste ?? old.taste,
+        source: old.source === "bridge" ? "bridge" : offer.source};
+    });
   }
   for (const offer of friendLendCachedOffers) {
     if (!offer.friendName && friendLendCacheFriends[offer.friendUid]?.name) offer.friendName = friendLendCacheFriends[offer.friendUid].name;
@@ -352,14 +363,16 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const friendLendCacheNext = JSON.stringify([friendLendCachedOffers, friendLendCacheFriends]);
   let friendLendCacheUpdatedAt = friendLendCached.updatedAt;
   let friendLendCacheSource = friendLendCached.source;
-  if (friendLendCacheNext !== friendLendCachePrevious) {
+  const dataChanged = friendLendCacheNext !== friendLendCachePrevious;
+  if (dataChanged) {
     friendLendCacheUpdatedAt = Date.now();
-    friendLendCacheSource = friendLendDomMode ? "picker-dom"
-      : Object.keys(friendLendScraped.friends).length ? "friends-dom"
-      : (friendLendGameOffers.length || Object.keys(friendLendGameFriends).length) ? "cloud-friends"
-      : friendLendCached.source;
+    friendLendCacheSource = snapshotFresh ? snapshot.source : friendLendDomMode ? "picker-dom"
+      : snapshot?.source ?? (Object.keys(friendLendScraped.friends).length ? "friends-dom" : friendLendCached.source);
+  }
+  // Metadata-only timestamp updates do not change simulation keys or updatedAt.
+  if (dataChanged || JSON.stringify(snapshot) !== JSON.stringify(friendLendCached.snapshot ?? null)) {
     friendLendWriteCache({v: 1, updatedAt: friendLendCacheUpdatedAt, source: friendLendCacheSource,
-      offers: friendLendCachedOffers, friends: friendLendCacheFriends});
+      offers: friendLendCachedOffers, friends: friendLendCacheFriends, snapshot});
   }
   const friendLendCopies = [];
   const friendLendSeen = new Set();
@@ -439,6 +452,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       if (!Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) continue;
       const friendUid = String(copy.lent?.from ?? uid.split(":")[1] ?? "");
       if (!friendUid) continue;
+      if (snapshotFresh && !snapshotByUid.has(uid)) continue;
       friendLendSeen.add(uid);
       const offer = friendLendReadOffer(friendLendOffersByUid.get(uid));
       if (!offer) {

@@ -320,7 +320,7 @@ function pickerDocument(cellUid, {id = 612, shiny = true, rank = " II ", levelNa
   };
 }
 
-test("collector DOM merge keeps sb/taste/source by uid even when the picker form id differs", () => {
+test("collector DOM merge does not transfer hidden stats across different species", () => {
   const store = {
     [CACHE_KEY]: JSON.stringify({
       v: 1, updatedAt: 1, source: "bridge-rpc",
@@ -345,10 +345,10 @@ test("collector DOM merge keeps sb/taste/source by uid even when the picker form
   const cache = JSON.parse(store[CACHE_KEY]);
   const offer = cache.offers.find(entry => entry.uid === "f:friendA:m1");
   assert.equal(offer.id, 612, "picker scrape refreshes the visible form id");
-  assert.equal(offer.sb, 18, "sb survives a uid-matched picker offer with a different form id");
-  assert.equal(offer.sbPresent, true);
-  assert.equal(offer.taste.h, "spe");
-  assert.equal(offer.source, "bridge");
+  assert.equal(offer.sb, null);
+  assert.equal(offer.sbPresent, undefined);
+  assert.equal(offer.taste, null);
+  assert.equal(offer.source, "picker");
 });
 
 test("Safari copy contains the cloud-friends reader, cloud_load collector and the fixed hint", () => {
@@ -396,4 +396,19 @@ test("Safari legacy DOM collector no longer erases sb/sbPresent/taste/since", ()
   assert.equal(offer.source, "bridge");
   assert.equal(cache.friends.friendA.since, "2026-12-01", "normalizeFriends keeps since");
   assert.equal(cache.friends.friendA.points, 50);
+});
+
+test("REVIEW: an older game-cache record must not replace a newer bridge record", () => {
+  const now=Date.now();
+  const cache={v:1,updatedAt:now,source:"bridge-rpc",offers:[{uid:"f:friendA:m1",monUid:"m1",id:612,level:100,shiny:true,sb:20,sbPresent:true,rank:5,taste:TASTE_SPE,friendUid:"friendA",friendName:"정수",source:"bridge",points:50}],friends:{}};
+  const cloud=cloudFriends({at:now-2*60*60*1000,friends:[acceptedFriend({lend:[{u:"m1",id:612,level:95,shiny:true,sb:6,rank:3}]})]});
+  const {result}=readRoster(baseSave(),{cache,cloud});
+  assert.equal(result.friendLend.copies[0].sb,20,"newer bridge bonus should win");
+});
+
+test("REVIEW: a fresh authoritative empty lending list must not retain old unavailable offers", () => {
+  const cache={v:1,updatedAt:1,source:"bridge-rpc",offers:[{uid:"f:friendA:m1",monUid:"m1",id:612,level:100,shiny:true,sb:20,sbPresent:true,rank:5,taste:TASTE_SPE,friendUid:"friendA",friendName:"정수",source:"bridge",points:50}],friends:{}};
+  const cloud=cloudFriends({friends:[acceptedFriend({lend:[]})]});
+  const {result}=readRoster(baseSave(),{cache,cloud});
+  assert.equal(result.friendLend.copies.length,0,"friend stopped lending; no offer should remain");
 });
