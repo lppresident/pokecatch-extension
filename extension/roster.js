@@ -315,6 +315,33 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       live: Boolean(live), source: source ?? "copy", collectedAt: live ? (friendLendCacheUpdatedAt || null) : null,
     };
   };
+  // Live game I(): every friends_list lend entry is rebuilt as a copy (Z) and merged
+  // over the saved S.fl.copies entry with Object.assign(copy,
+  // {id, level, shiny, sb, rank, taste, lent}). The latest offer therefore wins over a
+  // stale saved copy (e.g. a shiny copy without sb -> +10% when the live offer carries
+  // sb: 20 -> +20%). DOM-only picker offers cannot see sb/taste, so their nulls keep
+  // the saved copy's values instead of erasing them.
+  const friendLendOffersByUid = new Map();
+  for (const offer of friendLendCachedOffers) {
+    const uid = String(offer?.uid ?? "");
+    if (uid && !friendLendOffersByUid.has(uid)) friendLendOffersByUid.set(uid, offer);
+  }
+  const friendLendReadOffer = (offer) => {
+    if (!offer) return null;
+    const uid = String(offer.uid ?? "");
+    const parts = uid.split(":");
+    if (parts.length < 3 || parts[0] !== "f") return null;
+    const id = Number(offer.id), level = Number(offer.level);
+    if (!Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) return null;
+    const friendUid = String(offer.friendUid ?? parts[1] ?? "");
+    if (!friendUid) return null;
+    if (friendLendLegendary.has(friendLendBaseOf(id))) return null;
+    const shiny = Boolean(offer.shiny);
+    const sb = shiny && offer.sb != null && Number.isFinite(Number(offer.sb)) ? Number(offer.sb) : null;
+    const taste = offer.taste && typeof offer.taste === "object" && friendLendTasteKeys.includes(offer.taste.h) ? offer.taste : null;
+    return {uid, id, level, shiny, rank: offer.rank, taste, sb, bridge: offer.source === "bridge",
+      friendUid, friendName: String(offer.friendName ?? "").split("#")[0], points: offer.points ?? null};
+  };
   if (rawFriendLend?.copies && typeof rawFriendLend.copies === "object") {
     for (const copy of Object.values(rawFriendLend.copies)) {
       const uid = copy?.uid;
@@ -324,27 +351,33 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const friendUid = String(copy.lent?.from ?? uid.split(":")[1] ?? "");
       if (!friendUid) continue;
       friendLendSeen.add(uid);
+      const offer = friendLendReadOffer(friendLendOffersByUid.get(uid));
+      if (!offer) {
+        friendLendCopies.push(friendLendMakeCopy({
+          uid, id, level, shiny: copy.shiny, rank: copy.rank, taste: copy.taste, sb: copy.sb,
+          friendUid, friendName: String(copy.lent?.name ?? "").split("#")[0], points: null,
+          live: false, source: "copy",
+        }));
+        continue;
+      }
       friendLendCopies.push(friendLendMakeCopy({
-        uid, id, level, shiny: copy.shiny, rank: copy.rank, taste: copy.taste, sb: copy.sb,
-        friendUid, friendName: String(copy.lent?.name ?? "").split("#")[0], points: null,
-        live: false, source: "copy",
+        uid, id: offer.id, level: offer.level, shiny: offer.shiny, rank: offer.rank,
+        taste: offer.taste ?? (offer.bridge ? null : copy.taste),
+        sb: offer.sb ?? (offer.bridge ? null : copy.sb),
+        friendUid: offer.friendUid || friendUid,
+        friendName: offer.friendName || String(copy.lent?.name ?? "").split("#")[0],
+        points: offer.points, live: true, source: offer.bridge ? "bridge" : "live",
       }));
     }
   }
   for (const offer of friendLendCachedOffers) {
-    const uid = String(offer?.uid ?? "");
-    const parts = uid.split(":");
-    if (parts.length < 3 || parts[0] !== "f" || friendLendSeen.has(uid)) continue;
-    const id = Number(offer.id), level = Number(offer.level);
-    if (!Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) continue;
-    const friendUid = String(offer.friendUid ?? parts[1] ?? "");
-    if (!friendUid) continue;
-    if (friendLendLegendary.has(friendLendBaseOf(id))) continue;
-    friendLendSeen.add(uid);
+    const fresh = friendLendReadOffer(offer);
+    if (!fresh || friendLendSeen.has(fresh.uid)) continue;
+    friendLendSeen.add(fresh.uid);
     friendLendCopies.push(friendLendMakeCopy({
-      uid, id, level, shiny: offer.shiny, rank: offer.rank, taste: offer.taste, sb: offer.sb,
-      friendUid, friendName: String(offer.friendName ?? "").split("#")[0],
-      points: offer.points ?? null, live: true, source: offer.source === "bridge" ? "bridge" : "live",
+      uid: fresh.uid, id: fresh.id, level: fresh.level, shiny: fresh.shiny, rank: fresh.rank,
+      taste: fresh.taste, sb: fresh.sb, friendUid: fresh.friendUid, friendName: fresh.friendName,
+      points: fresh.points, live: true, source: fresh.bridge ? "bridge" : "live",
     }));
   }
   const friendLendCacheOffersCount = friendLendCachedOffers.length;
@@ -353,7 +386,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   // lending candidate, level or bonus changed, so it must not look like a new screen.
   const friendLendKey = JSON.stringify([rawFriendLend?.day ?? null, friendLendRaidDone,
     Object.keys(friendLendUsed).sort(), Object.keys(friendLendUnder).sort(), Object.keys(friendLendSteps).sort(),
-    friendLendCopies.map((copy) => [copy.uid, copy.id, copy.level, copy.shiny ? 1 : 0, copy.rank, copy.points, copy.levelIndex, copy.sb ?? null, copy.usedToday ? 1 : 0, copy.legendary ? 1 : 0, copy.live ? 1 : 0]),
+    friendLendCopies.map((copy) => [copy.uid, copy.id, copy.level, copy.shiny ? 1 : 0, copy.rank, copy.points, copy.levelIndex, copy.sb ?? null, copy.taste, copy.usedToday ? 1 : 0, copy.legendary ? 1 : 0, copy.live ? 1 : 0]),
     Object.entries(friendLendFp).map(([uid, row]) => [uid, Array.isArray(row) ? Number(row[0]) || 0 : 0]).sort(),
     [...friendLendDomLevel.entries()].sort(),
     friendLendCachedOffers.map((offer) => [offer.uid, offer.id, offer.level, offer.shiny ? 1 : 0, offer.rank, offer.friendName, offer.points ?? null, offer.sb ?? null]),

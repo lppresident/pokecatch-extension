@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.95 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.96 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,12 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 2대2 자동 선택 및 친구 대여 능력치 동기화 (v0.4.96)
+
+- 2대2·3대3 트레이너 전투 자동 선택에 상대 전체의 KO 압력·최적 공격과 4배/2배 약점 벌점을 반영합니다. 배틀타워·사탕공장에서도 현재 출전 가산점 +0.1과 동점 순서를 유지합니다.
+- 저장된 대여 복사본보다 최신 friends_list 오퍼의 이로치 보너스·랭크·레벨·포록을 우선합니다. DOM에서 확인 불가능한 값은 저장본을 유지하고, 실제 null 보너스는 +10% 기본값으로 처리합니다. 포록만 변경된 경우에도 로스터 갱신을 감지합니다.
+- v0.4.95의 게임 v0.6.341 데이터·가이드 변경은 유지합니다. Chrome/Safari 동기화 및 설치 ZIP 재빌드.
 
 ## 게임 v0.6.341 반영 — 전설 메가 이로치 조정·교환 편의성 (공략 카드·시뮬레이터 배율) (v0.4.95)
 - 게임 v0.6.341(빌드 `2211e63b0a`, `app.69ed3ef602.js`) 번들 대조: 데이터 스냅샷·`CONFIG` 변경 0건, 타입 TOP 5 변동 없음.
@@ -192,10 +198,10 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 4. **커밋 & PR** — 회귀 테스트와 패키지를 검증하고 PR을 머지합니다. Pages 설정에 따라 배포됩니다.
 5. **릴리즈(선택)** — 버전별 백업 파일 첨부:
    ```bash
-   gh release create v0.4.95 \
+   gh release create v0.4.96 \
      downloads/pokecatch-guide-safari.user.js \
      downloads/pokecatch-guide-extension.zip \
-     --title "v0.4.95" --notes-file RELEASE_NOTES.md
+     --title "v0.4.96" --notes-file RELEASE_NOTES.md
    ```
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.
 

@@ -95,7 +95,8 @@
           uid: `f:${friend.uid}:${mon.u}`, monUid: String(mon.u), id, level: lvl, shiny: Boolean(mon.shiny),
           rank: Math.max(0, Math.min(5, Number(mon.rank) || 0)),
           taste: mon.taste && typeof mon.taste === "object" ? mon.taste : null,
-          sb: Number.isFinite(Number(mon.sb)) ? Math.min(20, Math.max(0, Math.floor(Number(mon.sb)))) : null,
+          // An explicit null is unknown, not zero; the roster uses the +10% shiny fallback.
+          sb: mon.sb != null && Number.isFinite(Number(mon.sb)) ? Math.min(20, Math.max(0, Math.floor(Number(mon.sb)))) : null,
           friendUid: friend.uid, friendName: name, source: "bridge", points,
         });
       }
