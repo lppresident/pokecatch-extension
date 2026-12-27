@@ -42,7 +42,10 @@ PY
   for name in pokecatch-guide-extension.zip pokecatch-guide-safari.user.js; do
     git show "$sha:downloads/$name" > "$work/$name"
   done
-  git show "$sha:RELEASE_NOTES.md" | awk 'NR==1{print;next} /^## /{exit} {print}' > "$work/notes.md"
+  # Consume the complete Git output before selecting the first release section.
+  # With pipefail, an early awk exit otherwise sends SIGPIPE to git (141).
+  git show "$sha:RELEASE_NOTES.md" > "$work/full-notes.md"
+  awk 'NR==1{print;next} /^## /{exit} {print}' "$work/full-notes.md" > "$work/notes.md"
   gh release create "$tag" --target "$sha" --title "$tag" --notes-file "$work/notes.md" --latest="$latest" \
     "$work/pokecatch-guide-extension.zip" "$work/pokecatch-guide-safari.user.js"
 }
