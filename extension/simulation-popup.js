@@ -757,7 +757,7 @@ function simulationMember({id, level, speciesId, formFrom}, roster = candidates)
   const mon = roster.find((entry) => entry.rosterIndex === id);
   const label = level === mon.level ? `Lv.${level}` : `Lv.${mon.level} → Lv.${level}`;
   const rank = mon.rank ? ` · 랭크 ${["", "I", "II", "III", "IV", "V"][mon.rank]}` : "";
-  const shiny = mon.shiny && mon.shinyBonus != null ? ` · 이로치 +${Math.round(mon.shinyBonus * 100)}%` : "";
+  const shiny = mon.shiny && mon.shinyBonus != null ? ` · 이로치 +${Math.round(mon.shinyBonus * 100)}%${mon.shinyBonusEstimated ? " (추정)" : ""}` : "";
   const baseName = `${mon.shiny ? "✦ " : ""}${mon.profile.name}`;
   const name = formFrom ? (mon.shiny ? "✦ " : "") + gameData.dex[speciesId].name + " (" + raidFormAction(formFrom) + ")"
     : baseName;
@@ -914,7 +914,7 @@ function renderExpeditionCopyComparison(parent, plan, baseline = plan) {
   simulationLine(details,"같은 종·폼, 나머지 자리와 순서 고정 · 기존 계산만 사용 (추가 전투 0회). 다른 추천팀에 배정된 개체는 제외합니다.");
   const label = member => {
     const rank=member.rank ? " · 랭크 "+["","I","II","III","IV","V"][member.rank] : "";
-    const shiny=member.shiny ? " · 이로치"+(member.shinyBonus!=null?" +"+Math.round(member.shinyBonus*100)+"%":"") : "";
+    const shiny=member.shiny ? " · 이로치"+(member.shinyBonus!=null?" +"+Math.round(member.shinyBonus*100)+"%"+(member.shinyBonusEstimated?" (추정)":""):"") : "";
     return member.name+" · "+(member.lent ? "대여"+(member.friendName?"("+member.friendName+")":"") : "내 개체")+
       " · Lv."+member.level+rank+shiny;
   };
