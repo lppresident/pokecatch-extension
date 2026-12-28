@@ -28,3 +28,25 @@ const expeditionBenchmarks = {
     nonLegendary: {289:102, 464:102, 462:101, 526:100, 149:100, 609:100, 348:99, 409:99},
   },
 };
+
+// UNDERGROUND rock dig time from game v0.6.35 (CONFIG.UNDERGROUND):
+// WALL_MS 30 s (45 s before), WALL_FROM start-floor shortcuts below floor 250,
+// WALL_DEEP 5 s from floor 250, and WALL_SLOW[0..3] by conscious team members.
+const expeditionWall = {
+  stepMs: 2800,
+  floorExtra: 0.83,
+  wallMs: 30000,
+  wallFrom: {25: 28000, 50: 25000, 75: 22000, 100: 18000, 150: 10000},
+  wallDeep: {from: 250, ms: 5000},
+  wallSlow: [1.8, 1.8, 1.2, 1],
+};
+function expeditionWallMs(alive = 1, startFloor = 1, floor = startFloor) {
+  const base = floor >= expeditionWall.wallDeep.from
+    ? expeditionWall.wallDeep.ms
+    : expeditionWall.wallFrom[startFloor] ?? expeditionWall.wallMs;
+  return base * expeditionWall.wallSlow[Math.max(0, Math.min(3, alive))];
+}
+// Game steps (STEP_MS ticks) spent digging one floor's rock.
+function expeditionWallSteps(alive = 1, startFloor = 1, floor = startFloor) {
+  return expeditionWallMs(alive, startFloor, floor) / expeditionWall.stepMs;
+}

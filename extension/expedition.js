@@ -60,7 +60,7 @@ function expeditionReferenceFloor(theme, mon) {
 function expeditionScorer(theme, ranking, assumeLevel100) {
   const guards = expeditionOptimizerData.guards[theme].map((id) => expeditionFighter(expeditionBaselineMon(id), false));
   const byGuards = (mon) => expeditionOptimizerScore(mon, guards, assumeLevel100);
-  if (ranking !== "reference") return byGuards;
+  if (ranking !== "reference" || !expeditionBenchmarks[theme]) return byGuards;
 
   const targets = themes[theme].types.map((type) => [type]);
   const {overall, nonLegendary} = expeditionBenchmarks[theme];

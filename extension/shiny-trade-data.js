@@ -1,8 +1,8 @@
 "use strict";
 
-// PokéCatch v0.6.342 (build 89eb0ac82c) client tiers and world trade scores. WORLD_SHINY weights + latest-region multiplier are applied in shiny-trade-plan.js.
+// PokéCatch v0.6.35 (build 4683d5b759) client tiers and world trade scores. WORLD_SHINY weights + latest-region multiplier are applied in shiny-trade-plan.js.
 const shinyTradeData = {
-  build: "89eb0ac82c",
+  build: "4683d5b759",
   commonBase: 2,
   bonusBadges: ["Maître Johto","Maître Sinnoh","Maître Kalos"],
   uncommon: 2,
@@ -27,7 +27,7 @@ const shinyTradeData = {
   shinyMin: [3,3,3,12],
   shinyTarget: [180,180,90,120],
   shinySure: [0,0,0,1],
-  shinyMyst: {"EVERY":[7.5,15,10],"FIRST":[2,8],"P":[0.02,0.108],"BANDS":[[0.8,1.25],[0.5,1],[0,0.8]],"POP":[0.3333333333333333,0.6666666666666666]},
+  shinyMyst: {"EVERY":[7.5,15,10],"FIRST":[2,8],"P":[0.02,0.108],"BANDS":[[0.8,1.25],[0.5,1],[0,0.8]],"POP":0.6666666666666666},
   quests: [442,479,47901,47902,47903,47904,47905,636,637,610,611,612,17201],
   questFlags: {"442":"spiritomb","479":"rotom-tv","610":"axew-nest","611":"axew-nest","636":"egg:636","47901":"rotom-heat","47902":"rotom-wash","47903":"rotom-frost","47904":"rotom-fan","47905":"rotom-mow"},
   noShiny: [132],

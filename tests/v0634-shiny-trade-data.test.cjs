@@ -5,21 +5,21 @@ const path = require("node:path");
 const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 
-// Game v0.6.342 (build 89eb0ac82c) WORLD_TRADE constants copied into shiny-trade-data.js (unchanged since v0.6.34).
+// Game v0.6.35 (build 4683d5b759) WORLD_TRADE constants copied into shiny-trade-data.js: only SHINY_MYST.POP changed.
 const dataSrc = fs.readFileSync(path.join(root, "extension/shiny-trade-data.js"), "utf8");
 const dataContext = vm.createContext({});
 vm.runInContext(dataSrc + "\nglobalThis.shinyTradeData = shinyTradeData;", dataContext);
 const data = dataContext.shinyTradeData;
 
-test("shiny trade data carries the v0.6.342 build and the v0.6.34 WORLD_TRADE constants", () => {
-  assert.equal(data.build, "89eb0ac82c");
+test("shiny trade data carries the v0.6.35 build and the v0.6.34 WORLD_TRADE constants", () => {
+  assert.equal(data.build, "4683d5b759");
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyNew)), [[0, 0.15]]);
   assert.equal(data.shinyMore, 3);
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyMyst)), {
     EVERY: [7.5, 15, 10], FIRST: [2, 8], P: [0.02, 0.108],
-    BANDS: [[0.8, 1.25], [0.5, 1], [0, 0.8]], POP: [1 / 3, 2 / 3],
+    BANDS: [[0.8, 1.25], [0.5, 1], [0, 0.8]], POP: 2 / 3,
   });
-  // Unchanged v0.6.34 WORLD_TRADE values used by the planner (still current in v0.6.342).
+  // Unchanged v0.6.34 WORLD_TRADE values used by the planner (still current in v0.6.35).
   assert.equal(data.shinyDaily, 0);
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyDemand)), [0.45, 0.8, 2.5]);
   assert.equal(data.shinyWait, 1.5);
@@ -30,15 +30,15 @@ test("shiny trade data carries the v0.6.342 build and the v0.6.34 WORLD_TRADE co
 
 test("Safari userscript embeds the same shiny trade data in both copies", () => {
   const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
-  assert.equal(safari.split('build: "89eb0ac82c"').length - 1, 2);
+  assert.equal(safari.split('build: "4683d5b759"').length - 1, 2);
   assert.ok(!safari.includes('build: "3a36937a76"'));
   assert.equal(safari.split("shinyMore: 3,").length - 1, 2);
   assert.equal(safari.split("shinyNew: [[0,0.15]],").length - 1, 2);
-  assert.equal(safari.split('"POP":[0.3333333333333333,0.6666666666666666]').length - 1, 2);
+  assert.equal(safari.split('"POP":0.6666666666666666').length - 1, 2);
   assert.ok(!safari.includes("shinyNew: [[0,0.05]]"));
 });
 
-test("world trade demand and wait formulas are unchanged in v0.6.342", () => {
+test("world trade demand and wait formulas are unchanged in v0.6.35", () => {
   const planSrc = fs.readFileSync(path.join(root, "extension/shiny-trade-plan.js"), "utf8");
   const head = planSrc.slice(0, planSrc.indexOf("function compareTradeCoverage("));
   const ctx = vm.createContext({shinyTradeData: data, dexSpeciesData: {formBase: {}}, Date});
