@@ -31,21 +31,43 @@ function watchDexRegistration(doc) {
     }
     [data-pkc-dex-active][hidden], [data-pkc-dex-active] button[hidden] { display: none !important; }
     [data-pkc-dex-empty] { margin: 4px 0 0; }
-    #dex-regions .dex-cell[data-pkc-dex-filtered] { display: none !important; }
+    /* VGrid places rows at absolute coordinates, so hiding a cell leaves a hole. Dim non-matches in place instead. */
+    #dex-regions .dex-cell[data-pkc-dex-filtered] {
+      opacity: .18; filter: grayscale(1); transition: opacity .12s linear;
+    }
+    #dex-regions .dex-cell[data-pkc-dex-filtered] > [data-pkc-dex-registration],
+    #dex-regions .dex-cell[data-pkc-dex-filtered] > [data-pkc-dex-level] { opacity: .35; }
     [data-pkc-dex-empty][hidden] { display: none !important; }
+    #dex-regions .dex-cell[data-id] { overflow: hidden; }
+    /* Overlay badges: absolute so the cell keeps the height VGrid measured for its row tops. */
     [data-pkc-dex-registration] {
-      position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 3px;
-      font: 700 10px/1.3 system-ui, sans-serif; pointer-events: none;
+      position: absolute; left: 2px; top: 2px; right: 24px; z-index: 2;
+      display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: flex-start; gap: 2px;
+      font: 700 8px/1.25 system-ui, sans-serif; pointer-events: none;
     }
     [data-pkc-dex-registration] > span {
       padding: 1px 3px; border-radius: 4px; background: #263348; color: #dbe4ef; white-space: nowrap;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
     }
     [data-pkc-dex-registration] > .pkc-dex-normal { color: #cdfbf1; background: #15574f; }
     [data-pkc-dex-registration] > .pkc-dex-shiny { color: #ffe38f; background: #514018; }
+    [data-pkc-dex-registration] > .pkc-dex-none { color: #c9d2e2; background: #333c52; }
     [data-pkc-dex-level] {
-      display: block; width: fit-content; max-width: 100%; margin: 2px auto 0; padding: 1px 3px;
-      border-radius: 4px; background: #263348; color: #dbe4ef;
-      font: 700 10px/1.3 system-ui, sans-serif; pointer-events: none;
+      position: absolute; left: 2px; top: 16px; z-index: 2; max-width: calc(100% - 4px);
+      width: fit-content; padding: 1px 3px; border-radius: 4px;
+      background: #263348; color: #dbe4ef;
+      font: 700 8px/1.25 system-ui, sans-serif; pointer-events: none;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    }
+    @media (max-width: 640px) {
+      [data-pkc-dex-registration] { right: auto; max-width: calc(100% - 20px); flex-direction: column; gap: 1px; }
+      [data-pkc-dex-registration] > span { padding: 0 2px; }
+      #dex-regions .dex-cell:has(> [data-pkc-dex-level]) > [data-pkc-dex-registration] { display: none; }
+      [data-pkc-dex-level] {
+        left: 0; right: 0; top: auto; bottom: 18px; max-width: none; width: auto;
+        text-align: center; font-size: 7.5px; letter-spacing: -.02em; padding: 0 2px;
+      }
     }
   `;
   doc.head.append(style);
@@ -79,6 +101,9 @@ function watchDexRegistration(doc) {
   const levelBadges = new Map();
   let filter = "all";
   let lastRaw;
+  let observer;
+  let observedGrid;
+  let frame;
   let registered;
   let registeredShinySpecies;
   let shinyOwned;
@@ -204,6 +229,7 @@ function watchDexRegistration(doc) {
     if (doc.hidden) return;
     const grid = doc.querySelector("#screen-pokedex.active #dex-regions");
     if (!grid) {
+      syncObserver(null);
       legend.remove();
       group.remove();
       active.remove();
@@ -225,6 +251,7 @@ function watchDexRegistration(doc) {
       evolutionGaps = shinyDexEvolutionGaps(registeredShinySpecies, shinyTradeData.evolutions);
     }
     if (!registered) {
+      syncObserver(null);
       legend.remove();
       group.remove();
       active.remove();
@@ -232,6 +259,7 @@ function watchDexRegistration(doc) {
       for (const badge of grid.querySelectorAll("[data-pkc-dex-registration]")) badge.remove();
       return;
     }
+    syncObserver(grid);
     if (legend.nextElementSibling !== grid) grid.before(legend);
     const screen = grid.closest("#screen-pokedex");
     const nativeOptions = screen.querySelector("#dex-sf .sf-fp > .sf-tog");
@@ -270,6 +298,52 @@ function watchDexRegistration(doc) {
     }
   }
 
+  function isBadgeNode(node) {
+    return node.nodeType === 1 && Boolean(node.matches?.("[data-pkc-dex-registration],[data-pkc-dex-level]"));
+  }
+
+  function onDexMutations(records) {
+    if (doc.hidden) return;
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType === 1 && !isBadgeNode(node)) { schedule(); return; }
+      }
+      for (const node of record.removedNodes) {
+        if (node.nodeType === 1 && !isBadgeNode(node)) { schedule(); return; }
+      }
+    }
+  }
+
+  // Watch VGrid's mounted blocks only while the Pokedex screen is active.
+  function syncObserver(grid) {
+    if (!grid) {
+      if (observer) { observer.disconnect(); observer = null; observedGrid = null; }
+      return;
+    }
+    if (observer && observedGrid === grid) return;
+    if (observer) observer.disconnect();
+    observedGrid = grid;
+    observer = new MutationObserver(onDexMutations);
+    observer.observe(grid, {childList: true, subtree: true});
+  }
+
+  function schedule() {
+    if (frame != null || doc.hidden) return;
+    const view = doc.defaultView;
+    const raf = view.requestAnimationFrame?.bind(view);
+    if (raf) {
+      frame = raf(() => {
+        frame = null;
+        draw();
+      });
+    } else {
+      frame = setTimeout(() => {
+        frame = null;
+        draw();
+      }, 16);
+    }
+  }
+
   let pending;
   function queue() {
     if (pending != null) return;
@@ -286,6 +360,13 @@ function watchDexRegistration(doc) {
   return () => {
     clearInterval(timer);
     clearTimeout(pending);
+    if (observer) { observer.disconnect(); observer = null; observedGrid = null; }
+    if (frame != null) {
+      const view = doc.defaultView;
+      const cancel = view.cancelAnimationFrame?.bind(view);
+      if (cancel) cancel(frame); else clearTimeout(frame);
+      frame = null;
+    }
     doc.removeEventListener("click", queue, true);
     doc.removeEventListener("visibilitychange", draw);
     for (const badge of doc.querySelectorAll("[data-pkc-dex-registration]")) badge.remove();

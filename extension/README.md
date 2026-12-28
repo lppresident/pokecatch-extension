@@ -1,3 +1,10 @@
+## v0.4.101 · 도감 VGrid 가상 스크롤 대응 — 등록 배지 오버레이·필터 흐림·즉시 반영
+- 게임 v0.6.35(`app.443c0fff1a.js`)에서 `#dex-regions .dex-grid`가 4줄 단위 `position: absolute` `.vg-block`을 마운트하는 가상 스크롤 그리드 `VGrid`로 바뀌었습니다. `VGrid`는 배지 없는 `.dex-cell` 높이로 줄 `top`을 한 번만 고정합니다.
+- `dex-registration.js`: `[data-pkc-dex-registration]`·`[data-pkc-dex-level]`을 `position: absolute` 오버레이로 바꿔 셀 높이를 그대로 유지합니다. 데스크톱은 왼쪽 위 한 줄 등록 칩 + 아래 레벨 배지, 모바일(≤640px)은 계단식 등록 칩 + 도감 번호 위 레벨 배지이고 레벨 배지가 있는 모바일 셀은 등록 칩을 숨깁니다.
+- `dex-registration.js`: 도감 화면이 활성일 때만 `#dex-regions`에 `MutationObserver(childList: true, subtree: true)`를 연결해 새 `.vg-block`·교체 셀에 `requestAnimationFrame`으로 즉시 배지·필터를 적용하고, 닫힘·cleanup 시 `disconnect()`·`cancelAnimationFrame()`을 수행합니다.
+- `dex-registration.js`: 필터 비일치 셀은 `display: none`(빈 구멍) 대신 `opacity: .18` + `filter: grayscale(1)`로 제자리에서 흐리게 표시합니다.
+- Safari 유저스크립트에 같은 `dex-registration` 본문 동기화, 버전 v0.4.101, 회귀 테스트 `tests/v0635-dex-registration-vgrid.test.cjs` 4개 추가.
+
 ## v0.4.100 · 게임 v0.6.35 반영 — 지하통로 테마 12개·바위 채굴 30초·테마별 탐험 일지 (공략 카드·지하통로 데이터)
 - 게임 v0.6.35(빌드 `4683d5b759`, `app.443c0fff1a.js`) 번들 대조: 데이터 스냅샷은 v0.6.342와 동일, 타입 TOP 5 변동 없음.
 - `recommend.js`: 지하통로 테마 12개 — 수풀(풀·벌레·페어리)·공업(전기·강철·독)·빙결(얼음·물·비행)·유골(고스트·땅·바위)·아지트(격투·악·노말)·운석(드래곤·불꽃·에스퍼) 추가, 고대에 빠져 있던 fairy 보정.
