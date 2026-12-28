@@ -11,23 +11,23 @@ const safari = read("downloads/pokecatch-guide-safari.user.js");
 const block = source => source.slice(source.indexOf("  function createDexCard(row)"),source.indexOf("  function shownCopies"));
 class Element {
   constructor(tag) { this.tag = tag; this.children=[]; this.dataset={}; this.attrs={}; this.listeners={}; this.isConnected=true; this.classList={add:x=>{this.className=[this.className,x].filter(Boolean).join(" ");}}; }
-  append(...nodes) { this.children.push(...nodes); }
+  append(...nodes) { for (const node of nodes) this.children.push(...(node.tag==="fragment"?node.children:[node])); }
   setAttribute(k,v) { this.attrs[k]=v; }
   addEventListener(k,v) { this.listeners[k]=v; }
 }
-function run(mode, rows, grouped=false) {
-  const list=new Element("ul"),more={},targets=[],calls=[];
-  const ctx=vm.createContext({document:{createElement:t=>new Element(t)},mode,matches:rows,shown:0,pageSize:40,list,more,
+function run(mode, rows, grouped=false, closed=[]) {
+  const list=new Element("ul"),targets=[],calls=[];
+  const ctx=vm.createContext({document:{createElement:t=>new Element(t),createDocumentFragment:()=>new Element("fragment")},mode,matches:rows,list,
     labels:["흔함","조금 드묾","드묾","전설","유일","지존"],rarity:{1:0,2:1,3:2},
-    baseOf:id=>id, regionOf:id=>id<=151?"kanto":id<=251?"johto":"hoenn", regionLabels:new Map([["kanto","관동"],["johto","성도"],["hoenn","호연"],["other","기타"]]),closedRegions:new Set(),regionPageSize:16, copies:{value:""},gameData:{dex:{4:{name:"파이리"}}},
+    baseOf:id=>id, regionOf:id=>id<=151?"kanto":id<=251?"johto":"hoenn", regionLabels:new Map([["kanto","관동"],["johto","성도"],["hoenn","호연"],["other","기타"]]),closedRegions:new Set(closed), copies:{value:""},gameData:{dex:{4:{name:"파이리"}}},
     searchUrl:"https://example.test/", activateTab:x=>targets.push(x),shinyTradePanel:{setTarget:(...a)=>targets.push(a)},
     pokemonIcons:{icon:(...a)=>{calls.push(a);return new Element("img");}}
   });
   vm.runInContext(block(ui)+(grouped?"\nrenderRegionGroups();":"\nappendRows();"),ctx);
-  return {list,more,targets,calls,ctx};
+  return {list,targets,calls,ctx};
 }
 test("guide grid keeps sprite, small name/number, rarity and trade action",()=>{
-  const {list,targets,calls,more}=run("shiny", [{id:1,name:"이상해씨"},{id:2,name:"이상해풀"},{id:3,name:"이상해꽃"}]);
+  const {list,targets,calls}=run("shiny", [{id:1,name:"이상해씨"},{id:2,name:"이상해풀"},{id:3,name:"이상해꽃"}]);
   assert.deepEqual(list.children.map(x=>x.dataset.rarity),["0","1","2"]);
   const card=list.children[0];
   const name=card.children[0];
@@ -38,7 +38,6 @@ test("guide grid keeps sprite, small name/number, rarity and trade action",()=>{
   assert.ok(calls.every(c=>c[1]===true));
   card.children.at(-1).listeners.click();
   assert.deepEqual(targets,[true,["shiny",1]]);
-  assert.equal(more.hidden,true);
 });
 test("owned and evolution details remain available in tiles",()=>{
   const {list}=run("owned",[{id:1,name:"이상해씨",quantity:2,shiny:1,maxLevel:100,count:2,level100Count:2,level100Spare:1,evolutionSources:[{target:4,count:1}]}]);
@@ -61,23 +60,25 @@ test("Chrome and Safari share grid renderer and CSS, no game VGrid hook remains"
   assert.ok(!safari.includes("data-pkc-dex-guide-view"));
 });
 
-test("all-region sections show each matching region, count and independent pagination",()=>{
+test("all-region sections show every matching card and defer closed regions",()=>{
   const rows=[{id:152,name:"치코리타"}, ...Array.from({length:19},(_,i)=>({id:i+1,name:"포켓몬"+i})), {id:252,name:"나무지기"}];
-  const {list,more,ctx}=run("normal",rows,true);
-  assert.equal(more.hidden,true);
+  const {list,ctx}=run("normal",rows,true);
   assert.deepEqual(list.children.map(li=>li.children[0].children[0].children[0].textContent),["관동","성도","호연"]);
   const kanto=list.children[0].children[0];
   assert.equal(kanto.children[0].children[1].textContent,"19종");
-  assert.equal(kanto.children[1].children.length,16);
-  assert.equal(kanto.children[2].hidden,false);
-  kanto.children[2].listeners.click();
   assert.equal(kanto.children[1].children.length,19);
-  assert.equal(kanto.children[2].hidden,true);
+  assert.equal(kanto.children.length,2);
   kanto.open=false; kanto.listeners.toggle();
   assert.equal(ctx.closedRegions.has("kanto"),true);
   const johto=list.children[1].children[0];
   assert.equal(johto.children[1].children.length,1);
-  assert.equal(johto.children[2].hidden,true);
+  assert.equal(johto.children.length,2);
+  const closed=run("normal",rows,true,["kanto"]).list.children[0].children[0];
+  assert.equal(closed.children[1].children.length,0);
+  closed.open=true;closed.listeners.toggle();
+  assert.equal(closed.children[1].children.length,19);
+  closed.listeners.toggle();
+  assert.equal(closed.children[1].children.length,19);
 });
 test("larger existing sprite, image-first card and full-card trade action",()=>{
   assert.match(css,/height: 50px; width: 100%/);
@@ -87,4 +88,23 @@ test("larger existing sprite, image-first card and full-card trade action",()=>{
   const tile=list.children[0];
   assert.equal(tile.children[0].children[0].className,"dex-card-icons");
   assert.equal(tile.children.at(-1).attrs["aria-label"],"이상해씨 교환 목표");
+});
+
+
+test("full single region list renders more than the old page cap and no more buttons remain",()=>{
+  const rows=Array.from({length:151},(_,i)=>({id:i+1,name:"포켓몬"+i}));
+  assert.equal(run("normal",rows).list.children.length,151);
+  assert.ok(!ui.includes('get("dex-more")'));
+  assert.ok(!ui.includes("dex-region-more"));
+  assert.ok(!read("extension/popup.html").includes('id="dex-more"'));
+  assert.ok(!safari.includes('dex-more'));
+  assert.ok(ui.includes("signature === renderedSignature"));
+});
+test("compact grids constrain width and grow rows for long card content",()=>{
+  assert.match(css,/repeat\(auto-fill,minmax\(min\(68px,100%\),1fr\)\)/);
+  assert.match(css,/grid-auto-rows: auto/);
+  assert.match(css,/#dex-results \{ max-height: none; overflow: clip; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom/);
+  assert.match(css,/height: auto; aspect-ratio: auto/);
+  assert.doesNotMatch(css,/#dex-results[^\n]*aspect-ratio: 1/);
+  assert.match(css,/\.pkc-mobile-content:has\(#dex-view[^\n]*overflow-x: hidden/);
 });

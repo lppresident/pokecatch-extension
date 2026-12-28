@@ -586,18 +586,24 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 
 
 /* Compact guide dex only: never style or reflow the game's own Pokedex. */
-#dex-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#dex-view:not([aria-label="교환"]) { grid-template-columns: minmax(0,1fr); min-width: 0; max-width: 100%; overflow-x: clip; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
+#dex-list { grid-template-columns: repeat(2,minmax(0,1fr)); min-width: 0; max-width: 100%; }
 #dex-list > :not(#dex-copies):not(#dex-tier) { grid-column: 1 / -1; }
 #dex-copies[hidden] + #dex-tier { grid-column: 1 / -1; }
 #dex-list > .dex-modes { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
-#dex-list > .dex-modes > button { min-height: 30px; padding: 4px 3px; font-size: 12px; line-height: 1.15; white-space: nowrap; }
+#dex-list > .dex-modes > button { min-height: 30px; padding: 4px 3px; font-size: 12px; line-height: 1.15; white-space: normal; min-width: 0; overflow-wrap: anywhere; }
 #dex-list > #dex-copies, #dex-list > #dex-tier { min-height: 30px; padding-block: 4px; font-size: 13px; }
-#dex-view > .dex-filters > #dex-query, #dex-view > .dex-filters > #dex-region { min-height: 32px; padding-block: 4px; }
+#dex-view:not([aria-label="교환"]) > .dex-filters { grid-template-columns: minmax(0,1fr) minmax(0,.65fr); }
+#dex-view:not([aria-label="교환"]) > .dex-filters:has(#dex-context-settings-button) { grid-template-columns: minmax(0,1fr) minmax(0,.65fr) auto; }
+#dex-view > .dex-filters > #dex-query, #dex-view > .dex-filters > #dex-region { min-height: 32px; min-width: 0; max-width: 100%; padding-block: 4px; }
+#dex-list > select { min-width: 0; max-width: 100%; }
 #dex-results, #dex-results .dex-region-grid {
-  display: grid; grid-template-columns: repeat(auto-fill,minmax(68px,1fr)); gap: 5px; align-items: stretch;
-  list-style: none; margin: 0; padding: 1px 1px 4px;
+  display: grid; grid-template-columns: repeat(auto-fill,minmax(min(68px,100%),1fr)); grid-auto-rows: auto; gap: 5px; align-items: stretch;
+  min-width: 0; width: 100%; max-width: 100%; list-style: none; margin: 0; padding: 1px 1px 4px;
 }
-#dex-results { max-height: 24rem; overflow-y: auto; }
+#dex-results { max-height: none; overflow: clip; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
+#dex-results .dex-region-section, #dex-results .dex-region-section > details { min-width: 0; max-width: 100%; }
+.pkc-mobile-content:has(#dex-view:not([hidden]):not([aria-label="교환"])) { overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
 #dex-results[data-grouped="true"] { display: block; }
 #dex-results li.dex-region-section {
   display: block; margin: 0 0 10px; padding: 0; min-height: 0; border: 0; background: transparent;
@@ -612,16 +618,14 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #dex-results .dex-region-section details[open] > summary::after { content: "▾"; }
 #dex-results .dex-region-section summary strong { margin-right: auto; }
 #dex-results .dex-region-section summary small { font-size: 11px; font-variant-numeric: tabular-nums; }
-#dex-results .dex-region-more { width: 100%; font-size: 11px; padding: 5px; margin-top: 4px; }
 #dex-results li.dex-card, #dex-results li.dex-card.dex-level100-row {
   --dex-rarity-top: #34404f; --dex-rarity-bottom: #222b38; --dex-rarity-border: #657084;
   display: flex; position: relative; flex-direction: column; align-items: center; justify-content: flex-start;
-  min-width: 0; min-height: 84px; gap: 2px; margin: 0; padding: 4px 3px; text-align: center;
+  min-width: 0; max-width: 100%; min-height: 84px; height: auto; aspect-ratio: auto; gap: 2px; margin: 0; padding: 4px 3px; text-align: center; overflow: hidden;
   border: 1px solid var(--dex-rarity-border); border-radius: 8px;
   background: linear-gradient(165deg,var(--dex-rarity-top),var(--dex-rarity-bottom) 75%);
   box-shadow: inset 0 1px 0 #ffffff12, 0 2px 3px #080c1530; overflow-wrap: anywhere;
 }
-#dex-results[data-mode="normal"] li.dex-card, #dex-results[data-mode="shiny"] li.dex-card, #dex-results[data-mode="completion"] li.dex-card { aspect-ratio: 1; }
 #dex-results li.dex-card[data-rarity="0"] { --dex-rarity-top: #424954; --dex-rarity-bottom: #262e39; --dex-rarity-border: #687382; }
 #dex-results li.dex-card[data-rarity="1"] { --dex-rarity-top: #2e5778; --dex-rarity-bottom: #21334b; --dex-rarity-border: #5888b0; }
 #dex-results li.dex-card[data-rarity="2"] { --dex-rarity-top: #533c72; --dex-rarity-bottom: #302642; --dex-rarity-border: #906bb4; }
@@ -631,14 +635,14 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #dex-results li.dex-card.dex-level100-row { box-shadow: inset 0 0 0 1px var(--amber); }
 #dex-results li.dex-card > .dex-card-name { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-width: 0; }
 #dex-results .dex-card-number { align-self: center; color: #c6d0df; font-size: 9px; line-height: 1; }
-#dex-results .dex-card-icons { display: flex; justify-content: center; align-items: center; height: 50px; width: 100%; max-width: 100%; }
+#dex-results .dex-card-icons { display: flex; flex: none; justify-content: center; align-items: center; height: 50px; width: 100%; max-width: 100%; overflow: hidden; }
 #dex-results .dex-card-icons > .pokemon-icon { transform: scale(1.5); transform-origin: center; }
 #dex-results .dex-card-icons > .pokemon-icon-shiny { width: 60px; height: 50px; max-width: 100%; object-fit: contain; }
 #dex-results .dex-card-icons > .pokemon-icon:first-child:nth-last-child(2),
 #dex-results .dex-card-icons > .pokemon-icon-shiny:first-child:nth-last-child(2) { margin-right: -12px; }
 #dex-results .dex-card-icons:has(> :nth-child(2)) > .pokemon-icon { transform: scale(1.0); }
 #dex-results .dex-card-icons:has(> :nth-child(2)) > .pokemon-icon-shiny { width: 38px; height: 38px; }
-#dex-results .dex-card-label { color: var(--ink); font-size: 10px; font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+#dex-results .dex-card-label { max-width: 100%; min-width: 0; white-space: normal; color: var(--ink); font-size: 10px; font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 #dex-results .dex-card-link { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; text-decoration: none; }
 #dex-results .dex-card-details, #dex-results .dex-evolution-replacement { color: #d5ddec; font-size: 10px; line-height: 1.25; text-align: center; }
 #dex-results .dex-row-meta { text-align: center; width: 100%; }

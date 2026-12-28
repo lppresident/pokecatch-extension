@@ -23,7 +23,6 @@ function setupDexView(data) {
   const tier = get("dex-tier");
   const list = get("dex-results");
   const count = get("dex-count");
-  const more = get("dex-more");
   const {rarity, baseOf, familyOf, regionOf, fillRegions} = globalThis.pokecatchDexFilters;
   const species = Object.entries(gameData.dex).flatMap(([key, mon]) => {
     const id = Number(key);
@@ -39,14 +38,12 @@ function setupDexView(data) {
     families.get(key).push(normalize(mon.name));
   }
   const labels = ["흔함", "조금 드묾", "드묾", "전설", "유일", "지존"];
-  const pageSize = 40;
   let mode = "normal";
   let sources = {};
   let matches = [];
-  let shown = 0;
+  let renderedSignature;
   const regionLabels = new Map([["kanto","관동"],["johto","성도"],["hoenn","호연"],["sinnoh","신오"],["unova","하나"],["kalos","칼로스"],["other","기타"]]);
   const closedRegions = new Set();
-  const regionPageSize = 16;
 
   function createDexCard(row) {
       const li = document.createElement("li");
@@ -140,13 +137,13 @@ function setupDexView(data) {
   }
 
   function appendRows() {
-    for (const row of matches.slice(shown, shown + pageSize)) list.append(createDexCard(row));
-    shown = Math.min(shown + pageSize, matches.length);
-    more.hidden = shown >= matches.length;
+    const batch = document.createDocumentFragment();
+    for (const row of matches) batch.append(createDexCard(row));
+    list.append(batch);
   }
 
-  // Keep the existing priority ordering inside each region; the overall view
-  // shows every matching region immediately, with bounded per-region batches.
+  // Every open region shows all matches; closed regions defer card construction
+  // until opened. Preserve the existing priority ordering inside each region.
   function renderRegionGroups() {
     const groups = new Map();
     for (const row of matches) {
@@ -169,32 +166,26 @@ function setupDexView(data) {
       summary.append(label, total);
       const cards = document.createElement("ul");
       cards.className = "dex-region-grid";
-      const next = document.createElement("button");
-      next.className = "dex-region-more";
-      next.type = "button";
-      let loaded = 0;
+      let loaded = false;
       function load() {
-        const end = Math.min(loaded + regionPageSize, rows.length);
-        for (const row of rows.slice(loaded, end)) cards.append(createDexCard(row));
-        loaded = end;
-        next.hidden = loaded >= rows.length;
-        next.textContent = title + " 더 보기 (" + loaded + "/" + rows.length + ")";
+        if (loaded) return;
+        const batch = document.createDocumentFragment();
+        for (const row of rows) batch.append(createDexCard(row));
+        cards.append(batch);
+        loaded = true;
       }
       details.addEventListener("toggle", () => {
         if (!details.isConnected) return;
         if (details.open) {
           closedRegions.delete(key);
-          if (!loaded) load();
+          load();
         } else closedRegions.add(key);
       });
-      next.addEventListener("click", load);
-      next.hidden = true;
       if (details.open) load();
-      details.append(summary, cards, next);
+      details.append(summary, cards);
       section.append(details);
       list.append(section);
     }
-    more.hidden = true;
   }
 
   function shownCopies(row) {
@@ -252,10 +243,14 @@ function setupDexView(data) {
       const spareTotal = ["owned", "send", "level100"].includes(mode) ? " · 만렙 여분 " + spareCount + "마리" : "";
       count.textContent = `${scope} · ${matches.length}종${total}${spareTotal}`;
     }
+    // Full lists can contain hundreds of cards. Do not rebuild identical results
+    // on the game's periodic roster refresh (preserve scroll and open sections).
+    const signature = JSON.stringify([mode, region.value, copies.value, matches]);
+    if (signature === renderedSignature) return;
+    renderedSignature = signature;
     list.dataset.mode = mode;
     list.dataset.grouped = String(!region.value);
     list.replaceChildren();
-    shown = 0;
     if (!region.value) renderRegionGroups();
     else appendRows();
   }
@@ -299,7 +294,6 @@ function setupDexView(data) {
   copies.addEventListener("change", render);
   tier.addEventListener("change", render);
   region.addEventListener("change", render);
-  more.addEventListener("click", appendRows);
   function setData(next) {
     data = next;
     const registered = registerSet(data.registeredDex);
