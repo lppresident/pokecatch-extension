@@ -44,10 +44,13 @@ function setupDexView(data) {
   let sources = {};
   let matches = [];
   let shown = 0;
+  const regionLabels = new Map([["kanto","관동"],["johto","성도"],["hoenn","호연"],["sinnoh","신오"],["unova","하나"],["kalos","칼로스"],["other","기타"]]);
+  const closedRegions = new Set();
+  const regionPageSize = 16;
 
-  function appendRows() {
-    for (const row of matches.slice(shown, shown + pageSize)) {
+  function createDexCard(row) {
       const li = document.createElement("li");
+      li.className = "dex-card";
       const name = document.createElement("span");
       name.className = "dex-card-name";
       const grade = labels[rarity[row.id]];
@@ -69,8 +72,8 @@ function setupDexView(data) {
         const icon = globalThis.pokemonIcons.icon(row.id);
         if (icon) icons.append(icon);
         link.className = "dex-card-link";
-        link.append(icons, text);
-        name.append(number, link);
+        link.append(icons, number, text);
+        name.append(link);
       } else {
         const shinyOnly = ["shiny", "breedOwned", "evolveOwned", "breedMissing"].includes(mode) || (row.quantity > 0 && row.shiny === row.quantity);
         if (row.shiny > 0 && !shinyOnly) {
@@ -79,7 +82,7 @@ function setupDexView(data) {
         }
         const icon = globalThis.pokemonIcons.icon(row.id, shinyOnly);
         if (icon) icons.append(icon);
-        name.append(number, icons, text);
+        name.append(icons, number, text);
       }
       const details = document.createElement("small");
       details.className = "dex-card-details";
@@ -92,7 +95,7 @@ function setupDexView(data) {
       ].filter(Boolean).join(" · ");
       details.hidden = !details.textContent;
       if ((mode === "owned" || mode === "send" || mode === "level100") && row.count >= 2 && row.maxLevel >= 100) {
-        li.className = "dex-level100-row";
+        li.classList.add("dex-level100-row");
         const badges = document.createElement("div");
         badges.className = "dex-level100-badges";
         const stockBadge = document.createElement("span");
@@ -123,7 +126,9 @@ function setupDexView(data) {
       if (mode === "shiny" || (mode === "receive" && !row.growthOnly)) {
         const action = document.createElement("button");
         action.type = "button";
-        action.textContent = "교환 목표";
+        action.className = "dex-card-action";
+        action.textContent = "↔";
+        action.title = row.name + " 교환 목표";
         action.setAttribute("aria-label", row.name + " 교환 목표");
         action.addEventListener("click", () => {
           activateTab(true);
@@ -131,10 +136,65 @@ function setupDexView(data) {
         });
         li.append(action);
       }
-      list.append(li);
-    }
+      return li;
+  }
+
+  function appendRows() {
+    for (const row of matches.slice(shown, shown + pageSize)) list.append(createDexCard(row));
     shown = Math.min(shown + pageSize, matches.length);
     more.hidden = shown >= matches.length;
+  }
+
+  // Keep the existing priority ordering inside each region; the overall view
+  // shows every matching region immediately, with bounded per-region batches.
+  function renderRegionGroups() {
+    const groups = new Map();
+    for (const row of matches) {
+      const key = regionOf(row.id) || "other";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    for (const [key, title] of regionLabels) {
+      const rows = groups.get(key);
+      if (!rows?.length) continue;
+      const section = document.createElement("li");
+      section.className = "dex-region-section";
+      const details = document.createElement("details");
+      details.open = !closedRegions.has(key);
+      const summary = document.createElement("summary");
+      const label = document.createElement("strong");
+      label.textContent = title;
+      const total = document.createElement("small");
+      total.textContent = rows.length + "종";
+      summary.append(label, total);
+      const cards = document.createElement("ul");
+      cards.className = "dex-region-grid";
+      const next = document.createElement("button");
+      next.className = "dex-region-more";
+      next.type = "button";
+      let loaded = 0;
+      function load() {
+        const end = Math.min(loaded + regionPageSize, rows.length);
+        for (const row of rows.slice(loaded, end)) cards.append(createDexCard(row));
+        loaded = end;
+        next.hidden = loaded >= rows.length;
+        next.textContent = title + " 더 보기 (" + loaded + "/" + rows.length + ")";
+      }
+      details.addEventListener("toggle", () => {
+        if (!details.isConnected) return;
+        if (details.open) {
+          closedRegions.delete(key);
+          if (!loaded) load();
+        } else closedRegions.add(key);
+      });
+      next.addEventListener("click", load);
+      next.hidden = true;
+      if (details.open) load();
+      details.append(summary, cards, next);
+      section.append(details);
+      list.append(section);
+    }
+    more.hidden = true;
   }
 
   function shownCopies(row) {
@@ -193,9 +253,11 @@ function setupDexView(data) {
       count.textContent = `${scope} · ${matches.length}종${total}${spareTotal}`;
     }
     list.dataset.mode = mode;
+    list.dataset.grouped = String(!region.value);
     list.replaceChildren();
     shown = 0;
-    appendRows();
+    if (!region.value) renderRegionGroups();
+    else appendRows();
   }
 
   function activateTab(exchange) {
