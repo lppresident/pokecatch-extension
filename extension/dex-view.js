@@ -49,31 +49,48 @@ function setupDexView(data) {
     for (const row of matches.slice(shown, shown + pageSize)) {
       const li = document.createElement("li");
       const name = document.createElement("span");
+      name.className = "dex-card-name";
+      const grade = labels[rarity[row.id]];
+      li.dataset.rarity = grade ? String(rarity[row.id]) : "unknown";
+      li.title = [row.name, grade].filter(Boolean).join(" · ");
+      const number = document.createElement("small");
+      number.className = "dex-card-number";
+      number.textContent = "No." + String(baseOf(row.id)).padStart(3, "0");
+      const icons = document.createElement("span");
+      icons.className = "dex-card-icons";
+      const text = document.createElement("span");
+      text.className = "dex-card-label";
+      text.textContent = row.name;
       if (mode === "completion") {
         const link = document.createElement("a");
         link.href = searchUrl + "?pokemon=" + row.id + "#locations";
         link.target = "_blank";
         link.rel = "noopener";
-        globalThis.pokemonIcons.label(link, row.id, row.name);
-        name.append(link);
+        const icon = globalThis.pokemonIcons.icon(row.id);
+        if (icon) icons.append(icon);
+        link.className = "dex-card-link";
+        link.append(icons, text);
+        name.append(number, link);
       } else {
         const shinyOnly = ["shiny", "breedOwned", "evolveOwned", "breedMissing"].includes(mode) || (row.quantity > 0 && row.shiny === row.quantity);
         if (row.shiny > 0 && !shinyOnly) {
           const shinyIcon = globalThis.pokemonIcons.icon(row.id, true);
-          if (shinyIcon) name.append(shinyIcon);
+          if (shinyIcon) icons.append(shinyIcon);
         }
-        globalThis.pokemonIcons.label(name, row.id, row.name, shinyOnly);
+        const icon = globalThis.pokemonIcons.icon(row.id, shinyOnly);
+        if (icon) icons.append(icon);
+        name.append(number, icons, text);
       }
       const details = document.createElement("small");
-      const grade = labels[rarity[row.id]];
+      details.className = "dex-card-details";
       const quantity = row.quantity ? row.quantity + "마리" + (row.shiny ? " · ✦ " + row.shiny : "") : "";
       details.textContent = [
-        grade,
         row.quantity === 0 ? "미보유" : quantity,
         row.maxLevel > 0 && "최고 Lv." + row.maxLevel,
         mode === "send" && "보낼 수 있음 " + row.spare + "마리",
         row.growthOnly && "육성 전용",
       ].filter(Boolean).join(" · ");
+      details.hidden = !details.textContent;
       if ((mode === "owned" || mode === "send" || mode === "level100") && row.count >= 2 && row.maxLevel >= 100) {
         li.className = "dex-level100-row";
         const badges = document.createElement("div");
@@ -175,6 +192,7 @@ function setupDexView(data) {
       const spareTotal = ["owned", "send", "level100"].includes(mode) ? " · 만렙 여분 " + spareCount + "마리" : "";
       count.textContent = `${scope} · ${matches.length}종${total}${spareTotal}`;
     }
+    list.dataset.mode = mode;
     list.replaceChildren();
     shown = 0;
     appendRows();
