@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.108 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.109 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,13 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 게임 v0.6.351 반영 — 제작자 한마디 창·교환 수요별 정리·친구 3시간 새로고침 (공략 카드) (v0.4.109)
+- 게임 v0.6.351(빌드 `ab134b0fa7`, `app.a01ad7ce1a.js`) 번들 대조: 데이터 스냅샷(POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·FORMS·STATUS)이 v0.6.35와 같고, `CONFIG`도 `DEV_WORD.ALL_BEFORE = Date.UTC(2026, 11, 29)` 한 항목만 추가됐습니다 → **확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음**, 18타입 TOP 5 변동 없음.
+- 공식 변경 기록 141건(`notes/ko.json` 20 + `notes/ko-old.json` 121, 2026-10-10 ~ 2026-12-28) — 직전 140건에서 1건 추가(`🐛 v0.6.351 · 버그 수정`).
+- 게임 변경: 제작자 한마디 1회 팝업, 교환 후보 목록 수요별 구분·즐겨찾기 맨 아래·제안 3건 최대 안내, 친구 목록 3시간 새로고침과 남은 시간, 레이드 대여 합류(`Raids.lentJoin`)·`rl-…` uid, 이로치 알 `neverShiny` 규칙, 챕터 메가 레이드 복귀, 도감 빈 지방 숨김, 팀 선택·검색·시작 층·PC 순서·실루엣 수정.
+- 공략 게시판 `#guide-patch-06351` 추가(`#guide-update-notes` 맨 위), `#guide-patch-notes` 141건·v0.6.351 기준 갱신(v0.6.341 상세는 한 줄 요약으로 이동), `shiny-trade-data.js` 빌드 표기 `ab134b0fa7`.
+- 회귀 테스트 `tests/v06351-guide-patch.test.cjs` 5개 추가(총 186개). 자세한 대조표: [docs/v06351-bundle-diff.md](docs/v06351-bundle-diff.md)
 
 ## 인라인 계산 바 제거 — 게임 화면 DOM 섞임 수정·Safari 계산기 동기화 (v0.4.106)
 - 게임 화면(엘리트 모드·전설 구역·엘리트 리그·지하통로·레이드·팀 선택창)에 끼워 넣던 인라인 ‘현재 레벨 · 100회 · 계산 시작’ 바(`data-pkc-calc-action`)를 전 화면에서 제거했습니다. 게임 `t.UI.morph`가 자식 노드를 인덱스로 짝지어 제자리 변형하며 공용 `action` DIV를 챕터 `div.ttl-t`로 바꿔 테오키스/레지아이스 상세·팀 선택창 빈 슬롯에 이전 챕터 제목(`웅·바위·스톤배지` 등)이 섞이던 문제의 원인을 없앴습니다.
