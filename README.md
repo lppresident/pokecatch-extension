@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.103 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.104 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,14 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## UI 겹침 수정·수치 보정·죽은 브리지 정리 (v0.4.104)
+- **게임 계산기 헤더 겹침**: `in-game-calculator.js`가 지도 엘리트·챕터 상세의 제목 행(`.ttl`·`.ttl.evt-ttl`), 지하통로 `.map-head`, 레이드·보스·이벤트 카드 제목 행 안에 버튼을 끼워 넣어 모바일에서 폭 0으로 찌그러지고 `?`·탭을 덮던 문제를 고쳤습니다. `headerAnchor()`가 `.ttl`/`.evt-ttl`/`.map-head` 컨테이너 바깥 아래로 앵커를 옮겨 계산기 행·요약 줄이 별도 줄로 들어가며 헤더 높이는 그대로입니다(지하통로 모바일 81.7px 유지, 수정 전 146px).
+- **픽커 추천 배지**: `recommendation-hints.js`의 배지가 `#evt-pick #evt-pc .pc-cell`의 랭크(`.rk-n`)·팀(`.ot-team`) 표식을 덮던 문제를 고쳐, 랭크·팀 행과 레벨 표시 사이 빈 띠(오른쪽, 8px)로 옮겨 랭크·팀·레벨 겹침 0px²로 정리했습니다(모바일 390×844·데스크톱 1280×800 실측).
+- **VGrid 즉시 반영**: `recommendation-hints-content.js`가 `#evt-pick.open #evt-pc`·`#screen-team.active #pc-grid`가 활성일 때만 `MutationObserver(childList, subtree)` + `requestAnimationFrame`으로 새 셀에 배지를 즉시 붙이고, 화면이 닫히면 관찰을 해제하며 cleanup에서 `disconnect()`합니다(재마운트 반영 실측 약 600ms → 4~18ms).
+- **수치 보정**: `elite-rules-data.js`·`status-data.js`의 `sacred-fire` 명중률 `0.8909`→`0.8`(위력 160 기준 `ACC_CURVE`), `simulation-data.js`의 `hyper-beam`·`giga-impact`를 라이브 유효값 `90`·`0.909090…`로 수정하고 `recommend.js` 점수 계산에도 같은 유효 위력·명중률을 적용했습니다.
+- **죽은 MAIN 브리지 정리**: 라이브 번들이 `window.Game`을 노출하지 않아 항상 빈 응답이던 브리지 호출을 `roster.js`·`trade-offer-status.js`·`shiny-market-marks.js`에서 제거해 저장본(`gachamon-save-v1`) 경로로 통일했습니다. `trade-live-state.js`는 향후 노출 대비 가드와 주석만 남겼습니다.
+- Safari 유저스크립트에 수정 모듈·`roster.js` 함수를 동기화, Chrome ZIP 재빌드, 회귀 테스트 `tests/v04104-ui-overlap-audit-fixes.test.cjs` 7개 추가(총 151개), 보정된 위력으로 시드 결과가 바뀐 `tests/raid-copy-xerneas.test.cjs` 기대값 갱신.
 
 ## 공략 게시판 8종 인포그래픽 리디자인 — 색·티어표·테마 카드·배지·스프라이트 (v0.4.103)
 - @destryyy 공략 카드 8종의 펼친 본문(`.gb-body`)을 텍스트·불릿 나열에서 원본 인포그래픽 느낌의 리치 비주얼 HTML/CSS로 개편했습니다. 접힌 목록 줄·카드 id·분류·공유 버튼·출처·디스코드 원문 링크·`#guide-update-notes` 접이식과 '업데이트' 필터 자동 펼침은 그대로입니다.

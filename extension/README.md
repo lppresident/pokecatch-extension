@@ -1,3 +1,10 @@
+## v0.4.104 · UI 겹침 수정·수치 보정·죽은 브리지 정리 — 계산기 헤더 분리·추천 배지 위치·VGrid 즉시 반영
+- `in-game-calculator.js`: `headerAnchor()`로 `.ttl`·`.evt-ttl`·`.map-head` 헤더 컨테이너 바깥 아래에 계산기 행·요약을 삽입(모바일 폭 0 붕괴·겹침 제거, 지하통로 헤더 81.7px 유지). `.mp-in`(column flex)에서 `flex:0 0 auto` 보강.
+- `recommendation-hints.js`: 픽커 PC 셀 추천 배지를 랭크·팀 표식과 레벨 행 사이 빈 띠(오른쪽, 8px)로 이동, `#evt-lend` 타일은 왼쪽. `recommendation-hints-content.js`: `#evt-pick.open #evt-pc`·`#screen-team.active #pc-grid`에 `MutationObserver`+`rAF` 연결(비활성·cleanup 시 `disconnect()`).
+- `elite-rules-data.js`·`status-data.js`: `sacred-fire` 명중률 0.8. `simulation-data.js`: `hyper-beam`·`giga-impact` 90 / 0.909090… . `recommend.js`: 추천 점수에도 같은 유효값 적용.
+- `roster.js`·`trade-offer-status.js`·`shiny-market-marks.js`: 항상 빈 응답이던 MAIN 브리지 호출 제거, 저장본 읽기로 통일. `trade-live-state.js`는 가드·주석만 유지.
+- Safari 유저스크립트 동기화(수정 모듈·`roster.js` 두 함수), 회귀 테스트 `tests/v04104-ui-overlap-audit-fixes.test.cjs` 7개 추가, `tests/raid-copy-xerneas.test.cjs` 기대값 갱신, Chrome ZIP 재빌드.
+
 ## v0.4.103 · 공략 게시판 8종 인포그래픽 리디자인 — 색·티어표·테마 카드·배지·스프라이트
 - 확장 코드 변경 없음(버전 표기만 0.4.103). 사이트 `index.html`의 @destryyy 공략 카드 8종 펼친 본문을 리치 인포그래픽 HTML/CSS로 개편하고, `guide-board.js`에 한국어 이름·폼 스프라이트 슬롯(로컬 아이콘 시트 우선·mega-sprites 폴백)을 추가했습니다.
 - Safari 유저스크립트 `@version 0.4.103` 동기화, 회귀 테스트 `tests/v04103-guide-board-infographics.test.cjs` 추가, Chrome ZIP 재빌드.

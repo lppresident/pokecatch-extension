@@ -10,8 +10,12 @@
   style.textContent = `
     /* Do not inherit the game's large pixel-art buttons, especially in pickers. */
     [data-pkc-calc-action] { display:flex!important;gap:2px!important;align-items:center;flex-wrap:wrap;
-      grid-column:1/-1;flex-basis:100%;min-width:0;max-width:100%;margin:1px 0!important;
+      grid-column:1/-1;flex-basis:100%;flex-shrink:0!important;min-width:0;max-width:100%;margin:1px 0!important;
       padding:0!important;font:600 10px/1.2 system-ui,sans-serif!important;-webkit-text-size-adjust:100% }
+    /* Detail cards (.mp-in) are column flex: flex-basis:100% would act as height, so keep the row at its content size. */
+    .mp-in > [data-pkc-calc-action], .mp-in > [data-pkc-calc-summary] { flex:0 0 auto!important }
+    /* Underground: the calculator sits on its own row between .map-head and .map-body. */
+    .map-region.ug > [data-pkc-calc-action], .map-region.ug > [data-pkc-calc-summary] { padding:2px 14px!important }
     .raid-pick[data-pkc-support-recommended] { outline:2px solid #e5b356;outline-offset:-2px }
     [data-pkc-calc-action] button, [data-pkc-bag-controls] button {
       all:unset;box-sizing:border-box!important;display:inline-flex!important;align-items:center;justify-content:center;
@@ -54,7 +58,7 @@
     [data-pkc-bag-preview] img { width:25px;height:25px;object-fit:contain;image-rendering:pixelated }
     [data-pkc-bag-preview] small { font-weight:700 }
     [data-pkc-bag-preview] [data-pkc-bag-time] { flex-basis:100%;color:var(--muted,#b9c7dc) }
-    [data-pkc-calc-summary] { margin:1px 0!important;padding:0!important;color:#f6d089;grid-column:1/-1;flex-basis:100%;
+    [data-pkc-calc-summary] { margin:1px 0!important;padding:0!important;color:#f6d089;grid-column:1/-1;flex-basis:100%;flex-shrink:0!important;
       min-width:0;max-width:100%;font:500 10px/1.2 system-ui,sans-serif!important;-webkit-text-size-adjust:100% }
     [data-pkc-calc-summary] > summary { display:list-item!important;cursor:pointer;min-height:0!important;
       padding:1px 3px!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
@@ -141,6 +145,13 @@
       preview ? "expedition-preview" : true);
   }
 
+  // .ttl / .evt-ttl / .map-head are the game's flex header rows (title, help tip, tabs).
+  // Mounting the calculator inside one squeezes it to zero width and covers the tabs,
+  // so anchor after the whole header container and let the row sit below it.
+  function headerAnchor(node) {
+    return node?.closest?.(".ttl, .evt-ttl, .map-head") ?? node;
+  }
+
   function scope() {
     const under = doc.querySelector("#screen-underground.active");
     const map = doc.querySelector("#screen-map.active .mp-det.lz-elite, #screen-map.active .lg-elite, #screen-map.active .mp-det:has([data-lz-moves])");
@@ -172,8 +183,8 @@
       else eventDetail = [...event.querySelectorAll(".rc-det[data-rc]:not(.done), .rc-card[data-rc]:not(.done)")]
         .find(card => card.dataset.rc === screen.region && card.getClientRects().length)?.querySelector("h3");
     }
-    const anchor = chooser ?? picker ?? map?.querySelector("h3, h2") ?? map?.querySelector(".mp-chips") ?? eventDetail ??
-      under?.querySelector("h1, h2, h3") ?? under;
+    const anchor = chooser ?? picker ?? headerAnchor(map?.querySelector("h3, h2")) ?? map?.querySelector(".mp-chips") ??
+      headerAnchor(eventDetail) ?? headerAnchor(under?.querySelector("h1, h2, h3")) ?? under;
     return {screen, anchor, chooser, before: !chooser && Boolean(picker), summaryAnchor: !picker || chooser ? anchor : null};
   }
 

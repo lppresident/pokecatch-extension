@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.103</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.104</span></a>
       </nav>
     </div>
   </header>
@@ -2258,24 +2258,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.103</span>
+        <span class="version-badge" title="최신 버전">v0.4.104</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.103</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.104</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.103</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.104</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.103</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.104</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -2299,7 +2299,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.103</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.104</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -2360,6 +2360,17 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.104 · UI 겹침 수정·수치 보정·죽은 브리지 정리 — 계산기 헤더 분리·추천 배지 위치·VGrid 즉시 반영</summary>
+        <ul>
+          <li><strong>게임 계산기 UI 겹침 수정</strong>: <code>in-game-calculator.js</code>가 지도 엘리트·챕터 상세의 제목 행(<code>.ttl</code>·<code>.ttl.evt-ttl</code>)과 지하통로 <code>.map-head</code>, 레이드 카드 제목 행 <em>안에</em> 버튼을 끼워 넣어 모바일에서 폭 0으로 찌그러지고 타이틀·<code>?</code>·탭 위에 겹치던 문제를 고쳤습니다. 이제 헤더 컨테이너 바깥 아래 별도 줄로 들어가고, 헤더 높이는 그대로입니다.</li>
+          <li><strong>추천 배지 겹침 수정</strong>: 픽커 PC 셀(<code>#evt-pick #evt-pc .pc-cell</code>)의 추천 배지가 게임의 랭크(<code>.rk-n</code>)·팀(<code>.ot-team</code>) 표식과 겹치던 위치를 랭크/팀 행과 레벨 표시 사이의 빈 띠로 옮겨 겹침 0px²로 정리했습니다(모바일·데스크톱 실측).</li>
+          <li><strong>VGrid 즉시 반영</strong>: <code>recommendation-hints-content.js</code>가 <code>#evt-pc</code>·<code>#pc-grid</code>가 활성일 때만 <code>MutationObserver</code> + <code>requestAnimationFrame</code>으로 새 셀에 배지를 즉시 붙이고, 화면이 닫히면 관찰을 해제합니다.</li>
+          <li><strong>수치 보정</strong>: <code>sacred-fire</code> 명중률 <code>0.8909</code>→<code>0.8</code>(위력 160 기준 <code>ACC_CURVE</code>), <code>hyper-beam</code>·<code>giga-impact</code> 시뮬 위력·명중률을 라이브 유효값 <code>90</code>·<code>90.909%</code>로 수정하고 <code>recommend.js</code> 추천 점수에도 같은 유효값을 적용했습니다.</li>
+          <li><strong>죽은 MAIN 브리지 정리</strong>: 라이브 번들이 <code>window.Game</code>을 노출하지 않아 항상 빈 응답이던 브리지 호출을 소비자(<code>roster.js</code>·<code>trade-offer-status.js</code>·<code>shiny-market-marks.js</code>)에서 제거해 저장본(localStorage) 경로로 통일했습니다. <code>trade-live-state.js</code>는 향후 노출 대비 가드만 남기고 주석을 정리했습니다.</li>
+          <li>Safari 유저스크립트 동기화·Chrome ZIP 재빌드, 회귀 테스트 추가.</li>
+        </ul>
+      </details>
+      <details>
         <summary>v0.4.103 · 공략 게시판 8종 인포그래픽 리디자인 — 색·티어표·테마 카드·배지·스프라이트</summary>
         <ul>
           <li>@destryyy 공략 카드 8종의 <strong>펼친 본문</strong>을 텍스트·불릿 나열에서 원본 인포그래픽 느낌의 리치 비주얼 HTML/CSS로 개편했습니다: 지하통로 12개 구역 테마 카드(구역별 고유 색 헤더·상대 타입 배지·1~10위 랭킹·금색 베스트 3인·평균 도달 층), 전설 S~F 컬러 티어표, 메가 TOP 20(지하통로·엘리트 V 1~5위 + 통합 S/A/B), 조금 드묾·드묾 컬러 TOP 10, 테마별 베스트 팀(메가 있음/없음·공격/특공 배지·평균 층), 메가 레이드 KPI 배지 + 10종 카드, 아르세우스 월드보스 단계 카드·첫 공격 6마리·격투 최적 팀, 랭크업 사탕 전환 막대·가치 표·기준별 필요량 표.</li>

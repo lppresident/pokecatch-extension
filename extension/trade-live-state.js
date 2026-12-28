@@ -1,9 +1,15 @@
 "use strict";
 
-// Local, synchronous read-only bridge. No game actions, writes, timers or network.
+// Read-only MAIN-world bridge for the game's in-memory state. The live bundle
+// (v0.6.35, build 4683d5b759) runs inside an IIFE and never assigns window.Game,
+// so window.Game?.S is undefined here and each handler returns without sending a
+// response. Consumers then fall back to the local save (gachamon-save-v1).
+// Keep the guarded handlers so a build that exposes window.Game again answers
+// without changing the isolated scripts or the manifest.
 (() => {
+  const liveState = () => window.Game?.S ?? null;
   window.addEventListener("pkc-shiny-dex-request", () => {
-    const dex = window.Game?.S?.dex;
+    const dex = liveState()?.dex;
     if (!dex || typeof dex !== "object") return;
     const ids = Object.entries(dex).flatMap(([id,entry]) => {
       const numeric = Number(id);
@@ -13,7 +19,7 @@
     window.dispatchEvent(new CustomEvent("pkc-shiny-dex-response", {detail:JSON.stringify(ids)}));
   });
   window.addEventListener("pkc-shiny-offer-request", () => {
-    const offers = window.Game?.S?.worldOuts;
+    const offers = liveState()?.worldOuts;
     if (!Array.isArray(offers)) return;
     const rows = offers.filter(offer => offer?.mon?.shiny).map(offer => ({
       id: offer.id, want: offer.want, no: offer.no, ready: offer.ready,
@@ -23,7 +29,7 @@
     window.dispatchEvent(new CustomEvent("pkc-shiny-offer-response", {detail:JSON.stringify(rows)}));
   });
   window.addEventListener("pkc-trade-roster-request", () => {
-    const state = window.Game?.S;
+    const state = liveState();
     if (!Array.isArray(state?.mons)) return;
     const project = mon => mon && ({
       uid: mon.uid, id: mon.id, level: mon.level, rank: mon.rank,

@@ -1,3 +1,26 @@
+## 포케캐치 가이드 v0.4.104 · UI 겹침 수정·수치 보정·죽은 브리지 정리 — 계산기 헤더 분리·추천 배지 위치·VGrid 즉시 반영
+
+게임 v0.6.35 라이브 점검에서 찾은 확장 UI 겹침·수치·브리지 문제를 한 번에 정리했습니다.
+
+### UI 겹침
+- `in-game-calculator.js`: 지도 엘리트·챕터 상세(`.mp-det.lz-elite`, `.lg-elite`, `.mp-det:has([data-lz-moves])`)와 레이드·보스·이벤트 카드의 제목 행(`.ttl`, `.ttl.evt-ttl`), 지하통로 `.map-head` 안에 버튼·요약을 끼워 넣던 앵커를 `headerAnchor()`로 바꿔 헤더 컨테이너 **바깥 아래 별도 줄**로 삽입합니다. 모바일에서 폭 0으로 붕괴해 `?`·탭 위에 겹치던 버튼(겹침 171~1,026px²)이 사라지고, 지하통로 헤더는 81.7px(수정 전 146px)를 유지합니다. `.mp-in`(column flex) 안에서 `flex-basis:100%`가 높이로 작용하지 않도록 `flex:0 0 auto`를 보강했습니다.
+- `recommendation-hints.js`: 픽커 PC 셀(`#evt-pick #evt-pc .pc-cell`)의 추천 배지를 랭크(`.rk-n`)·팀(`.ot-team`) 표식과 레벨 행(`.lvl`) 사이 빈 띠(오른쪽, 8px)로 옮겼습니다(랭크·팀·레벨 겹침 0px², 스프라이트 박스 투명 코너 612→280px²). 친구 대여 타일(`#evt-lend`)은 트레이너 얼굴을 피해 같은 띠의 왼쪽에 둡니다. Safari 컴팩트 패널 배치는 그대로입니다.
+- `recommendation-hints-content.js`: `#evt-pick.open #evt-pc`·`#screen-team.active #pc-grid` 활성 시에만 `MutationObserver({childList:true, subtree:true})` + `requestAnimationFrame`을 연결해 VGrid가 스크롤·재렌더로 새로 마운트한 셀에 배지를 즉시 붙입니다. 비활성 시 `disconnect()`, `pagehide` cleanup. 재마운트 반영 실측 598~646ms → 4~18ms.
+
+### 수치 보정
+- `elite-rules-data.js`·`status-data.js`: `sacred-fire` 명중률을 라이브 `ACC_CURVE(160)` = **0.8**로 수정(`0.8909`는 위력 100 기준 값).
+- `simulation-data.js`: `hyper-beam`·`giga-impact`를 라이브 `MOVE_POWER_OVERRIDES`·`ACC_CURVE` 유효값 **[90, 0.9090909090909091]**로 수정(기존 150/0.8, 일반 시뮬 데미지 최대 1.67배 과대).
+- `recommend.js`: 추천 점수 계산이 원본 `gameData.moves`의 150을 쓰던 부분에 같은 유효값(90 / 90.909%)을 적용했습니다. `gameData.moves` 원본 표는 그대로 둡니다.
+
+### 죽은 MAIN 브리지 정리
+- 라이브 번들(v0.6.35, `4683d5b759`)이 IIFE라 `window.Game`을 노출하지 않아 `trade-live-state.js`의 요청/응답 브리지가 항상 빈 응답이었습니다. 소비자(`roster.js`의 `worldTradeStatus`·`readTradeGuide`, `trade-offer-status.js`의 `readShinyOfferOutcomes`, `shiny-market-marks.js`의 `createShinyMarketDexReader`)에서 브리지 요청·응답 대기를 제거하고 저장본(`gachamon-save-v1`) 읽기로 통일했습니다. `trade-live-state.js`는 향후 노출 대비 가드와 설명 주석만 남겼습니다.
+
+### 검증·버전
+- `node --test tests/*.test.cjs` → **151/151 통과** (신규 `tests/v04104-ui-overlap-audit-fixes.test.cjs` 7개; 보정된 위력으로 시드 전투 결과가 바뀐 `tests/raid-copy-xerneas.test.cjs` 기대값 2곳 갱신)
+- `python3 scripts/verify-release.py` → `v0.4.104: 275 ZIP files match, 106 JS syntax checks passed; embedded engine matches source`
+- Playwright(headless Chromium)로 실제 라이브 `v0.6.35` 페이지·CSS에 확장을 주입해 모바일 390×844 / 데스크톱 1280×800에서 수정 전후 실측: 엘리트 상세 `.ttl` 40→40px(수정 전 42px·버튼 폭 0), 지하통로 `.map-head` 81.69→81.69px(수정 전 146px), 픽커 배지 vs `.rk-n`/`.ot-team`/`.lvl` 겹침 0px², VGrid 재마운트 반영 4~18ms.
+- 버전 범프 v0.4.104: `extension/manifest.json`·`downloads/extension-version.json`·Safari `@version`·`index.html`, Chrome ZIP 재빌드, Safari 유저스크립트에 수정 모듈·`roster.js` 함수 동기화.
+
 ## 포케캐치 가이드 v0.4.103 · 공략 게시판 8종 인포그래픽 리디자인 — 색·티어표·테마 카드·배지·스프라이트
 
 @destryyy 공략 카드 8종의 펼친 본문을 텍스트·불릿 나열에서 원본 인포그래픽 느낌의 리치 비주얼 HTML/CSS로 개편했습니다.

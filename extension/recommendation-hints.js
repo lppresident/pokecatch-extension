@@ -141,6 +141,16 @@ function createRecommendationHints(doc, {compact = false} = {}) {
         left:3px!important;top:3px!important;max-width:calc(100% - 6px)!important;overflow:hidden!important;text-overflow:ellipsis!important;
         white-space:nowrap!important;border-radius:4px!important;background:#f6ca69!important;color:#231500!important;
         font:bold 10px/1.3 system-ui,sans-serif!important;padding:2px 4px!important;z-index:2!important;pointer-events:none!important;}
+      /* Picker/PC tiles already show the game's rank/team mark at the top-left and the level
+         strip along the bottom. Keep the recommendation badge in the free strip between
+         them (top:21px, before the 16px-tall level row) so neither is covered. */
+      [data-pkc-rec-hint]:not([data-pkc-rec-compact]) > [data-pkc-rec-badge] {
+        left:auto!important;right:2px!important;top:21px!important;bottom:auto!important;
+        max-width:calc(100% - 4px)!important;padding:1px 3px!important;
+        font:bold 8px/1 system-ui,sans-serif!important;border-radius:3px!important;}
+      /* Friend-lent tiles put the trainer face at the top-right, so use the left of the same strip. */
+      #evt-lend .pc-cell[data-pkc-rec-hint]:not([data-pkc-rec-compact]) > [data-pkc-rec-badge] {
+        left:2px!important;right:auto!important;}
       [data-pkc-rec-extra] > [data-pkc-rec-badge] {left:auto!important;right:2px!important;top:2px!important;
         min-width:14px!important;text-align:center!important;padding:0 2px!important;
         background:#d3273d!important;color:white!important;font:bold 12px/1.2 system-ui,sans-serif!important;}

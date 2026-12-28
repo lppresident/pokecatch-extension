@@ -8,7 +8,7 @@ const imports=worker.match(/importScripts\(([\s\S]*?)\);/);
 const files=[...imports[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]);
 const code=files.map(n=>fs.readFileSync(path.join(root,n),"utf8")).join("\n")+"\n"+worker.replace(imports[0],"");
 const api=new Function("self", code+"\nreturn {gameData,fighter,eliteCombatant,makeEliteBattle,raidCopyRecheckTask,compareBattleSuccess,pkcDrainTask,eliteGrowthCompatible};")({postMessage(){}});
-test("Xerneas: borrowed 100/100 vs own 97/100 reverses with targeted verification",()=>{
+test("Xerneas: borrowed vs own reverses with targeted verification",()=>{
   const {gameData,fighter,eliteCombatant,makeEliteBattle,raidCopyRecheckTask,compareBattleSuccess,pkcDrainTask,eliteGrowthCompatible}=api;
   const tier=5, level=100, target=gameData.dex[716];
   const boss=fighter({id:716,profile:target,level,rank:tier,shiny:true,shinyBonus:.1},false,tier);
@@ -32,10 +32,12 @@ test("Xerneas: borrowed 100/100 vs own 97/100 reverses with targeted verificatio
   const base=entries.slice(0,6),alt=[...base.slice(0,5),entries[6]];
   const run=(team,n)=>battle(team.map(e=>e.combatant),n);
   const rBase=run(base,100),rAlt=run(alt,100);
-  assert.equal(rBase.wins,100);assert.equal(rAlt.wins,97);
+  // v0.4.104 corrected hyper-beam/giga-impact to the live effective 90 power, which changes this seeded run
+  // (previously base 100, alt 97, total 1966). The recheck still reverses the base result in favour of alt.
+  assert.equal(rBase.wins,95);assert.equal(rAlt.wins,97);
   const checked=pkcDrainTask(raidCopyRecheckTask(base,rBase,entries,
     (a,b)=>a!==b&&eliteGrowthCompatible(a.mon,b.mon),[{team:base,result:rBase},{team:alt,result:rAlt}],
     function*(team,n){return yield* battle.task(team.map(e=>e.combatant),n);},compareBattleSuccess));
   assert.equal(checked.team[5],entries[6]);
-  assert.equal(checked.result.wins,1966);
+  assert.equal(checked.result.wins,1976);
 });
