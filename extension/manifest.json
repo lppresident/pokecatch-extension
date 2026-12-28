@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "포케캐치 가이드",
-  "version": "0.4.109",
+  "version": "0.4.110",
   "description": "포케캐치 공략과 편성 추천, 이로치 교환 경로, 레벨업과 메가스톤 부가정보.",
   "permissions": [
     "scripting",
@@ -52,7 +52,8 @@
         "https://pokecatch-online.netlify.app/*"
       ],
       "js": [
-        "friend-lend-collector.js"
+        "friend-lend-collector.js",
+        "dex-vgrid-main.js"
       ],
       "world": "MAIN",
       "run_at": "document_start"
