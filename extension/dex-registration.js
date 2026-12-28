@@ -20,6 +20,16 @@ function readDexRegistration(raw) {
   }
 }
 
+// Use full save/data sets, not just the currently mounted VGrid cells.
+function dexGuideFilterIds(filter, {registeredShinySpecies, shinyOwned, breedingGaps, evolutionGaps, levels}) {
+  if (filter === "shiny") return [...shinyBonusSpecies].filter(id => !registeredShinySpecies.has(shinyBonusBase(id)));
+  if (filter === "under100") return [...levels.keys()];
+  const evolving = filter === "evolveOwned";
+  const gaps = evolving ? evolutionGaps : breedingGaps;
+  return [...gaps].filter(([id, missing]) => missing.length &&
+    shinyOwned.has(id) === (filter !== "breedMissing")).map(([id]) => id);
+}
+
 function watchDexRegistration(doc) {
   const style = doc.createElement("style");
   style.textContent = `
@@ -31,7 +41,7 @@ function watchDexRegistration(doc) {
     }
     [data-pkc-dex-active][hidden], [data-pkc-dex-active] button[hidden] { display: none !important; }
     [data-pkc-dex-empty] { margin: 4px 0 0; }
-    /* VGrid places rows at absolute coordinates, so hiding a cell leaves a hole. Dim non-matches in place instead. */
+    /* Safe fallback if the native VGrid bridge is unavailable. */
     #dex-regions .dex-cell[data-pkc-dex-filtered] {
       opacity: .18; filter: grayscale(1); transition: opacity .12s linear;
     }
@@ -110,6 +120,36 @@ function watchDexRegistration(doc) {
   let breedingGaps;
   let evolutionGaps;
 
+  const view = doc.defaultView;
+  const requestEvent = "pkcg-dex-vgrid-filter";
+  const ackEvent = "pkcg-dex-vgrid-applied";
+  let requestId = 0;
+  let lastSignature;
+  let lastSend = 0;
+  let compact = false;
+  function onVGridAck(event) {
+    try {
+      const reply = JSON.parse(event.detail);
+      if (reply.requestId === requestId) compact = reply.compact === true;
+    } catch {}
+  }
+  view.addEventListener(ackEvent, onVGridAck);
+  function syncVGrid(ids) {
+    const signature = JSON.stringify(ids);
+    // Re-check occasionally for a late capture or a failed native render.
+    if (signature === lastSignature && (ids === null || Date.now() - lastSend < 1000)) return compact;
+    lastSignature = signature;
+    lastSend = Date.now();
+    compact = false;
+    try {
+      view.dispatchEvent(new view.CustomEvent(requestEvent, {detail: JSON.stringify({requestId: ++requestId, ids})}));
+    } catch {}
+    return compact;
+  }
+  function restoreNativeGrid() {
+    if (lastSignature !== undefined && lastSignature !== "null") syncVGrid(null);
+  }
+
   const options = [
     ["shiny", "이로치 미등록", "지방별 이로치 능력치 보너스에 아직 등록되지 않은 종"],
     ["breedOwned", "키우미집", "같은 계열(하위·분기) 이로치 미등록 · 현재 이로치 보유"],
@@ -151,6 +191,7 @@ function watchDexRegistration(doc) {
   }
 
   function clearFilter() {
+    restoreNativeGrid();
     for (const cell of filtered) cell.removeAttribute("data-pkc-dex-filtered");
     filtered.clear();
     for (const badge of levelBadges.values()) badge.remove();
@@ -184,6 +225,14 @@ function watchDexRegistration(doc) {
     }
     notice.hidden = true;
     if (filter === "all") return clearFilter();
+    const ids = dexGuideFilterIds(filter, {registeredShinySpecies, shinyOwned, breedingGaps, evolutionGaps, levels});
+    const allowed = new Set(ids);
+    const reflow = syncVGrid(ids.sort((a, b) => a - b));
+    if (!reflow) {
+      const message = "재정렬 연결을 확인하지 못했어요. 새로고침하면 복구될 수 있습니다. 지금은 일치 항목만 강조합니다.";
+      if (notice.textContent !== message) notice.textContent = message;
+      notice.hidden = false;
+    }
     const next = new Set();
     const nextLevelCards = new Set();
     for (const cell of grid.querySelectorAll(".dex-cell[data-id]")) {
@@ -192,11 +241,7 @@ function watchDexRegistration(doc) {
       const base = shinyBonusBase(id);
       const gaps = id !== base ? null
         : breeding ? breedingGaps.get(base) : evolving ? evolutionGaps.get(base) : null;
-      const matches = filter === "shiny"
-        ? shinyBonusSpecies.has(id) && !registeredShinySpecies.has(base)
-        : breeding ? Boolean(gaps?.length) && (shinyOwned.has(base) === (filter === "breedOwned"))
-        : evolving ? Boolean(gaps?.length) && shinyOwned.has(base)
-        : level !== undefined;
+      const matches = allowed.has(id);
       if (matches) {
         if (level !== undefined || gaps?.length) {
           nextLevelCards.add(cell);
@@ -212,8 +257,10 @@ function watchDexRegistration(doc) {
         }
         continue;
       }
-      next.add(cell);
-      if (!cell.hasAttribute("data-pkc-dex-filtered")) cell.setAttribute("data-pkc-dex-filtered", "");
+      if (!reflow) {
+        next.add(cell);
+        if (!cell.hasAttribute("data-pkc-dex-filtered")) cell.setAttribute("data-pkc-dex-filtered", "");
+      }
     }
     for (const cell of filtered) if (!next.has(cell)) cell.removeAttribute("data-pkc-dex-filtered");
     filtered.clear();
@@ -374,6 +421,7 @@ function watchDexRegistration(doc) {
     group.remove();
     active.remove();
     clearFilter();
+    view.removeEventListener(ackEvent, onVGridAck);
     style.remove();
   };
 }
