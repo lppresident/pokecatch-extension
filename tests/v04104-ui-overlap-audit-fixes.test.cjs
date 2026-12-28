@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 
-// v0.4.105: UI overlap fixes (in-game calculator header anchors, picker recommendation badge,
+// v0.4.106: UI overlap fixes (in-game calculator header anchors, picker recommendation badge,
 // VGrid observer for recommendation hints), effective move numbers and removal of the dead
 // MAIN-world bridge calls. Verified against the live v0.6.35 bundle audit (2026-12-28).
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -47,9 +47,9 @@ test("in-game calculator mounts below .ttl/.evt-ttl/.map-head instead of inside 
   assert.ok(safari.includes("function headerAnchor(node) {"));
   assert.ok(safari.includes('headerAnchor(map?.querySelector("h3, h2"))'));
   assert.ok(safari.includes('headerAnchor(under?.querySelector("h1, h2, h3"))'));
-  assert.ok(safari.includes(".mp-in > [data-pkc-calc-action], .mp-in > [data-pkc-calc-summary] { flex:0 0 auto!important }"));
-  assert.ok(calcSrc.includes(".mp-in > [data-pkc-calc-action], .mp-in > [data-pkc-calc-summary] { flex:0 0 auto!important }"));
-  assert.ok(calcSrc.includes(".map-region.ug > [data-pkc-calc-action], .map-region.ug > [data-pkc-calc-summary] { padding:2px 14px!important }"));
+  assert.ok(safari.includes(".mp-in > [data-pkc-calc-summary] { flex:0 0 auto!important }"));
+  assert.ok(calcSrc.includes(".mp-in > [data-pkc-calc-summary] { flex:0 0 auto!important }"));
+  assert.ok(calcSrc.includes(".map-region.ug > [data-pkc-calc-summary] { padding:2px 14px!important }"));
 });
 
 test("picker recommendation badge sits between the rank/team mark and the level row", () => {
@@ -172,8 +172,8 @@ test("Safari userscript stays byte-identical for the synced modules and roster b
   }
   assert.ok(safari.includes(grab(rosterSrc, "  function worldTradeStatus()", "  let selectedTeam")));
   assert.ok(safari.includes(grab(rosterSrc, "  function readTradeGuide()", "  function tradeGuideFingerprint()")));
-  assert.ok(safari.includes("// @version      0.4.105"));
-  assert.ok(safari.includes('version: "0.4.105", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(safari.includes("// @version      0.4.106"));
+  assert.ok(safari.includes('version: "0.4.106", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes('"sacred-fire":{"type":"fire","stat":"atk","power":160,"accuracy":0.8'));
   assert.ok(safari.includes('"hyper-beam":["normal","spa",90,0.9090909090909091,"hyper-beam"]'));
 });

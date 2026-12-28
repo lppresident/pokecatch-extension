@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.105</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.106</span></a>
       </nav>
     </div>
   </header>
@@ -2258,24 +2258,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.105</span>
+        <span class="version-badge" title="최신 버전">v0.4.106</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.105</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.106</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.105</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.106</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.105</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.106</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -2299,7 +2299,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.105</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.106</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -2360,6 +2360,15 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.106 · 인라인 계산 바 제거 — 게임 화면 DOM 섞임 수정·Safari 계산기 동기화</summary>
+        <ul>
+          <li>게임 화면에 끼워 넣던 인라인 <strong>‘현재 레벨 · 100회 · 계산 시작’</strong> 바를 전 화면에서 제거했습니다. 게임 <code>t.UI.morph</code>(위치 기반 제자리 변형)가 공용 <code>action</code> DIV를 챕터 <code>div.ttl-t</code>로 바꿔 테오키스·레지아이스 상세와 팀 선택창 빈 슬롯에 이전 챕터 제목(<code>웅·바위·스톤배지</code> 등)이 섞이던 문제의 원인을 없앴습니다.</li>
+          <li>추천 요약(<code>details[data-pkc-calc-summary]</code>)은 헤더 행 바깥에 배치하고 게임 morph의 제자리 변형을 확인하는 무결성 가드(소유 확인 후 재생성)와 함께 유지합니다. 사이드패널·팝업 수동 시뮬레이터, 팀 선택창 추천 카드·배지, 지하통로 가방 미리보기는 그대로입니다.</li>
+          <li>공용 코어 <code>pkcInGameCalculator</code>를 Safari 유저스크립트 <code>mountInlineCalculator()</code>에 바이트 동일로 내장해 재빌드(<code>@version 0.4.106</code>), Chrome ZIP 재빌드.</li>
+          <li>회귀 테스트 <code>tests/v04104-remove-inline-calc-bar.test.cjs</code> 추가: Safari ↔ Chrome 코어 동기화, 실제 <code>t.UI.morph</code>로 55회×5화면 반복 전환(Chrome·Safari)에서 <code>div.ttl-t</code> 잔류 0·액션 바 삽입 0·요약 정상 표시·게임 DOM 무-확장 대조 동일.</li>
+        </ul>
+      </details>
+      <details>
         <summary>v0.4.105 · 지하탐험 추천·테마 점검·시뮬레이터 비교 개선</summary>
         <ul>
           <li>지하탐험 추천은 현재 빈자리·오늘 전체·테마별 최고층·테마 제외 점검을 중심으로 정리하고, 가상 배정과 레이드 종료를 고려한 계획은 고급 메뉴에서 유지합니다. 원석 파밍 전용 목표는 추가하지 않습니다.</li>

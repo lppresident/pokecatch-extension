@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.105 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.106 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,12 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 인라인 계산 바 제거 — 게임 화면 DOM 섞임 수정·Safari 계산기 동기화 (v0.4.106)
+- 게임 화면(엘리트 모드·전설 구역·엘리트 리그·지하통로·레이드·팀 선택창)에 끼워 넣던 인라인 ‘현재 레벨 · 100회 · 계산 시작’ 바(`data-pkc-calc-action`)를 전 화면에서 제거했습니다. 게임 `t.UI.morph`가 자식 노드를 인덱스로 짝지어 제자리 변형하며 공용 `action` DIV를 챕터 `div.ttl-t`로 바꿔 테오키스/레지아이스 상세·팀 선택창 빈 슬롯에 이전 챕터 제목(`웅·바위·스톤배지` 등)이 섞이던 문제의 원인을 없앴습니다.
+- 추천 요약(`details[data-pkc-calc-summary]`)은 헤더 행(`.ttl / .evt-ttl / .map-head`) 바깥에 배치하고, 게임 morph가 노드를 제자리 변형했는지 확인하는 무결성 가드(소유 확인 후 재생성)를 추가해 그대로 표시됩니다. 사이드패널/팝업 수동 시뮬레이터, 팀 선택창 추천 카드·배지(`recommendation-hints.js`), 지하통로 가방 미리보기는 유지됩니다.
+- `extension/in-game-calculator.js`의 공용 코어 `pkcInGameCalculator({doc, readScreen})`를 `downloads/pokecatch-guide-safari.user.js`의 `mountInlineCalculator()`에 바이트 동일로 내장(`@version 0.4.106`), Chrome ZIP 재빌드.
+- 회귀 테스트 `tests/v04104-remove-inline-calc-bar.test.cjs`(+ `tests/helpers/mini-dom.cjs`) 추가: Safari ↔ Chrome 코어 동기화·인라인 바 잔존 0, 실제 `t.UI.morph`로 55회×5화면 반복 전환(Chrome·Safari)에서 `div.ttl-t` 잔류 0·액션 바 삽입 0·요약 정상 표시·게임 DOM 무-확장 대조 동일, compact 템플릿 `<details>` 충돌 가드.
 
 ## v0.4.105 · 지하탐험 추천·테마 점검·시뮬레이터 비교 개선
 

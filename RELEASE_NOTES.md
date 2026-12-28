@@ -1,3 +1,24 @@
+## 포케캐치 가이드 v0.4.106 · 인라인 계산 바 제거 — 게임 화면 DOM 섞임 수정·Safari 계산기 동기화
+
+게임 화면(엘리트 모드·전설 구역·엘리트 리그·지하통로·레이드·팀 선택창)에 끼워 넣던 인라인 **‘현재 레벨 · 100회 · 계산 시작’** 바를 완전히 제거했습니다.
+
+### 원인과 수정
+- 게임의 화면 갱신 함수 `t.UI.morph`는 `childNodes`를 인덱스(위치) 순서로 짝지어 제자리 변형(in-place)하는 positional morph입니다. 확장이 `#map-root`의 `.ttl.ev-ttl` 안에 재사용하던 단일 `action` DIV가 챕터 화면의 `div.ttl-t`와 같은 인덱스로 짝지어져 그 요소 자체가 게임의 챕터 제목(`웅·바위·스톤배지`, `비올라·벌레·버그배지`)으로 변한 뒤 테오키스/레지아이스 상세와 팀 선택창 빈 슬롯 위에 다시 삽입되며 화면이 섞였습니다.
+- 인라인 바의 생성·삽입·이동 코드(CSS·옵션 스위치·계산 시작/취소 버튼·진행률·숨김 iframe 호스트·티켓 메시지 처리)를 `extension/in-game-calculator.js`와 Safari 유저스크립트의 `mountInlineCalculator()`에서 모두 제거했습니다.
+- 추천 요약(`details[data-pkc-calc-summary]`)은 그대로 표시됩니다. 헤더 행(`.ttl / .evt-ttl / .map-head`) **바깥**에 배치하고, 게임 morph가 노드를 제자리 변형했는지 확인하는 무결성 가드(소유 확인 후 재생성)를 추가했습니다.
+- 사이드패널/팝업의 수동 시뮬레이터, 팀 선택창 추천 카드·배지(`recommendation-hints.js`), 지하통로 가방 미리보기는 유지됩니다.
+
+### 변경 파일
+- `extension/in-game-calculator.js` — 인라인 액션 바 제거, 공용 코어 `pkcInGameCalculator({doc, readScreen})`, 요약 무결성 가드·`headerAnchor` 배치
+- `downloads/pokecatch-guide-safari.user.js` — 같은 코어 블록(바이트 동일)·`mountInlineCalculator()` 래퍼로 재빌드, `@version 0.4.106`
+- `extension/manifest.json`·`downloads/extension-version.json`·`index.html`·`README.md`·`extension/README.md` — 0.4.106
+- `downloads/pokecatch-guide-extension.zip` 재빌드
+- 회귀 테스트 `tests/v04104-remove-inline-calc-bar.test.cjs`(+ `tests/helpers/mini-dom.cjs`) 추가, 기존 버전 단언·UI 감사 테스트 갱신
+
+### 검증
+- `node --test tests/*.test.cjs` 전체 통과(신규 테스트 포함): Chrome·Safari 각각 `t.UI.morph` 반복 전환 55회(5화면×55 = 275전환, 테오키스→스톤/버그배지→레지아이스→지하통로 고대 팀3→어둠 팀4) 위반 0건, 게임 DOM 무-확장 대조 동일, 공백 없는 compact 템플릿·`<details>` 충돌 가드 통과.
+- `python3 scripts/verify-release.py` 통과.
+
 ## 포케캐치 가이드 v0.4.105 · 지하탐험 추천·테마 점검·시뮬레이터 비교 개선
 
 - 지하탐험 추천은 현재 빈자리·오늘 전체·테마별 최고층·테마 제외 점검을 중심으로 정리하고, 가상 배정과 레이드 종료를 고려한 계획은 고급 메뉴에서 유지합니다. 원석 파밍 전용 목표는 추가하지 않습니다.
