@@ -2,6 +2,7 @@
 
 mountInGameSettings(document);
 bindInGamePreferences(document, chrome.storage);
+bindGameAlertSettings(document);
 
 bindSupplementalInfo(document, chrome.storage, () => {
   renderEventRules();

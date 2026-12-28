@@ -1180,7 +1180,7 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
   const {rows, size, best, compared, current} = result;
   const stage = result.opponentStage ?? chosenOpponentTier(false) ?? raidOpponentStage(game.screen, kind);
   const offline = hasOfflineBossTiming(kind, game.screen, stage);
-  const compatible = kind === "elite" || result.legendaryMega ? eliteGrowthCompatible
+  const compatible = kind === "elite" || result.legendaryMega ? eliteTeamCompatible
     : result.regional ? teamRaidCompatible : expeditionCompatible;
   const comparison = raidComparisonSummary(current, best);
   if (comparison) {

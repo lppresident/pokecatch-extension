@@ -1,6 +1,6 @@
 "use strict";
 
-const inGameFeatureNames = ["simulation", "recommendations", "reset", "rewards", "market", "tradeResults", "quests"];
+const inGameFeatureNames = ["recommendations", "reset", "rewards", "market", "quests"];
 const inGamePreferenceKey = feature => "pokecatch-guide.in-game." + feature;
 const disabledInGameFeatures = new Set();
 const inGameEnabled = feature => !disabledInGameFeatures.has(feature);
@@ -112,7 +112,7 @@ function mountInGameSettings(doc) {
   tradePanel.className = "supplemental-settings";
   for (const node of [...trade.children]) if (node.tagName !== "SUMMARY") tradePanel.append(node);
   trade.replaceWith(tradePanel);
-  put(tradePanel, byFeature("market"), byFeature("tradeResults"));
+  put(tradePanel, byFeature("market"));
   const tradeControl = control(tradePanel, "shiny-trade-settings", "교환 설정");
   headingButton(get("shiny-trade-title"), tradeControl.button);
 
@@ -134,7 +134,7 @@ function mountInGameSettings(doc) {
   };
   put(panels.farm, byFeature("reset"), byFeature("quests"));
   put(panels.expedition, byFeature("rewards"), byInfo("expedition"), get("exp-exclude-settings"));
-  const battleLabels = [byFeature("simulation"), byFeature("recommendations")].filter(Boolean);
+  const battleLabels = [byFeature("recommendations")].filter(Boolean);
   put(panels.battle, ...battleLabels);
   const settingsPanel = doc.createElement("div");
   settingsPanel.append(...Object.values(panels), candidateSettings);
