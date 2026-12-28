@@ -26,7 +26,7 @@ with ZipFile(download / "pokecatch-guide-extension.zip") as archive:
     for name, file in expected.items():
         assert archive.read(name) == file.read_bytes(), f"ZIP differs: {file}"
 worker = safari[safari.index("function safariSimulation("):safari.index("\nfunction initialize(", safari.index("function safariSimulation("))]
-for name in ("daily-event-simulation", "elite-battle", "farm-analysis", "farm-simulation", "growth-guide", "simulation-worker", "expedition-daily-plan", "tower-simulation", "shiny-trade-plan"):
+for name in ("daily-event-simulation", "elite-battle", "farm-analysis", "farm-simulation", "growth-guide", "simulation-worker", "expedition-daily-plan", "expedition-data", "expedition-loot", "tower-simulation", "shiny-trade-plan"):
     content = (extension / f"{name}.js").read_text().removeprefix('"use strict";\n\n').strip()
     if name == "simulation-worker":
         content = content[content.index("let trials ="):]

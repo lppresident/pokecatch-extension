@@ -578,32 +578,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   }
   function worldTradeStatus() {
     const now = Date.now();
-    const activeOffers = rows => (Array.isArray(rows) ? rows : []).filter(offer => Number(offer?.expires) > now);
-    const savedOffers = activeOffers(state.worldOuts);
-    let offers = savedOffers;
-    // Prefer current game state so a just-posted or canceled request does not
-    // wait for the next local save. The bridge only returns shiny offers.
-    if (typeof window !== "undefined") {
-      const live = window.Game?.S?.worldOuts;
-      if (Array.isArray(live)) offers = activeOffers(live);
-      else if (typeof window.addEventListener === "function" && typeof CustomEvent === "function") {
-        let shinyOffers;
-        const receive = event => {
-          try {
-            const value = JSON.parse(event.detail);
-            if (Array.isArray(value)) shinyOffers = value;
-          } catch {}
-        };
-        try {
-          window.addEventListener("pkc-shiny-offer-response", receive);
-          try { window.dispatchEvent(new CustomEvent("pkc-shiny-offer-request")); }
-          finally { window.removeEventListener("pkc-shiny-offer-response", receive); }
-        } catch {}
-        if (shinyOffers !== undefined) offers = [
-          ...savedOffers.filter(offer => !offer.mon?.shiny), ...activeOffers(shinyOffers),
-        ];
-      }
-    }
+    // The live bundle does not expose window.Game, so the MAIN-world bridge never answers.
+    // Use the offers stored in the local save instead of waiting for a live response.
+    const offers = (Array.isArray(state.worldOuts) ? state.worldOuts : [])
+      .filter(offer => Number(offer?.expires) > now);
     const shiny = offers.filter(offer => offer.mon?.shiny);
     const pendingTargets = [...new Set(shiny.map(offer => Number(offer.want))
       .filter(id => Number.isSafeInteger(id) && id > 0))].sort((a, b) => a - b);
@@ -1419,6 +1397,28 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const usedCount = Object.values(used).filter(Boolean).length;
   const limit = 8 + [1, 1, 0].slice(0, extra).reduce((sum, count) => sum + count, 0);
   const remaining = Math.max(0, limit - (under.day === today ? Number(under.sent) || 0 : 0));
+  const expeditionHistory = {};
+  if (screen?.mode === "expedition") {
+    for (const [theme, log] of Object.entries(under.log ?? {})) {
+      if (!/^[a-z]+$/.test(theme) || !Array.isArray(log?.t)) continue;
+      const records = [];
+      for (const row of log.t.slice(0, 4)) {
+        if (!Array.isArray(row)) continue;
+        const [floor, from, at, team] = row;
+        if (!Number.isSafeInteger(floor) || floor < 0 || !Number.isSafeInteger(from) || from < 1 ||
+            !Number.isFinite(at) || at <= 0 || !Array.isArray(team) || team.length !== 3) continue;
+        const members = team.flatMap(member => {
+          if (!Array.isArray(member)) return [];
+          const [uid, id, shiny] = member;
+          return typeof uid === "string" && uid && Number.isSafeInteger(id) && id > 0
+            ? [{uid, id, shiny: Boolean(shiny)}] : [];
+        });
+        if (members.length !== 3 || new Set(members.map(member => member.uid)).size !== 3) continue;
+        records.push({floor, from, at, members});
+      }
+      if (records.length) expeditionHistory[theme] = records;
+    }
+  }
   const expeditionUsed = [];
   if (screen?.mode === "expedition" && usedCount) {
     const members = [
@@ -1475,38 +1475,25 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     return ivs.length && ivs.every(Number.isFinite) ? ivs.reduce((sum, value) => sum + value, 0) / (31 * ivs.length) : .5;
   }
   function readTradeGuide() {
-    // Read the actual in-memory roster in Chrome when the local read-only bridge
-    // is available. Safari uses the save plus native PC card evidence below.
-    let live = null;
-    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
-      const receive = event => {
-        try {
-          const value = JSON.parse(event.detail);
-          if (Array.isArray(value.mons) && Array.isArray(value.stored) &&
-              Array.isArray(value.pending) && Array.isArray(value.protectedUids)) live = value;
-        } catch {}
-      };
-      window.addEventListener("pkc-trade-roster-response", receive);
-      try { window.dispatchEvent(new CustomEvent("pkc-trade-roster-request")); }
-      finally { window.removeEventListener("pkc-trade-roster-response", receive); }
-    }
-    const stored = live?.stored ?? [
+    // The live bundle does not expose window.Game, so the MAIN-world bridge never answers.
+    // Build the guide from the saved roster plus the native PC cards that are mounted now.
+    const stored = [
       ...(state.pension?.mons ?? []).map((entry) => entry?.mon),
       ...slots.flatMap((slot) => slot.mons ?? []),
     ];
-    const pc = live?.mons ?? roster;
-    const pending = new Set(live?.pending ?? tradeUids);
+    const pc = roster;
+    const pending = new Set(tradeUids);
     const protectedUids = new Set([
       ...adventureTeam, ...(state.road ?? []), ...Object.values(state.eventTeams ?? {}).flat(),
       ...(state.adv?.league?.team ?? []), state.buddy?.uid, ...active, ...candy,
-      ...(live?.protectedUids ?? []), ...pending,
+      ...pending,
       ...stored.map((mon) => Array.isArray(mon) ? mon[0] : mon?.uid),
     ]);
     // The native PC is virtualized and may stay mounted. Only use its actual
     // level for a matching saved UID, species, color and rank. Never infer that
     // an unmounted or an old, removed card is a currently owned Pokémon.
     const pcLevels = new Map();
-    if (!live) for (const card of document.querySelectorAll?.("#pc-grid .pc-cell[data-uid]:not(.ug-out)") ?? []) {
+    for (const card of document.querySelectorAll?.("#pc-grid .pc-cell[data-uid]:not(.ug-out)") ?? []) {
       if (!card.querySelector(".pc-xp")) continue;
       const image = card.querySelector(".sprbox img[data-id]");
       const id = Number(image?.dataset.id);
@@ -1532,7 +1519,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       }
       // A duplicate pending reference must not hide an actual PC copy. With a
       // saved roster only, require a native PC card as corroboration.
-      const actuallyInPc = live ? pc.includes(row) : Boolean(observed?.id === id);
+      const actuallyInPc = Boolean(observed?.id === id);
       if (typeof uid !== "string" || !uid || seen.has(uid) || pending.has(uid) && !actuallyInPc ||
           !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) continue;
       seen.add(uid);
@@ -1564,7 +1551,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
         normalReplaceableCount: ordinary.filter(mon => mon.eligible && mon.level < 100).length, shinyCount: shiny.length, shinyMaxLevel: maxLevel(shiny),
         shinyLevel100Count: count100(shiny), level100Count: count100(group), level100Spare: count100(spares)});
     }
-    const keepDup = Object.entries(live?.keepDup ?? state.keepDup ?? {}).flatMap(([key, enabled]) =>
+    const keepDup = Object.entries(state.keepDup ?? {}).flatMap(([key, enabled]) =>
       enabled && Number.isSafeInteger(Number(key)) && Number(key) > 0 ? [Number(key)] : []);
     return {rows, send, keepDup, copyCounts, chapter: Number.isInteger(state.adv?.chapter) ? state.adv.chapter : null};
   }
@@ -1600,9 +1587,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       [bay, slot.theme, slot.id ?? slot.start ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
     screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions, screen.unlocked, screen.badges, screen.activeRegion] : null];
   const battleKey = JSON.stringify(battleContext);
-  const contextKey = JSON.stringify([...battleContext, screen?.throws,
+  const displayContextKey = JSON.stringify([...battleContext, screen?.throws,
     tradeView ? [tradeView, tradeGuideFingerprint()] : null,
     friendLendKey]);
+  const contextKey = Object.keys(expeditionHistory).length
+    ? JSON.stringify([displayContextKey, expeditionHistory]) : displayContextKey;
   if (knownContext === contextKey) return {contextKey, unchanged: true, expeditionPreview, expeditionUsed, usedCount, remaining, adventureRewards, megaRotation,
     dailyOffers: screen?.offersOpen ? screen.availableHelpers : null, megaStone: screen?.megaStone, runs: screen?.runs,
     tradeStatus};
@@ -1843,7 +1832,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     linkedRegion: state.link?.to ?? null,
   } : null;
   return {
-    contextKey, battleKey, expeditionPreview, adventureRewards, megaRotation, growthInventory, captured, bays, captureHistory, pendingLegendTries, dexEnd, registeredDex, registeredShinyDex, registeredCompletion,
+    contextKey, battleKey, expeditionPreview, expeditionHistory, adventureRewards, megaRotation, growthInventory, captured, bays, captureHistory, pendingLegendTries, dexEnd, registeredDex, registeredShinyDex, registeredCompletion,
     ownedDex: [...owned.values()], tradeGuide: tradeGuide ?? readTradeGuide(), shinyTrade, autoSwitch: state.autoSwitch !== false,
     undergroundBest: Number(under.best) || 0,
     undergroundPlates: Boolean(adv.badges?.includes("Maître Sinnoh") &&

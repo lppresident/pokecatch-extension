@@ -1,7 +1,7 @@
 "use strict";
 
 importScripts("game-data.js", "elite-data.js", "elite-threat.js", "status-data.js", "status-effects.js",
-  "recommend.js", "raid-rules-data.js", "expedition-optimizer-data.js", "expedition.js", "simulation-data.js", "elite-rules-data.js", "elite-battle.js", "elite-growth-data.js", "growth-guide.js", "farm-data.js", "farm-simulation.js",
+  "recommend.js", "raid-rules-data.js", "expedition-optimizer-data.js", "expedition-data.js", "expedition.js", "simulation-data.js", "elite-rules-data.js", "elite-battle.js", "elite-growth-data.js", "growth-guide.js", "farm-data.js", "farm-simulation.js",
   "daily-event-data.js", "daily-event-simulation.js", "farm-analysis.js", "expedition-loot.js", "tower-data.js", "tower-simulation.js",
   "dex-species-data.js", "shiny-dex-data.js", "shiny-trade-data.js", "shiny-trade-plan.js",
   "simulation-common.js", "friend-lend.js", "elite-projection.js", "expedition-daily-plan.js");
@@ -404,7 +404,7 @@ function undergroundRoute(theme, dexEnd, from, autoSwitch = true) {
     }
     return foes.get(key);
   }
-  return (seed, team) => {
+  return (seed, team, onFloorCleared) => {
     const path = dice(seed * 36901 + 17);
     const combat = dice(seed * 69069 + 31);
     const hp = team.map((unit) => unit.hp);
@@ -476,22 +476,66 @@ function undergroundRoute(theme, dexEnd, from, autoSwitch = true) {
         heal();
         if (!fight(foe(guards, floor, high, true, path))) return floor - 1;
       }
+      if (onFloorCleared) onFloorCleared(floor, hp.filter(value => value > 0).length);
     }
     return 1000;
   };
 }
 
 function estimate(...args) { return pkcDrainTask(estimateTask(...args)); }
-function* estimateTask(route, team, count, seed = 0, keepFloors = false) {
-  const floors = [];
-  for (let i = 0; i < count; i++) { yield; floors.push(route(seed + i, team)); }
+function expeditionSampleSummary(floors, count, keepFloors) {
   floors.sort((a, b) => a - b);
   return {trials: count, mean: floors.reduce((a, b) => a + b, 0) / count,
     low: floors[Math.floor(count * .1)], high: floors[Math.ceil(count * .9) - 1],
     ...(keepFloors && {clearedFloors: floors})};
 }
 
-function expeditionMatchups(theme, dexEnd, from, entries) {
+function* estimateTask(route, team, count, seed = 0, keepFloors = false, miningStarts) {
+  const floors = [];
+  const miningMs = miningStarts?.map(() => 0);
+  const onFloorCleared = miningMs && ((floor, alive) => {
+    for (const [i, start] of miningStarts.entries()) {
+      if (floor >= start) miningMs[i] += expeditionWallMs(alive, start, floor);
+    }
+  });
+  for (let i = 0; i < count; i++) {
+    yield;
+    floors.push(onFloorCleared ? route(seed + i, team, onFloorCleared) : route(seed + i, team));
+  }
+  return {...expeditionSampleSummary(floors, count, keepFloors),
+    ...(miningMs && {miningMs: miningMs.map(ms => ms / count)})};
+}
+
+// Scoped to one request. Preserve lineup order, route settings and the seed.
+// Higher sample counts continue the same series without changing its prefix.
+function* expeditionCachedSampleTask(cache, context, route, ids, team, count, seed, miningStarts) {
+  const key = JSON.stringify([context, ids, seed, miningStarts ?? null]);
+  let series = cache.get(key);
+  if (!series) {
+    if (cache.size >= 4096) cache.delete(cache.keys().next().value);
+    series = [];
+    cache.set(key, series);
+  }
+  for (let i = series.length; i < count; i++) {
+    const miningMs = miningStarts?.map(() => 0);
+    const onFloorCleared = miningMs && ((floor, alive) => {
+      for (const [index, start] of miningStarts.entries()) {
+        if (floor >= start) miningMs[index] += expeditionWallMs(alive, start, floor);
+      }
+    });
+    yield;
+    const floor = onFloorCleared ? route(seed + i, team, onFloorCleared) : route(seed + i, team);
+    series.push({floor, miningMs});
+  }
+  const used = series.slice(0, count);
+  const result = expeditionSampleSummary(used.map(row => row.floor), count, true);
+  if (miningStarts) result.miningMs = miningStarts.map((_, i) =>
+    used.reduce((total, row) => total + row.miningMs[i], 0) / count);
+  return result;
+}
+
+function expeditionMatchups(...args) { return pkcDrainTask(expeditionMatchupsTask(...args)); }
+function* expeditionMatchupsTask(theme, dexEnd, from, entries) {
   const guards = expeditionOptimizerData.guards[theme];
   const wild = simulationData.tables[dexEnd]?.[theme] ?? guards;
   const floor = Math.min(1000, Math.max(150, from + 30));
@@ -504,6 +548,7 @@ function expeditionMatchups(theme, dexEnd, from, entries) {
       weight: weight / pool.length,
     })));
   for (const entry of entries) {
+    yield;
     entry.coverage = foes.map(({unit: foe}) => {
       const outgoing = bestAttack(entry.unit, foe);
       const incoming = bestAttack(foe, entry.unit, .9);
@@ -515,9 +560,50 @@ function expeditionMatchups(theme, dexEnd, from, entries) {
     });
   }
   return (team) => foes.reduce((sum, {weight}, i) => {
-    const [best = 0, backup = 0] = team.map(({coverage}) => coverage[i]).sort((a, b) => b - a);
+    let best = 0, backup = 0;
+    for (const {coverage} of team) {
+      const value = coverage[i];
+      if (value >= best) {
+        backup = best;
+        best = value;
+      } else if (value > backup) backup = value;
+    }
     return sum + weight * (.85 * best + .15 * backup);
   }, 0);
+}
+
+function* expeditionOrderComparisonTask(theme, team, candidates, dexEnd, level100) {
+  const found = new Map(candidates.map(mon => [mon.rosterIndex, mon]));
+  const members = team.map(id => found.get(id));
+  if (team.length !== 3 || new Set(team).size !== 3 || members.some(mon => !mon)) return;
+  const units = new Map(members.map(mon => [mon.rosterIndex, fighter(mon, level100 && isPriorityCandidate(mon))]));
+  const route = undergroundRoute(theme, dexEnd, 1, false);
+  const block = 24;
+  const sample = (order, seed) => estimateTask(route, order.map(id => units.get(id)), block, seed, true);
+  const [a, b, c] = team;
+  const alternatives = [[a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]];
+  const baseline = yield* sample(team, 45000);
+  let chosen, first;
+  for (const order of alternatives) {
+    const result = yield* sample(order, 45000);
+    if (result.mean < baseline.mean + 1 || first && result.mean <= first.mean) continue;
+    chosen = order;
+    first = result;
+  }
+  if (!chosen) return;
+  const baselineRepeat = yield* sample(team, 50000);
+  const repeat = yield* sample(chosen, 50000);
+  if (repeat.mean < baselineRepeat.mean + 1) return;
+  return {trials:block * 2, rows:[
+    {team, ...expeditionSampleSummary([...baseline.clearedFloors, ...baselineRepeat.clearedFloors], block * 2, false)},
+    {team:chosen, ...expeditionSampleSummary([...first.clearedFloors, ...repeat.clearedFloors], block * 2, false)},
+  ]};
+}
+
+function* attachExpeditionOrderComparison(plan, data, level100, deep) {
+  if (!plan || !deep || data.autoSwitch !== false) return;
+  const comparison = yield* expeditionOrderComparisonTask(plan.theme, plan.team, data.candidates, data.dexEnd, level100);
+  if (comparison) plan.orderComparison = comparison;
 }
 
 // Display-only underground copy comparison. Exact ordered lineup, same theme,
@@ -574,7 +660,7 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
   return pkcDrainTask(slotTeamsTask(request, candidates, dexEnd, level100, report, deep, autoSwitch, options));
 }
 function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}, deep = false, autoSwitch = true,
-  {movableBays, allowExchanges = false, restrictCandidates = false, independentTheme = false} = {}) {
+  {movableBays, allowExchanges = false, restrictCandidates = false, independentTheme = false, miningStarts} = {}) {
   const {theme, bay} = request;
   const eligibleAtBay = (mon) => bay === undefined || (mon.reservedBays ?? []).every((reserved) =>
     reserved === bay || movableBays?.has(reserved));
@@ -586,13 +672,16 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
     .sort((a, b) => expeditionScoreCompare(a.score, b.score, a.mon, b.mon));
   const route = undergroundRoute(theme, dexEnd, 1, autoSwitch);
   const copySamples = [];
-  const sample = (team, units, n, seed) => {
-    const result = estimate(route, units, n, seed, true);
+  const samples = new Map();
+  const sampleContext = [theme, dexEnd, 1, autoSwitch !== false];
+  function* sample(team, units, n, seed) {
+    const result = yield* expeditionCachedSampleTask(samples, sampleContext, route, team, units, n, seed);
     copySamples.push({team,...result});
     return result.mean;
-  };
+  }
   const screen = (units, team) => sample(team, units, 16, 2000);
-  const verify = (units) => estimateTask(route, units, trials, 0, true);
+  const verify = (team, units) =>
+    expeditionCachedSampleTask(samples, sampleContext, route, team, units, trials, 0, miningStarts);
   // v0.4.79: equal combat previews put a friend-lent team (then higher loot bonus) first.
   const comboRank = (a, b) => Math.abs(b.preview - a.preview) > 1e-9 ? b.preview - a.preview :
     Math.abs((b.coverage ?? 0) - (a.coverage ?? 0)) > 1e-9 ? (b.coverage ?? 0) - (a.coverage ?? 0) :
@@ -605,7 +694,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
     const team = members.map(({rosterIndex}) => rosterIndex);
     if (new Set(team).size !== 3) { currentTeams.push({bay, reason: "unavailable"}); continue; }
     const units = members.map((mon) => fighter(mon, level100 && isPriorityCandidate(mon)));
-    currentTeams.push({bay, team, lent: members.filter((mon) => mon.lent).length, lootBonus: friendLootBonus(members), ...(yield* verify(units))});
+    currentTeams.push({bay, team, lent: members.filter((mon) => mon.lent).length, lootBonus: friendLootBonus(members), ...(yield* verify(team, units))});
     yield;
   }
   const pool = eligible.map(({mon}) => ({mon, unit: fighter(mon, level100 && isPriorityCandidate(mon))}));
@@ -617,7 +706,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
       }
     }
   }
-  const coverage = expeditionMatchups(theme, dexEnd, 1, pool);
+  const coverage = yield* expeditionMatchupsTask(theme, dexEnd, 1, pool);
   const entries = pool.slice(0, shortlistSize);
   const byId = new Map(pool.map((entry) => [entry.mon.rosterIndex, entry]));
   for (const [index, entry] of entries.entries()) {
@@ -637,6 +726,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   const complementary = [];
   for (let a = 0; a < shortlist.length - 2; a++) {
     for (let b = a + 1; b < shortlist.length - 1; b++) {
+      yield;
       if (!expeditionCompatible(shortlist[a].mon, shortlist[b].mon)) continue;
       for (let c = b + 1; c < shortlist.length; c++) {
         if (!expeditionCompatible(shortlist[a].mon, shortlist[c].mon) || !expeditionCompatible(shortlist[b].mon, shortlist[c].mon)) continue;
@@ -652,7 +742,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   }
   complementary.sort(comboRank);
   const extra = complementary.slice(0, deep ? 144 : 64);
-  const keyOf = ({team}) => team.slice().sort((a, b) => a - b).join(",");
+  const keyOf = ({team}) => team.join(",");
   const nearby = new Map();
   const incumbents = [];
   for (const current of currentTeams) {
@@ -685,7 +775,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   ])] : allPreviews;
   for (const [index, combo] of previewPool.entries()) {
     if (index % 24 === 0) report(1, index, previewPool.length);
-    combo.preview = sample(combo.team, combo.units, 5, 1000);
+    combo.preview = yield* sample(combo.team, combo.units, 5, 1000);
     yield;
   }
   const byPreview = comboRank;
@@ -701,7 +791,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   const refinedPool = [];
   for (const [index, combo] of [...refined].entries()) {
     if (index % 4 === 0) report(2, index, refined.size);
-    refinedPool.push({...combo, preview: screen(combo.units, combo.team)});
+    refinedPool.push({...combo, preview: yield* screen(combo.units, combo.team)});
     yield;
   }
   refinedPool.sort(byPreview);
@@ -724,7 +814,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   for (const [index, {team, units, saved}] of [...selected].entries()) {
     if (index % 2 === 0) report(3, index, selected.size);
     teams.push({team, lent: team.filter((id) => byId.get(id)?.mon.lent).length,
-      lootBonus: friendLootBonus(team.map((id) => byId.get(id)?.mon)), ...(saved ?? (yield* verify(units)))});
+      lootBonus: friendLootBonus(team.map((id) => byId.get(id)?.mon)), ...(saved ?? (yield* verify(team, units)))});
     yield;
   }
   teams.sort(teamRank);
@@ -737,7 +827,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
     const probed = new Map(refinedPool.map(({team, preview}) => [team.join(","), preview]));
     for (const combo of selected) {
       if (candidatesByKey.has(keyOf(combo))) continue;
-      previews.push({...combo, preview: sample(combo.team, combo.units, 5, 1000)});
+      previews.push({...combo, preview: yield* sample(combo.team, combo.units, 5, 1000)});
       yield;
     }
     previews.sort(byPreview);
@@ -749,9 +839,10 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
         return members && {team: members.map(({mon}) => mon.rosterIndex), units: members.map(({unit}) => unit),
           lent: members.filter(({mon}) => mon.lent).length, lootBonus: friendLootBonus(members.map(({mon}) => mon))};
       },
-      probe({team, units}) {
+      probe(combo) { return pkcDrainTask(this.probeTask(combo)); },
+      *probeTask({team, units}) {
         const key = team.join(",");
-        if (!probed.has(key)) probed.set(key, screen(units, team));
+        if (!probed.has(key)) probed.set(key, yield* screen(units, team));
         return probed.get(key);
       },
       add(combo) { return pkcDrainTask(this.addTask(combo)); },
@@ -759,7 +850,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
         const key = team.join(",");
         if (!confirmed.has(key)) {
           const plan = {team, lent: team.filter((id) => byId.get(id)?.mon.lent).length,
-            lootBonus: friendLootBonus(team.map((id) => byId.get(id)?.mon)), ...(yield* verify(units))};
+            lootBonus: friendLootBonus(team.map((id) => byId.get(id)?.mon)), ...(yield* verify(team, units))};
           confirmed.set(key, plan);
           teams.push(plan);
           teams.sort(teamRank);
@@ -889,7 +980,10 @@ function* addExpeditionExchangesTask(slots, plans, limit, objective, report) {
           const combos = lead === 0 ? [first, second] : [second, first];
           const key = combos.map(({team}) => team.join(",")).join("/");
           if (alternatives.has(key)) continue;
-          const values = combos.map((combo, i) => pair[i].probe(combo));
+          const values = [];
+          for (const [i, combo] of combos.entries()) {
+            values.push(pair[i].probeTask ? yield* pair[i].probeTask(combo) : pair[i].probe(combo));
+          }
           alternatives.set(key, {combos, count: 2, sum: values[0] + values[1], peak: Math.max(otherPeak, ...values),
             lent: combos.reduce((n, combo) => n + (combo.lent ?? 0), 0),
             loot: combos.reduce((n, combo) => n + (combo.lootBonus ?? 0), 0)});
@@ -985,6 +1079,16 @@ function raidCachedCopyGroups(team, pool, compatible, samples) {
 // The display-only cache functions above never invoke run().
 const raidCopyVerifyTrials = 2000;
 const raidCopyVerifyLimit = 2;
+
+function raidCloseTeamComparison(a, b) {
+  if (!a?.trials || !b?.trials || a.wins + b.wins === 0) return false;
+  const pa = a.wins / a.trials, pb = b.wins / b.trials;
+  const margin = Math.max(.03, Math.min(.12, 2 * Math.sqrt(
+    pa * (1 - pa) / a.trials + pb * (1 - pb) / b.trials)));
+  if (Math.abs(pa - pb) > margin) return false;
+  if (pa !== pb || a.clearSeconds == null || b.clearSeconds == null) return true;
+  return Math.abs(a.clearSeconds - b.clearSeconds) <= Math.max(3, .1 * Math.min(a.clearSeconds, b.clearSeconds));
+}
 
 function* raidCopyRecheckTask(team, best, pool, compatible, samples, benchmark, compare, report = () => {}) {
   if (!team.length || best.trials >= raidCopyVerifyTrials) return null;
@@ -1447,7 +1551,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
 
   const compare = (a, b) => compareBattleSuccess(a, b) ||
     b.damage - a.damage || (b.lossSeconds ?? 0) - (a.lossSeconds ?? 0);
-  const progress = searchProgress(["개체별 전투", "교체 조합 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`, "동종 개체 재검증", "적은 인원 검증", "메가 대안 비교"],
+  const progress = searchProgress(["개체별 전투", "교체 조합 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`, "접전 및 동종 개체 재검증", "적은 인원 검증", "메가 대안 비교"],
     progressContext.index, progressContext.total, progressContext.label);
   if (screen.fillProjection) {
     const fixedEntries = entries;
@@ -1624,6 +1728,50 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     if (currentVerified) current = currentVerified;
     keepCurrent = Boolean(incumbent && raidLineupKey(team) === raidLineupKey(currentEntries));
   }
+  // Compare the strongest distinct challenger with the eligible current team
+  // again on the same seed, including when the initial sample kept the current team.
+  let currentVerification, shinySensitivity;
+  if (deep && incumbent && currentEntries.length === size) {
+    const currentKey = raidLineupKey(currentEntries);
+    const distinct = raidLineupKey(team) !== currentKey
+      ? {team, result:best}
+      : tested.find(({candidate}) => candidate.team.length === size && raidLineupKey(candidate.team) !== currentKey);
+    const rival = distinct?.team ?? distinct?.candidate?.team;
+    let rivalResult = distinct?.result;
+    if (rival?.length === size && raidCloseTeamComparison(current, rivalResult)) {
+      if (Math.min(current.trials, rivalResult.trials) < raidCopyVerifyTrials) {
+        const count = Math.max(raidCopyVerifyTrials, current.trials, rivalResult.trials);
+        current = yield* benchmarkTeam(currentEntries, count, (done) => progress(4, done, count * 2));
+        rivalResult = yield* benchmarkTeam(rival, count, (done) => progress(4, count + done, count * 2));
+        currentVerification = {trials:count};
+      }
+      keepCurrent = compareBattleSuccess(current, rivalResult) <= 0;
+      team = keepCurrent ? currentEntries : rival;
+      best = keepCurrent ? current : rivalResult;
+      const estimated = entry => entry.mon.lent && entry.mon.shiny && entry.mon.shinyBonusEstimated;
+      if ([...currentEntries, ...rival].some(estimated)) {
+        const count = Math.min(trials, 500);
+        const preferred = (currentResult, challengerResult) => {
+          const order = compareBattleSuccess(currentResult, challengerResult);
+          return order < 0 ? "current" : order > 0 ? "recommended" : "tie";
+        };
+        const nominalCurrent = yield* benchmarkTeam(currentEntries, count);
+        const nominalRival = yield* benchmarkTeam(rival, count);
+        const outcomes = [{bonus:.1, preferred:preferred(nominalCurrent, nominalRival)}];
+        for (const bonus of [0, .2]) {
+          const withBonus = lineup => lineup.map(entry => estimated(entry)
+            ? makeEntry({...entry.mon, shinyBonus:bonus}) : entry);
+          const currentAtBonus = yield* runRaidTask(run, withBonus(currentEntries), count);
+          const rivalAtBonus = yield* runRaidTask(run, withBonus(rival), count);
+          outcomes.push({bonus, preferred:preferred(currentAtBonus, rivalAtBonus)});
+        }
+        if (outcomes.some(row => row.preferred !== outcomes[0].preferred)) {
+          shinySensitivity = {trials:count, challenger:rival.map(raidMember),
+            outcomes:outcomes.sort((a, b) => a.bonus - b.bonus)};
+        }
+      }
+    }
+  }
   progress(5, 0, 0);
   yield;
   const shortTeam = size === 6 ? yield* raidShortTeamTask(team, best, run, compare, (_, done) => progress(5, done, 62)) : null;
@@ -1640,6 +1788,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   const currentMultiCopies = raidCachedMultiCopies(currentEntries,currentCopies,samples);
   const bestMultiCopies = raidCachedMultiCopies(team,bestCopies,samples);
   return {rows, size, best, current, keepCurrent, shortTeam, megaAlternatives, alternatives, chroma: screen.chroma,
+    ...(currentVerification && {currentVerification}), ...(shinySensitivity && {shinySensitivity}),
     ...(copyVerification ? {copyVerification:{trials:raidCopyVerifyTrials,checked:copyVerification.checked},searchTrials:trials} : {}),
     ...(currentCopies.length ? {currentCopies} : {}), ...(bestCopies.length ? {bestCopies} : {}),
     ...(currentMultiCopies.length ? {currentMultiCopies} : {}), ...(bestMultiCopies.length ? {bestMultiCopies} : {}),
@@ -1765,21 +1914,26 @@ function* simulationTask({data}) {
       const plans = [];
       if (pool.length >= 3) for (const [i,theme] of keys.entries()) {
         const report = searchProgress(["개체 비교","편성 탐색","유력 편성 재검증",`최종 편성 ${trials}회 비교`],i,keys.length,themes[theme].name);
-        const slot = yield* slotTeamsTask({theme},pool,data.dexEnd,level100,report,deep,data.autoSwitch,{independentTheme:true});
+        const slot = yield* slotTeamsTask({theme},pool,data.dexEnd,level100,report,deep,data.autoSwitch,
+          {independentTheme:true, miningStarts:starts});
         const best = slot.teams[0];
         if (!best) continue;
-        const {team,clearedFloors,lootBonus,lent,...battle} = best;
-        const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus);
+        const {team,clearedFloors,miningMs,lootBonus,lent,...battle} = best;
+        const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus, miningMs);
         plans.push({theme,team,mean:battle.mean,lootBonus,lent:lent??0,scenarios:[{theme,...battle,loot}],loot,
           ...expeditionCopyComparison(team, slot.copyCache.pool, [...slot.copyCache.samples,...slot.teams], {starts,totals})});
       }
       plans.sort((a,b)=>Math.abs(a.mean-b.mean)>1e-9?b.mean-a.mean:(b.lent??0)-(a.lent??0)||(b.lootBonus??0)-(a.lootBonus??0));
+      yield* attachExpeditionOrderComparison(plans[0], data, level100, deep);
       self.postMessage({result:{plans,from:1,trials,independent:true,excludedThemes}});
       return;
     }
     if (kind === "expedition-daily" || kind === "expedition-themes" || kind === "expedition-raid") {
       const report = searchProgress(["탐험 테마 상성 계산", "오늘 전체 편성 탐색", "팀 간 개체 교환", `추천팀 테마당 ${trials}회 검증`]);
-      self.postMessage({result: yield* dailyExpeditionPlanTask(data, level100, report)});
+      const result = yield* dailyExpeditionPlanTask({...data, includeMining:true}, level100, report);
+      const best = result.plans.reduce((top, plan) => !top || plan.mean > top.mean ? plan : top, null);
+      yield* attachExpeditionOrderComparison(best, data, level100, deep);
+      self.postMessage({result});
       return;
     }
     const {requests} = data;
@@ -1790,19 +1944,19 @@ function* simulationTask({data}) {
     const objective = data.objective === "sum" ? "sum" : "peak";
     const segments = requests.length + 1;
     const slots = [];
+    const starts = unlockedExpeditionStarts(data.undergroundBest);
     for (const [i, request] of requests.entries()) {
       slots.push(yield* slotTeamsTask(request, candidates, data.dexEnd, level100,
         searchProgress(["개체 비교", "편성 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`], i, segments,
           request.bay === undefined ? themes[request.theme].name : `${request.bay + 1}번 갱도`), deep, data.autoSwitch,
-        {allowExchanges, movableBays, restrictCandidates:data.restrictCandidates}));
+        {allowExchanges, movableBays, restrictCandidates:data.restrictCandidates, miningStarts:starts}));
     }
     const stages = ["갱도별 편성 배정", "자리 교환 후보 비교", "전체 다시 배정", "시작 층별 보상 계산"];
     const report = searchProgress(stages, slots.length, segments);
     const plans = yield* completeExpeditionPlansTask(slots, {...data, objective}, report);
-    const starts = unlockedExpeditionStarts(data.undergroundBest);
     const totals = expeditionLootTotals(data.undergroundPlates);
-    function withLoot({clearedFloors, ...team}) {
-      if (clearedFloors) team.loot = expeditionLootForecast(clearedFloors, starts, totals, team.lootBonus);
+    function withLoot({clearedFloors, miningMs, ...team}) {
+      if (clearedFloors) team.loot = expeditionLootForecast(clearedFloors, starts, totals, team.lootBonus, miningMs);
       return team;
     }
     report(3, 0, 0);
@@ -1814,6 +1968,14 @@ function* simulationTask({data}) {
         ...expeditionCopyComparison(row.team, cache.pool, [...cache.samples,...cache.teams,...cache.currentTeams], {blocked,starts,totals})} : row;
       return {...slot, plan:plan && compare(plan), currentTeams:currentTeams.map(compare)};
     });
+    const strongest = result.reduce((top, slot) =>
+      slot.plan && (!top || slot.plan.mean > top.plan.mean) ? slot : top, null);
+    if (strongest) {
+      const {theme, plan} = strongest;
+      const selected = {...plan, theme};
+      yield* attachExpeditionOrderComparison(selected, data, level100, deep);
+      if (selected.orderComparison) plan.orderComparison = selected.orderComparison;
+    }
     self.postMessage({result: {slots: result, trials, objective, excludedThemes:data.excludedThemes??[], skippedBays:data.skippedBays??[]}});
   } catch (error) {
     console.error(error);

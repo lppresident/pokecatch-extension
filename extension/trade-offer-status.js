@@ -17,33 +17,11 @@ function shinyOfferOutcomes(offers, now = Date.now()) {
 }
 
 function readShinyOfferOutcomes(win = window) {
-  // Chrome's MAIN-world bridge can read the runtime state before the save
-  // reaches localStorage. On Safari fall back to the existing local save.
-  let offers;
-  const receive = event => {
-    try {
-      const value = JSON.parse(event.detail);
-      if (Array.isArray(value)) offers = value;
-    } catch {}
-  };
-  try {
-    win.addEventListener("pkc-shiny-offer-response", receive);
-    try {win.dispatchEvent(new win.CustomEvent("pkc-shiny-offer-request"));}
-    finally {win.removeEventListener("pkc-shiny-offer-response", receive);}
-  } catch {}
+  // The live bundle does not expose window.Game, so the MAIN-world bridge never answers.
+  // Read the offers from the local save instead.
   let saved;
   try { saved = JSON.parse(win.localStorage.getItem("gachamon-save-v1"))?.worldOuts; } catch {}
-  if (offers === undefined) offers = win.Game?.S?.worldOuts;
-  const savedRows = shinyOfferOutcomes(saved);
-  if (!Array.isArray(offers)) return savedRows;
-  const savedById = new Map(savedRows.map(row => [row.id, row]));
-  return shinyOfferOutcomes(offers).map(row => {
-    if (row.status !== "unknown") return row;
-    const previous = savedById.get(row.id);
-    if (previous && previous.from === row.from && previous.to === row.to && previous.expires === row.expires &&
-        ["success", "failure"].includes(previous.status)) return previous;
-    return row;
-  });
+  return shinyOfferOutcomes(saved);
 }
 
 const shinyOfferStatusLabels = {

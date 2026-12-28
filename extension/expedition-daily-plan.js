@@ -23,8 +23,22 @@ function dailyExpeditionPlan(data, level100, report = () => {}) {
   while (!step.done) step = task.next();
   return step.value;
 }
+function expeditionPlanningContext(data, level100) {
+  const unique = new Map(data.candidates.filter(mon => mon.expedition && !mon.usedToday && !mon.away)
+    .map(mon => [mon.rosterIndex, mon]));
+  return {
+    entries: [...unique.values()].map(mon => ({
+      mon, unit: fighter(mon, level100 && isPriorityCandidate(mon)), profiles: {},
+    })),
+    coverage: {},
+    ranked: new Map(),
+    routes: new Map(),
+    samples: new Map(),
+  };
+}
+
 // Cooperative task for the Safari inline fallback (yield = repaint/cancel point).
-function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
+function* dailyExpeditionPlanTask(data, level100, report = () => {}, shared = expeditionPlanningContext(data, level100)) {
   const excludedThemes = excludedExpeditionThemes(data.excludedThemes);
   const keys = allowedExpeditionThemes(excludedThemes);
   const allThemes = data.kind === "expedition-themes";
@@ -34,46 +48,57 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
   const from = 1;
   const starts = unlockedExpeditionStarts(data.undergroundBest);
   const requests = allThemes ? keys.map(theme=>({stage:"theme",theme,bay:null})) : dailyExpeditionRequests(data.bays, remaining);
-  const unique = new Map(data.candidates.filter(mon => mon.expedition && !mon.usedToday && !mon.away)
-    .map(mon => [mon.rosterIndex, mon]));
-  const entries = [...unique.values()].map(mon => ({
-    mon, unit: fighter(mon, level100 && isPriorityCandidate(mon)), profiles: {},
-  }));
+  const {entries, coverage, ranked} = shared;
   if (allThemes && entries.length < 3) return {plans: [], remaining, from, trials, excludedThemes};
 
   // Precompute real matchup coverage for each available theme.
-  const coverage = {};
   for (const [i, theme] of keys.entries()) {
     report(0, i, keys.length);
     yield;
+    if (coverage[theme]) continue;
     const themeEntries = entries.map(entry => {
       const profile = {mon: entry.mon, unit: entry.unit};
       entry.profiles[theme] = profile;
       return profile;
     });
-    coverage[theme] = expeditionMatchups(theme, data.dexEnd, from, themeEntries);
+    coverage[theme] = yield* expeditionMatchupsTask(theme, data.dexEnd, from, themeEntries);
   }
   const groupKeys = request => request.theme ? [request.theme] : keys;
   function score(request, team) {
     const scenarios = groupKeys(request);
     return scenarios.reduce((sum, theme) => sum + coverage[theme](team.map(entry => entry.profiles[theme])), 0) / scenarios.length;
   }
-  const ranked = new Map(keys.map(theme => [theme,
+  for (const theme of keys) {
+    if (ranked.has(theme)) continue;
+    ranked.set(theme,
     entries.map(entry => ({entry, value: score({theme}, [entry])}))
       .sort((a, b) => expeditionScoreCompare(a.value, b.value, a.entry.mon, b.entry.mon))
-      .map(({entry}) => entry)]));
+      .map(({entry}) => entry));
+    yield;
+  }
   const compatible = (team, entry) => team.every(member => expeditionCompatible(member.mon, entry.mon));
   const id = entry => entry.mon.rosterIndex;
   const legal = team => team.every((entry, index) => compatible(team.slice(0, index), entry));
+  function* sample(theme, team, count, seed, miningStarts) {
+    const context = [theme, data.dexEnd, from, data.autoSwitch !== false];
+    const routeKey = JSON.stringify(context);
+    if (!shared.routes.has(routeKey)) {
+      shared.routes.set(routeKey, undergroundRoute(theme, data.dexEnd, from, data.autoSwitch));
+    }
+    return yield* expeditionCachedSampleTask(shared.samples, context, shared.routes.get(routeKey),
+      team.map(id), team.map(entry => entry.unit), count, seed, miningStarts);
+  }
 
-  if (!allThemes) return yield* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100});
+  if (!allThemes) return yield* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries,
+    keys, ranked, id, score, compatible, report, level100, sample});
 
-  function recommend(request, taken) {
+  function* recommend(request, taken) {
     const available = ranked.get(request.theme).filter(entry => !taken.has(id(entry)));
     let best = null;
     // Different leads and complementary counters, using the full remaining
     // pool as a fallback if the short list contains incompatible forms.
     for (const lead of available.slice(0, 5)) {
+      yield;
       const team = [lead];
       while (team.length < 3) {
         const pool = available.filter(entry => !team.includes(entry) && compatible(team, entry));
@@ -93,12 +118,12 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
     const fallback = firstExpeditionTeam(available);
     return fallback && {request, team: fallback, value: score(request, fallback)};
   }
-  function assign(order) {
+  function* assign(order) {
     const taken = new Set();
     const plans = [];
     for (const request of order) {
       if (plans.length === remaining) break;
-      const plan = recommend(request, taken);
+      const plan = yield* recommend(request, taken);
       if (!plan) continue;
       plan.team.forEach(entry => taken.add(id(entry)));
       plans.push(plan);
@@ -129,7 +154,7 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
   const allocations = [];
   for (const [i, order] of orders.entries()) {
     report(1, i, orders.length);
-    const plans = assign(order);
+    const plans = yield* assign(order);
     if (allThemes) allocations.push(plans);
     if (better(plans, best)) best = plans;
     yield;
@@ -168,27 +193,26 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
   }
 
   // Run actual independent battle samples for every allocated team.
-  const routes = Object.fromEntries(keys.map(theme => [theme, undergroundRoute(theme, data.dexEnd, from, data.autoSwitch)]));
   const copyPreviews = new Map();
   if (allThemes && best.length) {
     // Matchup coverage is a fast heuristic, not an actual floor forecast.
     // Compare a handful of complete, disjoint assignments using real route
     // samples, so the chosen six teams prioritize combined reachable floors.
     const options = new Map();
-    const planKey = plan => plan.request.theme+":"+plan.team.map(id).sort((a,b)=>a-b).join(",");
+    const planKey = plan => plan.request.theme+":"+plan.team.map(id).join(",");
     const add = plans => {
       if (plans.length === best.length) options.set(plans.map(planKey).sort().join("/"),plans);
     };
     add(best);
     allocations.sort((a,b)=>better(a,b)?-1:better(b,a)?1:0).forEach(plans=>{if(options.size<(data.quickRefresh?2:4))add(plans);});
     const previews = new Map();
-    const average = plan => {
+    function* average(plan) {
       const key=planKey(plan);
       if (!previews.has(key)) {
-        const sample=estimate(routes[plan.request.theme],plan.team.map(entry=>entry.unit),12,4000,true);
-        previews.set(key,sample.mean);
+        const result = yield* sample(plan.request.theme, plan.team, 12, 4000);
+        previews.set(key,result.mean);
         if(!copyPreviews.has(plan.request.theme)) copyPreviews.set(plan.request.theme,[]);
-        copyPreviews.get(plan.request.theme).push({team:plan.team.map(id),...sample});
+        copyPreviews.get(plan.request.theme).push({team:plan.team.map(id),...result});
       }
       return previews.get(key);
     };
@@ -196,7 +220,8 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
     for(const [i,plans] of [...options.values()].entries()) {
       report(2,i,options.size);
       yield;
-      const total=plans.reduce((sum,plan)=>sum+average(plan),0);
+      let total = 0;
+      for (const plan of plans) total += yield* average(plan);
       if(Number.isFinite(peak) && Math.abs(total-peak)<=1e-9 ? expeditionAllocationTieBreak(plans,best)<0 : total>peak){peak=Math.max(peak,total);best=plans;}
     }
   }
@@ -212,8 +237,8 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}) {
     for (const theme of groupKeys(request)) {
       report(3, completed++, totalScenarios);
       yield;
-      const {clearedFloors, ...result} = yield* estimateTask(routes[theme], team.map(entry => entry.unit), trials, 0, true);
-      scenarios.push({theme, ...result, loot: expeditionLootForecast(clearedFloors, starts, totals, lootBonus)});
+      const {clearedFloors, miningMs, ...result} = yield* sample(theme, team, trials, 0, data.includeMining ? starts : undefined);
+      scenarios.push({theme, ...result, loot: expeditionLootForecast(clearedFloors, starts, totals, lootBonus, miningMs)});
     }
     plans.push({...request, team: team.map(id), scenarios, loot:averageExpeditionLoot(scenarios.map(row=>row.loot)),
       lootBonus, mean: scenarios.reduce((sum, row) => sum + row.mean, 0) / scenarios.length});
@@ -304,7 +329,7 @@ function dailyCollisionPaths(keys,count,bays,requests,excluded = new Set()) {
   return paths;
 }
 
-function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100}) {
+function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100, sample}) {
   const grades = ["uncommon", "rare", "legendary"];
   const objective = [...grades, "totalLoot"].includes(data.dailyObjective) ? data.dailyObjective : "floors";
   const excludedThemes=excludedExpeditionThemes(data.excludedThemes);
@@ -318,22 +343,23 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const noOpenPath=skippedBays.length && !activeRequests.some(row=>row.bay!=null);
   const count=noOpenPath ? 0 : Math.max(0,remaining-known.length-skippedCount);
   const conflicts = requests.filter(row=>row.savedTheme).map(({bay,savedTheme,withBays})=>({bay,theme:savedTheme,withBays}));
-  const paths = dailyCollisionPaths(Object.keys(themes),count,data.bays,activeRequests,excluded);
+  const paths = data.auditPaths ? data.auditPaths(count)
+    : dailyCollisionPaths(Object.keys(themes),count,data.bays,activeRequests,excluded);
   const totals = expeditionLootTotals(data.undergroundPlates);
-  const routes = Object.fromEntries(keys.map(theme => [theme, undergroundRoute(theme, data.dexEnd, from, data.autoSwitch)]));
   const copySamples = new Map();
   function* evaluate(theme, team, n, seed) {
-    const {clearedFloors, ...sample} = yield* estimateTask(routes[theme], team.map(entry => entry.unit), n, seed, true);
+    const {clearedFloors, miningMs, ...result} = yield* sample(theme, team, n, seed,
+      data.includeMining && seed === 0 ? starts : undefined);
     // FriendLend: team max loot bonus (max, not sum) multiplies the expedition loot.
     const lootBonus = friendLootBonus(team.map(entry => entry.mon));
-    const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus);
+    const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus, miningMs);
     if (!copySamples.has(theme)) copySamples.set(theme,new Map());
     const ids=team.map(id), cache=copySamples.get(theme), key=ids.join(",");
-    if (!cache.has(key) || cache.get(key).trials < sample.trials) cache.set(key,{team:ids,...sample,loot,lootBonus});
-    if (objective === "floors") return {theme, ...sample, loot, value: sample.mean, lootBonus};
+    if (!cache.has(key) || cache.get(key).trials < result.trials) cache.set(key,{team:ids,...result,loot,lootBonus});
+    if (objective === "floors") return {theme, ...result, loot, value: result.mean, lootBonus};
     const amount = row => objective === "totalLoot" ? grades.reduce((sum, grade) => sum + row[grade], 0) : row[objective];
     const best = loot.reduce((a, b) => amount(b) > amount(a) ? b : a);
-    return {theme, ...sample, loot, value: amount(best), bestFrom: best.from, lootBonus};
+    return {theme, ...result, loot, value: amount(best), bestFrom: best.from, lootBonus};
   }
 
   // Build only the teams encountered by this policy. The choice at a turn
@@ -446,6 +472,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     const shortlist = [...new Set([...optimizerOrder.slice(0, 10), ...coverageOrder.slice(0, 10)])];
     const all = [];
     for (let a=0; a<shortlist.length-2; a++) for (let b=a+1; b<shortlist.length-1; b++) {
+      yield;
       if (!compatible([shortlist[a]],shortlist[b])) continue;
       for (let c=b+1;c<shortlist.length;c++) {
         const team=[shortlist[a],shortlist[b],shortlist[c]];
@@ -457,7 +484,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     const probe=new Map();
     const add=team=>{
       if (team.length!==3 || new Set(team).size!==3 || !team.every((entry,i)=>compatible(team.slice(0,i),entry))) return;
-      const key=team.map(id).sort((a,b)=>a-b).join(",");
+      const key=team.map(id).join(",");
       if(!probe.has(key))probe.set(key,register(request.theme,team));
     };
     const saved=(data.bays?.find(row=>row.bay===request.bay)?.team??[]).map(value=>byId.get(value));
@@ -530,14 +557,19 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     const divisor = Math.max(1, pathCount);
     for (const option of candidates) {
       for (const {choice} of option.assigned) add(choice, divisor);
-      while (option.future.length < pathCount) option.future.push(rollout(option, paths[option.future.length]));
+      while (option.future.length < pathCount) {
+        option.future.push(rollout(option, paths[option.future.length]));
+        yield;
+      }
       for (const rows of option.future) for (const choice of rows) add(choice, 1);
     }
     const scale = Math.max(0, budget - weights.size) / (sum([...weights.values()], Math.sqrt) || 1);
     let done = 0;
     for (const [choice, weight] of weights) {
       if (done++ % 5 === 0) report(phase, done, weights.size);
-      const n = Math.min(phase === 1 ? 10 : 24, 1 + Math.floor(scale * Math.sqrt(weight)));
+      // Equal sample counts keep the same future lineup comparable across exclusions.
+      const n = data.auditPaths ? (phase === 1 ? 3 : 8)
+        : Math.min(phase === 1 ? 10 : 24, 1 + Math.floor(scale * Math.sqrt(weight)));
       if (!choice.preview || choice.preview.trials < n) choice.preview = yield* evaluate(choice.theme, choice.team, n, 4000);
       yield;
     }
@@ -629,8 +661,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     expectedValue: reserve.expectedValue + sum(plans, plan => plan.expectedValue)};
 }
 
-// Audit reoptimizes the entire remaining team allocation for each single
-// exclusion, rather than subtracting a weak team's score from a fixed result.
+// Compare each exclusion against the same remaining departures and roster.
 function expeditionThemeAudit(data, level100, report=()=>{}) {
   const task = expeditionThemeAuditTask(data, level100, report);
   let step = task.next();
@@ -639,28 +670,47 @@ function expeditionThemeAudit(data, level100, report=()=>{}) {
 }
 // Cooperative task for the Safari inline fallback (yield = repaint/cancel point).
 function* expeditionThemeAuditTask(data, level100, report=()=>{}) {
-  const excludedThemes=excludedExpeditionThemes(data.excludedThemes);
-  const keys=allowedExpeditionThemes(excludedThemes);
-  const summarize=(plan,targetCount)=>{
-    const total=plan.plans.reduce((sum,row)=>sum+row.mean,0);
-    return {plans:plan.plans,targetCount,teamCount:plan.plans.length,total,
-      average:plan.plans.length?total/plan.plans.length:0};
-  };
-  const scenarios=[null,...(keys.length>1?keys:[])];
-  const results=[];
+  const excludedThemes = excludedExpeditionThemes(data.excludedThemes);
+  const keys = allowedExpeditionThemes(excludedThemes);
+  const remaining = Math.max(0, Math.min(10, Math.trunc(data.remaining) || 0));
+  const shared = expeditionPlanningContext(data, level100);
+  const baselineExcluded = new Set(excludedThemes);
+  const baselineRequests = dailyExpeditionRequests(data.bays, remaining);
+  const baselineActive = baselineRequests.filter(row => !baselineExcluded.has(row.theme));
+  const pathsByCount = new Map();
+  function auditPaths(count) {
+    if (!pathsByCount.has(count)) {
+      pathsByCount.set(count, dailyCollisionPaths(Object.keys(themes), count, data.bays, baselineActive, baselineExcluded));
+    }
+    return pathsByCount.get(count);
+  }
+  const scenarios = [null, ...(remaining && keys.length > 1 ? keys : [])];
+  const results = [];
+  let baselinePlan;
   for (const [i, theme] of scenarios.entries()) {
-    const excluded=theme?[...excludedThemes,theme]:excludedThemes;
-    results.push({...summarize(yield* dailyExpeditionPlanTask({...data,kind:"expedition-themes",excludedThemes:excluded,quickRefresh:true},level100,
-      (stage,done,total)=>report(i,scenarios.length,stage,done,total)),keys.length-(theme?1:0)),theme});
+    const excluded = theme ? [...excludedThemes, theme] : excludedThemes;
+    const sameAsBaseline = theme && !baselinePlan.reserve?.count &&
+      !baselineRequests.some(row => row.theme === theme || row.savedTheme === theme);
+    const plan = sameAsBaseline ? baselinePlan : yield* dailyExpeditionPlanTask({...data, kind:"expedition-daily", remaining,
+      excludedThemes:excluded, dailyObjective:"floors", includeMining:false, quickRefresh:true, auditPaths}, level100,
+      (stage, done, total) => report(i, scenarios.length, stage, done, total), shared);
+    if (!theme) baselinePlan = plan;
+    const current = plan.plans.filter(row => row.stage === "now");
+    const currentFloors = current.reduce((sum, row) => sum + row.mean, 0);
+    const expectedRuns = plan.plans.length + (plan.reserve?.expectedRuns ?? 0);
+    const total = plan.expectedFloors ?? 0;
+    results.push({theme, plans:plan.plans, targetCount:remaining, teamCount:plan.plans.length,
+      expectedRuns, total, average:expectedRuns ? total / expectedRuns : 0,
+      currentCount:current.length, currentFloors, futureFloors:total - currentFloors});
     yield;
   }
-  const baseline=results[0];
-  const alternatives=results.slice(1).map(row=>({...row,delta:row.average-baseline.average,totalDelta:row.total-baseline.total}))
-    .sort((a,b)=>Number(b.teamCount===b.targetCount)-Number(a.teamCount===a.targetCount)||b.delta-a.delta||b.total-a.total);
-  // Require the proposed reduced allocation to be complete. A baseline
-  // missing a team is still comparable if at least as many teams are retained.
-  const recommendation=baseline.teamCount
-    ? alternatives.find(row=>row.teamCount===row.targetCount && row.delta>0 &&
-      (baseline.teamCount===baseline.targetCount || row.teamCount>=baseline.teamCount))??null : null;
-  return {baseline,alternatives,recommendation,excludedThemes,trials};
+  const [baseline] = results;
+  const alternatives = results.slice(1).map(row => ({...row, delta:row.average - baseline.average,
+    totalDelta:row.total - baseline.total, runDelta:row.expectedRuns - baseline.expectedRuns,
+    currentDelta:row.currentFloors - baseline.currentFloors, futureDelta:row.futureFloors - baseline.futureFloors}))
+    .sort((a, b) => b.totalDelta - a.totalDelta || b.runDelta - a.runDelta || b.currentDelta - a.currentDelta);
+  // A higher mean from skipping a departure alone does not improve the day.
+  const recommendation = alternatives.find(row => row.totalDelta > 1e-9 && row.runDelta >= -1e-9 &&
+    row.currentCount >= baseline.currentCount && row.currentDelta >= -1e-9) ?? null;
+  return {baseline, alternatives, recommendation, excludedThemes, trials, scope:"daily"};
 }

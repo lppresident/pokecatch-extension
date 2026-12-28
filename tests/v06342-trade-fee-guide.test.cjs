@@ -29,8 +29,8 @@ test("Safari userscript carries the v0.6.35 build in both data copies and versio
   assert.equal(safari.split('build: "4683d5b759"').length - 1, 2);
   assert.equal(safari.split("PokéCatch v0.6.35 (build 4683d5b759)").length - 1, 2);
   assert.ok(!safari.includes('build: "2211e63b0a"'));
-  assert.match(safari, /^\/\/ @version\s+0\.4\.103$/m);
-  assert.ok(safari.includes('version: "0.4.103", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.match(safari, /^\/\/ @version\s+0\.4\.105$/m);
+  assert.ok(safari.includes('version: "0.4.105", site: "https://lppresident.github.io/pokecatch-extension"'));
 });
 
 test("patch card #guide-patch-06342 uses the mobile summary box and section bullets", () => {
@@ -71,6 +71,6 @@ test("v0.6.342 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("9cd34683c1bceb74f19f53de068e52e0629d502dc4a2f80499b1b9dacac8727b"));
   assert.ok(doc.includes("89eb0ac82c"));
   assert.ok(doc.includes("139건"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.103");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.4.103");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.105");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.4.105");
 });

@@ -23,19 +23,8 @@ function shinyMarketCoverage(id, registered, evolutions = shinyTradeData.evoluti
 function createShinyMarketDexReader(win) {
   let lastRaw, lastDex;
   return () => {
-    let live;
-    const receive=event=>{
-      try {
-        const ids=JSON.parse(event.detail);
-        if(Array.isArray(ids)&&ids.every(id=>Number.isSafeInteger(id)&&id>0))live=new Set(ids);
-      } catch {}
-    };
-    try {
-      win.addEventListener("pkc-shiny-dex-response",receive);
-      try {win.dispatchEvent(new win.CustomEvent("pkc-shiny-dex-request"));}
-      finally {win.removeEventListener("pkc-shiny-dex-response",receive);}
-    } catch {}
-    if (live !== undefined) return live;
+    // The live bundle does not expose window.Game, so the MAIN-world bridge never answers.
+    // Read shiny registrations from the local save instead.
     try {
       const raw=win.localStorage.getItem("gachamon-save-v1");
       if (raw !== lastRaw) {

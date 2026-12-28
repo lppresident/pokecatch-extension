@@ -396,15 +396,26 @@
         <select class="growth-bay" id="sim-growth-bay" hidden></select>
       </div>
       <div id="exp-controls">
-        <div class="exp-theme-heading"><label for="theme" id="exp-theme-label">탐험 테마</label><button type="button" class="context-settings-button" id="exp-exclude-shortcut" aria-controls="simulation-context-settings">제외 설정</button></div>
-        <select id="theme"><option value="auto">현재 빈 탐험 자리</option><option value="daily">오늘 남은 탐험 전체</option><option value="raid-aware">레이드 종료 고려 최적 배정</option><option value="all-themes">6개 테마 최적 배정 (18마리)</option><option value="theme-peaks">6개 테마별 최고층 추천 (각 3마리)</option><option value="theme-audit">테마 제외 점검 (내 보유 기준)</option></select>
+        <div class="exp-theme-heading"><label for="theme" id="exp-theme-label">탐험 추천</label><button type="button" class="context-settings-button" id="exp-exclude-shortcut" aria-controls="simulation-context-settings">제외 설정</button></div>
+        <select id="theme">
+          <option value="auto">현재 빈자리</option>
+          <option value="daily">오늘 전체</option>
+          <option value="theme-peaks">테마별 최고층</option>
+          <option value="theme-audit">테마 제외 점검</option>
+          <optgroup label="고급">
+            <option value="raid-aware">오늘 전체 · 레이드 종료 고려</option>
+            <option value="all-themes">전체 테마 가상 배정</option>
+          </optgroup>
+          <optgroup id="exp-specific-themes" label="테마 지정"></optgroup>
+        </select>
         <fieldset id="exp-exclude-settings" class="exp-exclude-settings">
           <legend>추천에서 제외할 테마</legend>
           <div id="exp-exclude-list"></div>
         </fieldset>
         <p id="exp-daily-note" class="detail" hidden>다음 테마의 기회까지 고려해 지금 출전팀과 남겨 둘 후보를 배정해요.</p>
         <p id="exp-peaks-note" class="detail" hidden>오늘 남은 출전 가능 포켓몬으로 테마마다 독립적으로 최적 팀을 탐색해요. 같은 개체가 여러 테마에 추천될 수 있어요.</p>
-        <p id="exp-themes-note" class="detail" hidden>오늘 아직 출전하지 않은 포켓몬으로 테마마다 3마리씩, 서로 겹치지 않게 추천해요.</p>
+        <p id="exp-themes-note" class="detail" hidden>미사용 포켓몬으로 테마마다 3마리씩 겹치지 않게 가상 편성해요. 오늘 남은 탐험 횟수와는 별개예요.</p>
+        <p id="exp-audit-note" class="detail" hidden>오늘 남은 횟수에서 출발 가능한 팀과 예상 도달층 합계를 비교해요.</p>
         <div id="exp-assignment-settings">
           <div class="sim-depth">
             <label for="exp-objective">배정 기준</label>

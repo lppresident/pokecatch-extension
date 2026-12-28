@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.103</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.105</span></a>
       </nav>
     </div>
   </header>
@@ -2258,24 +2258,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.103</span>
+        <span class="version-badge" title="최신 버전">v0.4.105</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.103</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.105</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.103</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.105</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.103</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.105</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -2299,7 +2299,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.103</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.105</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -2360,6 +2360,20 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.105 · 지하탐험 추천·테마 점검·시뮬레이터 비교 개선</summary>
+        <ul>
+          <li>지하탐험 추천은 현재 빈자리·오늘 전체·테마별 최고층·테마 제외 점검을 중심으로 정리하고, 가상 배정과 레이드 종료를 고려한 계획은 고급 메뉴에서 유지합니다. 원석 파밍 전용 목표는 추가하지 않습니다.</li>
+          <li>제외 점검은 실제 오늘 남은 횟수와 갱도 기준으로 예상 출발 횟수·합계 도달층을 비교합니다. 추천 후보는 출발 가능성과 합계를 함께 고려합니다.</li>
+          <li>보상표에 출발층별 예상 채굴 시간을 추가합니다. 1층 출발 전투 표본을 바탕으로 실제 표본의 생존 수와 게임 바위 채굴 시간 공식을 적용합니다. 전투·이동 시간은 포함하지 않습니다.</li>
+          <li>탐험 일지의 최고·최근 기록과 해당 개체들의 현재 출전 가능 여부를 표시하며, 이미 출전 중인 개체는 추천 표시에서 제외합니다.</li>
+          <li>정밀 추천에서 자동 교대가 꺼졌을 때 대표 팀의 순서 대안을 검증합니다. 서로 다른 24회 표본 두 묶음에서 각각 평균 1층 이상 개선된 경우만 대안으로 표시하며 직접 편성이나 추천 기존 순서를 자동으로 바꾸지 않습니다.</li>
+          <li>팀 비교 결과의 표본 수, 대여 이로치 보정 추정 여부를 명확히 표시하고 Safari에서 탐색·검증 도중 UI가 갱신·취소될 수 있도록 계산을 나눕니다.</li>
+          <li>계산기와 게임 제목 줄을 분리하고, 추천 배지가 랭크·레벨을 덮지 않도록 조정합니다. Chrome·Safari에서 활성 VGrid 변경을 감시합니다.</li>
+          <li>성스러운불꽃의 실제 명중률 80%, 파괴광선·기가임팩트의 유효 위력 90/명중률 90.909%를 계산과 추천에 반영합니다. 현재 라이브에서 동작하지 않는 교환 브리지 소비 경로를 정리합니다.</li>
+          <li>Safari에서 설치 버전과 새 버전을 확인하며, 새 버전 또는 버전 조회 실패 시 공식 유저스크립트 링크로 직접 이동할 수 있습니다. 조회는 시작 시 및 수동 확인 시에만 수행합니다.</li>
+        </ul>
+      </details>
+      <details>
         <summary>v0.4.103 · 공략 게시판 8종 인포그래픽 리디자인 — 색·티어표·테마 카드·배지·스프라이트</summary>
         <ul>
           <li>@destryyy 공략 카드 8종의 <strong>펼친 본문</strong>을 텍스트·불릿 나열에서 원본 인포그래픽 느낌의 리치 비주얼 HTML/CSS로 개편했습니다: 지하통로 12개 구역 테마 카드(구역별 고유 색 헤더·상대 타입 배지·1~10위 랭킹·금색 베스트 3인·평균 도달 층), 전설 S~F 컬러 티어표, 메가 TOP 20(지하통로·엘리트 V 1~5위 + 통합 S/A/B), 조금 드묾·드묾 컬러 TOP 10, 테마별 베스트 팀(메가 있음/없음·공격/특공 배지·평균 층), 메가 레이드 KPI 배지 + 10종 카드, 아르세우스 월드보스 단계 카드·첫 공격 6마리·격투 최적 팀, 랭크업 사탕 전환 막대·가치 표·기준별 필요량 표.</li>

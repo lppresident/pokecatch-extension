@@ -53,11 +53,21 @@ function battleStats(mon, assumeLevel100 = false) {
   }));
 }
 
+// The live game applies CONFIG.MOVE_POWER_OVERRIDES and ACC_CURVE on top of the base MOVES table:
+// hyper-beam and giga-impact run at power 90 with 100 - (100 - 80) * (90 - 40) / 110 = 90.909% accuracy.
+// gameData.moves keeps the raw 150/90 entries, so scoring must use the effective values.
+const recommendMoveOverrides = {"hyper-beam": [90, 90.90909090909091], "giga-impact": [90, 90.90909090909091]};
+function recommendMove(key) {
+  const move = gameData.moves[key];
+  const override = recommendMoveOverrides[key];
+  return override ? [move[0], move[1], override[0], override[1]] : move;
+}
+
 function scoreCandidate(mon, targets, assumeLevel100, threat, elite = false) {
   const { profile } = mon;
   const level = assumeLevel100 ? 100 : mon.level;
   const stats = battleStats(mon, assumeLevel100);
-  const moves = profile.learn.filter(([required]) => required <= level).map(([, key]) => gameData.moves[key]);
+  const moves = profile.learn.filter(([required]) => required <= level).map(([, key]) => recommendMove(key));
   const attackingTypes = targets.flat();
   const attacks = moves.length ? moves : profile.types.map((type) => [type, stats.atk >= stats.spa ? "atk" : "spa", 45, 100]);
   const coverage = targets.map((target) => Math.max(...attacks.map(([type, stat, power, accuracy]) =>
