@@ -302,5 +302,5 @@ test("sources section lists the 12/26~28 renewals and marks the v0.6.01 original
     assert.ok(fs.existsSync(path.join(root, "assets/guide-1208", old)));
   }
   assert.ok(src.includes("@destryyy"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.112");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.113");
 });

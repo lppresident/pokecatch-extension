@@ -593,29 +593,59 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #dex-list > .dex-modes > button { min-height: 30px; padding: 4px 3px; font-size: 12px; line-height: 1.15; white-space: nowrap; }
 #dex-list > #dex-copies, #dex-list > #dex-tier { min-height: 30px; padding-block: 4px; font-size: 13px; }
 #dex-view > .dex-filters > #dex-query, #dex-view > .dex-filters > #dex-region { min-height: 32px; padding-block: 4px; }
-#dex-results { display: grid; grid-template-columns: repeat(auto-fill,minmax(76px,1fr)); gap: 5px; align-items: stretch; max-height: 22rem; padding: 1px 1px 4px; }
-#dex-results li, #dex-results li.dex-level100-row {
-  display: flex; position: relative; flex-direction: column; align-items: center; justify-content: flex-start;
-  min-width: 0; min-height: 76px; gap: 3px; margin: 0; padding: 4px 3px; text-align: center;
-  border: 1px solid #58616f; border-radius: 5px; background: #363d49; overflow-wrap: anywhere;
+#dex-results, #dex-results .dex-region-grid {
+  display: grid; grid-template-columns: repeat(auto-fill,minmax(68px,1fr)); gap: 5px; align-items: stretch;
+  list-style: none; margin: 0; padding: 1px 1px 4px;
 }
-#dex-results[data-mode="normal"] li, #dex-results[data-mode="shiny"] li, #dex-results[data-mode="completion"] li { aspect-ratio: 1; }
-#dex-results li[data-rarity="0"] { background: #3b424e; border-color: #697382; }
-#dex-results li[data-rarity="1"] { background: #244869; border-color: #5188b5; }
-#dex-results li[data-rarity="2"] { background: #493367; border-color: #916ab5; }
-#dex-results li[data-rarity="3"] { background: #554321; border-color: #b18a45; }
-#dex-results li[data-rarity="4"] { background: #255449; border-color: #50a38b; }
-#dex-results li[data-rarity="5"] { background: #673641; border-color: #b96577; }
-#dex-results li.dex-level100-row { box-shadow: inset 0 0 0 1px var(--amber); }
-#dex-results li > .dex-card-name { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; min-width: 0; }
-#dex-results .dex-card-number { align-self: flex-start; color: #c6d0df; font-size: 9px; line-height: 1; }
-#dex-results .dex-card-icons { display: flex; justify-content: center; align-items: center; height: 30px; max-width: 100%; }
-#dex-results .dex-card-icons > .pokemon-icon-shiny { max-width: 100%; }
+#dex-results { max-height: 24rem; overflow-y: auto; }
+#dex-results[data-grouped="true"] { display: block; }
+#dex-results li.dex-region-section {
+  display: block; margin: 0 0 10px; padding: 0; min-height: 0; border: 0; background: transparent;
+}
+#dex-results .dex-region-section summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+  padding: 6px 8px; margin: 0 0 6px; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 13px;
+}
+#dex-results .dex-region-section summary::marker { content: ""; }
+#dex-results .dex-region-section summary::-webkit-details-marker { display: none; }
+#dex-results .dex-region-section summary::after { content: "▸"; color: var(--muted); }
+#dex-results .dex-region-section details[open] > summary::after { content: "▾"; }
+#dex-results .dex-region-section summary strong { margin-right: auto; }
+#dex-results .dex-region-section summary small { font-size: 11px; font-variant-numeric: tabular-nums; }
+#dex-results .dex-region-more { width: 100%; font-size: 11px; padding: 5px; margin-top: 4px; }
+#dex-results li.dex-card, #dex-results li.dex-card.dex-level100-row {
+  --dex-rarity-top: #34404f; --dex-rarity-bottom: #222b38; --dex-rarity-border: #657084;
+  display: flex; position: relative; flex-direction: column; align-items: center; justify-content: flex-start;
+  min-width: 0; min-height: 84px; gap: 2px; margin: 0; padding: 4px 3px; text-align: center;
+  border: 1px solid var(--dex-rarity-border); border-radius: 8px;
+  background: linear-gradient(165deg,var(--dex-rarity-top),var(--dex-rarity-bottom) 75%);
+  box-shadow: inset 0 1px 0 #ffffff12, 0 2px 3px #080c1530; overflow-wrap: anywhere;
+}
+#dex-results[data-mode="normal"] li.dex-card, #dex-results[data-mode="shiny"] li.dex-card, #dex-results[data-mode="completion"] li.dex-card { aspect-ratio: 1; }
+#dex-results li.dex-card[data-rarity="0"] { --dex-rarity-top: #424954; --dex-rarity-bottom: #262e39; --dex-rarity-border: #687382; }
+#dex-results li.dex-card[data-rarity="1"] { --dex-rarity-top: #2e5778; --dex-rarity-bottom: #21334b; --dex-rarity-border: #5888b0; }
+#dex-results li.dex-card[data-rarity="2"] { --dex-rarity-top: #533c72; --dex-rarity-bottom: #302642; --dex-rarity-border: #906bb4; }
+#dex-results li.dex-card[data-rarity="3"] { --dex-rarity-top: #64512e; --dex-rarity-bottom: #38301e; --dex-rarity-border: #b18a45; }
+#dex-results li.dex-card[data-rarity="4"] { --dex-rarity-top: #326653; --dex-rarity-bottom: #233c35; --dex-rarity-border: #50a38b; }
+#dex-results li.dex-card[data-rarity="5"] { --dex-rarity-top: #77434e; --dex-rarity-bottom: #432b36; --dex-rarity-border: #b96577; }
+#dex-results li.dex-card.dex-level100-row { box-shadow: inset 0 0 0 1px var(--amber); }
+#dex-results li.dex-card > .dex-card-name { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-width: 0; }
+#dex-results .dex-card-number { align-self: center; color: #c6d0df; font-size: 9px; line-height: 1; }
+#dex-results .dex-card-icons { display: flex; justify-content: center; align-items: center; height: 50px; width: 100%; max-width: 100%; }
+#dex-results .dex-card-icons > .pokemon-icon { transform: scale(1.5); transform-origin: center; }
+#dex-results .dex-card-icons > .pokemon-icon-shiny { width: 60px; height: 50px; max-width: 100%; object-fit: contain; }
 #dex-results .dex-card-icons > .pokemon-icon:first-child:nth-last-child(2),
 #dex-results .dex-card-icons > .pokemon-icon-shiny:first-child:nth-last-child(2) { margin-right: -12px; }
-#dex-results .dex-card-label { color: var(--ink); font-size: 11px; font-weight: 650; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
-#dex-results .dex-card-link { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; text-decoration: none; }
+#dex-results .dex-card-icons:has(> :nth-child(2)) > .pokemon-icon { transform: scale(1.0); }
+#dex-results .dex-card-icons:has(> :nth-child(2)) > .pokemon-icon-shiny { width: 38px; height: 38px; }
+#dex-results .dex-card-label { color: var(--ink); font-size: 10px; font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+#dex-results .dex-card-link { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; text-decoration: none; }
 #dex-results .dex-card-details, #dex-results .dex-evolution-replacement { color: #d5ddec; font-size: 10px; line-height: 1.25; text-align: center; }
 #dex-results .dex-row-meta { text-align: center; width: 100%; }
 #dex-results .dex-level100-badges { justify-content: center; font-size: 10px; gap: 2px; }
-#dex-results li > button { width: 100%; min-height: 20px; margin-top: auto; padding: 2px 1px; font-size: 10px; line-height: 1.1; }
+#dex-results li.dex-card > button.dex-card-action {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: flex; align-items: flex-start; justify-content: flex-end;
+  min-height: 0; margin: 0; padding: 3px 4px; font-size: 13px; font-weight: 700; line-height: 1;
+  color: #c7def0; border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+}
+#dex-results li.dex-card > .dex-card-action:is(:hover,:focus-visible) { background: #ffffff0a; outline: 2px solid var(--blue); outline-offset: -2px; }
