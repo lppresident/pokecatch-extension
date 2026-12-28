@@ -246,13 +246,14 @@ function setupDexView(data) {
     // Full lists can contain hundreds of cards. Do not rebuild identical results
     // on the game's periodic roster refresh (preserve scroll and open sections).
     const signature = JSON.stringify([mode, region.value, copies.value, matches]);
-    if (signature === renderedSignature) return;
-    renderedSignature = signature;
+    if (signature === renderedSignature && (!matches.length || list.childElementCount)) return;
     list.dataset.mode = mode;
     list.dataset.grouped = String(!region.value);
     list.replaceChildren();
     if (!region.value) renderRegionGroups();
     else appendRows();
+    // Only cache a successful render so a transient failure can be retried.
+    renderedSignature = signature;
   }
 
   function activateTab(exchange) {

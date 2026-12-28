@@ -1,4 +1,4 @@
-// v0.4.114: Safari userscript update notice — parity with the Chrome extension's
+// v0.4.115: Safari userscript update notice — parity with the Chrome extension's
 // extension/update.js. The userscript reads downloads/extension-version.json once per page
 // load (and again on 확인), shows 설치 v… · 최신 / 새 v… / 배포 v… / 확인 실패, and when a
 // newer version exists reveals a notice that opens the canonical userscript URL directly.
@@ -12,7 +12,7 @@ const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari
 const SITE = "https://lppresident.github.io/pokecatch-extension";
 const VERSION_URL = SITE + "/downloads/extension-version.json";
 const USERSCRIPT_URL = SITE + "/downloads/pokecatch-guide-safari.user.js";
-const INSTALLED = "0.4.114";
+const INSTALLED = "0.4.115";
 
 const HELPERS = (() => {
   const start = safari.indexOf("// v0.4.104 · Safari userscript update notice");
@@ -87,38 +87,38 @@ function safariMount() {
 
 test("Safari version comparison follows the Chrome update.js 4-segment rule", () => {
   const {compareSafariVersions} = loadApi();
-  assert.equal(compareSafariVersions("0.4.115", INSTALLED), 1);
+  assert.equal(compareSafariVersions("0.4.116", INSTALLED), 1);
   assert.equal(compareSafariVersions("0.5", INSTALLED), 1);
-  assert.equal(compareSafariVersions("0.4.114.1", INSTALLED), 1);
+  assert.equal(compareSafariVersions("0.4.115.1", INSTALLED), 1);
   assert.equal(compareSafariVersions("1.0.0.0", INSTALLED), 1);
-  assert.equal(compareSafariVersions("0.4.114", INSTALLED), 0);
-  assert.equal(compareSafariVersions("0.4.114.0", INSTALLED), 0);
+  assert.equal(compareSafariVersions("0.4.115", INSTALLED), 0);
+  assert.equal(compareSafariVersions("0.4.115.0", INSTALLED), 0);
   assert.equal(compareSafariVersions("0.4.103", INSTALLED), -1);
   assert.equal(compareSafariVersions("0.4.99", INSTALLED), -1);
 });
 
 test("Safari update status text mirrors the Chrome side panel wording", () => {
   const {safariUpdateStatusText} = loadApi();
-  assert.equal(safariUpdateStatusText(INSTALLED, {state: "checking"}), "설치 v0.4.114 · 확인 중…");
-  assert.equal(safariUpdateStatusText(INSTALLED, {state: "available", deployed: "0.4.115"}), "설치 v0.4.114 · 새 v0.4.115");
-  assert.equal(safariUpdateStatusText(INSTALLED, {state: "latest", deployed: "0.4.114"}), "설치 v0.4.114 · 최신");
-  assert.equal(safariUpdateStatusText(INSTALLED, {state: "ahead", deployed: "0.4.103"}), "설치 v0.4.114 · 배포 v0.4.103");
-  assert.equal(safariUpdateStatusText(INSTALLED, {state: "error"}), "설치 v0.4.114 · 확인 실패");
+  assert.equal(safariUpdateStatusText(INSTALLED, {state: "checking"}), "설치 v0.4.115 · 확인 중…");
+  assert.equal(safariUpdateStatusText(INSTALLED, {state: "available", deployed: "0.4.116"}), "설치 v0.4.115 · 새 v0.4.116");
+  assert.equal(safariUpdateStatusText(INSTALLED, {state: "latest", deployed: "0.4.115"}), "설치 v0.4.115 · 최신");
+  assert.equal(safariUpdateStatusText(INSTALLED, {state: "ahead", deployed: "0.4.103"}), "설치 v0.4.115 · 배포 v0.4.103");
+  assert.equal(safariUpdateStatusText(INSTALLED, {state: "error"}), "설치 v0.4.115 · 확인 실패");
 });
 
 test("Safari update check reads extension-version.json with update.js fetch options and classifies the answer", async () => {
   const api = loadApi();
   const seen = [];
-  const loader = (url, options) => { seen.push({url, options}); return Promise.resolve(jsonResponse({version: "0.4.114"})); };
-  assert.equal(JSON.stringify(await api.checkSafariUpdate(loader, SITE, INSTALLED)), JSON.stringify({state: "latest", deployed: "0.4.114"}));
+  const loader = (url, options) => { seen.push({url, options}); return Promise.resolve(jsonResponse({version: "0.4.115"})); };
+  assert.equal(JSON.stringify(await api.checkSafariUpdate(loader, SITE, INSTALLED)), JSON.stringify({state: "latest", deployed: "0.4.115"}));
   assert.equal(seen[0].url, VERSION_URL);
   assert.equal(seen[0].options.cache, "no-store");
   assert.equal(seen[0].options.credentials, "omit");
   assert.equal(seen[0].options.redirect, "error");
   assert.ok(seen[0].options.signal, "the 5s AbortSignal timeout should be attached when available");
 
-  const newer = await api.checkSafariUpdate(() => Promise.resolve(jsonResponse({version: "0.4.115"})), SITE, INSTALLED);
-  assert.equal(JSON.stringify(newer), JSON.stringify({state: "available", deployed: "0.4.115"}));
+  const newer = await api.checkSafariUpdate(() => Promise.resolve(jsonResponse({version: "0.4.116"})), SITE, INSTALLED);
+  assert.equal(JSON.stringify(newer), JSON.stringify({state: "available", deployed: "0.4.116"}));
 
   assert.equal(
     JSON.stringify(await api.checkSafariUpdate(() => Promise.resolve(jsonResponse({version: "0.4.103"})), SITE, INSTALLED)),
@@ -131,10 +131,10 @@ test("Safari update check reads extension-version.json with update.js fetch opti
 test("Safari update check turns failed or malformed answers into error without throwing", async () => {
   const api = loadApi();
   const cases = [
-    ["http error", () => Promise.resolve(jsonResponse({version: "0.4.115"}, {ok: false}))],
+    ["http error", () => Promise.resolve(jsonResponse({version: "0.4.116"}, {ok: false}))],
     ["invalid json", () => Promise.resolve(jsonResponse(null, {throws: true}))],
     ["missing version", () => Promise.resolve(jsonResponse({}))],
-    ["suffix version", () => Promise.resolve(jsonResponse({version: "0.4.115-beta"}))],
+    ["suffix version", () => Promise.resolve(jsonResponse({version: "0.4.116-beta"}))],
     ["numeric version", () => Promise.resolve(jsonResponse({version: 0.4}))],
     ["network reject", () => Promise.reject(new TypeError("Load failed"))],
     ["sync throw", () => { throw new TypeError("fetch unavailable"); }],
@@ -153,11 +153,11 @@ test("Safari markup carries the update notice, check button and direct userscrip
   const mount = safariMount();
   assert.equal(mount.version, INSTALLED);
   assert.equal(mount.site, SITE);
-  assert.match(safari, /^\/\/ @version\s+0\.4\.114$/m);
+  assert.match(safari, /^\/\/ @version\s+0\.4\.115$/m);
   const downloadUrl = safari.match(/^\/\/ @downloadURL\s+(\S+)$/m);
   assert.ok(downloadUrl, "@downloadURL metadata is missing");
   assert.equal(downloadUrl[1], USERSCRIPT_URL);
-  assert.ok(safari.includes(`version: "0.4.114", site: "https://lppresident.github.io/pokecatch-extension"`));
+  assert.ok(safari.includes(`version: "0.4.115", site: "https://lppresident.github.io/pokecatch-extension"`));
 
   const {markup, css} = mount;
   assert.ok(markup.includes('<div class="update-meta" aria-label="유저스크립트 버전">'));
@@ -188,12 +188,12 @@ test("Safari mount binds the update check right after the embedded markup is ins
 });
 
 test("bindSafariUpdate reveals the userscript link for a newer version and hides it when up to date", async () => {
-  const newer = loadApi(() => Promise.resolve(jsonResponse({version: "0.4.115"})));
+  const newer = loadApi(() => Promise.resolve(jsonResponse({version: "0.4.116"})));
   const first = fakeContent();
   const handle = newer.bindSafariUpdate(first.content, SITE, INSTALLED);
   assert.ok(handle && handle.ready, "bindSafariUpdate should return the initial check promise");
   await handle.ready;
-  assert.equal(first.nodes["#update-status"].textContent, "설치 v0.4.114 · 새 v0.4.115");
+  assert.equal(first.nodes["#update-status"].textContent, "설치 v0.4.115 · 새 v0.4.116");
   assert.equal(first.nodes[".update-meta"].classList.contains("has-update"), true);
   assert.equal(first.nodes["#download-update"].hidden, false);
   assert.equal(first.nodes["#update-package"].hidden, false);
@@ -201,10 +201,10 @@ test("bindSafariUpdate reveals the userscript link for a newer version and hides
   assert.equal(first.nodes["#update-instructions"].hidden, false);
   assert.equal(first.nodes["#check-update"].disabled, false);
 
-  const latest = loadApi(() => Promise.resolve(jsonResponse({version: "0.4.114"})));
+  const latest = loadApi(() => Promise.resolve(jsonResponse({version: "0.4.115"})));
   const second = fakeContent();
   await latest.bindSafariUpdate(second.content, SITE, INSTALLED).ready;
-  assert.equal(second.nodes["#update-status"].textContent, "설치 v0.4.114 · 최신");
+  assert.equal(second.nodes["#update-status"].textContent, "설치 v0.4.115 · 최신");
   assert.equal(second.nodes[".update-meta"].classList.contains("has-update"), false);
   assert.equal(second.nodes["#download-update"].hidden, true);
   assert.equal(second.nodes["#update-instructions"].hidden, true);
@@ -216,7 +216,7 @@ test("bindSafariUpdate provides a manual installation link and reports 확인 �
   const failing = loadApi(() => Promise.reject(new TypeError("Load failed")));
   const {nodes, content} = fakeContent();
   await failing.bindSafariUpdate(content, SITE, INSTALLED).ready;
-  assert.equal(nodes["#update-status"].textContent, "설치 v0.4.114 · 확인 실패");
+  assert.equal(nodes["#update-status"].textContent, "설치 v0.4.115 · 확인 실패");
   assert.equal(nodes["#download-update"].hidden, false);
   assert.equal(nodes["#update-instructions"].hidden, false);
   assert.equal(nodes["#update-package"].hidden, false);
@@ -226,7 +226,7 @@ test("bindSafariUpdate provides a manual installation link and reports 확인 �
 });
 
 test("bindSafariUpdate checks once on mount and again only when 확인 is pressed", async () => {
-  let deployed = "0.4.114";
+  let deployed = "0.4.115";
   const calls = [];
   const api = loadApi((url, options) => {
     calls.push({url, options});
@@ -236,14 +236,14 @@ test("bindSafariUpdate checks once on mount and again only when 확인 is presse
   const handle = api.bindSafariUpdate(content, SITE, INSTALLED);
   await handle.ready;
   assert.equal(calls.length, 1);
-  assert.equal(nodes["#update-status"].textContent, "설치 v0.4.114 · 최신");
+  assert.equal(nodes["#update-status"].textContent, "설치 v0.4.115 · 최신");
   assert.equal(typeof nodes["#check-update"].listeners.click, "function");
 
-  deployed = "0.4.115";
+  deployed = "0.4.116";
   await nodes["#check-update"].listeners.click();
   assert.equal(calls.length, 2);
   assert.equal(calls[1].url, VERSION_URL);
-  assert.equal(nodes["#update-status"].textContent, "설치 v0.4.114 · 새 v0.4.115");
+  assert.equal(nodes["#update-status"].textContent, "설치 v0.4.115 · 새 v0.4.116");
   assert.equal(nodes["#download-update"].hidden, false);
   assert.equal(nodes["#download-update"].getAttribute("href"), USERSCRIPT_URL);
   assert.equal(nodes["#update-package"].hidden, false);
@@ -251,6 +251,6 @@ test("bindSafariUpdate checks once on mount and again only when 확인 is presse
 });
 
 test("bindSafariUpdate does nothing when the Safari markup lacks the update nodes", () => {
-  const api = loadApi(() => Promise.resolve(jsonResponse({version: "0.4.115"})));
+  const api = loadApi(() => Promise.resolve(jsonResponse({version: "0.4.116"})));
   assert.equal(api.bindSafariUpdate({querySelector: () => null}, SITE, INSTALLED), null);
 });
