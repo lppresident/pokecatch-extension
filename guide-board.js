@@ -6,17 +6,23 @@
 
   const posts = [...board.querySelectorAll("[data-guide-category]")];
   const filters = [...board.querySelectorAll("[data-guide-filter]")];
+  // v0.4.102: 패치 카드는 #guide-update-notes 접이식 안에 있고, 기본은 닫힌 한 줄입니다.
+  const updateNotes = board.querySelector("#guide-update-notes");
 
   function applyFilter(category) {
     const showingUpdates = category === "patch";
-    board.querySelector(".gb-feature").hidden = showingUpdates;
-    board.querySelector(".gb-week").hidden = !showingUpdates;
+    const feature = board.querySelector(".gb-feature");
+    if (feature) feature.hidden = showingUpdates;
+    const week = board.querySelector(".gb-week");
+    if (week) week.hidden = !showingUpdates;
     const topics = board.parentElement.querySelector(".gb-legacy");
     if (topics) topics.classList.toggle("gb-hidden-for-updates", showingUpdates);
     for (const post of posts) {
       const group = post.dataset.guideCategory;
       post.hidden = category !== "all" && group !== category;
     }
+    // '전체'에서는 업데이트 노트를 닫힌 한 줄로, '업데이트' 필터에서만 자동으로 펼칩니다.
+    if (updateNotes) updateNotes.open = showingUpdates;
     for (const filter of filters) {
       filter.setAttribute("aria-pressed", String(filter.dataset.guideFilter === category));
     }
@@ -104,9 +110,12 @@
   }
   board.querySelector(".gb-filters").hidden = false;
 
-  board.querySelector(".gb-feature").addEventListener("click", () => {
-    if (location.hash === "#guide-raid-tiers") revealLinkedPost();
-  });
+  const featureBanner = board.querySelector(".gb-feature");
+  if (featureBanner) {
+    featureBanner.addEventListener("click", () => {
+      if (location.hash === "#guide-raid-tiers") revealLinkedPost();
+    });
+  }
 
   for (const slot of board.querySelectorAll("[data-guide-pokemon]")) {
     const value = slot.dataset.guidePokemon;
