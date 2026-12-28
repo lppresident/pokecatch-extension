@@ -36,9 +36,9 @@ function readGameAlertSnapshot(state, origin, now = Date.now()) {
     return mon ? [mon] : [];
   }) : [];
   const byUid = new Map(roster.map(gameAlertMon).filter(Boolean).map(mon => [mon.uid, mon]));
-  const adventure = Array.isArray(state.team) ? state.team.slice(1,5).flatMap((uid, index) => {
+  const adventure = Array.isArray(state.team) ? state.team.slice(0,6).flatMap((uid, index) => {
     const mon = byUid.get(uid);
-    return mon ? [{...mon, slot:index + 2}] : [];
+    return mon ? [{...mon, slot:index + 1}] : [];
   }) : [];
   const expeditions = Array.isArray(state.under?.slots) ? state.under.slots.flatMap((slot, index) => {
     const end = gameAlertTime(slot?.end);
