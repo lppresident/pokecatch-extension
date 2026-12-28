@@ -8,26 +8,6 @@
   margin-top: 20px;
 }
 .guide-board [hidden], .guide-board[hidden] { display: none !important; }
-.gb-feature {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  min-height: 150px;
-  padding: clamp(16px, 4vw, 34px);
-  border: 1px solid #6e593e;
-  border-radius: 18px;
-  background: radial-gradient(ellipse at 91% 48%, #594331 0, transparent 50%), linear-gradient(110deg, #1c263b, #29202d);
-  color: var(--gb-ink);
-  text-decoration: none;
-}
-.gb-feature:hover { border-color: var(--gb-gold); }
-.gb-feature-copy { display: grid; gap: 6px; }
-.gb-feature-copy > span { color: var(--gb-gold); font-weight: 750; font-size: .875rem; }
-.gb-feature-copy strong { font-size: clamp(1.2rem, 3vw, 2rem); line-height: 1.25; letter-spacing: -.035em; }
-.gb-feature-copy small { color: var(--gb-muted); font-size: .875rem; }
-.gb-feature-art { display: grid; place-items: center; width: clamp(54px, 12vw, 124px); aspect-ratio: 1; flex: 0 0 auto; border: 1px solid #a17c44; border-radius: 50%; background: #b38a4324; }
-.gb-feature-art img { width: 63%; height: auto; image-rendering: pixelated; filter: drop-shadow(0 5px 8px #241709aa); }
 .gb-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 18px 0 12px; }
 .gb-filters button { min-height: 42px; padding: 6px 14px; border: 1px solid var(--gb-line); border-radius: 9px; background: var(--gb-bg); color: var(--gb-muted); font-size: .9rem; }
 .gb-filters button:hover, .gb-filters button[aria-pressed="true"] { background: #352d26; border-color: #937449; color: var(--gb-gold); }
@@ -158,4 +138,27 @@
   .gb-patch-section + .gb-patch-section { margin-top: 6px; }
   .gb-patch-list { gap: 6px; padding-left: 1.2em; line-height: 1.68; }
   .gb-patch-list ul { gap: 4px; line-height: 1.6; }
+}
+
+/* v0.4.102 — 업데이트 노트 접이식(기본 닫힘)과 새 공략 카드 이미지 */
+.gb-update-notes > .gb-body { gap: 8px; padding: 10px; background: #0e1626; }
+.gb-update-notes[open] > .gb-body { border-top: 1px solid var(--gb-line); }
+.gb-update-list { display: grid; gap: 8px; }
+.gb-update-list > .gb-post { background: var(--gb-bg); }
+.gb-update-list > .gb-post > summary { padding: 11px 12px; }
+.gb-update-list > .gb-post[open] > .gb-body { padding: 12px; }
+.gb-guide-image { display: block; position: relative; max-height: 480px; overflow: hidden; border: 1px solid var(--gb-line); border-radius: 10px; background: var(--gb-bg); }
+.gb-guide-image img { display: block; width: 100%; height: auto; }
+.gb-guide-image::after { content: ""; position: absolute; inset: auto 0 0; height: 56px; background: linear-gradient(180deg, transparent, #111827eb); pointer-events: none; }
+.gb-guide-image--full { max-height: none; }
+.gb-guide-image--full::after { content: none; }
+.gb-image-full { padding: 0; overflow: hidden; background: var(--gb-bg); }
+.gb-image-full > summary { padding: 11px 13px; margin: 0; }
+.gb-image-full[open] > summary { margin-bottom: 0; border-bottom: 1px solid var(--gb-line); }
+.gb-image-full .gb-guide-image { border: 0; border-radius: 0; }
+.gb-image-note { font-size: .82rem; }
+.gb-update-list .gb-table { margin-block: 4px; }
+@media (max-width: 560px) {
+  .gb-guide-image { max-height: 380px; }
+  .gb-update-notes > .gb-body { padding: 8px; }
 }

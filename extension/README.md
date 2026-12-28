@@ -1,3 +1,8 @@
+## v0.4.102 · 디스코드 공략 8종 게시·공략 게시판 정리 — 업데이트 노트 접이식·최신 배너 제거
+- 확장 코드 변경 없음(버전 표기만 0.4.102). 사이트 `index.html`에 @destryyy 최신 공략 8종(지하통로 12개 구역 TOP 10·전설 랭크업 티어표·메가 TOP 20·조금 드묾/드묾 TOP 10·지하통로 테마별 베스트 팀·메가 레이드·아르세우스 월드보스·랭크업 사탕 전환표)을 게시하고 이미지 `assets/guide-1228/*.webp`를 추가했습니다.
+- 패치 카드 16건을 `#guide-update-notes` 접이식(기본 닫힘)으로 묶고 공략 카드 13개를 그 아래 최신순으로 배치, 상단 `.gb-feature` 배너 제거.
+- Safari 유저스크립트 `@version 0.4.102` 동기화, 회귀 테스트 `tests/v04102-guide-board-guides.test.cjs` 8개 추가(총 134개), Chrome ZIP 재빌드.
+
 ## v0.4.101 · 도감 VGrid 가상 스크롤 대응 — 등록 배지 오버레이·필터 흐림·즉시 반영
 - 게임 v0.6.35(`app.443c0fff1a.js`)에서 `#dex-regions .dex-grid`가 4줄 단위 `position: absolute` `.vg-block`을 마운트하는 가상 스크롤 그리드 `VGrid`로 바뀌었습니다. `VGrid`는 배지 없는 `.dex-cell` 높이로 줄 `top`을 한 번만 고정합니다.
 - `dex-registration.js`: `[data-pkc-dex-registration]`·`[data-pkc-dex-level]`을 `position: absolute` 오버레이로 바꿔 셀 높이를 그대로 유지합니다. 데스크톱은 왼쪽 위 한 줄 등록 칩 + 아래 레벨 배지, 모바일(≤640px)은 계단식 등록 칩 + 도감 번호 위 레벨 배지이고 레벨 배지가 있는 모바일 셀은 등록 칩을 숨깁니다.

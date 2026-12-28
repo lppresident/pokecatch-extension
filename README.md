@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.101 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.102 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,12 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 디스코드 공략 8종 게시·공략 게시판 정리 — 업데이트 노트 접이식·최신 배너 제거 (v0.4.102)
+- 디스코드 `#guide-and-tips`의 @destryyy 최신 공략 이미지 8종(12/19~28)을 공략 게시판에 게시했습니다: `#guide-underground-top10`(지하통로 12개 구역 TOP 10, v0.6.35) · `#guide-legendary-rank`(전설 랭크업 티어표, v0.6.33) · `#guide-mega-top20` · `#guide-rare-uncommon` · `#guide-underground-teams`(6개 테마, v0.6.33) · `#guide-mega-raids` · `#guide-arceus-boss` · `#guide-candy-rankup`(12/18 코드 기준). 원본 webp는 `assets/guide-1228/`, 썸네일은 `assets/source-thumbnails/*-thumb.webp`.
+- 패치 카드 16건을 맨 위 `#guide-update-notes` 접이식(기본 닫힘)으로 묶고, 그 아래에 공략 카드 13개를 최신순으로 배치했습니다. 새 패치 카드는 접이식 안 맨 위에 추가합니다.
+- `guide-board.js`: '업데이트' 필터에서 접이식 자동 열기, '전체'에서 닫기, `#guide-patch-*`·`#guide-update-notes` 해시로 중첩 카드·조상 접이식 열기. 상단 `.gb-feature` 배너와 관련 CSS를 제거하고 JS 참조를 가드했습니다.
+- `#sources`: 12/26~28 갱신본 8종 추가, v0.6.01 원본 4종은 '이전 버전' 표시. 회귀 테스트 `tests/v04102-guide-board-guides.test.cjs` 8개 추가(총 134개). Safari 유저스크립트·`extension/manifest.json`·`downloads/extension-version.json` 버전 범프(v0.4.102)·Chrome ZIP 재빌드.
 
 ## 도감 VGrid 가상 스크롤 대응 — 등록 배지 오버레이·필터 흐림·즉시 반영 (v0.4.101)
 - 게임 v0.6.35(`app.443c0fff1a.js`)에서 `#dex-regions .dex-grid`가 4줄 단위 `.vg-block`을 `position: absolute`로 배치하는 가상 스크롤 그리드 `VGrid`로 바뀌었습니다. `VGrid`는 배지 없는 `.dex-cell` 높이로 모든 줄의 `top`을 한 번만 고정합니다.
