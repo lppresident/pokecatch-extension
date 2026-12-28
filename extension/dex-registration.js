@@ -41,13 +41,15 @@ function watchDexRegistration(doc) {
     }
     [data-pkc-dex-active][hidden], [data-pkc-dex-active] button[hidden] { display: none !important; }
     [data-pkc-dex-empty] { margin: 4px 0 0; }
-    /* Safe fallback if the native VGrid bridge is unavailable. */
-    #dex-regions .dex-cell[data-pkc-dex-filtered] {
-      opacity: .18; filter: grayscale(1); transition: opacity .12s linear;
-    }
-    #dex-regions .dex-cell[data-pkc-dex-filtered] > [data-pkc-dex-registration],
-    #dex-regions .dex-cell[data-pkc-dex-filtered] > [data-pkc-dex-level] { opacity: .35; }
     [data-pkc-dex-empty][hidden] { display: none !important; }
+    [data-pkc-dex-results][hidden] { display: none !important; }
+    #dex-regions[data-pkc-dex-guide-view] { max-height: 0 !important; overflow: hidden !important; visibility: hidden !important; pointer-events: none !important; }
+    [data-pkc-dex-results] { margin: 8px 0; opacity: 1; }
+    [data-pkc-dex-results] h3 { margin: 12px 0 5px; font-size: 13px; }
+    [data-pkc-dex-result-list] { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px,1fr)); gap: 5px; }
+    [data-pkc-dex-result-list] button { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; gap: 3px; padding: 7px; background: #263348; border: 1px solid #45536c; border-radius: 6px; color: #e2e9f3; text-align: left; }
+    [data-pkc-dex-result-list] small { color: #bac8dc; font-size: 10px; }
+    [data-pkc-dex-result-list] strong { font-size: 12px; overflow-wrap: anywhere; }
     #dex-regions .dex-cell[data-id] { overflow: hidden; }
     /* Overlay badges: absolute so the cell keeps the height VGrid measured for its row tops. */
     [data-pkc-dex-registration] {
@@ -105,9 +107,97 @@ function watchDexRegistration(doc) {
   notice.hidden = true;
   active.append(revoke, notice);
   legend.textContent = "도감 등록 이력 · 교환하거나 진화한 포켓몬도 포함";
+  const resultPanel = doc.createElement("div");
+  resultPanel.dataset.pkcDexResults = "";
+  resultPanel.hidden = true;
+  legend.append(resultPanel);
+  let fallbackGrid;
+  let fallbackKey;
+  let openTimer;
+  function clearFallback() {
+    fallbackGrid?.removeAttribute("data-pkc-dex-guide-view");
+    fallbackGrid = undefined;
+    fallbackKey = undefined;
+    resultPanel.hidden = true;
+  }
+  function showFallback(grid, ids, levels, breeding, evolving) {
+    if (fallbackGrid !== grid) {
+      clearFallback();
+      fallbackGrid = grid;
+      grid.setAttribute("data-pkc-dex-guide-view", "");
+    }
+    resultPanel.hidden = false;
+    const rows = ids.map(id => {
+      const gaps = (breeding ? breedingGaps : evolving ? evolutionGaps : null)?.get(id);
+      return {id, name: pkcDexFilterNames[id] || "포켓몬", detail: gaps?.length
+        ? `${evolving ? "진화" : "계열"} 미등록 ${gaps.length}종`
+        : levels?.has(id) ? `최고 Lv.${levels.get(id)}` : "이로치 미등록"};
+    });
+    const signature = JSON.stringify([filter, rows]);
+    if (signature === fallbackKey) return;
+    fallbackKey = signature;
+    resultPanel.replaceChildren();
+    const header = doc.createElement("div");
+    header.textContent = `가이드 결과 ${rows.length}종 · 게임 검색/필터와 별도`;
+    resultPanel.append(header);
+    const regions = ["관동","성도","호연","신오","하나","칼로스","기타"];
+    const cutoffs = [151,251,386,493,649,721];
+    const groups = new Map();
+    for (const row of rows) {
+      const base = shinyBonusBase(row.id);
+      const index = cutoffs.findIndex(end => base <= end);
+      const region = regions[index < 0 ? 6 : index];
+      if (!groups.has(region)) groups.set(region, []);
+      groups.get(region).push(row);
+    }
+    for (const region of regions) {
+      const groupRows = groups.get(region);
+      if (!groupRows) continue;
+      const heading = doc.createElement("h3");
+      heading.textContent = `${region} · ${groupRows.length}종`;
+      const list = doc.createElement("div");
+      list.dataset.pkcDexResultList = "";
+      for (const row of groupRows) {
+        const card = doc.createElement("button");
+        card.type = "button";
+        const name = doc.createElement("strong");
+        name.textContent = row.name;
+        const detail = doc.createElement("small");
+        detail.textContent = `No.${shinyBonusBase(row.id)} · ${row.detail}`;
+        card.append(name, detail);
+        card.addEventListener("click", event => {
+          event.stopPropagation();
+          const id = row.id;
+          setFilter("all");
+          const search = doc.querySelector("#screen-pokedex.active #dex-search");
+          if (!search) return;
+          search.value = String(shinyBonusBase(id));
+          search.dispatchEvent(new view.Event("input", {bubbles:true}));
+          // Native search is debounced. Do not change other game filter settings.
+          clearTimeout(openTimer);
+          let tries = 0;
+          const open = () => {
+            if (filter !== "all" || !grid.isConnected || search.value !== String(shinyBonusBase(id)) ||
+                !doc.querySelector("#screen-pokedex.active #dex-regions")) return;
+            const cell = [...grid.querySelectorAll(".dex-cell[data-id]")].find(node => Number(node.dataset.id) === id && node.getClientRects().length);
+            if (cell) { cell.click(); return; }
+            if (++tries < 8) openTimer = setTimeout(open, 150);
+          };
+          openTimer = setTimeout(open, 200);
+        });
+        list.append(card);
+      }
+      resultPanel.append(heading, list);
+    }
+    if (!rows.length) {
+      const empty = doc.createElement("p");
+      empty.textContent = "일치하는 포켓몬이 없어요.";
+      resultPanel.append(empty);
+    }
+  }
+
   const buttons = [];
   const badges = new WeakMap();
-  const filtered = new Set();
   const levelBadges = new Map();
   let filter = "all";
   let lastRaw;
@@ -192,8 +282,7 @@ function watchDexRegistration(doc) {
 
   function clearFilter() {
     restoreNativeGrid();
-    for (const cell of filtered) cell.removeAttribute("data-pkc-dex-filtered");
-    filtered.clear();
+    clearFallback();
     for (const badge of levelBadges.values()) badge.remove();
     levelBadges.clear();
   }
@@ -229,11 +318,13 @@ function watchDexRegistration(doc) {
     const allowed = new Set(ids);
     const reflow = syncVGrid(ids.sort((a, b) => a - b));
     if (!reflow) {
-      const message = "재정렬 연결을 확인하지 못했어요. 새로고침하면 복구될 수 있습니다. 지금은 일치 항목만 강조합니다.";
+      const message = "가이드 압축 목록으로 표시합니다. 항목을 누르면 게임 도감에서 검색합니다.";
+      showFallback(grid, ids, levels, breeding, evolving);
       if (notice.textContent !== message) notice.textContent = message;
       notice.hidden = false;
+    } else {
+      clearFallback();
     }
-    const next = new Set();
     const nextLevelCards = new Set();
     for (const cell of grid.querySelectorAll(".dex-cell[data-id]")) {
       const id = Number(cell.dataset.id);
@@ -257,14 +348,8 @@ function watchDexRegistration(doc) {
         }
         continue;
       }
-      if (!reflow) {
-        next.add(cell);
-        if (!cell.hasAttribute("data-pkc-dex-filtered")) cell.setAttribute("data-pkc-dex-filtered", "");
-      }
+      // Nonmatches are omitted by the native bridge or the independent guide list.
     }
-    for (const cell of filtered) if (!next.has(cell)) cell.removeAttribute("data-pkc-dex-filtered");
-    filtered.clear();
-    for (const cell of next) filtered.add(cell);
     for (const [cell, badge] of levelBadges) {
       if (nextLevelCards.has(cell)) continue;
       badge.remove();
@@ -276,6 +361,7 @@ function watchDexRegistration(doc) {
     if (doc.hidden) return;
     const grid = doc.querySelector("#screen-pokedex.active #dex-regions");
     if (!grid) {
+      clearTimeout(openTimer);
       syncObserver(null);
       legend.remove();
       group.remove();
@@ -407,6 +493,7 @@ function watchDexRegistration(doc) {
   return () => {
     clearInterval(timer);
     clearTimeout(pending);
+    clearTimeout(openTimer);
     if (observer) { observer.disconnect(); observer = null; observedGrid = null; }
     if (frame != null) {
       const view = doc.defaultView;
