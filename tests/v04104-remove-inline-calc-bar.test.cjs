@@ -1,4 +1,4 @@
-// v0.4.111: inline "현재 레벨 · 100회 · 계산 시작" bar removed from the in-game calculator.
+// v0.4.112: inline "현재 레벨 · 100회 · 계산 시작" bar removed from the in-game calculator.
 //
 // Root cause: the game refreshes #map-root / #event-root / #tower-root with t.UI.morph, a
 // positional morph that pairs existing child nodes with the template children by index

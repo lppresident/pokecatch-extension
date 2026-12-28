@@ -583,3 +583,39 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
   background: var(--amber);
   font-weight: 740;
 }
+
+
+/* Compact guide dex only: never style or reflow the game's own Pokedex. */
+#dex-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#dex-list > :not(#dex-copies):not(#dex-tier) { grid-column: 1 / -1; }
+#dex-copies[hidden] + #dex-tier { grid-column: 1 / -1; }
+#dex-list > .dex-modes { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+#dex-list > .dex-modes > button { min-height: 30px; padding: 4px 3px; font-size: 12px; line-height: 1.15; white-space: nowrap; }
+#dex-list > #dex-copies, #dex-list > #dex-tier { min-height: 30px; padding-block: 4px; font-size: 13px; }
+#dex-view > .dex-filters > #dex-query, #dex-view > .dex-filters > #dex-region { min-height: 32px; padding-block: 4px; }
+#dex-results { display: grid; grid-template-columns: repeat(auto-fill,minmax(76px,1fr)); gap: 5px; align-items: stretch; max-height: 22rem; padding: 1px 1px 4px; }
+#dex-results li, #dex-results li.dex-level100-row {
+  display: flex; position: relative; flex-direction: column; align-items: center; justify-content: flex-start;
+  min-width: 0; min-height: 76px; gap: 3px; margin: 0; padding: 4px 3px; text-align: center;
+  border: 1px solid #58616f; border-radius: 5px; background: #363d49; overflow-wrap: anywhere;
+}
+#dex-results[data-mode="normal"] li, #dex-results[data-mode="shiny"] li, #dex-results[data-mode="completion"] li { aspect-ratio: 1; }
+#dex-results li[data-rarity="0"] { background: #3b424e; border-color: #697382; }
+#dex-results li[data-rarity="1"] { background: #244869; border-color: #5188b5; }
+#dex-results li[data-rarity="2"] { background: #493367; border-color: #916ab5; }
+#dex-results li[data-rarity="3"] { background: #554321; border-color: #b18a45; }
+#dex-results li[data-rarity="4"] { background: #255449; border-color: #50a38b; }
+#dex-results li[data-rarity="5"] { background: #673641; border-color: #b96577; }
+#dex-results li.dex-level100-row { box-shadow: inset 0 0 0 1px var(--amber); }
+#dex-results li > .dex-card-name { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; min-width: 0; }
+#dex-results .dex-card-number { align-self: flex-start; color: #c6d0df; font-size: 9px; line-height: 1; }
+#dex-results .dex-card-icons { display: flex; justify-content: center; align-items: center; height: 30px; max-width: 100%; }
+#dex-results .dex-card-icons > .pokemon-icon-shiny { max-width: 100%; }
+#dex-results .dex-card-icons > .pokemon-icon:first-child:nth-last-child(2),
+#dex-results .dex-card-icons > .pokemon-icon-shiny:first-child:nth-last-child(2) { margin-right: -12px; }
+#dex-results .dex-card-label { color: var(--ink); font-size: 11px; font-weight: 650; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+#dex-results .dex-card-link { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; text-decoration: none; }
+#dex-results .dex-card-details, #dex-results .dex-evolution-replacement { color: #d5ddec; font-size: 10px; line-height: 1.25; text-align: center; }
+#dex-results .dex-row-meta { text-align: center; width: 100%; }
+#dex-results .dex-level100-badges { justify-content: center; font-size: 10px; gap: 2px; }
+#dex-results li > button { width: 100%; min-height: 20px; margin-top: auto; padding: 2px 1px; font-size: 10px; line-height: 1.1; }
