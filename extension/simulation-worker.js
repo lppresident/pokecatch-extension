@@ -1511,8 +1511,9 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     if (screen.battleWeather != null) battleOptions.weather = screen.battleWeather;
     else if (screen.battleWeatherKey !== undefined) battleOptions.weather = regionalRaidRules.weather[screen.battleWeatherKey] ?? {};
   }
-  const battle = makeEliteBattle(eliteCombatant({id: screen.target, profile: {...target, types: foeTypes}, level: cap},
-    boss.stats, boss.hp, boss.moves), arenaZone, tier, screen.night, battleOptions);
+  const bossCombatant = eliteCombatant({id: screen.target, profile: {...target, types: foeTypes}, level: cap},
+    boss.stats, boss.hp, boss.moves);
+  const battle = makeEliteBattle(bossCombatant, arenaZone, tier, screen.night, battleOptions);
   if (kind === "daily-raid") {
     return yield* dailyRaidBenchmarksTask(entries, currentEntries, screen, deep, makeEntry, boss, battle);
   }
@@ -1787,7 +1788,36 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   const bestCopies = keepCurrent ? [] : raidCachedCopyGroups(team, pool, compatible, samples);
   const currentMultiCopies = raidCachedMultiCopies(currentEntries,currentCopies,samples);
   const bestMultiCopies = raidCachedMultiCopies(team,bestCopies,samples);
+  // Only export the actual final entries, never the roster, friend identity or save.
+  // Replay the deterministic first sample for each displayed lineup; no RNG or result is modified.
+  let diagnostics;
+  if (kind === "elite" && screen.diagnosticCapture) {
+    const moveInfo = unit => ({attacks:unit.attacks, supports:unit.supports});
+    const memberInfo = ({mon,unit,combatant}, index) => ({
+      slot:index+1, id:mon.id, name:mon.profile.name, level:mon.level, types:unit.types,
+      rank:mon.rank, effectiveRank:eliteEffectiveRank(mon.rank,tier), shiny:Boolean(mon.shiny),
+      shinyBonus:mon.shiny ? mon.shinyBonus ?? .1 : 0,
+      shinyBonusEstimated:Boolean(mon.shinyBonusEstimated), lent:Boolean(mon.lent),
+      statMult:mon.statMult ?? 1, taste:mon.taste ?? null, bannedMoves:mon.bannedMoves ?? [],
+      baseStats:mon.profile.stats, finalStats:unit.stats, maxHp:unit.hp,
+      ...moveInfo(combatant),
+    });
+    const summarize = (lineup,result) => {
+      if (!result || !lineup.length) return null;
+      const sample = {};
+      battle(unitsFor(lineup),1,undefined,null,sample);
+      const {wins,trials,clearSeconds,lossSeconds,damage,bossHp} = result;
+      return {members:lineup.map(memberInfo), result:{wins,trials,clearSeconds,lossSeconds,damage,bossHp},
+        sample, allies:allies.map(unit=>({types:unit.types,level:unit.level,finalStats:unit.stats,maxHp:unit.maxHp,...moveInfo(unit)}))};
+    };
+    diagnostics = {schema:1, kind, target:screen.target, zone:arenaZone, tier, chroma:Boolean(screen.chroma),
+      night:Boolean(screen.night), level100:Boolean(level100), battleOptions, hpFactor, powerFactor, shinyHp, shinyPower,
+      boss:{name:target.name, types:foeTypes, level:cap, rank:tier, baseStats:target.stats,
+        finalStats:boss.stats, maxHp:boss.hp,...moveInfo(bossCombatant)},
+      current:summarize(currentEntries,current), recommended:summarize(team,best)};
+  }
   return {rows, size, best, current, keepCurrent, shortTeam, megaAlternatives, alternatives, chroma: screen.chroma,
+    ...(diagnostics && {diagnostics}),
     ...(currentVerification && {currentVerification}), ...(shinySensitivity && {shinySensitivity}),
     ...(copyVerification ? {copyVerification:{trials:raidCopyVerifyTrials,checked:copyVerification.checked},searchTrials:trials} : {}),
     ...(currentCopies.length ? {currentCopies} : {}), ...(bestCopies.length ? {bestCopies} : {}),
