@@ -15,7 +15,7 @@ class Element {
   setAttribute(k,v) { this.attrs[k]=v; }
   addEventListener(k,v) { this.listeners[k]=v; }
 }
-function run(mode, rows, grouped=false, closed=[]) {
+function run(mode, rows, grouped=false, closed=[], useSafariAdapter=false) {
   const list=new Element("ul"),targets=[],calls=[];
   const ctx=vm.createContext({document:{createElement:t=>new Element(t),createDocumentFragment:()=>new Element("fragment")},mode,matches:rows,list,
     labels:["흔함","조금 드묾","드묾","전설","유일","지존"],rarity:{1:0,2:1,3:2},
@@ -23,6 +23,11 @@ function run(mode, rows, grouped=false, closed=[]) {
     searchUrl:"https://example.test/", activateTab:x=>targets.push(x),shinyTradePanel:{setTarget:(...a)=>targets.push(a)},
     pokemonIcons:{icon:(...a)=>{calls.push(a);return new Element("img");}}
   });
+  if (useSafariAdapter) {
+    const a=safari.indexOf("function safariPanelDocument(");
+    const b=safari.indexOf("// The game page can send",a);
+    vm.runInContext(safari.slice(a,b)+"\ndocument = safariPanelDocument(document, {}, {roots:[]}, {});",ctx);
+  }
   vm.runInContext(block(ui)+(grouped?"\nrenderRegionGroups();":"\nappendRows();"),ctx);
   return {list,targets,calls,ctx};
 }
@@ -103,8 +108,29 @@ test("full single region list renders more than the old page cap and no more but
 test("compact grids constrain width and grow rows for long card content",()=>{
   assert.match(css,/repeat\(auto-fill,minmax\(min\(68px,100%\),1fr\)\)/);
   assert.match(css,/grid-auto-rows: auto/);
-  assert.match(css,/#dex-results \{ max-height: none; overflow: clip; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom/);
+  assert.match(css,/#dex-results \{ max-height: 24rem; overflow-x: hidden; overflow-y: auto;/);
+  assert.doesNotMatch(css,/touch-action: pan-y pinch-zoom/);
   assert.match(css,/height: auto; aspect-ratio: auto/);
   assert.doesNotMatch(css,/#dex-results[^\n]*aspect-ratio: 1/);
   assert.match(css,/\.pkc-mobile-content:has\(#dex-view[^\n]*overflow-x: hidden/);
+});
+
+test("actual Safari panel document adapter supports full single and grouped results",()=>{
+  const rows=Array.from({length:151},(_,i)=>({id:i+1,name:"포켓몬"+i}));
+  assert.equal(run("normal",rows,false,[],true).list.children.length,151);
+  const grouped=run("normal",rows,true,[],true).list.children[0].children[0];
+  assert.equal(grouped.children[1].children.length,151);
+  const closed=run("normal",rows,true,["kanto"],true).list.children[0].children[0];
+  assert.equal(closed.children[1].children.length,0);
+  closed.open=true;closed.listeners.toggle();
+  assert.equal(closed.children[1].children.length,151);
+});
+test("render result cache is committed only after cards render successfully",()=>{
+  for(const source of [ui,safari]){
+    const start=source.indexOf("    const signature = JSON.stringify([mode, region.value, copies.value, matches]);");
+    const end=source.indexOf("  function activateTab(exchange)",start);
+    const render=source.slice(start,end);
+    assert.ok(render.indexOf("renderedSignature = signature;")>render.indexOf("else appendRows();"));
+    assert.ok(render.includes("list.childElementCount"));
+  }
 });

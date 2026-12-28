@@ -586,7 +586,7 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 
 
 /* Compact guide dex only: never style or reflow the game's own Pokedex. */
-#dex-view:not([aria-label="교환"]) { grid-template-columns: minmax(0,1fr); min-width: 0; max-width: 100%; overflow-x: clip; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
+#dex-view:not([aria-label="교환"]) { grid-template-columns: minmax(0,1fr); min-width: 0; max-width: 100%; }
 #dex-list { grid-template-columns: repeat(2,minmax(0,1fr)); min-width: 0; max-width: 100%; }
 #dex-list > :not(#dex-copies):not(#dex-tier) { grid-column: 1 / -1; }
 #dex-copies[hidden] + #dex-tier { grid-column: 1 / -1; }
@@ -601,9 +601,9 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
   display: grid; grid-template-columns: repeat(auto-fill,minmax(min(68px,100%),1fr)); grid-auto-rows: auto; gap: 5px; align-items: stretch;
   min-width: 0; width: 100%; max-width: 100%; list-style: none; margin: 0; padding: 1px 1px 4px;
 }
-#dex-results { max-height: none; overflow: clip; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
+#dex-results { max-height: 24rem; overflow-x: hidden; overflow-y: auto; overscroll-behavior-x: none; -webkit-overflow-scrolling: touch; }
 #dex-results .dex-region-section, #dex-results .dex-region-section > details { min-width: 0; max-width: 100%; }
-.pkc-mobile-content:has(#dex-view:not([hidden]):not([aria-label="교환"])) { overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
+.pkc-mobile-content:has(#dex-view:not([hidden]):not([aria-label="교환"])) { overflow-x: hidden; overflow-y: auto; }
 #dex-results[data-grouped="true"] { display: block; }
 #dex-results li.dex-region-section {
   display: block; margin: 0 0 10px; padding: 0; min-height: 0; border: 0; background: transparent;
