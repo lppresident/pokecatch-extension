@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.100 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.101 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,14 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 도감 VGrid 가상 스크롤 대응 — 등록 배지 오버레이·필터 흐림·즉시 반영 (v0.4.101)
+- 게임 v0.6.35(`app.443c0fff1a.js`)에서 `#dex-regions .dex-grid`가 4줄 단위 `.vg-block`을 `position: absolute`로 배치하는 가상 스크롤 그리드 `VGrid`로 바뀌었습니다. `VGrid`는 배지 없는 `.dex-cell` 높이로 모든 줄의 `top`을 한 번만 고정합니다.
+- 기존 `extension/dex-registration.js`는 등록 칩·레벨 배지를 일반 흐름으로 붙여 셀 높이를 키워 아랫줄과 겹치고(모바일 58→93px, 데스크톱 98→116px), 필터 `display: none`은 빈 구멍을 남기고, 스크롤로 새로 마운트된 셀의 배지는 최대 1초 지연되었습니다.
+- `[data-pkc-dex-registration]`·`[data-pkc-dex-level]`을 `position: absolute` 오버레이로 배치해 셀 높이를 그대로 유지합니다. 데스크톱은 왼쪽 위 한 줄 등록 칩 + 아래 레벨 배지, 모바일(≤640px)은 계단식 등록 칩 + 도감 번호 위 레벨 배지이며, 레벨 배지가 있는 모바일 셀은 등록 칩을 숨깁니다.
+- `#dex-regions`에 `MutationObserver(childList, subtree)`를 연결해(도감 화면 활성 시에만) 새 `.vg-block`·교체된 `.dex-cell`에 `requestAnimationFrame`으로 즉시 배지·필터를 적용합니다. 화면을 닫으면 관찰을 해제하고 cleanup에서도 `disconnect()`·`cancelAnimationFrame()`을 정리합니다.
+- 필터는 `VGrid`의 절대 좌표를 건드리지 않도록 비일치 셀을 `opacity: .18` + `filter: grayscale(1)`로 제자리에서 흐리게 표시합니다.
+- `downloads/pokecatch-guide-safari.user.js` 동기화·`extension/manifest.json`·`downloads/extension-version.json` 버전 범프(v0.4.101)·Chrome ZIP 재빌드. 회귀 테스트 4개 추가(총 126개).
 
 ## 게임 v0.6.35 반영 — 지하통로 테마 12개·바위 채굴 30초·테마별 탐험 일지 (공략 카드·지하통로 데이터) (v0.4.100)
 - 게임 v0.6.35(빌드 `4683d5b759`, `app.443c0fff1a.js`) 번들 대조: 데이터 스냅샷은 v0.6.342와 동일, 타입 TOP 5 변동 없음. `CONFIG`는 지하통로 테마 6개 추가·`WALL_MS` 30000·`WALL_FROM` 단축·`WALL_DEEP {FROM:250, MS:5000}`·`SHINY_MYST.POP` 2/3·`SAVE_BLOB`·`DEV_WORD`가 바뀌었습니다.

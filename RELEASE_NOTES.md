@@ -1,3 +1,19 @@
+## 포케캐치 가이드 v0.4.101 · 도감 VGrid 가상 스크롤 대응 — 등록 배지 오버레이·필터 흐림·즉시 반영
+
+게임 클라이언트 **v0.6.35**(`app.443c0fff1a.js`)에서 도감이 가상 스크롤 그리드(`VGrid`)로 바뀌면서 깨진 게임 화면 도감(`#screen-pokedex.active #dex-regions`)의 확장 표시를 수정했습니다.
+
+### 원인
+- `#dex-regions .dex-grid`가 4줄 단위 `.vg-block`을 `position: absolute`로 배치하고 보이는 줄만 마운트하는 `VGrid`로 전환됐습니다. `VGrid`는 `.dex-cell` 높이를 배지 없는 원래 크기로 한 번만 측정해 모든 줄의 `top`을 고정합니다.
+- 기존 `extension/dex-registration.js`는 등록 칩·레벨 배지를 일반 흐름(`margin-top`)으로 붙여 셀 높이를 키웠고(모바일 58→93px, 데스크톱 98→116px), 아랫줄 `.vg-block`과 겹쳤습니다. 필터는 `display: none`으로 숨겨 빈 구멍이 남았고, 스크롤로 새로 마운트된 셀의 배지는 최대 1초 뒤(`setInterval`)에야 붙었습니다.
+
+### 변경 사항
+- **높이 불변 오버레이 배지**: `[data-pkc-dex-registration]`·`[data-pkc-dex-level]`을 `position: absolute` 오버레이로 배치했습니다. 데스크톱은 왼쪽 위 한 줄 등록 칩 아래에 `최고 Lv.X`·`진화 미등록 N종`, 모바일(≤640px)은 계단식 등록 칩 + 도감 번호 위 레벨 배지이며 레벨 배지가 있는 모바일 셀은 등록 칩을 숨겨 좁은 셀에서도 스프라이트·번호를 가리지 않게 했습니다.
+- **VGrid 변경 즉시 반영**: 도감 화면이 활성일 때만 `#dex-regions`에 `MutationObserver(childList: true, subtree: true)`를 연결해 새 `.vg-block`·교체된 `.dex-cell`을 감지하고 `requestAnimationFrame`으로 디바운스해 배지·필터를 적용합니다. 화면이 닫히면 관찰을 해제하고 cleanup에서도 `disconnect()`·`cancelAnimationFrame()`을 정리합니다.
+- **필터 흐림 방식**: `VGrid`의 절대 좌표 특성상 `display: none`은 빈 구멍을 만들므로, 필터 비일치 셀은 자리를 그대로 둔 채 `opacity: .18` + `filter: grayscale(1)`로 흐리게 표시합니다. 게임 `VGrid`의 클릭·상세 보기·좌표 계산은 건드리지 않습니다.
+- `downloads/pokecatch-guide-safari.user.js`에 같은 `dex-registration` 변경을 동기화하고 버전을 0.4.101로 올렸습니다. `extension/manifest.json`·`downloads/extension-version.json`·Chrome ZIP 재빌드.
+- 회귀 테스트 `tests/v0635-dex-registration-vgrid.test.cjs` 4개 추가(총 126개).
+- 검증: Playwright 헤드리스(390×844 모바일·1280×800 데스크톱)에서 실제 `app.5301a8463b.css`·`app.443c0fff1a.js`의 `VGrid`·셀 템플릿으로 셀 높이 증가 0px, 줄·블록 겹침 0건, 스크롤 새 블록 배지 부착 13~25ms(수정 전 500ms대), 필터 흐림 빈 구멍 0건을 확인했습니다. 자세한 측정값은 PR 본문에 기록합니다.
+
 ## 포케캐치 가이드 v0.4.100 · 게임 v0.6.35 반영 — 지하통로 테마 12개·바위 채굴 30초·테마별 탐험 일지 (공략 카드·지하통로 데이터)
 
 게임 클라이언트 **v0.6.35**(빌드 `4683d5b759`, `app.443c0fff1a.js`)의 지하통로 새 테마 6개·바위 채굴 시간 단축·테마별 탐험 일지를 공략 게시판과 확장 데이터·시뮬레이터에 반영했습니다.
