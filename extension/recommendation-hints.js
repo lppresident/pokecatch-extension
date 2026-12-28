@@ -107,6 +107,10 @@ function createRecommendationHints(doc, {compact = false} = {}) {
     card = lastAnchor = lastSignature = detailKey = undefined;
     previouslyOpen = false;
   }
+  function canMarkCell(cell) {
+    return !cell.matches?.(".away, .ug-out, .disabled, [disabled], [aria-disabled='true'], [inert]");
+  }
+
   function pickerFor(screen) {
     const picker = doc.querySelector("#evt-pick.open");
     if (picker && ["elite", "capture", "elite-league", "expedition", "bloc", "candy", "daily-raid"].includes(screen?.mode)) {
@@ -332,6 +336,7 @@ function createRecommendationHints(doc, {compact = false} = {}) {
       if (doc.defaultView?.getComputedStyle(cell).position === "static") cell.setAttribute("data-pkc-rec-static", "");
     };
     for (const cell of picker.cells) {
+      if (!canMarkCell(cell)) continue;
       const tag = plan.tags.get(uidOf(cell));
       if (tag) markCell(cell, tag);
     }
@@ -339,6 +344,7 @@ function createRecommendationHints(doc, {compact = false} = {}) {
     // .pc-cell tiles. Match by uid first, then by friend + species for offers whose
     // data-uid differs from the saved copy uid (or a DOM-scraped friend/species pair).
     for (const cell of picker.lendCells ?? []) {
+      if (!canMarkCell(cell)) continue;
       const tag = plan.tags.get(uidOf(cell)) || lendCellTag(cell, plan);
       if (tag) markCell(cell, tag);
     }

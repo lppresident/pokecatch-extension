@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.104</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.105</span></a>
       </nav>
     </div>
   </header>
@@ -2258,24 +2258,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.104</span>
+        <span class="version-badge" title="최신 버전">v0.4.105</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.104</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.105</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.104</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.105</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.104</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.105</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -2299,7 +2299,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.104</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.105</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -2360,14 +2360,17 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
-        <summary>v0.4.104 · UI 겹침 수정·수치 보정·죽은 브리지 정리 — 계산기 헤더 분리·추천 배지 위치·VGrid 즉시 반영</summary>
+        <summary>v0.4.105 · 지하탐험 추천·테마 점검·시뮬레이터 비교 개선</summary>
         <ul>
-          <li><strong>게임 계산기 UI 겹침 수정</strong>: <code>in-game-calculator.js</code>가 지도 엘리트·챕터 상세의 제목 행(<code>.ttl</code>·<code>.ttl.evt-ttl</code>)과 지하통로 <code>.map-head</code>, 레이드 카드 제목 행 <em>안에</em> 버튼을 끼워 넣어 모바일에서 폭 0으로 찌그러지고 타이틀·<code>?</code>·탭 위에 겹치던 문제를 고쳤습니다. 이제 헤더 컨테이너 바깥 아래 별도 줄로 들어가고, 헤더 높이는 그대로입니다.</li>
-          <li><strong>추천 배지 겹침 수정</strong>: 픽커 PC 셀(<code>#evt-pick #evt-pc .pc-cell</code>)의 추천 배지가 게임의 랭크(<code>.rk-n</code>)·팀(<code>.ot-team</code>) 표식과 겹치던 위치를 랭크/팀 행과 레벨 표시 사이의 빈 띠로 옮겨 겹침 0px²로 정리했습니다(모바일·데스크톱 실측).</li>
-          <li><strong>VGrid 즉시 반영</strong>: <code>recommendation-hints-content.js</code>가 <code>#evt-pc</code>·<code>#pc-grid</code>가 활성일 때만 <code>MutationObserver</code> + <code>requestAnimationFrame</code>으로 새 셀에 배지를 즉시 붙이고, 화면이 닫히면 관찰을 해제합니다.</li>
-          <li><strong>수치 보정</strong>: <code>sacred-fire</code> 명중률 <code>0.8909</code>→<code>0.8</code>(위력 160 기준 <code>ACC_CURVE</code>), <code>hyper-beam</code>·<code>giga-impact</code> 시뮬 위력·명중률을 라이브 유효값 <code>90</code>·<code>90.909%</code>로 수정하고 <code>recommend.js</code> 추천 점수에도 같은 유효값을 적용했습니다.</li>
-          <li><strong>죽은 MAIN 브리지 정리</strong>: 라이브 번들이 <code>window.Game</code>을 노출하지 않아 항상 빈 응답이던 브리지 호출을 소비자(<code>roster.js</code>·<code>trade-offer-status.js</code>·<code>shiny-market-marks.js</code>)에서 제거해 저장본(localStorage) 경로로 통일했습니다. <code>trade-live-state.js</code>는 향후 노출 대비 가드만 남기고 주석을 정리했습니다.</li>
-          <li>Safari 유저스크립트 동기화·Chrome ZIP 재빌드, 회귀 테스트 추가.</li>
+          <li>지하탐험 추천은 현재 빈자리·오늘 전체·테마별 최고층·테마 제외 점검을 중심으로 정리하고, 가상 배정과 레이드 종료를 고려한 계획은 고급 메뉴에서 유지합니다. 원석 파밍 전용 목표는 추가하지 않습니다.</li>
+          <li>제외 점검은 실제 오늘 남은 횟수와 갱도 기준으로 예상 출발 횟수·합계 도달층을 비교합니다. 추천 후보는 출발 가능성과 합계를 함께 고려합니다.</li>
+          <li>보상표에 출발층별 예상 채굴 시간을 추가합니다. 1층 출발 전투 표본을 바탕으로 실제 표본의 생존 수와 게임 바위 채굴 시간 공식을 적용합니다. 전투·이동 시간은 포함하지 않습니다.</li>
+          <li>탐험 일지의 최고·최근 기록과 해당 개체들의 현재 출전 가능 여부를 표시하며, 이미 출전 중인 개체는 추천 표시에서 제외합니다.</li>
+          <li>정밀 추천에서 자동 교대가 꺼졌을 때 대표 팀의 순서 대안을 검증합니다. 서로 다른 24회 표본 두 묶음에서 각각 평균 1층 이상 개선된 경우만 대안으로 표시하며 직접 편성이나 추천 기존 순서를 자동으로 바꾸지 않습니다.</li>
+          <li>팀 비교 결과의 표본 수, 대여 이로치 보정 추정 여부를 명확히 표시하고 Safari에서 탐색·검증 도중 UI가 갱신·취소될 수 있도록 계산을 나눕니다.</li>
+          <li>계산기와 게임 제목 줄을 분리하고, 추천 배지가 랭크·레벨을 덮지 않도록 조정합니다. Chrome·Safari에서 활성 VGrid 변경을 감시합니다.</li>
+          <li>성스러운불꽃의 실제 명중률 80%, 파괴광선·기가임팩트의 유효 위력 90/명중률 90.909%를 계산과 추천에 반영합니다. 현재 라이브에서 동작하지 않는 교환 브리지 소비 경로를 정리합니다.</li>
+          <li>Safari에서 설치 버전과 새 버전을 확인하며, 새 버전 또는 버전 조회 실패 시 공식 유저스크립트 링크로 직접 이동할 수 있습니다. 조회는 시작 시 및 수동 확인 시에만 수행합니다.</li>
         </ul>
       </details>
       <details>

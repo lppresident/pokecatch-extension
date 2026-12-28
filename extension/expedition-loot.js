@@ -49,16 +49,18 @@ function averageExpeditionLoot(forecasts) {
   if (!forecasts.length) return [];
   return forecasts[0].map(({from},i)=>({from,
     ...Object.fromEntries(["uncommon","rare","legendary"].map(grade=>[grade,
-      forecasts.reduce((sum,rows)=>sum+(rows[i]?.[grade]??0),0)/forecasts.length]))
+      forecasts.reduce((sum,rows)=>sum+(rows[i]?.[grade]??0),0)/forecasts.length])),
+    ...(forecasts.every(rows => Number.isFinite(rows[i]?.miningMs)) && {miningMs:
+      forecasts.reduce((sum, rows) => sum + rows[i].miningMs, 0) / forecasts.length}),
   }));
 }
 
-function expeditionLootForecast(clearedFloors, starts, totals, lootBonus = 0) {
+function expeditionLootForecast(clearedFloors, starts, totals, lootBonus = 0, miningMs) {
   // Count rewards from the chosen start through the last cleared floor of each run.
   // FriendLend loot bonus: game multiplies money/shards/items by (1 + fb), where
   // fb = Math.max(0, ...team.map(mon => FriendLend.lootBonus(mon))) (max, not sum).
   const friendMultiplier = 1 + Math.max(0, Number(lootBonus) || 0);
-  return starts.map((from) => {
+  return starts.map((from, index) => {
     const skipped = totals[from - 1];
     let uncommon = 0;
     let rare = 0;
@@ -71,6 +73,7 @@ function expeditionLootForecast(clearedFloors, starts, totals, lootBonus = 0) {
       legendary += cleared.legendary - skipped.legendary;
     }
     const multiplier = expeditionStartBonuses[from] / clearedFloors.length * friendMultiplier;
-    return {from, uncommon: uncommon * multiplier, rare: rare * multiplier, legendary: legendary * multiplier};
+    return {from, uncommon: uncommon * multiplier, rare: rare * multiplier, legendary: legendary * multiplier,
+      ...(Number.isFinite(miningMs?.[index]) && {miningMs: miningMs[index]})};
   });
 }

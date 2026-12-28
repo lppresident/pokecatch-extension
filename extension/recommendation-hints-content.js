@@ -5,7 +5,7 @@
   globalThis.pkcRecommendationHintsInstalled = true;
   const renderer = createRecommendationHints(document);
   const results = new Map();
-  let config = null, timer = null, observer = null, observed = [], frame = null;
+  let config = null, timer = null, observer = null, observed = [], frame = null, pollTimer = null;
   function sync() {
     if (!inGameEnabled("recommendations") || !config || document.hidden || !document.querySelector("#evt-pick.open, #screen-team.active")) {
       syncObserver([]);
@@ -54,6 +54,8 @@
   function cleanup() {
     clearTimeout(timer);
     timer = null;
+    clearInterval(pollTimer);
+    pollTimer = null;
     if (observer) { observer.disconnect(); observer = null; observed = []; }
     if (frame != null) {
       const view = document.defaultView;
@@ -65,7 +67,7 @@
   }
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (sender.id !== chrome.runtime.id || message?.type !== "pkc-recommendation-hints") return;
-    if (message.clear) { results.clear(); config = null; renderer.clear(); return; }
+    if (message.clear) { results.clear(); config = null; syncObserver([]); renderer.clear(); return; }
     if (!message.result?.key || !message.config) return;
     config = message.config;
     const result = message.result;
@@ -83,6 +85,11 @@
   }
   document.addEventListener("click", queue, true);
   document.addEventListener("visibilitychange", sync);
-  document.defaultView?.addEventListener("pagehide", cleanup, {once: true});
-  setInterval(sync, 850);
+  function startPolling() {
+    if (pollTimer == null) pollTimer = setInterval(sync, 850);
+    sync();
+  }
+  document.defaultView?.addEventListener("pagehide", cleanup);
+  document.defaultView?.addEventListener("pageshow", startPolling);
+  startPolling();
 })();

@@ -130,7 +130,7 @@ test("Safari userscript embeds the v0.6.35 themes, pools and wall helper in both
   assert.equal(safari.split("\"lush\":[468,465,389,470,407,469,460,416,455,421]").length - 1, 2);
   assert.equal(safari.split("\"ancient\":[445,468,392,448,475,454]").length - 1, 2);
   assert.equal(safari.split("\"lush\":[3,12,15,36,40,45,47,49,71,103,114,122,123,127]").length - 1, 2);
-  assert.equal(safari.split("function expeditionWallMs(alive = 1, startFloor = 1, floor = startFloor)").length - 1, 1);
+  assert.equal(safari.split("function expeditionWallMs(alive = 1, startFloor = 1, floor = startFloor)").length - 1, 2);
   assert.equal(safari.split("if (ranking !== \"reference\" || !expeditionBenchmarks[theme]) return byGuards;").length - 1, 2);
 });
 
@@ -180,8 +180,8 @@ test("v0.6.35 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("app.443c0fff1a.js"));
   assert.ok(doc.includes("4683d5b759"));
   assert.ok(doc.includes("140건"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.104");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.4.104");
-  assert.match(safari, /^\/\/ @version\s+0\.4\.104$/m);
-  assert.ok(safari.includes('version: "0.4.104", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.105");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.4.105");
+  assert.match(safari, /^\/\/ @version\s+0\.4\.105$/m);
+  assert.ok(safari.includes('version: "0.4.105", site: "https://lppresident.github.io/pokecatch-extension"'));
 });

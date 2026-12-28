@@ -4,8 +4,8 @@
 // (v0.6.35, build 4683d5b759) runs inside an IIFE and never assigns window.Game,
 // so window.Game?.S is undefined here and each handler returns without sending a
 // response. Consumers then fall back to the local save (gachamon-save-v1).
-// Keep the guarded handlers so a build that exposes window.Game again answers
-// without changing the isolated scripts or the manifest.
+// Keep the guarded handlers for possible future bridge use. Current consumers
+// read saved state; re-enabling live reads would also require consumer changes.
 (() => {
   const liveState = () => window.Game?.S ?? null;
   window.addEventListener("pkc-shiny-dex-request", () => {

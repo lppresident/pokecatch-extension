@@ -1397,6 +1397,28 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const usedCount = Object.values(used).filter(Boolean).length;
   const limit = 8 + [1, 1, 0].slice(0, extra).reduce((sum, count) => sum + count, 0);
   const remaining = Math.max(0, limit - (under.day === today ? Number(under.sent) || 0 : 0));
+  const expeditionHistory = {};
+  if (screen?.mode === "expedition") {
+    for (const [theme, log] of Object.entries(under.log ?? {})) {
+      if (!/^[a-z]+$/.test(theme) || !Array.isArray(log?.t)) continue;
+      const records = [];
+      for (const row of log.t.slice(0, 4)) {
+        if (!Array.isArray(row)) continue;
+        const [floor, from, at, team] = row;
+        if (!Number.isSafeInteger(floor) || floor < 0 || !Number.isSafeInteger(from) || from < 1 ||
+            !Number.isFinite(at) || at <= 0 || !Array.isArray(team) || team.length !== 3) continue;
+        const members = team.flatMap(member => {
+          if (!Array.isArray(member)) return [];
+          const [uid, id, shiny] = member;
+          return typeof uid === "string" && uid && Number.isSafeInteger(id) && id > 0
+            ? [{uid, id, shiny: Boolean(shiny)}] : [];
+        });
+        if (members.length !== 3 || new Set(members.map(member => member.uid)).size !== 3) continue;
+        records.push({floor, from, at, members});
+      }
+      if (records.length) expeditionHistory[theme] = records;
+    }
+  }
   const expeditionUsed = [];
   if (screen?.mode === "expedition" && usedCount) {
     const members = [
@@ -1565,9 +1587,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       [bay, slot.theme, slot.id ?? slot.start ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
     screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions, screen.unlocked, screen.badges, screen.activeRegion] : null];
   const battleKey = JSON.stringify(battleContext);
-  const contextKey = JSON.stringify([...battleContext, screen?.throws,
+  const displayContextKey = JSON.stringify([...battleContext, screen?.throws,
     tradeView ? [tradeView, tradeGuideFingerprint()] : null,
     friendLendKey]);
+  const contextKey = Object.keys(expeditionHistory).length
+    ? JSON.stringify([displayContextKey, expeditionHistory]) : displayContextKey;
   if (knownContext === contextKey) return {contextKey, unchanged: true, expeditionPreview, expeditionUsed, usedCount, remaining, adventureRewards, megaRotation,
     dailyOffers: screen?.offersOpen ? screen.availableHelpers : null, megaStone: screen?.megaStone, runs: screen?.runs,
     tradeStatus};
@@ -1808,7 +1832,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     linkedRegion: state.link?.to ?? null,
   } : null;
   return {
-    contextKey, battleKey, expeditionPreview, adventureRewards, megaRotation, growthInventory, captured, bays, captureHistory, pendingLegendTries, dexEnd, registeredDex, registeredShinyDex, registeredCompletion,
+    contextKey, battleKey, expeditionPreview, expeditionHistory, adventureRewards, megaRotation, growthInventory, captured, bays, captureHistory, pendingLegendTries, dexEnd, registeredDex, registeredShinyDex, registeredCompletion,
     ownedDex: [...owned.values()], tradeGuide: tradeGuide ?? readTradeGuide(), shinyTrade, autoSwitch: state.autoSwitch !== false,
     undergroundBest: Number(under.best) || 0,
     undergroundPlates: Boolean(adv.badges?.includes("Maître Sinnoh") &&
