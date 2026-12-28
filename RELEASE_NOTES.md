@@ -1,3 +1,26 @@
+## 포케캐치 가이드 v0.4.104 · Safari 유저스크립트 업데이트 알림 — 설치 버전·새 버전 표시, 누르면 유저스크립트 링크로 바로 연결
+
+Safari 유저스크립트(모바일 가이드)에도 Chrome 확장과 같이 **업데이트 정보**가 표시됩니다.
+
+### 동작
+- 패널 상단 헤더 오른쪽에 Chrome 사이드패널과 같은 상태 줄이 표시됩니다: `설치 v0.4.104 · 확인 중…` → `설치 v0.4.104 · 최신` / `설치 v0.4.104 · 새 v0.4.105` / `설치 v0.4.104 · 배포 v0.4.103` / `설치 v0.4.104 · 확인 실패`.
+- 상태 줄 아래에 **업데이트 기록**(`#extension-changelog`) 링크와 **확인** 버튼이 있습니다. 버전은 `downloads/extension-version.json`에서 읽습니다(Chrome `extension/update.js`와 같은 엔드포인트·같은 4자리 버전 비교식).
+- 게임 페이지를 열 때 `mountSafariGuide` 초기화에서 **딱 1회** 확인하고(폴링 없음), **확인**을 누르면 다시 확인합니다. 조회 옵션은 `update.js`와 동일합니다: `cache: "no-store"`, `credentials: "omit"`, `redirect: "error"`, `AbortSignal.timeout(5000)`(지원 시).
+- 새 버전이 있으면 헤더 상태가 `새 v…`로 바뀌고 그 아래에 **새 유저스크립트 받기** 버튼이 나타납니다. 누르면 `https://lppresident.github.io/pokecatch-extension/downloads/pokecatch-guide-safari.user.js`(=`@downloadURL`)가 새 탭으로 **바로 열려** Userscripts의 설치·업데이트 화면으로 이어집니다. 옆의 **적용 방법**은 사이트의 모바일 사용 가이드(`#safari-userscript`)를 엽니다.
+- 네트워크 오류·타임아웃·비정상 응답·형식 오류는 예외 없이 `확인 실패`로만 표시하고, 알림은 숨긴 채 기존 가이드 기능에 영향을 주지 않습니다.
+- Chrome 확장은 로직 변경 없이 버전만 0.4.104로 맞췄습니다.
+
+### 변경 파일
+- `downloads/pokecatch-guide-safari.user.js` — `@version 0.4.104`, 업데이트 확인 헬퍼(`compareSafariVersions`·`safariUpdateStatusText`·`checkSafariUpdate`·`bindSafariUpdate`)·헤더 내장 마크업·모바일용 CSS 추가
+- `extension/manifest.json`·`downloads/extension-version.json` — 0.4.104, `downloads/pokecatch-guide-extension.zip` 재빌드
+- `index.html`·`README.md`·`extension/README.md`·`RELEASE_NOTES.md`
+- 회귀 테스트 `tests/v04104-safari-update-notice.test.cjs` 추가, 기존 버전 단언 3파일 갱신
+
+### 검증
+- `node --test tests/*.test.cjs` 전체 통과(신규 `tests/v04104-safari-update-notice.test.cjs` 포함).
+- `python3 scripts/verify-release.py` 통과, `node --check` 통과.
+- 실기기(iPhone Safari + Userscripts)에서의 CORS·새 탭 열림은 미확인(같은 패턴의 `friend-emojis.json` 조회가 v0.4.71부터 동일 방식으로 동작).
+
 ## 포케캐치 가이드 v0.4.103 · 공략 게시판 8종 인포그래픽 리디자인 — 색·티어표·테마 카드·배지·스프라이트
 
 @destryyy 공략 카드 8종의 펼친 본문을 텍스트·불릿 나열에서 원본 인포그래픽 느낌의 리치 비주얼 HTML/CSS로 개편했습니다.

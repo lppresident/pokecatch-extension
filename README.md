@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.103 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.104 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,12 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## Safari 유저스크립트 업데이트 알림 — 설치 버전·새 버전 표시, 누르면 유저스크립트 링크로 바로 연결 (v0.4.104)
+- Safari 유저스크립트(모바일 가이드) 상단 헤더에 Chrome 확장(`extension/update.js`)과 같은 업데이트 정보를 추가했습니다: `설치 v0.4.104 · 최신` / `설치 v0.4.104 · 새 v0.4.105` / `설치 v0.4.104 · 확인 실패` 상태와 업데이트 기록 링크·확인 버튼.
+- 게임 페이지를 열 때 `downloads/extension-version.json`을 딱 1회 확인하고(확인 버튼을 누르면 다시 확인), 새 버전이 있으면 표시되는 **새 유저스크립트 받기** 안내를 누르면 `downloads/pokecatch-guide-safari.user.js` 주소가 새 탭으로 바로 열립니다(적용 방법 링크는 모바일 사용 가이드 `#safari-userscript`).
+- 조회는 Chrome `update.js`와 같은 옵션(`cache: "no-store"`, `credentials: "omit"`, `redirect: "error"`, `AbortSignal.timeout(5000)`)이고, 응답 오류·형식 오류·타임아웃은 조용히 `확인 실패`로만 표시하며 기존 가이드 동작에 영향을 주지 않습니다.
+- Safari 유저스크립트(내장 마크업·CSS 포함)·`extension/manifest.json`·`downloads/extension-version.json` 버전 범프(v0.4.104), Chrome ZIP 재빌드, 회귀 테스트 `tests/v04104-safari-update-notice.test.cjs` 추가.
 
 ## 공략 게시판 8종 인포그래픽 리디자인 — 색·티어표·테마 카드·배지·스프라이트 (v0.4.103)
 - @destryyy 공략 카드 8종의 펼친 본문(`.gb-body`)을 텍스트·불릿 나열에서 원본 인포그래픽 느낌의 리치 비주얼 HTML/CSS로 개편했습니다. 접힌 목록 줄·카드 id·분류·공유 버튼·출처·디스코드 원문 링크·`#guide-update-notes` 접이식과 '업데이트' 필터 자동 펼침은 그대로입니다.

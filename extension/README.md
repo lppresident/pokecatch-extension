@@ -1,3 +1,7 @@
+## v0.4.104 · Safari 유저스크립트 업데이트 알림 — 설치 버전·새 버전 표시, 누르면 유저스크립트 링크로 바로 연결
+- Chrome 확장 코드 변경 없음(버전 표기만 0.4.104). Safari 유저스크립트 `downloads/pokecatch-guide-safari.user.js`에 업데이트 확인·표시(`extension/update.js`와 같은 `extension-version.json`·버전 비교)와 누르면 유저스크립트 주소로 바로 연결되는 **새 유저스크립트 받기** 링크를 추가했습니다.
+- Safari 유저스크립트 `@version 0.4.104` 동기화, 회귀 테스트 `tests/v04104-safari-update-notice.test.cjs` 추가, Chrome ZIP 재빌드.
+
 ## v0.4.103 · 공략 게시판 8종 인포그래픽 리디자인 — 색·티어표·테마 카드·배지·스프라이트
 - 확장 코드 변경 없음(버전 표기만 0.4.103). 사이트 `index.html`의 @destryyy 공략 카드 8종 펼친 본문을 리치 인포그래픽 HTML/CSS로 개편하고, `guide-board.js`에 한국어 이름·폼 스프라이트 슬롯(로컬 아이콘 시트 우선·mega-sprites 폴백)을 추가했습니다.
 - Safari 유저스크립트 `@version 0.4.103` 동기화, 회귀 테스트 `tests/v04103-guide-board-infographics.test.cjs` 추가, Chrome ZIP 재빌드.
