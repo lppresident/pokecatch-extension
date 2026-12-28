@@ -115,7 +115,8 @@ test("eight new @destryyy guide cards are posted with visible images, sources an
   }
   // 긴 이미지는 미리보기 + 접이식 전체 보기로 스크롤 폭주를 막는다.
   const top10 = guidePart.slice(guidePart.indexOf('id="guide-underground-top10"'));
-  assert.ok(top10.slice(0, 8000).includes('class="fold gb-image-full"'));
+  const top10Block = sliceDetails(guidePart, guidePart.lastIndexOf("<details", guidePart.indexOf('id="guide-underground-top10"')));
+  assert.ok(top10Block.includes('class="fold gb-image-full gb-orig"'));
   assert.ok(boardCss.includes(".gb-guide-image {") && boardCss.includes("max-height: 480px"));
 });
 
@@ -299,5 +300,5 @@ test("sources section lists the 12/26~28 renewals and marks the v0.6.01 original
     assert.ok(fs.existsSync(path.join(root, "assets/guide-1208", old)));
   }
   assert.ok(src.includes("@destryyy"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.102");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.103");
 });

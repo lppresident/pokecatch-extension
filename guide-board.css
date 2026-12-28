@@ -162,3 +162,288 @@
   .gb-guide-image { max-height: 380px; }
   .gb-update-notes > .gb-body { padding: 8px; }
 }
+
+/* v0.4.103 — @destryyy 공략 카드 8종: 색·티어표·테마 카드·배지·표·스프라이트 인포그래픽 리디자인 */
+.gb-body:has(.gv-banner) { gap: 13px; }
+.gv-banner { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 16px 18px; border: 1px solid #3d4e73; border-radius: 12px; background: radial-gradient(120% 160% at 0% 0%, #ffffff24, transparent 55%), linear-gradient(115deg, var(--gv-a, #3f6fd8), var(--gv-b, #2a2f6b)); overflow: hidden; box-shadow: 0 10px 24px #04081266; }
+.gv-banner::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, #ffffff0a 0 2px, transparent 2px 18px); pointer-events: none; }
+.gv-banner > * { position: relative; z-index: 1; }
+.gv-banner h4 { margin: 0; color: #fff; font-size: 1.3rem; font-weight: 860; letter-spacing: -.035em; line-height: 1.25; text-shadow: 0 2px 12px #0009; }
+.gv-banner h4 .gv-accent { color: #ffd6e0; }
+.gv-banner p { margin: 5px 0 0; color: #eef3ff; font-size: .87rem; line-height: 1.45; }
+.gv-banner p strong { color: #fff; }
+.gv-eyebrow { display: inline-block; margin-bottom: 3px; color: #fff; font-size: .7rem; font-weight: 800; letter-spacing: .1em; opacity: .86; }
+.gv-banner-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.gv-meta { padding: 3px 9px; border: 1px solid #ffffff52; border-radius: 999px; background: #0b1226a6; color: #fff; font-size: .73rem; font-weight: 760; white-space: nowrap; }
+
+/* 포켓몬 스프라이트 슬롯 */
+.gv-mon { display: grid; place-items: center; width: 42px; height: 34px; flex: none; border: 1px solid #27344d; border-radius: 8px; background: #0b1322; overflow: hidden; }
+.gv-mon .pokemon-icon { transform: scale(1.05); }
+.gv-mon img { width: 38px; height: 34px; object-fit: contain; image-rendering: pixelated; }
+.gv-mon-fb { color: #8fa3c7; font-size: .72rem; font-weight: 800; font-style: normal; }
+.gv-mon.has-icon .gv-mon-fb { display: none; }
+
+/* 타입 배지 */
+.gv-types { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.gv-type { --tc: #9fb0d0; display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 6px; border: 1px solid #ffffff45; border-radius: 999px; background: #0a1222c4; color: #f4f7ff; font-size: .72rem; font-weight: 760; white-space: nowrap; }
+.gv-type::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tc); box-shadow: 0 0 0 1px #0006; }
+
+/* 스트립 제목 · 먼저 키울 6마리 */
+.gv-strip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.gv-strip-head h4, .gv-strip-head h5 { margin: 0; color: var(--gb-ink); font-size: .97rem; font-weight: 800; }
+.gv-strip-head > span { color: var(--gb-muted); font-size: .77rem; }
+.gv-legend-inline { display: inline-flex; align-items: center; gap: 5px; }
+.gv-swatch { display: inline-block; width: 14px; height: 10px; border: 1px solid #ffffff30; border-radius: 3px; }
+.gv-swatch.is-big { background: #6b4a1e; }
+.gv-swatch.is-choice { background: repeating-linear-gradient(135deg, #3f6fd8 0 3px, #6b4a1e 3px 6px); }
+.gv-swatch.is-rare { background: #3f6fd8; }
+.gv-swatch.is-gold { background: linear-gradient(90deg, #e9a94c, #ffdb8b); }
+.gv-swatch.is-best { width: 3px; height: 12px; border: 0; background: #ffe08a; }
+.gv-swatch.is-low { background: #6b2a2a; }
+.gv-six-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+.gv-six-strip li { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 10px 4px 8px; border: 1px solid #2c3a57; border-radius: 10px; background: linear-gradient(180deg, #17233b, #0e1626); text-align: center; }
+.gv-six-rank { position: absolute; top: 4px; left: 6px; color: var(--gb-gold); font-size: .78rem; font-weight: 850; font-variant-numeric: tabular-nums; }
+.gv-six-strip .gv-mon { width: 50px; height: 42px; margin-top: 4px; }
+.gv-six-strip .gv-mon .pokemon-icon { transform: scale(1.25); }
+.gv-six-strip strong { color: var(--gb-ink); font-size: .78rem; line-height: 1.25; overflow-wrap: anywhere; }
+
+/* 12개 구역 / 테마 카드 */
+.gv-zone-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+.gv-zone { min-width: 0; border: 1px solid #2f3d59; border-radius: 12px; background: #0f1728; overflow: hidden; box-shadow: 0 8px 20px #04081255; }
+.gv-zone-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 9px 12px; border-bottom: 1px solid #ffffff1f; background: linear-gradient(110deg, var(--zc1), var(--zc2)); }
+.gv-zone-head h4 { margin: 0; color: #fff; font-size: 1.05rem; font-weight: 840; letter-spacing: -.02em; text-shadow: 0 1px 6px #000a; }
+.gv-zone-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #0b122699; font-size: 1rem; }
+.gv-zone-head .gv-types { margin-left: auto; }
+.gv-rank-list { list-style: none; margin: 0; padding: 6px 8px 8px; display: grid; gap: 2px; }
+.gv-rank-list li { display: grid; grid-template-columns: 24px 42px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 4px 6px; border-radius: 8px; color: #dbe4f5; font-size: .86rem; }
+.gv-rank-list li + li { box-shadow: inset 0 1px 0 #1d2a43; }
+.gv-rank-list li.is-top { background: linear-gradient(90deg, #3b2f1a, #1d2436 72%); box-shadow: inset 2px 0 0 #e9a94c; }
+.gv-ranknum { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #1c2942; color: #9fb2d4; font-size: .74rem; font-weight: 820; font-variant-numeric: tabular-nums; }
+.is-top .gv-ranknum { background: linear-gradient(160deg, #ffd88f, #e9a94c); color: #241706; }
+.gv-rank-list .gv-mon { width: 40px; height: 32px; }
+.gv-name { min-width: 0; font-weight: 690; overflow-wrap: anywhere; }
+.gv-plate { display: inline-block; margin-left: 3px; padding: 0 5px; border-radius: 5px; background: #2b3d63; color: #bfe0ff; font-size: .68rem; font-style: normal; font-weight: 760; vertical-align: 1px; }
+.gv-floor { color: #9fb2d4; font-size: .82rem; font-weight: 720; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gv-floor small { margin-left: 1px; font-size: .65rem; font-weight: 600; opacity: .72; }
+.is-top .gv-floor { color: var(--gb-gold); font-size: .98rem; font-weight: 840; }
+
+/* 전설 / 메가 통합 티어표 */
+.gv-tiers { display: grid; gap: 8px; }
+.gv-tier { --t1: #ff8ca0; --t2: #ff647c; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; padding: 8px; border: 1px solid #2c3a57; border-radius: 12px; background: #0f1728; }
+.gv-tier-tag { display: grid; place-content: center; justify-items: center; gap: 1px; padding: 8px 4px; border-radius: 9px; background: linear-gradient(160deg, var(--t1), var(--t2)); color: #1b1224; text-align: center; }
+.gv-tier-tag b { font-size: 1.9rem; font-weight: 900; letter-spacing: -.04em; line-height: 1; }
+.gv-tier-tag span { font-size: .67rem; font-weight: 830; line-height: 1.15; }
+.gv-tier--s { --t1: #ff9bab; --t2: #ff6c82; }
+.gv-tier--a { --t1: #ffbe7a; --t2: #ff9a55; }
+.gv-tier--b { --t1: #ffe58f; --t2: #f2cf5e; }
+.gv-tier--c { --t1: #a5e8b3; --t2: #6fd388; }
+.gv-tier--d { --t1: #a4d6ff; --t2: #69b8ff; }
+.gv-tier--f { --t1: #d1c6ec; --t2: #ac9dd6; }
+.gv-tier-chips { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 5px; align-content: start; }
+.gv-chip { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 7px 3px 6px; border: 1px solid #24324c; border-radius: 8px; background: #131d31; text-align: center; }
+.gv-chip .gv-mon { width: 42px; height: 34px; }
+.gv-chip strong { color: var(--gb-ink); font-size: .76rem; font-weight: 760; line-height: 1.2; overflow-wrap: anywhere; }
+.gv-chip small { color: var(--gb-muted); font-size: .63rem; line-height: 1.15; }
+
+/* 메가 TOP 20: 1~5위 두 패널 */
+.gv-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.gv-rank-panel { --pc: #b8903d; --pt: #3b2f1a; display: grid; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--pc); border-radius: 12px; background: linear-gradient(180deg, #121b2f, #0d1424); }
+.gv-rank-panel:nth-child(2) { --pc: #4b78c8; --pt: #1b2f55; }
+.gv-rank-panel h4 { margin: 0; color: var(--pc); font-size: .95rem; }
+.gv-top5 { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.gv-top5 li { display: grid; grid-template-columns: 26px 42px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 5px 8px; border: 1px solid #26344f; border-radius: 8px; background: #152039; font-size: .9rem; }
+.gv-top5 li:first-child { border-color: var(--pc); background: linear-gradient(90deg, var(--pt), #152039); }
+.gv-top5 .gv-mon { width: 40px; height: 33px; }
+.gv-top5 strong { color: var(--gb-ink); font-weight: 760; overflow-wrap: anywhere; }
+.gv-star { color: #ffd45e; font-size: .86rem; font-style: normal; text-shadow: 0 0 8px #ffd45e88; }
+
+/* 조금 드묾 · 드묾 TOP 10 */
+.gv-top10-section { --sc: #5b8fe6; --sa: #8fc0ff; --st: #152a52; display: grid; gap: 8px; padding: 12px; border: 1px solid var(--sc); border-radius: 12px; background: linear-gradient(180deg, #121b2f, #0d1424); }
+.gv-top10-section--rare { --sc: #9a72d9; --sa: #c9a9ff; --st: #2a1f4d; }
+.gv-top10-section > h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 0; color: var(--sa); font-size: 1.04rem; }
+.gv-top10-section > h4 small { color: var(--gb-muted); font-size: .76rem; font-weight: 600; }
+.gv-top10-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.gv-top-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 10px 4px 8px; border: 1px solid #263450; border-radius: 9px; background: #111a2d; text-align: center; }
+.gv-top-tile.is-podium { border-color: var(--sc); background: linear-gradient(180deg, var(--st), #111a2d); }
+.gv-top-rank { position: absolute; top: 5px; left: 7px; color: var(--sa); font-size: .82rem; font-weight: 860; font-variant-numeric: tabular-nums; }
+.gv-top-tile .gv-mon { width: 48px; height: 40px; margin-top: 8px; border: 0; background: transparent; }
+.gv-top-tile .gv-mon .pokemon-icon { transform: scale(1.22); }
+.gv-top-tile strong { color: var(--gb-ink); font-size: .79rem; line-height: 1.2; overflow-wrap: anywhere; }
+.gv-top-tile strong small { display: block; color: var(--gb-muted); font-size: .64rem; font-weight: 600; }
+
+/* 테마별 베스트 팀 */
+.gv-warn { display: grid; gap: 3px; padding: 11px 13px; border: 1px solid #b9763a; border-left: 4px solid #ffb055; border-radius: 10px; background: linear-gradient(110deg, #33251a, #1a2238); color: #ffe3c4; font-size: .88rem; line-height: 1.55; }
+.gv-warn strong { color: #ffc078; font-size: .8rem; letter-spacing: .04em; }
+.gv-warn p { margin: 0; color: #ffe3c4; }
+.gv-warn a { color: #9fdcff; }
+.gv-teamcard .gv-team-row { display: grid; grid-template-columns: 78px minmax(0, 1fr) 52px; align-items: stretch; border-top: 1px solid #1f2b44; }
+.gv-teamcard .gv-team-row:first-of-type { border-top: 0; }
+.gv-team-row.is-best { background: linear-gradient(90deg, #1a2c25, #0f1728 62%); }
+.gv-team-tag { display: grid; align-content: center; justify-items: start; gap: 4px; padding: 8px 2px 8px 8px; font-size: .78rem; font-weight: 800; line-height: 1.2; }
+.gv-team-tag span { color: #bcd4ff; }
+.gv-best { display: inline-block; padding: 1px 7px; border-radius: 6px; background: #35d07f; color: #08210f; font-size: .68rem; font-style: normal; font-weight: 850; }
+.gv-team-mons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 6px 2px; }
+.gv-member { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; text-align: center; }
+.gv-member .gv-mon { width: 40px; height: 33px; }
+.gv-member .gv-mon .pokemon-icon { transform: scale(1.08); }
+.gv-member strong { color: var(--gb-ink); font-size: .69rem; font-weight: 760; line-height: 1.2; letter-spacing: -.03em; white-space: nowrap; }
+.gv-member small { font-size: .68rem; font-weight: 780; line-height: 1.1; }
+.gv-plate-name { color: var(--gb-muted); font-size: .58rem; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
+.gv-taste.is-atk { color: #ff9f73; }
+.gv-taste.is-spa { color: #7fc4ff; }
+.gv-team-floor { display: grid; place-content: center; justify-items: center; border-left: 1px solid #1f2b44; background: #0c1322; }
+.gv-team-floor b { color: var(--gb-gold); font-size: 1.3rem; font-weight: 860; font-variant-numeric: tabular-nums; line-height: 1; }
+.gv-team-floor small { color: var(--gb-muted); font-size: .63rem; }
+
+/* 메가 레이드 · 아르세우스 KPI 스트립과 단계 */
+.gv-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(142px, 1fr)); gap: 7px; }
+.gv-kpi { display: grid; gap: 1px; min-width: 0; padding: 10px 11px; border: 1px solid #2e3e5e; border-radius: 10px; background: linear-gradient(160deg, #172441, #0e1627); }
+.gv-kpi small { color: var(--gb-muted); font-size: .71rem; font-weight: 660; }
+.gv-kpi b { color: var(--gb-ink); font-size: 1rem; font-weight: 840; line-height: 1.25; }
+.gv-kpi span { color: #8fc7ff; font-size: .71rem; }
+.gv-raid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 9px; }
+.gv-raid { --rc: #5f93e8; display: grid; align-content: start; gap: 7px; min-width: 0; padding: 11px; border: 1px solid #2c3c59; border-top: 3px solid var(--rc); border-radius: 11px; background: linear-gradient(180deg, #152036, #0e1626); }
+.gv-raid-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gv-raid-top .gv-mon { width: 46px; height: 40px; }
+.gv-raid-top .gv-mon .pokemon-icon { transform: scale(1.15); }
+.gv-raid h5 { margin: 0 0 2px; color: var(--gb-ink); font-size: .95rem; font-weight: 800; }
+.gv-weather { --wc: #7fc4ff; display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border: 1px solid var(--wc); border-radius: 999px; background: #0b1324; color: var(--wc); font-size: .71rem; font-weight: 790; }
+.gv-weather--thunder { --wc: #b79bff; }
+.gv-weather--blizzard { --wc: #a7e7ff; }
+.gv-weather--gale { --wc: #7fe0d0; }
+.gv-weather--snow { --wc: #d7f2ff; }
+.gv-weather--shiny { --wc: #ffd45e; }
+.gv-raid-place { display: grid; gap: 1px; margin: 0; font-size: .78rem; }
+.gv-raid-place span { color: var(--gb-muted); }
+.gv-raid-place b { color: #dce8ff; font-size: .84rem; font-weight: 760; }
+.gv-raid-extra { justify-self: start; display: inline-block; padding: 2px 7px; border: 1px solid #2f8f54; border-radius: 6px; background: #12341f; color: #8ff0b4; font-size: .72rem; font-weight: 790; }
+.gv-raid-extra.is-gold { border-color: #b88a3c; background: #3a2d12; color: #ffdb8b; }
+
+.gv-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gv-phase { display: grid; gap: 9px; padding: 12px; border: 1px solid #33425f; border-radius: 12px; background: linear-gradient(180deg, #141f35, #0e1626); }
+.gv-phase-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.gv-stepnum { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(160deg, #ffd88f, #e9a94c); color: #241706; font-size: .86rem; font-weight: 870; }
+.gv-phase h4 { margin: 0; color: var(--gb-ink); font-size: 1rem; }
+.gv-phase-meta { margin-left: auto; padding: 2px 9px; border-radius: 999px; background: #22314f; color: #bcd7ff; font-size: .75rem; font-weight: 760; }
+.gv-phase p { margin: 0; color: var(--gb-muted); font-size: .9rem; line-height: 1.58; }
+.gv-phase p strong { color: var(--gb-ink); }
+.gv-arceus-teams { display: grid; gap: 8px; }
+.gv-arceus-team { --ac: #7a58b8; --at: #c8adff; --ab: #1e1830; display: grid; gap: 7px; padding: 10px; border: 1px solid var(--ac); border-radius: 10px; background: linear-gradient(180deg, var(--ab), #0e1626); }
+.gv-arceus-team--best { --ac: #d0603f; --at: #ff9b73; --ab: #2a1a17; }
+.gv-arceus-team--mega { --ac: #7a58b8; --at: #c8adff; --ab: #1e1830; }
+.gv-arceus-team--none { --ac: #2f8f6a; --at: #7fe3b4; --ab: #12241f; }
+.gv-arceus-team header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.gv-arceus-team h5 { margin: 0; color: var(--at); font-size: .95rem; }
+.gv-arceus-team header span { color: var(--gb-muted); font-size: .78rem; }
+.gv-arceus-team header b { color: var(--gb-ink); font-size: 1.25rem; font-weight: 870; }
+.gv-team6 { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.gv-team6 li { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 6px 2px; border-radius: 8px; background: #0c1424; text-align: center; }
+.gv-team6 .gv-mon { width: 42px; height: 34px; border: 0; background: transparent; }
+.gv-team6 strong { color: var(--gb-ink); font-size: .75rem; line-height: 1.2; overflow-wrap: anywhere; }
+.gv-team6 small { font-size: .64rem; font-weight: 760; }
+
+/* 랭크업 사탕 */
+.gv-steps3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gv-step-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 10px; border: 1px solid #2e3e5e; border-radius: 10px; background: #111b2f; color: var(--gb-muted); font-size: .82rem; line-height: 1.45; }
+.gv-step-card b { color: var(--gb-ink); }
+.gv-step-card .gv-stepnum { width: 24px; height: 24px; border-radius: 50%; }
+.gv-rankaxis { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; color: var(--gb-muted); font-size: .68rem; }
+.gv-rankaxis > div { display: flex; justify-content: space-between; padding-right: 2px; }
+.gv-rankbars { display: grid; gap: 7px; }
+.gv-rankbar { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 8px; }
+.gv-rank-tag { display: grid; place-items: center; padding: 5px 2px; border-radius: 8px; background: linear-gradient(160deg, var(--r1, #9fd8ff), var(--r2, #69b8f5)); color: #151a2c; font-size: .62rem; font-weight: 800; line-height: 1.05; }
+.gv-rank-tag b { font-size: 1.15rem; line-height: 1; }
+.gv-rank-tag.is-1, .gv-rank-tag.is-2 { --r1: #9fd8ff; --r2: #69b8f5; }
+.gv-rank-tag.is-3 { --r1: #ffb5d0; --r2: #f58ab4; }
+.gv-rank-tag.is-4 { --r1: #ff9ab4; --r2: #f56f92; }
+.gv-rank-tag.is-5 { --r1: #ff8a9c; --r2: #ef5f79; }
+.gv-rank-body { display: grid; gap: 4px; min-width: 0; }
+.gv-rank-label { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; color: var(--gb-muted); font-size: .8rem; }
+.gv-rank-label b { color: var(--gb-ink); }
+.gv-rank-label em { color: var(--gb-gold); font-style: normal; font-weight: 800; }
+.gv-rank-track { position: relative; height: 22px; border: 1px solid #2a3a58; border-radius: 6px; background: #4a3419; overflow: hidden; }
+.gv-rank-track::before { content: "🍬"; position: absolute; left: 5px; top: 50%; z-index: 2; font-size: .7rem; line-height: 1; transform: translateY(-50%); }
+.gv-rank-zone { position: absolute; top: 0; bottom: 0; left: var(--ga); width: calc(var(--gb) - var(--ga)); background: repeating-linear-gradient(135deg, #3f6fd8 0 7px, #6b4a1e 7px 14px); }
+.gv-rank-blue { position: absolute; top: 0; bottom: 0; left: var(--gb); right: 0; background: linear-gradient(180deg, #4a88ec, #3260c2); }
+.gv-rank-best { position: absolute; top: 0; bottom: 0; left: var(--go); z-index: 3; width: 3px; background: #ffe08a; box-shadow: 0 0 8px #ffe08aaa; }
+.gv-legend-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; color: var(--gb-muted); font-size: .73rem; }
+.gv-legend-row span { display: inline-flex; align-items: center; gap: 5px; }
+.gv-legend-row b { color: var(--gb-gold); }
+.gv-callout { display: grid; gap: 4px; padding: 11px 13px; border: 1px solid #b88a3c; border-radius: 10px; background: linear-gradient(110deg, #33270f, #1b2238); color: #ffe9c2; font-size: .88rem; line-height: 1.55; }
+.gv-callout p { margin: 0; }
+.gv-callout strong { color: var(--gb-gold); }
+.gv-callout--calc { border-color: #3b4c70; background: linear-gradient(110deg, #1a2438, #131b2e); color: var(--gb-muted); font-size: .84rem; }
+.gv-callout--calc strong { color: var(--gb-ink); }
+.gv-callout--calc small { color: #8c9bb8; font-size: .74rem; }
+.gv-formula { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 13px; border: 1px solid #b88a3c; border-left: 4px solid var(--gb-gold); border-radius: 10px; background: linear-gradient(100deg, #2a2333, #182033); color: var(--gb-ink); font-size: .95rem; }
+.gv-formula b { color: var(--gb-gold); font-size: 1.04rem; }
+.gv-formula small { flex: 1 1 320px; color: var(--gb-muted); font-size: .8rem; line-height: 1.55; }
+.gv-formula--note { border-left-color: #6f86b4; border-color: #33425f; background: #111a2d; }
+
+/* 표: 이상한사탕 가치 · 기준별 필요량 */
+.gv-scroll { overflow-x: auto; }
+.gv-scroll table { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.gv-scroll caption { padding: 9px 12px; text-align: left; color: var(--gb-ink); font-weight: 760; font-size: .86rem; }
+.gv-scroll th, .gv-scroll td { padding: 6px 8px; border-bottom: 1px solid #22304a; text-align: right; white-space: nowrap; }
+.gv-scroll thead th { background: #1d2942; color: #dfe9ff; font-size: .75rem; font-weight: 770; }
+.gv-scroll tbody th { text-align: left; color: var(--gb-ink); font-weight: 760; }
+.gv-scroll tbody tr:last-child > * { border-bottom: 0; }
+.gv-scroll tr.highlight > * { background: #33280f; color: #ffe3a6; }
+.gv-scroll .is-empty { color: #6f7f9c; }
+.gv-mono-lv { color: #bfe0ff; font-weight: 760; }
+.gv-rank-inline { font-weight: 800; }
+.gv-rank-inline.is-1, .gv-rank-inline.is-2 { color: #8fd0ff; }
+.gv-rank-inline.is-3, .gv-rank-inline.is-4 { color: #ff9ab4; }
+.gv-rank-inline.is-5 { color: #ff8396; }
+.gv-worth-table td.v-low { background: #3a1c1c; color: #ffb3a8; font-weight: 760; }
+.gv-worth-table td.v-mid { background: #26381c; color: #c8f09d; font-weight: 770; outline: 1px dashed #7dc35a; outline-offset: -2px; }
+.gv-worth-table td.v-high { background: #1d3a6b; color: #bfe0ff; font-weight: 790; }
+.gv-worth-table td.v-total { color: var(--gb-gold); font-weight: 830; }
+
+/* 알아둘 점 · 원본 접이식 */
+.gv-notes { display: grid; gap: 6px; padding: 12px 13px; border: 1px solid #2c3a57; border-radius: 10px; background: #0f1728; color: var(--gb-muted); font-size: .88rem; line-height: 1.6; }
+.gv-notes h4 { margin: 0; color: var(--gb-ink); font-size: .9rem; }
+.gv-notes ul { display: grid; gap: 3px; margin: 0; padding-left: 1.15em; }
+.gv-notes li::marker { color: var(--gb-accent); }
+.gv-notes strong { color: var(--gb-ink); }
+.gb-orig { margin-top: 2px; }
+.gb-orig > summary { color: var(--gb-ink); font-size: .86rem; }
+.gb-orig .gb-image-note { padding: 0 13px 11px; margin: 0; }
+
+@media (max-width: 820px) {
+  .gv-zone-grid { grid-template-columns: 1fr; }
+  .gv-duo { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .gv-six-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gv-top10-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gv-team6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gv-steps3 { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .gv-banner { padding: 13px 13px; }
+  .gv-banner h4 { font-size: 1.1rem; }
+  .gv-tier { grid-template-columns: 48px minmax(0, 1fr); gap: 6px; padding: 6px; }
+  .gv-tier-tag b { font-size: 1.45rem; }
+  .gv-tier-tag span { font-size: .58rem; }
+  .gv-tier-chips { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 4px; }
+  .gv-chip strong { font-size: .7rem; }
+  .gv-teamcard .gv-team-row { grid-template-columns: 64px minmax(0, 1fr) 44px; }
+  .gv-team-tag { padding-left: 6px; font-size: .72rem; }
+  .gv-team-floor b { font-size: 1.06rem; }
+  .gv-member strong { font-size: .63rem; letter-spacing: -.04em; white-space: nowrap; }
+  .gv-member small { font-size: .62rem; }
+  .gv-rankbar, .gv-rankaxis { grid-template-columns: 44px minmax(0, 1fr); gap: 6px; }
+  .gv-rank-label { font-size: .72rem; }
+  .gv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gv-kpi b { font-size: .9rem; }
+  .gv-raid-grid { grid-template-columns: 1fr; }
+  .gv-phase-meta { margin-left: 0; }
+  .gv-rank-list li { grid-template-columns: 22px 40px minmax(0, 1fr) auto; gap: 5px; font-size: .82rem; }
+}
+@media (min-width: 901px) {
+  .gv-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+}
+@media (max-width: 900px) {
+  .gv-pair { display: grid; gap: 12px; }
+}

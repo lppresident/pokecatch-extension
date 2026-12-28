@@ -117,19 +117,31 @@
     });
   }
 
+  // v0.4.103: 숫자 도감번호·한국어 이름(폼 포함)·영문 메가 슬러그를 모두 받는다.
+  // 한국어 이름은 로컬 스프라이트 시트(pokemon-icons.js)를 먼저 찾고, 없으면 기존처럼 mega-sprites로 폴백한다.
+  function mountSlotSprite(slot, node) {
+    slot.replaceChildren(node);
+    slot.classList?.add("has-icon");
+  }
   for (const slot of board.querySelectorAll("[data-guide-pokemon]")) {
     const value = slot.dataset.guidePokemon;
     const id = Number(value);
     if (Number.isInteger(id)) {
       const icon = globalThis.pokemonIcons?.icon(id);
-      if (icon) slot.append(icon);
-    } else {
-      const image = new Image(40, 36);
-      image.alt = "";
-      image.loading = "lazy";
-      image.src = "assets/mega-sprites/" + value + "-mega.png";
-      slot.append(image);
+      if (icon) mountSlotSprite(slot, icon);
+      continue;
     }
+    const named = globalThis.pokemonIcons?.icon(value);
+    if (named) {
+      mountSlotSprite(slot, named);
+      continue;
+    }
+    const image = new Image(40, 36);
+    image.alt = "";
+    image.loading = "lazy";
+    image.src = "assets/mega-sprites/" + value + "-mega.png";
+    image.addEventListener("error", () => { slot.classList?.remove("has-icon"); image.remove(); }, {once: true});
+    mountSlotSprite(slot, image);
   }
 
   window.addEventListener("hashchange", revealLinkedPost);

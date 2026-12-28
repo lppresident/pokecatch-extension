@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.102 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.103 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,13 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 공략 게시판 8종 인포그래픽 리디자인 — 색·티어표·테마 카드·배지·스프라이트 (v0.4.103)
+- @destryyy 공략 카드 8종의 펼친 본문(`.gb-body`)을 텍스트·불릿 나열에서 원본 인포그래픽 느낌의 리치 비주얼 HTML/CSS로 개편했습니다. 접힌 목록 줄·카드 id·분류·공유 버튼·출처·디스코드 원문 링크·`#guide-update-notes` 접이식과 '업데이트' 필터 자동 펼침은 그대로입니다.
+- `#guide-underground-top10`: 12개 구역 테마 카드(구역별 색 그라디언트 헤더·상대 타입 배지·1~10위 랭킹·금색 베스트 3인·평균 도달 층)와 '먼저 키울 6마리' 스트립. `#guide-legendary-rank`: S/A/B/C/D/F 컬러 티어표와 전설 1마리 제한·조합 금지 callout. `#guide-mega-top20`: 지하통로·엘리트 V 1~5위 2단 패널 + 통합 S/A/B 티어표. `#guide-rare-uncommon`: 조금 드묾·드묾 컬러 TOP 10. `#guide-underground-teams`: 6개 테마 카드(메가 있음/없음 2행·공격/특공 배지·평균 도달 층)와 v0.6.35 12개 테마 경고. `#guide-mega-raids`: KPI 배지 스트립 + 메가 레이드 10종 카드(장소·날씨 배지·날씨 추가 개방·메가루카리오 팁). `#guide-arceus-boss`: 실드/포획 단계 카드 + 첫 공격 추천 6마리 + 격투 최적 팀(24/25/26초). `#guide-candy-rankup`: 랭크 I~V 전환 막대 + '이상한사탕 = 특대 몇 개 가치' 표 + 기준별 필요량 전체 표(지역별 필요 EXP·랭크별 전환 레벨).
+- `guide-board.js`: `data-guide-pokemon`에 한국어 이름·폼 키(예: `메가뮤츠 X`, `테오키스 (deoxys-attack)`)를 넘기면 로컬 스프라이트 시트(`pokemon-icons.js`)에서 먼저 찾고, 없으면 기존 `assets/mega-sprites/<slug>-mega.png`로 폴백합니다. 숫자 도감번호는 그대로입니다. 아이콘이 없을 때를 위한 이니셜 폴백을 HTML에 두어 깨진 이미지가 0개입니다.
+- 원본 인포그래픽 이미지는 각 카드 하단 <details> **원본 인포그래픽 보기** 접이식으로 정리했습니다(누르면 새 창에서 원본). CSS는 `guide-board.css` 끝의 `v0.4.103` 블록에 추가했고, ≤700px/≤560px에서 1~3열로 접힙니다.
+- 회귀 테스트 `tests/v04103-guide-board-infographics.test.cjs` 추가, Safari 유저스크립트·`extension/manifest.json`·`downloads/extension-version.json` 버전 범프(v0.4.103)·Chrome ZIP 재빌드.
 
 ## 디스코드 공략 8종 게시·공략 게시판 정리 — 업데이트 노트 접이식·최신 배너 제거 (v0.4.102)
 - 디스코드 `#guide-and-tips`의 @destryyy 최신 공략 이미지 8종(12/19~28)을 공략 게시판에 게시했습니다: `#guide-underground-top10`(지하통로 12개 구역 TOP 10, v0.6.35) · `#guide-legendary-rank`(전설 랭크업 티어표, v0.6.33) · `#guide-mega-top20` · `#guide-rare-uncommon` · `#guide-underground-teams`(6개 테마, v0.6.33) · `#guide-mega-raids` · `#guide-arceus-boss` · `#guide-candy-rankup`(12/18 코드 기준). 원본 webp는 `assets/guide-1228/`, 썸네일은 `assets/source-thumbnails/*-thumb.webp`.
