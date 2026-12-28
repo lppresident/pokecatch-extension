@@ -15,8 +15,8 @@ const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari
 const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 test("v0.6.342 keeps the v0.6.34/v0.6.341 trade constants and updates only the build label", () => {
-  assert.equal(data.build, "89eb0ac82c");
-  assert.ok(dataSrc.includes("PokéCatch v0.6.342 (build 89eb0ac82c)"));
+  assert.equal(data.build, "4683d5b759");
+  assert.ok(dataSrc.includes("PokéCatch v0.6.35 (build 4683d5b759)"));
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyNew)), [[0, 0.15]]);
   assert.equal(data.shinyMore, 3);
   assert.equal(data.shinyOffers, 3);
@@ -25,12 +25,12 @@ test("v0.6.342 keeps the v0.6.34/v0.6.341 trade constants and updates only the b
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyDemand)), [0.45, 0.8, 2.5]);
 });
 
-test("Safari userscript carries the v0.6.342 build in both data copies and version 0.4.99", () => {
-  assert.equal(safari.split('build: "89eb0ac82c"').length - 1, 2);
-  assert.equal(safari.split("PokéCatch v0.6.342 (build 89eb0ac82c)").length - 1, 2);
+test("Safari userscript carries the v0.6.35 build in both data copies and version 0.4.100", () => {
+  assert.equal(safari.split('build: "4683d5b759"').length - 1, 2);
+  assert.equal(safari.split("PokéCatch v0.6.35 (build 4683d5b759)").length - 1, 2);
   assert.ok(!safari.includes('build: "2211e63b0a"'));
-  assert.match(safari, /^\/\/ @version\s+0\.4\.99$/m);
-  assert.ok(safari.includes('version: "0.4.99", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.match(safari, /^\/\/ @version\s+0\.4\.100$/m);
+  assert.ok(safari.includes('version: "0.4.100", site: "https://lppresident.github.io/pokecatch-extension"'));
 });
 
 test("patch card #guide-patch-06342 uses the mobile summary box and section bullets", () => {
@@ -51,18 +51,18 @@ test("patch card #guide-patch-06342 uses the mobile summary box and section bull
   assert.ok(card.includes("app.9cd34683c1.js"));
 });
 
-test("#guide-patch-notes records 139 entries at v0.6.342 with the latest three details", () => {
+test("#guide-patch-notes records 140 entries at v0.6.35 with the latest three details", () => {
   const start = index.indexOf('id="guide-patch-notes"');
   const end = index.indexOf("</details>", start);
   const notes = index.slice(start, end);
-  assert.ok(notes.includes("인게임 변경 기록 139건 · v0.6.342(12/27) 기준"));
-  assert.ok(notes.includes("139건 · 2026-10-10 ~ 2026-12-27"));
-  assert.ok(notes.includes("최근 3개 버전(v0.6.342 / v0.6.341 / v0.6.34)"));
-  for (const h of ["v0.6.342 · 제안 취소 수수료 안내", "v0.6.341 · 전설 메가 이로치 조정", "v0.6.34 · 키우미집 마나피 이로치 알"]) {
+  assert.ok(notes.includes("인게임 변경 기록 140건 · v0.6.35(12/27) 기준"));
+  assert.ok(notes.includes("140건 · 2026-10-10 ~ 2026-12-27"));
+  assert.ok(notes.includes("최근 3개 버전(v0.6.35 / v0.6.342 / v0.6.341)"));
+  for (const h of ["v0.6.35 · ", "v0.6.342 · 제안 취소 수수료 안내", "v0.6.341 · 전설 메가 이로치 조정"]) {
     assert.ok(notes.includes("<h4>" + h), "missing detail: " + h);
   }
-  assert.ok(!notes.includes("<h4>v0.6.332"));
-  assert.ok(notes.includes("<strong>v0.6.332 · 챕터 메가 레이드 날씨 출현 수정</strong>"));
+  assert.ok(!notes.includes("<h4>v0.6.34 · "));
+  assert.ok(notes.includes("<strong>v0.6.34 · 키우미집 마나피 이로치 알"));
 });
 
 test("v0.6.342 bundle evidence and version markers are recorded", () => {
@@ -71,6 +71,6 @@ test("v0.6.342 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("9cd34683c1bceb74f19f53de068e52e0629d502dc4a2f80499b1b9dacac8727b"));
   assert.ok(doc.includes("89eb0ac82c"));
   assert.ok(doc.includes("139건"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.99");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.4.99");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.100");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.4.100");
 });

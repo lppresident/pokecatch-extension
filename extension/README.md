@@ -1,3 +1,11 @@
+## v0.4.100 · 게임 v0.6.35 반영 — 지하통로 테마 12개·바위 채굴 30초·테마별 탐험 일지 (공략 카드·지하통로 데이터)
+- 게임 v0.6.35(빌드 `4683d5b759`, `app.443c0fff1a.js`) 번들 대조: 데이터 스냅샷은 v0.6.342와 동일, 타입 TOP 5 변동 없음.
+- `recommend.js`: 지하통로 테마 12개 — 수풀(풀·벌레·페어리)·공업(전기·강철·독)·빙결(얼음·물·비행)·유골(고스트·땅·바위)·아지트(격투·악·노말)·운석(드래곤·불꽃·에스퍼) 추가, 고대에 빠져 있던 fairy 보정.
+- `simulation-data.js`: 야생 풀 6구간(151·251·386·493·649·721)을 게임 `N(1, bound, theme.types)` 규칙으로 12테마 재생성. `expedition-optimizer-data.js`: 수호자 풀 6개 추가·고대 토게키스 468 추가.
+- `expedition-data.js`: `expeditionWall`·`expeditionWallMs`·`expeditionWallSteps`(WALL_MS 30000·WALL_FROM·WALL_DEEP 250→5000·WALL_SLOW). `expedition.js`: 벤치마크 없는 테마 reference 순위 폴백.
+- `shiny-trade-data.js`: `build` `4683d5b759`, `shinyMyst.POP` 2/3.
+- 공략 게시판 `#guide-patch-0635` 추가, `#guide-patch-notes` 140건·v0.6.35 기준 갱신. 회귀 테스트 9개 추가(총 122개), Chrome ZIP 재빌드.
+
 ## v0.4.99 · 게임 v0.6.342 반영 — 제안 취소 수수료 안내·교환 가이드 문구·iPad 메뉴 (공략 카드·교환 데이터)
 - 게임 v0.6.342(빌드 `89eb0ac82c`, `app.9cd34683c1.js`) 번들 대조: 데이터 스냅샷·`CONFIG` 변경 0건, 타입 TOP 5 변동 없음.
 - 교환 철회 창 수수료 경고, 게임 가이드 수요 표 위 안내 문구, iPad 왼쪽 메뉴 스크롤 수정을 공략 게시판에 반영.

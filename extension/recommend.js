@@ -5,8 +5,14 @@ const themes = {
   volcanic: { name: "화산", types: ["fire", "rock", "ground"] },
   crystal: { name: "수정", types: ["ice", "psychic", "steel"] },
   dark: { name: "어둠", types: ["ghost", "dark", "poison"] },
-  ancient: { name: "고대", types: ["dragon", "fighting"] },
+  ancient: { name: "고대", types: ["dragon", "fighting", "fairy"] },
   galleries: { name: "갱도", types: ["normal", "bug", "flying"] },
+  lush: { name: "수풀", types: ["grass", "bug", "fairy"] },
+  industrial: { name: "공업", types: ["electric", "steel", "poison"] },
+  frozen: { name: "빙결", types: ["ice", "water", "flying"] },
+  ossuary: { name: "유골", types: ["ghost", "ground", "rock"] },
+  hideout: { name: "아지트", types: ["fighting", "dark", "normal"] },
+  meteor: { name: "운석", types: ["dragon", "fire", "psychic"] },
 };
 
 // Keep at least one theme enabled and ignore stale/unknown configuration keys.

@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.99 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.100 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,13 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 게임 v0.6.35 반영 — 지하통로 테마 12개·바위 채굴 30초·테마별 탐험 일지 (공략 카드·지하통로 데이터) (v0.4.100)
+- 게임 v0.6.35(빌드 `4683d5b759`, `app.443c0fff1a.js`) 번들 대조: 데이터 스냅샷은 v0.6.342와 동일, 타입 TOP 5 변동 없음. `CONFIG`는 지하통로 테마 6개 추가·`WALL_MS` 30000·`WALL_FROM` 단축·`WALL_DEEP {FROM:250, MS:5000}`·`SHINY_MYST.POP` 2/3·`SAVE_BLOB`·`DEV_WORD`가 바뀌었습니다.
+- 지하통로 테마가 6→12개(수풀·공업·빙결·유골·아지트·운석)가 되어 18타입 모두 두 테마에 등장합니다. 확장 `recommend.js`·`simulation-data.js`(6구간 야생 풀)·`expedition-optimizer-data.js`(수호자 풀)를 게임 규칙으로 재생성하고, 고대 테마에 빠져 있던 fairy(토게키스 포함)와 갤러리의 폴리곤 137도 바로잡았습니다.
+- 바위 채굴 시간(v0.6.35): 층마다 30초, 25·50·75·100층 출발 28·25·22·18초, 150층 10초, 250층부터 5초(생존 인원 배율 그대로). `expeditionWallMs`·`expeditionWallSteps` 추가, 지하통로 가이드 소요 시간 재계산.
+- 공략 게시판 `#guide-patch-0635` 추가, `#guide-patch-notes` 140건·v0.6.35 기준 갱신(v0.6.34 상세는 한 줄 요약으로 이동), `shiny-trade-data.js` 빌드 `4683d5b759`·`shinyMyst.POP` 2/3 반영.
+- 회귀 테스트 9개 추가(총 122개). 자세한 대조표: [docs/v0635-bundle-diff.md](docs/v0635-bundle-diff.md)
 
 ## 게임 v0.6.342 반영 — 제안 취소 수수료 안내·교환 가이드 문구·iPad 메뉴 (공략 카드·교환 데이터) (v0.4.99)
 - 게임 v0.6.342(빌드 `89eb0ac82c`, `app.9cd34683c1.js`) 번들 대조: 데이터 스냅샷·`CONFIG` 변경 0건, 타입 TOP 5 변동 없음.
