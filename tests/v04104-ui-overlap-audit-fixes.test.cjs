@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 
-// v0.4.110: UI overlap fixes (in-game calculator header anchors, picker recommendation badge,
+// v0.4.111: UI overlap fixes (in-game calculator header anchors, picker recommendation badge,
 // VGrid observer for recommendation hints), effective move numbers and removal of the dead
 // MAIN-world bridge calls. Verified against the live v0.6.35 bundle audit (2026-12-28).
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -172,8 +172,8 @@ test("Safari userscript stays byte-identical for the synced modules and roster b
   }
   assert.ok(safari.includes(grab(rosterSrc, "  function worldTradeStatus()", "  let selectedTeam")));
   assert.ok(safari.includes(grab(rosterSrc, "  function readTradeGuide()", "  function tradeGuideFingerprint()")));
-  assert.ok(safari.includes("// @version      0.4.110"));
-  assert.ok(safari.includes('version: "0.4.110", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(safari.includes("// @version      0.4.111"));
+  assert.ok(safari.includes('version: "0.4.111", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes('"sacred-fire":{"type":"fire","stat":"atk","power":160,"accuracy":0.8'));
   assert.ok(safari.includes('"hyper-beam":["normal","spa",90,0.9090909090909091,"hyper-beam"]'));
 });

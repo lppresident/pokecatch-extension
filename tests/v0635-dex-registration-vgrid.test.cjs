@@ -22,8 +22,8 @@ test("dex-registration overlays badges without changing .dex-cell height", () =>
   const level = style.slice(style.indexOf("[data-pkc-dex-level] {"), style.indexOf("@media"));
   assert.ok(level.includes("position: absolute"));
   assert.ok(level.includes("overflow: hidden"));
-  assert.ok(style.includes("opacity: .18"));
-  assert.ok(style.includes("filter: grayscale(1)"));
+  assert.ok(!style.includes("opacity: .18"));
+  assert.ok(!style.includes("filter: grayscale(1)"));
   assert.ok(style.includes("@media (max-width: 640px)"));
   assert.ok(style.includes("#dex-regions .dex-cell:has(> [data-pkc-dex-level]) > [data-pkc-dex-registration] { display: none; }"));
 });
@@ -58,5 +58,5 @@ test("readDexRegistration accepts packed and unpacked save entries", () => {
 test("Safari userscript carries the same dex-registration source", () => {
   const body = source.replace('"use strict";\n\n', "");
   assert.ok(safari.includes(body), "Safari dex-registration block is out of sync");
-  assert.ok(safari.includes("[data-pkc-dex-filtered] {\n      opacity: .18;"));
+  assert.ok(safari.includes("data-pkc-dex-guide-view"));
 });
