@@ -80,7 +80,7 @@ test("worker persists baselines, handles scheduled alarms, and suppresses duplic
 });
 test("desktop panel uses the actual loaded elite compatibility function, not worker-only alias",()=>{
  const html=read("popup.html"), source=read("simulation-popup.js");
- const fn=source.slice(source.indexOf("function renderRaidOutput("),source.indexOf("function renderDailyExpedition("));
+ const fn=source.slice(source.indexOf("function renderRaidDiagnostics("),source.indexOf("function renderDailyExpedition("));
  assert.match(html,/src="expedition\.js"/);
  const ctx=vm.createContext({game:{screen:{}},chosenOpponentTier:()=>null,raidOpponentStage:()=>1,hasOfflineBossTiming:()=>false,eliteTeamCompatible:()=>true,teamRaidCompatible:()=>true,expeditionCompatible:()=>true,raidComparisonSummary:()=>null,renderRaidTeam:()=>({}),renderEstimatedFriendBonus:()=>{},renderRaidCachedCopies:()=>{},candidates:[],simulationCard:()=>({}),simulationLine:()=>{},raidTimingNote:"",gameData:{dex:{}},renderRaidClones:()=>{}});
  vm.runInContext(fn+"\nglobalThis.render=renderRaidOutput",ctx);

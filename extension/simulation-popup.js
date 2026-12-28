@@ -661,7 +661,7 @@ function simulationInputs(growth = false) {
       (!hasSimulationRestrictions() || matchesSimulationFilters(mon)));
     return {kind: fillProjection ? "elite-rank-five-fill" : (projection ? rankProjectionKind() : (growth ? mode : selectedRaidKind() ?? mode)), candidates: pool, threat, opponentTier, currentTeam: projection ? [] : readableTeam,
       ...(fillProjection ? {fillCandidates: rankFillCandidates(pool)} : {}),
-      screen: {target, zone, level, size, night: game.screen.night,
+      screen: {target, zone, level, size, night: game.screen.night, diagnosticCapture: !growth && !projection && mode === "elite",
       encounter: game.screen.encounter, worldBoss: game.screen.worldBoss, chroma: manualTier ? (opponentTier === 6 ? (game.screen.chroma || 2) : null) : game.screen.chroma,
       legendaryMega: game.screen.legendaryMega,
       restrictCandidates: !projection && !growth && hasSimulationRestrictions(),
@@ -1176,7 +1176,41 @@ function raidComparisonSummary(current, recommended) {
   return parts;
 }
 
+function renderRaidDiagnostics(parent, diagnostics) {
+  if (!diagnostics) return;
+  const detail = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "전투 진단 · 디버그 데이터";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "진단 데이터 복사";
+  const info = document.createElement("p");
+  info.textContent = "계산 당시의 능력치·보정·기술·첫 번째 모의 전투 기록입니다. 계정 및 친구 식별 정보는 포함하지 않습니다.";
+  const area = document.createElement("textarea");
+  area.readOnly = true;
+  area.rows = 6;
+  area.style.width = "100%";
+  area.style.boxSizing = "border-box";
+  area.value = JSON.stringify({extensionVersion:chrome.runtime?.getManifest?.()?.version ?? null,...diagnostics},null,2);
+  area.hidden = true;
+  button.addEventListener("click", async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(area.value);
+      button.textContent = "복사 완료";
+    } catch {
+      area.hidden = false;
+      area.focus();
+      area.select();
+      button.textContent = "직접 복사해 주세요";
+    }
+  });
+  detail.append(summary, info, button, area);
+  parent.append(detail);
+}
+
 function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) {
+  renderRaidDiagnostics(parent, result.diagnostics);
   const {rows, size, best, compared, current} = result;
   const stage = result.opponentStage ?? chosenOpponentTier(false) ?? raidOpponentStage(game.screen, kind);
   const offline = hasOfflineBossTiming(kind, game.screen, stage);

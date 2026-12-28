@@ -82,7 +82,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
     return cache.get(main);
   }
 
-  function* runTask(team, count, report, auraContext = null) {
+  function* runTask(team, count, report, auraContext = null, diagnostic = null) {
     // Live app.js (v0.6.311) aura rules:
     //  - legendary zone / mega chapter raid: power x aura^2, HP x aura (LEGEND_ZONE.AURA = 1)
     //  - daily shiny raid (f.raid): HP x raid aura ONLY, power is f.power (no aura^2);
@@ -109,6 +109,15 @@ function makeEliteBattle(boss, zone, tier, night, options) {
       const foe = newFighter(enemy);
       const party = team.map(newFighter);
       let charge = 0, rounds = 0, actions = 0, quietRounds = 0, activity = false;
+      const trace = diagnostic && trial === 0 ? [] : null;
+      const slot = fighter => fighter === foe ? 0 : party.indexOf(fighter) + 1;
+      const logHit = (attacker, defender, move, scale, damage, outcome) => {
+        if (!trace) return;
+        if (trace.length >= 500) { diagnostic.truncated = true; return; }
+        trace.push({round:rounds, action:actions, from:slot(attacker), to:slot(defender),
+          move:Object.keys(eliteRulesData.moves).find(key => eliteRulesData.moves[key] === move) ?? null,
+          type:move.type ?? null, power:move.power, scale, damage, outcome, hpAfter:Math.max(0,defender.hp)});
+      };
       const living = () => party.filter(({hp}) => hp > 0);
       const pick = (alive) => alive[Math.floor(random() * alive.length)];
       const clear = (fighter) => {
@@ -145,9 +154,13 @@ function makeEliteBattle(boss, zone, tier, night, options) {
         attacker.missed = false;
         if (!missed && random() >= move.accuracy) {
           attacker.missed = true;
+          if (trace) logHit(attacker, defender, move, scale, 0, "miss");
           return 0;
         }
-        if (!effectiveness(move, defender.unit)) return 0;
+        if (!effectiveness(move, defender.unit)) {
+          if (trace) logHit(attacker, defender, move, scale, 0, "immune");
+          return 0;
+        }
         let power = move.hits ?? [move.power];
         if (power === "2-5") {
           let roll = random();
@@ -174,6 +187,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
           if (defender.status === "freeze" && move.type === "fire") clear(defender);
           inflict(move, defender);
         }
+        if (trace) logHit(attacker, defender, move, scale, dealt, "hit");
         return dealt;
       }
       function canAct(fighter) {
@@ -274,6 +288,11 @@ function makeEliteBattle(boss, zone, tier, night, options) {
       const wonOnStall = !tier && endedByLimit && living().length > 0 &&
         party.reduce((sum, fighter) => sum + Math.max(0, fighter.hp), 0) /
         party.reduce((sum, fighter) => sum + fighter.unit.maxHp, 0) > foe.hp / enemy.maxHp;
+      if (trace) Object.assign(diagnostic, {sample:1, seed:362436069 + 20261209,
+        rounds, actions, won:foe.hp <= 0 || wonOnStall, bossPower, aura,
+        bossHp:enemy.maxHp, bossHpRemaining:Math.max(0,foe.hp),
+        survivors:party.map((fighter,index)=>({slot:index+1, hp:Math.max(0,fighter.hp), maxHp:fighter.unit.maxHp, status:fighter.status})),
+        hits:trace});
       if (foe.hp <= 0 || wonOnStall) {
         wins++;
         winningActions += actions;
