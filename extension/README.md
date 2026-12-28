@@ -1,3 +1,8 @@
+## v0.4.106 · 인라인 계산 바 제거 — 게임 화면 DOM 섞임 수정·Safari 계산기 동기화
+- 게임 화면에 끼워 넣던 인라인 ‘현재 레벨 · 100회 · 계산 시작’ 바(`data-pkc-calc-action`)를 `extension/in-game-calculator.js`에서 제거했습니다. 게임 `t.UI.morph`(positional morph)가 공용 `action` DIV를 챕터 `div.ttl-t`로 제자리 변형해 다른 상세·팀 선택창에 이전 챕터 제목이 섞이던 원인을 없앴습니다.
+- 추천 요약(`details[data-pkc-calc-summary]`)은 헤더 바깥 배치·소유/무결성 가드와 함께 유지, 사이드패널/팝업 수동 시뮬레이터·팀 선택창 추천 카드·지하통로 가방 미리보기는 그대로입니다.
+- 공용 코어 `pkcInGameCalculator`를 Safari 유저스크립트 `mountInlineCalculator()`에 바이트 동일로 내장해 재빌드(`@version 0.4.106`), Chrome ZIP 재빌드, 회귀 테스트 `tests/v04104-remove-inline-calc-bar.test.cjs` 추가.
+
 ## 포케캐치 가이드 v0.4.105 · 지하탐험 추천·테마 점검·시뮬레이터 비교 개선
 
 - 지하탐험 추천은 현재 빈자리·오늘 전체·테마별 최고층·테마 제외 점검을 중심으로 정리하고, 가상 배정과 레이드 종료를 고려한 계획은 고급 메뉴에서 유지합니다. 원석 파밍 전용 목표는 추가하지 않습니다.

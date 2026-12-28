@@ -1,23 +1,25 @@
 "use strict";
 
-(() => {
-  if (globalThis.pkcInGameCalculatorInstalled) return;
-  globalThis.pkcInGameCalculatorInstalled = true;
-
-  const doc = document;
+// >>> pkc-in-game-calculator-core
+// Shared verbatim with downloads/pokecatch-guide-safari.user.js (see
+// tests/v04104-remove-inline-calc-bar.test.cjs for the Safari ↔ Chrome parity check).
+//
+// v0.4.106: the inline simulation action bar (level assumption, trial count and its run
+// button / progress UI) was removed. The game
+// refreshes #map-root / #event-root / #tower-root with t.UI.morph, a positional morph
+// that pairs existing child nodes with the new children by index. A reused action DIV
+// mounted inside those containers was turned in place into a game node (div.ttl-t etc.)
+// and then re-inserted on other screens, mixing the previous chapter header into
+// legendary / elite details and team pickers. This calculator now mounts only the
+// recommendation summary (details[data-pkc-calc-summary]) and verifies that the node is
+// still its own before reading, moving or removing it.
+function pkcInGameCalculator({doc, readScreen}) {
   const number = new Intl.NumberFormat("ko-KR");
   const style = doc.createElement("style");
   style.textContent = `
-    /* Do not inherit the game's large pixel-art buttons, especially in pickers. */
-    [data-pkc-calc-action] { display:flex!important;gap:2px!important;align-items:center;flex-wrap:wrap;
-      grid-column:1/-1;flex-basis:100%;flex-shrink:0!important;min-width:0;max-width:100%;margin:1px 0!important;
-      padding:0!important;font:600 10px/1.2 system-ui,sans-serif!important;-webkit-text-size-adjust:100% }
-    /* Detail cards (.mp-in) are column flex: flex-basis:100% would act as height, so keep the row at its content size. */
-    .mp-in > [data-pkc-calc-action], .mp-in > [data-pkc-calc-summary] { flex:0 0 auto!important }
-    /* Underground: the calculator sits on its own row between .map-head and .map-body. */
-    .map-region.ug > [data-pkc-calc-action], .map-region.ug > [data-pkc-calc-summary] { padding:2px 14px!important }
+    /* Do not inherit the game's large pixel-art buttons on the underground bag controls. */
     .raid-pick[data-pkc-support-recommended] { outline:2px solid #e5b356;outline-offset:-2px }
-    [data-pkc-calc-action] button, [data-pkc-bag-controls] button {
+    [data-pkc-bag-controls] button {
       all:unset;box-sizing:border-box!important;display:inline-flex!important;align-items:center;justify-content:center;
       appearance:none!important;min-width:0!important;width:auto!important;min-height:0!important;height:19px!important;
       max-height:19px!important;flex:none!important;margin:0!important;padding:0 4px!important;
@@ -25,31 +27,8 @@
       font:600 10px/1.1 system-ui,sans-serif!important;letter-spacing:0!important;white-space:nowrap!important;
       box-shadow:none!important;text-shadow:none!important;transform:none!important;cursor:pointer;touch-action:manipulation;
     }
-    [data-pkc-calc-action] button::before, [data-pkc-calc-action] button::after,
     [data-pkc-bag-controls] button::before, [data-pkc-bag-controls] button::after { content:none!important;display:none!important }
-    [data-pkc-calc-action] > button[data-pkc-calc-run] {
-      background:#23436b!important;border-color:#769bd0!important;color:#fff!important;
-    }
-    [data-pkc-calc-action] > button[data-pkc-calc-run]:hover { background:#305683!important }
-    [data-pkc-calc-action] button:focus-visible, [data-pkc-bag-controls] button:focus-visible { outline:2px solid #fff;outline-offset:1px }
-    [data-pkc-calc-action] button:disabled { opacity:.55!important;cursor:default }
-    [data-pkc-calc-status] { flex:1 1 100%;font:500 9px/1.15 system-ui,sans-serif;overflow-wrap:anywhere }
-    [data-pkc-calc-status]:empty { display:none }
-    [data-pkc-calc-progress] { flex:1 1 24px;min-width:24px;max-width:70px;height:4px!important;margin:0;accent-color:#e5b356 }
-    [data-pkc-calc-progress][hidden] { display:none!important }
-    [data-pkc-sim-options] { display:flex!important;gap:2px!important;flex-wrap:nowrap;align-items:center;flex:none;width:auto;min-width:0 }
-    [data-pkc-sim-options][hidden] { display:none!important }
-    [data-pkc-sim-options] button[hidden] {display:none!important}
-    [data-pkc-sim-options] [role="switch"] { gap:2px!important }
-    [data-pkc-sim-options] [role="switch"][aria-checked="true"] {
-      background:#3c3021!important;color:#ffdc93!important;border-color:#d7aa54!important
-    }
-    [data-pkc-sim-track] { display:block;position:relative;width:14px;height:8px;
-      flex:none;border-radius:5px;background:#566171 }
-    [data-pkc-sim-track]::after { content:"";position:absolute;top:1px;left:1px;
-      width:6px;height:6px;border-radius:50%;background:#fff }
-    [role="switch"][aria-checked="true"] [data-pkc-sim-track] { background:#e5b356 }
-    [role="switch"][aria-checked="true"] [data-pkc-sim-track]::after { left:7px;background:#241b10 }
+    [data-pkc-bag-controls] button:focus-visible { outline:2px solid #fff;outline-offset:1px }
     [data-pkc-bag-controls] { display:flex;gap:2px;flex-wrap:wrap;margin:1px 0;padding:0 }
     [data-pkc-bag-controls] button[aria-pressed="true"] { color:#ffdc93!important;border-color:#b38a42!important }
     [data-pkc-bag-native-hidden] { display:none!important }
@@ -60,6 +39,10 @@
     [data-pkc-bag-preview] [data-pkc-bag-time] { flex-basis:100%;color:var(--muted,#b9c7dc) }
     [data-pkc-calc-summary] { margin:1px 0!important;padding:0!important;color:#f6d089;grid-column:1/-1;flex-basis:100%;flex-shrink:0!important;
       min-width:0;max-width:100%;font:500 10px/1.2 system-ui,sans-serif!important;-webkit-text-size-adjust:100% }
+    /* Detail cards (.mp-in) are column flex: flex-basis:100% would act as height, so keep the summary at its content size. */
+    .mp-in > [data-pkc-calc-summary] { flex:0 0 auto!important }
+    /* Underground: the summary sits on its own row between .map-head and .map-body. */
+    .map-region.ug > [data-pkc-calc-summary] { padding:2px 14px!important }
     [data-pkc-calc-summary] > summary { display:list-item!important;cursor:pointer;min-height:0!important;
       padding:1px 3px!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
       font:inherit!important;line-height:12px!important;box-shadow:none!important }
@@ -67,89 +50,47 @@
   `;
   doc.head.append(style);
 
-  const action = doc.createElement("div");
-  action.dataset.pkcCalcAction = "";
-  const runButton = doc.createElement("button");
-  runButton.type = "button";
-  runButton.textContent = "계산 시작";
-  runButton.setAttribute("aria-label", "시뮬레이션 시작");
-  runButton.dataset.pkcCalcRun = "";
-  const status = doc.createElement("span");
-  status.dataset.pkcCalcStatus = "";
-  status.setAttribute("role", "status");
-  const progress = doc.createElement("progress");
-  progress.dataset.pkcCalcProgress = "";
-  progress.max = 100;
-  progress.hidden = true;
-  progress.setAttribute("aria-label", "시뮬레이션 진행률");
-  progress.title = "계산 단계 기준 진행률";
-  const simulationOptions = doc.createElement("div");
-  simulationOptions.dataset.pkcSimOptions = "";
-  simulationOptions.hidden = true;
-  const simulationChoice = {level100: false, trials: 100};
-  const simulationControls = [];
-  for (const [key, label, off, on, offText, onText] of [
-    ["level100", "Lv.100 가정", false, true, "현재 레벨", "Lv.100"],
-    ["trials", "추천 계산 500회", 100, 500, "100회", "500회"],
-  ]) {
-    const control = button("");
-    control.setAttribute("role", "switch");
-    control.setAttribute("aria-label", label);
-    const track = doc.createElement("span");
-    track.dataset.pkcSimTrack = "";
-    track.setAttribute("aria-hidden", "true");
-    const text = doc.createElement("span");
-    text.setAttribute("aria-hidden", "true");
-    control.append(track, text);
-    control.addEventListener("click", event => {
-      event.stopPropagation();
-      if (running) return;
-      simulationChoice[key] = simulationChoice[key] === on ? off : on;
-      syncSimulationControls();
-    });
-    simulationControls.push({key, on, offText, onText, control, text});
-    simulationOptions.append(control);
-  }
-  action.append(simulationOptions, runButton, progress, status);
-
   const bags = new Map();
   const choices = new Map();
   const summaries = new Map();
-  const overview = doc.createElement("details");
-  overview.dataset.pkcCalcSummary = "";
-  const overviewSummary = doc.createElement("summary");
-  const overviewDetail = doc.createElement("span");
-  overview.append(overviewSummary, overviewDetail);
-  overview.addEventListener("click", event => event.stopPropagation());
-  let running, scheduled, currentKey, dailyRegion, openedRaidRegion, leagueStarts = {};
+  let scheduled, openedRaidRegion, leagueStarts = {};
   const supportMarks = new Set();
-  function syncSimulationControls() {
-    for (const {key, on, offText, onText, control, text} of simulationControls) {
-      const checked = simulationChoice[key] === on;
-      control.setAttribute("aria-checked", String(checked));
-      text.textContent = checked ? onText : offText;
-      control.disabled = Boolean(running);
-    }
+
+  // The recommendation summary is the only element mounted inside game-morphed
+  // containers. Keep a handle on the nodes we created and confirm they are still ours
+  // (tag, marker attribute, own summary/body children) before using or removing them.
+  // If the game's positional morph ever mutated the summary node in place, it now
+  // belongs to the game: drop our handle without touching it and build a fresh one.
+  let overview, overviewSummary, overviewDetail;
+  function createOverview() {
+    const details = doc.createElement("details");
+    details.dataset.pkcCalcSummary = "";
+    const summary = doc.createElement("summary");
+    const detail = doc.createElement("span");
+    details.append(summary, detail);
+    details.addEventListener("click", event => event.stopPropagation());
+    overview = details;
+    overviewSummary = summary;
+    overviewDetail = detail;
   }
-  syncSimulationControls();
+  function overviewOwned() {
+    return Boolean(overview?.tagName === "DETAILS" && overview.hasAttribute?.("data-pkc-calc-summary") &&
+      overview.childElementCount === 2 && overview.firstElementChild === overviewSummary &&
+      overview.lastElementChild === overviewDetail);
+  }
+  function removeOverview() {
+    if (overviewOwned()) {
+      if (overview.parentElement) overview.remove();
+    } else createOverview();
+  }
+  createOverview();
+
   function button(text) {
     const control = doc.createElement("button");
     // Avoid the game button classes and their large minimum heights.
     control.type = "button";
     control.textContent = text;
     return control;
-  }
-
-  function readScreen(preview = false) {
-    return readGameRoster({}, [], null, timedMegaRaids, null, preview, openedRaidRegion, leagueStarts, {}, false, false, null,
-      preview ? "expedition-preview" : true);
-  }
-
-  // .ttl / .evt-ttl / .map-head are the game's flex header rows (title, help tip, tabs).
-  // Mounting the calculator inside one squeezes it to zero width and covers the tabs,
-  // so anchor after the whole header container and let the row sit below it.
-  function headerAnchor(node) {
-    return node?.closest?.(".ttl, .evt-ttl, .map-head") ?? node;
   }
 
   function scope() {
@@ -165,7 +106,7 @@
       visibleTower(towerRoot) && towerRoot.childElementCount !== 0 ? towerRoot :
       towerPage?.querySelector("#tower-root, h2, h3") ?? towerPage;
     if (!under && !map && !picker && !event && !towerAnchor) return null;
-    const screen = readScreen();
+    const screen = readScreen({preview: false, openedRaidRegion, leagueStarts});
     if (!screen || screen.error || screen.mode === "raid-lobby" || screen.mode === "farm") return null;
     const chooser = screen.mode === "daily-raid" ? doc.querySelector("#modal-root.open .raid-dlg") : null;
     if (picker && !chooser) {
@@ -183,113 +124,15 @@
       else eventDetail = [...event.querySelectorAll(".rc-det[data-rc]:not(.done), .rc-card[data-rc]:not(.done)")]
         .find(card => card.dataset.rc === screen.region && card.getClientRects().length)?.querySelector("h3");
     }
+    // .ttl / .evt-ttl / .map-head are the game's flex header rows (title, help tip, tabs).
+    // Mounting the summary inside one squeezes it and covers the tabs, so anchor after the
+    // whole header container and let the summary row sit below it.
+    function headerAnchor(node) {
+      return node?.closest?.(".ttl, .evt-ttl, .map-head") ?? node;
+    }
     const anchor = chooser ?? picker ?? headerAnchor(map?.querySelector("h3, h2")) ?? map?.querySelector(".mp-chips") ??
       headerAnchor(eventDetail) ?? headerAnchor(under?.querySelector("h1, h2, h3")) ?? under;
-    return {screen, anchor, chooser, before: !chooser && Boolean(picker), summaryAnchor: !picker || chooser ? anchor : null};
-  }
-
-  function finish(ok, detail = "") {
-    if (!running) return;
-    clearTimeout(running.timeout);
-    running.host?.remove();
-    const key = running.key;
-    running = null;
-    runButton.textContent = "계산 시작";
-    runButton.setAttribute("aria-label", "시뮬레이션 시작");
-    syncSimulationControls();
-    progress.hidden = true;
-    progress.removeAttribute("value");
-    if (key === currentKey) status.textContent = ok ? "" : detail || "팀 추천을 마치지 못했어요.";
-  }
-
-  function renderProgress() {
-    if (!running || running.key !== currentKey) {
-      progress.hidden = true;
-      return;
-    }
-    progress.hidden = false;
-    const {fraction, stage, seconds} = running;
-    const percent = Number.isFinite(fraction) ? Math.floor(fraction * 100) : null;
-    if (percent === null) progress.removeAttribute("value");
-    else progress.value = percent;
-    const text = [percent === null ? "" : `${percent}%`, stage,
-      Number.isFinite(seconds) ? `${seconds}초 경과` : ""].filter(Boolean).join(" · ");
-    if (status.textContent !== text) status.textContent = text;
-  }
-
-  runButton.addEventListener("click", async event => {
-    event.stopPropagation();
-    if (running) return finish(false, "계산을 취소했어요.");
-    const key = currentKey;
-    if (!key) return;
-    const options = simulationOptions.hidden ? {} : {
-      level100: simulationChoice.level100 && !simulationControls[0].control.hidden,
-      trials: simulationChoice.trials,
-    };
-    const job = {key, stage: "추천 계산 준비 중…"};
-    running = job;
-    runButton.textContent = "취소";
-    runButton.setAttribute("aria-label", "시뮬레이션 취소");
-    syncSimulationControls();
-    renderProgress();
-    job.timeout = setTimeout(() => {
-      if (running === job) finish(false, "계산 시간이 길어졌어요. 다시 시도해 주세요.");
-    }, options.trials === 500 ? 360000 : 120000);
-    try {
-      const ticket = await chrome.runtime.sendMessage({type: "pkc-inline-calc-ticket", key, dailyRegion, ...options});
-      if (running !== job) return;
-      if (!ticket?.url || !ticket.token) return finish(false, "게임 탭에 계산을 연결하지 못했어요.");
-      const host = doc.createElement("div");
-      host.hidden = true;
-      host.style.setProperty("display", "none", "important");
-      const shadow = host.attachShadow({mode: "closed"});
-      const frame = doc.createElement("iframe");
-      frame.title = "포케캐치 가이드 계산";
-      frame.src = ticket.url;
-      shadow.append(frame);
-      job.token = ticket.token;
-      job.host = host;
-      doc.body.append(host);
-    } catch {
-      if (running === job) finish(false, "게임 탭에 계산을 연결하지 못했어요.");
-    }
-  });
-
-  chrome.runtime.onMessage.addListener((message, sender) => {
-    if (sender.id !== chrome.runtime.id) return;
-    if (message?.type === "pkc-inline-calc-progress" && running?.token && message.token === running.token) {
-      if (typeof message.stage === "string") running.stage = message.stage;
-      if (Number.isFinite(message.fraction)) running.fraction = Math.max(running.fraction ?? 0, Math.min(1, message.fraction));
-      if (Number.isFinite(message.seconds) && message.seconds >= 0) running.seconds = message.seconds;
-      renderProgress();
-    }
-    if (message?.type === "pkc-inline-calc-finished" && running?.token && message.token === running.token) {
-      finish(message.ok === true, message.detail);
-    }
-    if (message?.type === "pkc-recommendation-hints" && message.result?.key) {
-      const {key, groups, summary, supportKeys} = message.result;
-      if (message.config?.leagueStarts) leagueStarts = message.config.leagueStarts;
-      const scopeKey = recommendationScopeKey(key);
-      if (!scopeKey) return;
-      const previous = summaries.get(scopeKey);
-      if (!groups?.length && !summary) summaries.delete(scopeKey);
-      else {
-        summaries.delete(scopeKey);
-        summaries.set(scopeKey, {key, groups, summary: summary || (previous?.key === key ? previous.summary : "") || "", supportKeys});
-        if (summaries.size > 24) summaries.delete(summaries.keys().next().value);
-      }
-      queue();
-    }
-    if (message?.type === "pkc-recommendation-hints" && message.clear) {
-      summaries.clear();
-      queue();
-    }
-  });
-
-  function pokemonKey(img) {
-    const src = img.getAttribute("src") ?? "";
-    const match = src.match(/(?:^|\/)pokemon\/(?:art\/|anim\/)?(shiny\/)?(?:still\/)?(\d+)\.(?:png|gif|webp)(?:[?#].*)?$/);
-    return match ? `${match[2]}:${Number(Boolean(match[1]))}` : null;
+    return {screen, anchor, chooser, summaryAnchor: !picker || chooser ? anchor : null};
   }
 
   // Match a visible card to a saved run by the actual displayed Pokémon. Do
@@ -307,6 +150,12 @@
       if (matching.length > 1) return null;
     }
     return null;
+  }
+
+  function pokemonKey(img) {
+    const src = img.getAttribute("src") ?? "";
+    const match = src.match(/(?:^|\/)pokemon\/(?:art\/|anim\/)?(shiny\/)?(?:still\/)?(\d+)\.(?:png|gif|webp)(?:[?#].*)?$/);
+    return match ? `${match[2]}:${Number(Boolean(match[1]))}` : null;
   }
 
   function restoreBag(entry) {
@@ -374,7 +223,7 @@
 
   function syncBags(root) {
     const next = new Set();
-    const runs = root ? readScreen(true)?.runs ?? [] : [];
+    const runs = root ? readScreen({preview: true, openedRaidRegion, leagueStarts})?.runs ?? [] : [];
     if (runs.length) {
       const labels = [...root.querySelectorAll("span, small, b, div")].filter(node => !node.children.length &&
         /^(가방|Bag|Sac)$/i.test(node.textContent.trim()));
@@ -435,25 +284,7 @@
     try {
       const place = scope();
       const key = recommendationScopeKey(recommendationDisplayKey(place?.screen));
-      const calculationKey = inlineCalculationKey(place?.screen);
-      const mode = place?.screen?.mode;
-      simulationOptions.hidden = !mode;
-      simulationControls[0].control.hidden = mode === "tower";
-      dailyRegion = mode === "daily-raid" ? place.screen.region : null;
-      if (currentKey !== calculationKey) {
-        status.textContent = "";
-        currentKey = calculationKey;
-        renderProgress();
-      }
-      const showSimulation = typeof inGameEnabled === "undefined" || inGameEnabled("simulation");
-      if (!showSimulation && running) finish(false);
       if (place?.anchor?.parentElement) {
-        if (!showSimulation) action.remove();
-        else if (place.chooser) {
-          if (place.chooser.firstElementChild !== action) place.chooser.prepend(action);
-        } else if (place.before) {
-          if (action.nextElementSibling !== place.anchor) place.anchor.before(action);
-        } else if (place.anchor.nextElementSibling !== action) place.anchor.after(action);
         const result = typeof inGameEnabled === "undefined" || inGameEnabled("recommendations") ? summaries.get(key) : null;
         syncSupportMarks(place.chooser, result?.supportKeys);
         const rows = result?.groups ?? [];
@@ -462,27 +293,29 @@
             row.label, row.metric, row.members.map(mon => mon.name).join(", "),
           ].filter(Boolean).join(" · ")).join(" / ");
           const text = [recommendationStageLabel(result.key), details].filter(Boolean).join(" · ");
+          if (!overviewOwned()) createOverview();
           if (overview.dataset.pkcCalcKey !== result.key) overview.open = false;
           overview.dataset.pkcCalcKey = result.key;
           if (overviewSummary.textContent !== text) {
             overviewSummary.textContent = text;
             overviewDetail.textContent = text;
           }
-          const anchor = showSimulation ? action : place.summaryAnchor;
-          if (anchor.nextElementSibling !== overview) anchor.after(overview);
-        } else overview.remove();
+          if (place.chooser) {
+            if (place.chooser.firstElementChild !== overview) place.chooser.prepend(overview);
+          } else if (place.summaryAnchor.nextElementSibling !== overview) {
+            place.summaryAnchor.after(overview);
+          }
+        } else removeOverview();
       } else {
         syncSupportMarks(null);
-        action.remove();
-        overview.remove();
+        removeOverview();
       }
       const showRewards = typeof inGameEnabled === "undefined" || inGameEnabled("rewards");
       if (!showRewards) choices.clear();
       syncBags(showRewards ? doc.querySelector("#screen-underground.active") : null);
     } catch {
       syncSupportMarks(null);
-      action.remove();
-      overview.remove();
+      removeOverview();
       for (const entry of bags.values()) restoreBag(entry);
       bags.clear();
     }
@@ -513,4 +346,41 @@
   doc.addEventListener("pkc-in-game-preferences", sync);
   setInterval(sync, 950);
   sync();
+
+  function receive(message) {
+    if (message?.type === "pkc-recommendation-hints" && message.result?.key) {
+      const {key, groups, summary, supportKeys} = message.result;
+      if (message.config?.leagueStarts) leagueStarts = message.config.leagueStarts;
+      const scopeKey = recommendationScopeKey(key);
+      if (!scopeKey) return;
+      const previous = summaries.get(scopeKey);
+      if (!groups?.length && !summary) summaries.delete(scopeKey);
+      else {
+        summaries.delete(scopeKey);
+        summaries.set(scopeKey, {key, groups, summary: summary || (previous?.key === key ? previous.summary : "") || "", supportKeys});
+        if (summaries.size > 24) summaries.delete(summaries.keys().next().value);
+      }
+      queue();
+    }
+    if (message?.type === "pkc-recommendation-hints" && message.clear) {
+      summaries.clear();
+      queue();
+    }
+  }
+  return {receive, sync, queue};
+}
+// <<< pkc-in-game-calculator-core
+
+(() => {
+  if (globalThis.pkcInGameCalculatorInstalled) return;
+  globalThis.pkcInGameCalculatorInstalled = true;
+  const calculator = pkcInGameCalculator({
+    doc: document,
+    readScreen: ({preview, openedRaidRegion, leagueStarts}) => readGameRoster({}, [], null, timedMegaRaids, null, preview,
+      openedRaidRegion, leagueStarts, {}, false, false, null, preview ? "expedition-preview" : true),
+  });
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (sender.id !== chrome.runtime.id) return;
+    calculator.receive(message);
+  });
 })();
