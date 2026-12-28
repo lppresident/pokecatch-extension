@@ -56,6 +56,8 @@
   <script src="supplemental-info.js" defer></script>
   <script src="mega-rotation.js" defer></script>
   <script src="guide-navigation.js" defer></script>
+  <script src="game-alerts.js" defer></script>
+  <script src="game-alert-settings.js" defer></script>
   <script src="popup.js" defer></script>
   <script src="update.js" defer></script>
 </head>
@@ -97,9 +99,19 @@
   <details id="guide-settings">
     <summary aria-label="가이드 설정" title="가이드 설정"><span aria-hidden="true">⚙︎</span></summary>
     <div class="guide-settings-sheet">
+      <details class="supplemental-settings" data-desktop-only>
+        <summary>브라우저 알림</summary>
+        <label><input type="checkbox" role="switch" data-game-alert="pension100"> 키우미집 Lv.100 달성</label>
+        <label><input type="checkbox" role="switch" data-game-alert="expeditionDone"> 지하통로 탐험 종료</label>
+        <label><input type="checkbox" role="switch" data-game-alert="tradeEnding"> 교환 마감 1분 전</label>
+        <label><input type="checkbox" role="switch" data-game-alert="tradeSuccess"> 교환 성사</label>
+        <label><input type="checkbox" role="switch" data-game-alert="adventure100"> 모험 2~5번 Lv.100 달성</label>
+        <p>Chrome·Arc 등 데스크톱 브라우저의 알림을 허용해 주세요. 레벨 및 교환 성사는 게임 탭에서 저장 변경을 감지합니다. 예약 알림은 브라우저가 실행 중이면 받을 수 있어요.</p>
+        <button type="button" id="game-alert-test">테스트 알림</button>
+        <p id="game-alert-status" role="status" aria-live="polite"></p>
+      </details>
       <details class="supplemental-settings" open>
         <summary>게임 화면 바로가기</summary>
-        <label data-desktop-only><input type="checkbox" role="switch" data-in-game="simulation" checked> 시뮬레이션 시작</label>
         <label><input type="checkbox" role="switch" data-in-game="reset" checked> 모험 리셋</label>
       </details>
       <details class="supplemental-settings">
@@ -108,7 +120,6 @@
         <label><input type="checkbox" role="switch" data-in-game="rewards" checked> 지하통로 보상 미리보기</label>
         <label data-mobile-only><input type="checkbox" role="switch" data-in-game="quests" checked> 모험 보상 안내</label>
         <label><input type="checkbox" role="switch" data-in-game="market" checked> 교환장의 미등록 필터</label>
-        <label><input type="checkbox" role="switch" data-in-game="tradeResults" checked> 이로치 교환 결과</label>
       </details>
       <details class="supplemental-settings">
         <summary>게임 전체 표시</summary>

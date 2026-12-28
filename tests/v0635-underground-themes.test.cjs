@@ -180,8 +180,8 @@ test("v0.6.35 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("app.443c0fff1a.js"));
   assert.ok(doc.includes("4683d5b759"));
   assert.ok(doc.includes("140건"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.106");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.4.106");
-  assert.match(safari, /^\/\/ @version\s+0\.4\.106$/m);
-  assert.ok(safari.includes('version: "0.4.106", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.107");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.4.107");
+  assert.match(safari, /^\/\/ @version\s+0\.4\.107$/m);
+  assert.ok(safari.includes('version: "0.4.107", site: "https://lppresident.github.io/pokecatch-extension"'));
 });

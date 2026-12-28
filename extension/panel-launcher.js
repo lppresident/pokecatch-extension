@@ -1,5 +1,7 @@
 "use strict";
 
+importScripts("game-data.js", "game-alerts.js", "game-alert-worker.js");
+
 const gameOrigins = new Set(["https://pokecatch-online.app", "https://pokecatch-online.netlify.app"]);
 const guidePage = chrome.runtime.getURL("popup.html");
 const calculationTickets = new Map();
