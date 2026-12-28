@@ -9,7 +9,7 @@ const boardJs = fs.readFileSync(path.join(root, "guide-board.js"), "utf8");
 const boardCss = fs.readFileSync(path.join(root, "guide-board.css"), "utf8");
 
 // v0.4.102: 디스코드 @destryyy 최신 공략 8종 게시 + 공략 게시판 정리.
-// 패치 카드 16건은 맨 위 #guide-update-notes 접이식(기본 닫힘) 안에, 공략 카드 13개는 그 아래에.
+// 패치 카드 17건은 맨 위 #guide-update-notes 접이식(기본 닫힘) 안에, 공략 카드 13개는 그 아래에.
 // 상단 .gb-feature 배너는 제거.
 
 const NEW_CARDS = [
@@ -23,7 +23,7 @@ const NEW_CARDS = [
   ["guide-candy-rankup", "training", "candy-rankup-v0633.webp"],
 ];
 const PATCH_IDS = [
-  "guide-patch-notes",
+  "guide-patch-06351", "guide-patch-notes",
   "guide-patch-0635", "guide-patch-06342", "guide-patch-06341", "guide-patch-0634",
   "guide-patch-06332", "guide-patch-06331", "guide-patch-0633", "guide-patch-0632",
   "guide-patch-06313", "guide-patch-06312", "guide-patch-06230", "guide-patch-06292",
@@ -77,18 +77,20 @@ test("guide board starts with the update-notes fold and lists guide cards after 
   assert.equal((guidePart.match(/data-guide-category="/g) || []).length, 13);
 });
 
-test("all 16 patch cards stay inside #guide-update-notes as nested patch details", () => {
-  assert.equal((updateBlock.match(/data-guide-category="patch"/g) || []).length, 17, "outer + 16 patch cards");
+test("all 17 patch cards stay inside #guide-update-notes as nested patch details", () => {
+  assert.equal((updateBlock.match(/data-guide-category="patch"/g) || []).length, 18, "outer + 17 patch cards");
   for (const id of PATCH_IDS) {
     assert.ok(updateBlock.includes('id="' + id + '"'), "missing inside fold: " + id);
   }
   assert.ok(postsHtml.includes("새 패치 카드는 이 #guide-update-notes 안 맨 위"));
-  assert.ok(updateBlock.includes("패치 카드 16건"));
-  // 접이식 안에서는 #guide-patch-notes가 맨 위 패치 카드다.
+  assert.ok(updateBlock.includes("패치 카드 17건"));
+  // 접이식 안 맨 위는 최신 패치 카드 #guide-patch-06351, 그다음이 공식 업데이트 내역 카드 #guide-patch-notes다.
   const notesAt = updateBlock.indexOf('id="guide-patch-notes"');
   const firstInner = updateBlock.indexOf('<details class="gb-post"', updateBlock.indexOf('class="gb-body gb-update-list"'));
-  assert.equal(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-notes"), true);
-  assert.ok(notesAt > 0);
+  assert.equal(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-06351"), true);
+  const secondInner = updateBlock.indexOf('<details class="gb-post"', firstInner + 20);
+  assert.equal(updateBlock.slice(secondInner, secondInner + 120).includes("guide-patch-notes"), true);
+  assert.ok(notesAt > 0 && notesAt > firstInner);
 });
 
 test("eight new @destryyy guide cards are posted with visible images, sources and unique ids", () => {
@@ -300,5 +302,5 @@ test("sources section lists the 12/26~28 renewals and marks the v0.6.01 original
     assert.ok(fs.existsSync(path.join(root, "assets/guide-1208", old)));
   }
   assert.ok(src.includes("@destryyy"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.108");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.109");
 });

@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.108</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.109</span></a>
       </nav>
     </div>
   </header>
@@ -448,33 +448,121 @@
       </div>
       <div class="gb-posts">
         <!-- 업데이트 노트: 게임 공식 업데이트 내역과 버전별 패치 카드를 한 줄 접이식으로 묶었습니다.
-             새 패치 카드는 이 #guide-update-notes 안 맨 위(#guide-patch-notes 바로 위)에 추가하세요.
+             새 패치 카드는 이 #guide-update-notes 안 맨 위(공식 업데이트 내역 카드 #guide-patch-notes 위)에 추가하세요.
              기본은 닫힘 상태이고, '업데이트' 필터·#guide-update-notes·#guide-patch-* 해시로 들어오면 guide-board.js가 펼칩니다. -->
         <details class="gb-post gb-update-notes" id="guide-update-notes" data-guide-category="patch">
           <summary>
             <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
             <span class="gb-summary">
-              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-27">12/27</time></span>
-              <strong>업데이트 노트 · 전체 펼치기</strong><span class="gb-sub">게임 공식 업데이트 내역과 버전별 패치 카드 16건 · v0.6.35(12/27)까지</span>
+              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-28">12/28</time></span>
+              <strong>업데이트 노트 · 전체 펼치기</strong><span class="gb-sub">게임 공식 업데이트 내역과 버전별 패치 카드 17건 · v0.6.351(12/28)까지</span>
             </span>
-            <span class="gb-impact">v0.6.35</span><span class="gb-expand" aria-hidden="true"></span>
+            <span class="gb-impact">v0.6.351</span><span class="gb-expand" aria-hidden="true"></span>
           </summary>
           <div class="gb-body gb-update-list">
             <p class="muted">아래 카드를 누르면 해당 버전의 변경 내용이 펼쳐집니다. <strong>업데이트</strong> 필터를 누르면 이 묶음이 열립니다.</p>
+            <details class="gb-post" id="guide-patch-06351" data-guide-category="patch">
+              <summary>
+                <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
+                <span class="gb-summary">
+                  <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-28">12/28</time></span>
+                  <strong>제작자 한마디 창 · 교환 목록 수요별 정리 · 친구 3시간 새로고침 · 버그 수정</strong><span class="gb-sub">v0.6.351 · 제작자 후원 안내 1회 팝업, 교환 후보 수요별 정렬·즐겨찾기 하단, 친구 목록 3시간 새로고침과 남은 시간, 레이드 대여 합류·이로치 알·팀 선택·도감 필터 수정</span>
+                </span>
+                <span class="gb-impact">v0.6.351</span><span class="gb-expand" aria-hidden="true"></span>
+              </summary>
+              <div class="gb-body">
+                <p class="gb-version">v0.6.351 · 2026-12-28 (파리) · 12/28 19:11 KST 반영 · 편의성·버그 수정</p>
+                <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+                  <li>💬 <strong>제작자 한마디 창</strong>: 다음에 게임을 열 때 딱 한 번 · 오래 플레이한 계정에 후원 버튼 포함 · 새 계정은 몇 시간 플레이 뒤 한 번만</li>
+                  <li>🔁 <strong>교환</strong>: 내놓을 포켓몬 목록이 수요별로 나뉘고 즐겨찾기는 맨 아래 · 제안이 3개여도 만들기 화면 유지 + 최대 안내</li>
+                  <li>👥 <strong>친구·레이드</strong>: 친구 목록 3시간마다 새로고침과 남은 시간 표시 · 레이드 중 추가한 포켓몬은 다음 도전부터 합류 · 지하통로 HP 가득 출발</li>
+                  <li>🐛 <strong>버그 수정</strong>: 팀 선택 큰 포켓몬 잘림·PC 검색 흔들림·태블릿 시작 층 겹침·도감 희귀도 필터 빈 지방 숨김·이로치 알·실루엣</li>
+                </ul></div>
+                <div class="gb-patch-grid">
+              <div class="gb-patch-section"><h4>💬 제작자 한마디 창 (1회)</h4><ul class="gb-patch-list">
+                <li>다음에 게임을 열 때 작은 창이 <strong>딱 한 번</strong> 나타납니다. 오래 플레이해 왔다면 고맙다는 인사와 함께, 응원하고 싶은 사람을 위한 후원 버튼이 그 안에 있습니다.</li>
+                <li>새로 시작한 플레이어에게는 몇 시간 플레이한 뒤 한 번만 나타나고 그 뒤로는 다시 나오지 않습니다.</li>
+                <li>이미 후원해 준 사람에게는 내가 확인할 방법이 없어 미안하다는 말과 함께, 모두 응원해 줘서 고맙다는 인사가 붙습니다.</li>
+              </ul></div>
+              <div class="gb-patch-section"><h4>🧭 편의성 개선</h4><ul class="gb-patch-list">
+                <li><strong>교환</strong>: 내놓을 포켓몬을 고를 때 목록이 찾는 포켓몬 목록처럼 <strong>수요별로 나뉘어</strong> 보이고, 즐겨찾기는 맨 아래에 모입니다.</li>
+                <li><strong>친구</strong>: 목록이 이제 <strong>3시간마다 새로고침</strong>되고 다음 새로고침까지 남은 시간이 화면에 표시됩니다. 친구 요청과 답변은 계속 자동으로 도착합니다.</li>
+                <li><strong>온라인 저장</strong>: 다른 기기의 타이틀 화면에 이어받는 온라인 저장의 시각이 표시됩니다. 그 뒤 다른 곳에서 플레이했다면 먼저 그 기기에서 디스켓 버튼으로 저장합니다.</li>
+                <li><strong>챕터 메가 레이드</strong>: 메가스톤 두 개를 이미 가지고 있으면 배틀 후 챕터로 돌아갑니다.</li>
+                <li><strong>밝은 테마</strong>: 모든 화면과 창의 색 있는 머리글에서 제목과 숫자가 잘 보입니다.</li>
+              </ul></div>
+              <div class="gb-patch-section"><h4>🐛 버그 수정 — 친구가 빌려준 포켓몬</h4><ul class="gb-patch-list">
+                <li><strong>오늘의 레이드</strong>: 레이드 중에 추가한 포켓몬은 다음 도전부터 함께 싸웁니다.</li>
+                <li><strong>지하통로</strong>: 빌려준 포켓몬이 항상 HP가 가득 찬 상태로 출발합니다.</li>
+                <li><strong>팀 선택</strong>: 이제 빌려준 포켓몬도 친밀도 레벨별로 정렬됩니다.</li>
+                <li><strong>친구 카드</strong>: 빌려주는 포켓몬이 팀 선택 화면과 똑같이 표시됩니다.</li>
+              </ul></div>
+              <div class="gb-patch-section"><h4>🐛 버그 수정 — 전설의 구역·엘리트 리그</h4><ul class="gb-patch-list">
+                <li>지하통로나 키우미집에 간 포켓몬이 팀에서 빠지지 않던 문제를 고쳐, 이제 누르면 팀에서 뺄 수 있습니다.</li>
+                <li>배틀 중에 왼쪽 카드(휴대폰에서는 챕터 버튼)를 누르면 모험의 챕터가 열리던 것을, 이제 <strong>싸우고 있는 구역이나 리그</strong>가 열리도록 고쳤습니다.</li>
+              </ul></div>
+              <div class="gb-patch-section"><h4>🐛 버그 수정 — 교환과 알</h4><ul class="gb-patch-list">
+                <li><strong>교환</strong>: 진행 중인 제안이 3개면 제안 만들기 화면이 사라지던 문제를 고쳐, 이제 그대로 보이고 “최대”라고 알려 줍니다.</li>
+                <li><strong>배틀타워·친구 선물의 이로치 알</strong>: 이미 얻었다가 교환으로 보낸 이로치가 다시 나올 수 있던 문제를 고쳐, 이제 <strong>한 번도 얻은 적 없는 포켓몬</strong>이 먼저 나옵니다.</li>
+              </ul></div>
+              <div class="gb-patch-section"><h4>🐛 버그 수정 — 화면</h4><ul class="gb-patch-list">
+                <li>친구: 이름을 정하거나 바꾸면 친구 코드를 바로 쓸 수 있습니다.</li>
+                <li>팀 선택: 큰 포켓몬이 더 이상 칸에서 잘리지 않고, 태블릿에서 친구가 빌려준 포켓몬도 마찬가지입니다.</li>
+                <li>컴퓨터의 팀 선택: 검색할 때 창이 더 이상 흔들리지 않습니다.</li>
+                <li>태블릿과 작은 화면의 지하통로: 시작 층 선택이 더 이상 상대의 타입을 가리지 않습니다.</li>
+                <li>PC: 메가 필터를 켠 채 포켓몬을 옮겨도 다른 포켓몬의 사용자 지정 순서가 사라지지 않습니다.</li>
+                <li>포켓몬 도감: 희귀도 필터만 켜면 결과가 없는 지방은 숨겨집니다.</li>
+                <li>실루엣: 아직 발견하지 못한 포켓몬을 길게 눌러도 이제 모든 화면에서 이미지가 보이지 않습니다.</li>
+              </ul></div>
+              <div class="gb-patch-section"><h4>🔎 게임 코드에서 확인한 내용</h4><ul class="gb-patch-list">
+                <li><strong>데이터 스냅샷은 v0.6.35와 동일</strong>: POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·FORMS·STATUS 모두 변동 없음 → <strong>18타입 최강 딜러 TOP 5·확장 시뮬레이터 변동 없음</strong>.</li>
+                <li><code>CONFIG</code> 변경은 1건: <code>DEV_WORD.ALL_BEFORE = Date.UTC(2026, 11, 29)</code> 추가(제작자 후원 창을 보여 줄 계정 기준 시각). 지하통로·교환·친구·레이드 상수는 그대로입니다.</li>
+                <li><strong>이로치 알</strong>: 새 <code>neverShiny</code> 규칙으로 한 번도 이로치로 얻은 적 없는 종(교환으로 보낸 것 포함) → 도감 미등록 → 전체 후보 순으로 먼저 고릅니다.</li>
+                <li><strong>레이드 대여</strong>: <code>state.raids.allies</code>의 대여 포켓몬 uid가 <code>f-&lt;친구&gt;-&lt;n&gt;</code>에서 <code>rl-&lt;그룹 키&gt;-&lt;n&gt;</code>으로 바뀌고 <code>Raids.lentJoin</code>(레이드 중 추가한 포켓몬은 다음 도전부터 합류)이 추가됐습니다. 확장은 <code>allyFrom</code>·<code>allies</code>를 uid로 그대로 짝지어 읽어 영향이 없습니다.</li>
+                <li><strong>DOM 선택자</strong>: 교환 수요 구분선(<code>.ot-dem-sep</code>)·즐겨찾기 묶음(<code>.ot-dem-fav</code>)·3건 안내(<code>.ot-full-m</code>)만 추가됐고, 친구 목록 <code>friends_list</code> RPC와 응답 형식, 도감의 빈 지방 숨김(<code>.dex-region[hidden]</code>)도 확장이 쓰는 <code>.ot-cell</code>·<code>.ot-link-act</code>·<code>#dex-regions</code>·<code>.fr-tile</code> 선택자를 그대로 둡니다.</li>
+              </ul></div>
+                </div>
+                <aside class="gb-thread"><div><time datetime="2026-12-28">12/28</time> <strong>확장 데이터·시뮬레이터는 그대로예요</strong></div><p>이번 패치는 데이터·상수 변경이 없어 시뮬레이터와 타입별 TOP 5는 변동이 없습니다. 확장은 교환 데이터의 빌드 표기만 v0.6.351로 맞췄고, 게임 화면의 교환·친구·도감 표시는 그대로 동작합니다.</p></aside>
+                <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1558176191184240682" target="_blank" rel="noopener">공식 Discord 변경 이력</a> · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">게임 v0.6.351 변경 기록(notes/ko.json)</a> · <a href="https://pokecatch-online.app/bundle/app.a01ad7ce1a.js" target="_blank" rel="noopener">클라이언트 번들 대조</a></p>
+              </div>
+            </details>
             <details class="gb-post" id="guide-patch-notes" data-guide-category="patch">
               <summary>
                 <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
                 <span class="gb-summary">
-                  <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-27">12/27</time></span>
-                  <strong>게임 공식 업데이트 내역 (개발자 패치노트)</strong><span class="gb-sub">인게임 변경 기록 140건 · v0.6.35(12/27) 기준 · 최신순 한국어 정리</span>
+                  <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-28">12/28</time></span>
+                  <strong>게임 공식 업데이트 내역 (개발자 패치노트)</strong><span class="gb-sub">인게임 변경 기록 141건 · v0.6.351(12/28) 기준 · 최신순 한국어 정리</span>
                 </span>
-                <span class="gb-impact">v0.6.35</span><span class="gb-expand" aria-hidden="true"></span>
+                <span class="gb-impact">v0.6.351</span><span class="gb-expand" aria-hidden="true"></span>
               </summary>
               <div class="gb-body">
-                <p class="gb-version">기준 v0.6.35 · 2026-12-27 · 인게임 설정 → 변경 기록(Changelog) 원문</p>
-                <p>개발자(Julien / SireChaussette)가 게임 안 <strong>설정 → 변경 기록</strong>에 직접 남긴 공식 패치노트를 프랑스어 원문에서 옮겨 정리했습니다. v0.6.33부터 변경 기록이 언어별 파일(<code>notes/ko.json</code>)로 나뉘어, 앱이 불러오는 기록은 <strong>140건 · 2026-10-10 ~ 2026-12-27</strong>입니다. 원문에 없는 내용은 넣지 않았고 최신 버전부터 이어집니다. 최근 3개 버전(v0.6.35 / v0.6.342 / v0.6.341)은 자세히, 그 앞은 버전별 한 줄 요약입니다.</p>
-                <h4>최신 · v0.6.35 ~ v0.6.341 (12/27)</h4>
+                <p class="gb-version">기준 v0.6.351 · 2026-12-28 · 인게임 설정 → 변경 기록(Changelog) 원문</p>
+                <p>개발자(Julien / SireChaussette)가 게임 안 <strong>설정 → 변경 기록</strong>에 직접 남긴 공식 패치노트를 프랑스어 원문에서 옮겨 정리했습니다. v0.6.33부터 변경 기록이 언어별 파일(<code>notes/ko.json</code>)로 나뉘어, 앱이 불러오는 기록은 <strong>141건 · 2026-10-10 ~ 2026-12-28</strong>입니다. 원문에 없는 내용은 넣지 않았고 최신 버전부터 이어집니다. 최근 3개 버전(v0.6.351 / v0.6.35 / v0.6.342)은 자세히, 그 앞은 버전별 한 줄 요약입니다.</p>
+                <h4>최신 · v0.6.351 ~ v0.6.342 (12/28)</h4>
                 <div class="gb-patch-grid gb-patch-grid--detail">
+                  <div><h4>v0.6.351 · 제작자 한마디 창·교환 후보 수요별 정리·친구 3시간 새로고침 (12/28)</h4>
+                    <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+                      <li>💬 제작자 한마디 창: 다음에 게임을 열 때 딱 한 번 — 오래 플레이한 계정에만 후원 버튼 포함</li>
+                      <li>🔁 교환: 내놓을 포켓몬 목록이 수요별로 나뉘고 즐겨찾기는 맨 아래 · 제안 3건이어도 만들기 화면 유지</li>
+                      <li>👥 친구 목록 3시간마다 새로고침·남은 시간 표시 · 레이드 대여 포켓몬은 다음 도전부터 합류 · 지하통로 HP 가득 출발</li>
+                      <li>🐛 팀 선택 잘림·검색 흔들림·태블릿 시작 층 선택·도감 희귀도 필터 빈 지방 숨김·이로치 알·실루엣 수정</li>
+                    </ul></div>
+                    <section class="gb-patch-section"><h5>💬 제작자 한마디</h5><ul class="gb-patch-list">
+                      <li>다음에 게임을 열 때 작은 창이 딱 한 번 나타나고, 오래 플레이해 왔다면 고맙다는 인사와 함께 후원 버튼이 그 안에 있습니다.</li>
+                      <li>새로 시작한 플레이어에게는 몇 시간 플레이한 뒤 한 번만 나타나고, 이미 후원한 분들에게는 따로 확인할 수 없어 미안하다는 말이 붙습니다.</li>
+                    </ul></section>
+                    <section class="gb-patch-section"><h5>🧭 편의성 개선</h5><ul class="gb-patch-list">
+                      <li>교환: 내놓을 포켓몬 목록이 찾는 포켓몬 목록처럼 수요별로 나뉘고 즐겨찾기는 맨 아래에 모입니다.</li>
+                      <li>친구 목록이 3시간마다 새로고침되고 남은 시간이 표시됩니다(친구 요청·답변은 계속 자동 도착). 다른 기기 타이틀 화면에는 온라인 저장 시각이 표시됩니다.</li>
+                      <li>챕터 메가 레이드: 메가스톤 두 개를 이미 가지고 있으면 배틀 후 챕터로 돌아갑니다. 밝은 테마의 색 있는 머리글에서 제목·숫자가 잘 보입니다.</li>
+                    </ul></section>
+                    <section class="gb-patch-section"><h5>🐛 버그 수정</h5><ul class="gb-patch-list">
+                      <li><strong>빌려준 포켓몬</strong>: 오늘의 레이드에서 레이드 중 추가한 포켓몬이 다음 도전부터 함께 싸우고, 지하통로는 항상 HP가 가득 찬 상태로 출발하며, 팀 선택은 친밀도 레벨별 정렬·친구 카드 표시가 팀 선택 화면과 같아집니다.</li>
+                      <li><strong>전설의 구역·엘리트 리그</strong>: 지하통로·키우미집에 간 포켓몬도 누르면 팀에서 뺄 수 있고, 배틀 중 왼쪽 카드(휴대폰은 챕터 버튼)를 누르면 싸우고 있는 구역·리그가 열립니다.</li>
+                      <li><strong>교환·알</strong>: 진행 중인 제안이 3개여도 제안 만들기 화면이 남고 최대라고 알려 줍니다. 배틀타워·친구 선물의 이로치 알은 한 번도 얻은 적 없는 포켓몬이 먼저 나옵니다.</li>
+                      <li><strong>화면</strong>: 팀 선택 큰 포켓몬 잘림(태블릿 대여 포함)·PC 검색 흔들림·지하통로 시작 층 선택 겹침·PC 메가 필터 사용자 지정 순서·도감 희귀도 필터 빈 지방 숨김·미발견 실루엣·친구 코드를 고쳤습니다.</li>
+                    </ul></section>
+                  </div>
                   <div><h4>v0.6.35 · 지하통로 새 테마 6개·바위 30초·테마별 탐험 일지 (12/27)</h4>
                     <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
                       <li>⛏️ 지하통로 테마 6→12개(수풀·공업·빙결·유골·아지트·운석) — 모든 타입이 두 테마에 등장</li>
@@ -513,30 +601,10 @@
                       <li>iPad: 왼쪽 메뉴를 맨 아래까지 스크롤할 수 있고, 가이드·Discord 버튼이 더 이상 잘리지 않습니다.</li>
                     </ul></section>
                   </div>
-                  <div><h4>v0.6.341 · 전설 메가 이로치 조정·교환 편의성 (12/27)</h4>
-                    <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
-                      <li>⚖️ 전설 메가 레이드 이로치 8종: HP ×0.8 · 공격력 ×0.96~0.98</li>
-                      <li>🔁 교환: ✨ Shiny 버튼 · 내 제안 한 줄 · 수요 순 정렬과 수요·지방·도감 필터</li>
-                      <li>📖 게임 가이드 교환 페이지에 수요 등급별 확률·시간과 시장 분위기 효과표 추가</li>
-                      <li>🐛 도감 발견 장소 → 챕터 페이지 바로 열기 · 키우미집 부화 시간 · iPhone·iPad 오래된 파일 정리</li>
-                    </ul></div>
-                    <section class="gb-patch-section"><h5>🔁 교환</h5><ul class="gb-patch-list">
-                      <li>내 제안 탭에서 일반·이로치 제안을 바로 만들 수 있고, ✨ Shiny 버튼을 누르면 목록이 그 자리에서 바뀝니다.</li>
-                      <li>내 제안: 진행 중인 제안이 하나씩 한 줄로 표시됩니다.</li>
-                      <li>받고 싶은 포켓몬 고르기: 내 포켓몬을 먼저 고르면 종이 수요 순으로 정렬되고, 필터로 수요·지방·도감 미등록 포켓몬만 봅니다.</li>
-                      <li>게임 가이드의 교환 페이지가 수요와 마켓을 확률·시간과 함께 설명합니다.</li>
-                    </ul></section>
-                    <section class="gb-patch-section"><h5>⚖️ 밸런스</h5><ul class="gb-patch-list">
-                      <li>전설 메가 레이드의 색이 다른(이로치) 버전을 조정했습니다. 이로치 8종 모두 HP ×0.8, 공격력 ×0.96~0.98입니다(일반 버전·엘리트 I~V는 그대로).</li>
-                    </ul></section>
-                    <section class="gb-patch-section"><h5>🐛 버그 수정</h5><ul class="gb-patch-list">
-                      <li>도감(휴대폰): 발견 장소를 누르면 해당 챕터 페이지가 바로 열립니다.</li>
-                      <li>키우미집(휴대폰): 부화까지 남은 시간이 더 이상 두 줄로 나뉘지 않습니다.</li>
-                      <li>iPhone·iPad: 배경·큰 이미지가 아직 안 보이면 게임이 브라우저의 오래된 파일을 스스로 정리하고 다음에 열 때 복구합니다. 저장 데이터는 그대로입니다.</li>
-                    </ul></section>
                   </div>
                 </div>
-                <h4>12월 27일 · v0.6.34</h4>
+                <h4>12월 27일 · v0.6.341 ~ v0.6.34</h4>
+                <div class="gb-thread"><time datetime="2026-12-27">12/27</time><strong>v0.6.341 · 전설 메가 이로치 조정·교환 편의성</strong> 전설 메가 레이드 이로치 8종의 HP를 ×0.8, 공격력을 ×0.96~0.98로 낮췄습니다(일반·엘리트 I~V는 그대로). 교환에서 내 제안 한 줄 표시·✨ Shiny 전환·받을 종 수요 순 정렬과 수요·지방·도감 미등록 필터가 추가되고, 게임 가이드 교환 페이지에 수요 등급별 확률·시간과 시장 분위기 효과표가 붙었습니다. 도감(휴대폰) 발견 장소에서 챕터 페이지 바로 열기, 키우미집 부화 시간 줄바꿈, iPhone·iPad 오래된 파일 정리를 고쳤습니다.</div>
                 <div class="gb-thread"><time datetime="2026-12-27">12/27</time><strong>v0.6.34 · 키우미집 마나피 이로치 알·교환 규칙 정리</strong> 마나피가 부화하면 알 100개를 더 부화한 뒤 마나피와 신오의 수로로 돌아가 확정 이로치 알을 받습니다(이미 이로치 마나피면 두 번째 알은 일반). 이로치 교환에서 일반 모습을 미리 잡아 둬야 하던 조건을 없앴고, 지하통로 기록이 0부터 다시 시작하며 꺼 둔 동안의 키우미집 사탕 XP와 iPhone·iPad 이미지·글자 높이를 고쳤습니다.</div>
                 <h4>12월 26일 · v0.6.332 ~ v0.6.33</h4>
                 <div class="gb-thread"><time datetime="2026-12-26">12/26</time><strong>v0.6.332 · 챕터 메가 레이드 날씨 출현 수정</strong> 날씨가 맞는데도 챕터 메가 레이드가 나타나지 않던 문제를 고쳐, 구간의 자연 날씨가 비·눈이면 해시 판정과 상관없이 등장합니다(메가야도란·메가샤크니아·메가얼음귀신 3종). 공식 기록 외 코드 값: 세계 트레이너 교환 <code>SHINY_NEW</code> 0.05 → 0.15.</div>
@@ -682,7 +750,7 @@
                 <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>버그 사냥</strong> 도시 교환 컷신, 전투, 챕터 루프, 모바일 수정.</div>
                 <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>교환 정상화</strong> 교환 접수 오류 긴급 수정과 메뉴 정리.</div>
                 <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>온라인 교환과 살아있는 도시</strong> 플레이어 간 온라인 교환, 도시 연출, 무지개시티 카지노, 가방.</div>
-                <p class="gb-source">원문: 게임 v0.6.35 변경 기록(설정 → 변경 기록 · <code>notes/ko.json</code>) · 140건 전수 확인 · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">pokecatch-online.app</a></p>
+                <p class="gb-source">원문: 게임 v0.6.351 변경 기록(설정 → 변경 기록 · <code>notes/ko.json</code>) · 141건 전수 확인 · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">pokecatch-online.app</a></p>
               </div>
             </details>
             <details class="gb-post" id="guide-patch-0635" data-guide-category="patch">
@@ -2258,24 +2326,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.108</span>
+        <span class="version-badge" title="최신 버전">v0.4.109</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.108</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.109</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.108</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.109</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.108</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.109</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -2299,7 +2367,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.108</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.109</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -2360,6 +2428,14 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.109 · 게임 v0.6.351 반영 — 제작자 한마디 창·교환 수요별 정리·친구 3시간 새로고침 (공략 카드)</summary>
+        <ul>
+          <li>공략 게시판에 게임 <strong>v0.6.351</strong> 패치 카드(<code>#guide-patch-06351</code>)를 추가하고 공식 업데이트 내역을 <strong>141건 · v0.6.351(12/28) 기준</strong>으로 올렸습니다. v0.6.341 상세는 한 줄 요약으로 내렸습니다.</li>
+          <li>게임 번들(v0.6.351, 빌드 <code>ab134b0fa7</code>, <code>app.a01ad7ce1a.js</code>)을 v0.6.35와 대조했습니다. POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·FORMS·STATUS 스냅샷과 지하통로·교환·친구·레이드 상수는 그대로이고, <code>CONFIG</code>는 <code>DEV_WORD.ALL_BEFORE</code> 한 항목만 추가됐습니다 → <strong>확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음</strong>. 교환 데이터 빌드 표기만 v0.6.351로 맞췄습니다.</li>
+          <li>교환 후보 수요 구분선·즐겨찾기 묶음·3건 안내, 친구 목록 3시간 새로고침, 도감 빈 지방 숨김 등 게임 화면 변경은 확장이 쓰는 선택자(<code>.ot-cell</code>·<code>.ot-link-act</code>·<code>#dex-regions</code>·<code>.fr-tile</code>)를 그대로 둡니다.</li>
+        </ul>
+      </details>
+      <details>
         <summary>v0.4.108 · 모험팀 만렙 알림 대상 확대</summary>
         <p>현재 모험팀 6마리 모두를 대상으로 Lv.100 도달을 감지합니다. 이미 만렙인 개체, 새로 편성한 만렙 개체, PC 보유 개체는 알림에서 제외하고 키우미집은 별도 설정을 유지합니다. 기존 알림 ON/OFF 설정은 그대로 이어집니다.</p>
       </details>
