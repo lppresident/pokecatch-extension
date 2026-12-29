@@ -82,6 +82,65 @@ function lineupStopWorker() {
   lineupState.requestId++;
   lineupState.busy = null;
   lineupState.draftAtSearch = null;
+  lineupProgressClear();
+}
+
+/* ---------- search progress (issue #76 steering: 다른 팀 찾기·빈 자리 탐색 진행률) ---------- */
+const lineupProgress = {startedAt: 0, label: "", stage: "", count: "", fraction: null, timer: null};
+function lineupProgressClock() {
+  return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+}
+function lineupProgressText() {
+  const seconds = Math.floor((lineupProgressClock() - lineupProgress.startedAt) / 1000);
+  const percent = lineupProgress.fraction === null ? "" : "전체 약 " + Math.min(99, Math.floor(lineupProgress.fraction * 100)) + "%";
+  return [lineupProgress.label, lineupProgress.stage, lineupProgress.count, percent, seconds + "초 경과"]
+    .filter(Boolean).join(" · ");
+}
+function lineupProgressPaint() {
+  const status = rankNode("lineup-status");
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = lineupProgressText(); }
+}
+// 버튼을 누른 즉시 상태 문구와 <progress> 바를 보여 주고, 1초마다 경과 시간을 갱신한다.
+function lineupProgressShow(label) {
+  lineupProgressClear();
+  lineupProgress.startedAt = lineupProgressClock();
+  lineupProgress.label = label || "";
+  lineupProgress.stage = "";
+  lineupProgress.count = "";
+  lineupProgress.fraction = null;
+  const bar = rankNode("lineup-progress");
+  if (bar) { bar.max = 1; bar.removeAttribute("value"); bar.hidden = false; }
+  lineupProgressPaint();
+  if (typeof setInterval === "function") {
+    lineupProgress.timer = setInterval(() => {
+      if (!lineupState.busy) { lineupProgressClear(); return; }
+      lineupProgressPaint();
+    }, 1000);
+    if (lineupProgress.timer && typeof lineupProgress.timer === "object" && lineupProgress.timer.unref) lineupProgress.timer.unref();
+  }
+}
+// 워커 searchProgress 메시지: 단계명 + 처리량 + 전체 진행률을 실시간 반영한다.
+function lineupProgressUpdate(progress) {
+  if (!progress) return;
+  const {stage, done, total, fraction} = progress;
+  if (stage) lineupProgress.stage = String(stage);
+  lineupProgress.count = total ? `${Number(done ?? 0).toLocaleString("ko-KR")}/${Number(total).toLocaleString("ko-KR")}` : "";
+  if (Number.isFinite(fraction)) {
+    lineupProgress.fraction = Math.max(lineupProgress.fraction ?? 0, Math.min(1, fraction));
+    const bar = rankNode("lineup-progress");
+    if (bar) bar.value = lineupProgress.fraction;
+  }
+  lineupProgressPaint();
+}
+function lineupProgressClear() {
+  if (lineupProgress.timer) clearInterval(lineupProgress.timer);
+  lineupProgress.timer = null;
+  lineupProgress.fraction = null;
+  lineupProgress.stage = "";
+  lineupProgress.count = "";
+  lineupProgress.label = "";
+  const bar = rankNode("lineup-progress");
+  if (bar) { bar.hidden = true; bar.removeAttribute("value"); }
 }
 
 function lineupIsSupported(context = currentLineupContext()) {
@@ -230,6 +289,7 @@ function lineupDraftSignature() {
     } : null),
     excluded: lineupState.excluded.map(row => [row.type, row.key, row.speciesId]).sort(),
     searchSource: lineupState.searchSource, allShiny: lineupState.allShiny, allTaste: lineupState.allTaste,
+    candidateRules: typeof simCandidateRules === "function" ? simCandidateRules() : null,
   });
 }
 function baseShiny(mon) { return Boolean(mon?.shiny); }
@@ -238,18 +298,53 @@ function lineupSlotKey(slot) {
   if (!base) return "";
   return base.guideUid ?? (base.virtual ? "v:" + base.id : "r:" + base.rosterIndex + ":" + base.id);
 }
-function lineupSpeciesKey(mon) {
-  return typeof teamSpeciesKey === "function" ? teamSpeciesKey(mon) : String(projectionBase(mon.id));
+// v0.5.6 (issue #76): 제외 키는 팀 중복 제약용 teamSpeciesKey() ("mega")를 쓰지 않는다.
+//  - lineupFormKey: 도감 ID 그대로(폼이면 폼 ID, 예: 메가야도란 70801)
+//  - lineupSpeciesKey: 같은 종 패밀리 키(기본 종 ID, 예: 야도란 80) — 그 종의 폼 포함
+//  - lineupIsForm: 기본 종이 아닌 폼(메가·원시·지역폼 등)
+function lineupFormKey(mon) {
+  const id = Number(mon?.id);
+  return Number.isFinite(id) ? String(id) : "";
 }
+function lineupSpeciesKey(mon) {
+  const id = Number(mon?.id);
+  if (!Number.isFinite(id)) return "";
+  return String(projectionBase(id));
+}
+function lineupIsForm(mon) {
+  const id = Number(mon?.id);
+  return Number.isFinite(id) && projectionBase(id) !== id;
+}
+// 제외 규칙: uid = 보유 개체 1마리, form = 같은 도감 ID(폼) 전체, species = 같은 종 전체(폼 포함).
+// 전체 도감 가상 후보(개별 uid 없음)는 보유 개체 1마리 제외(uid)라도 같은 도감 ID면 막아,
+// "제외한 개체가 가상 후보로 다시 추천되는" 우회를 막는다.
 function lineupExcludedMatch(mon, extraKey = null) {
   if (!mon) return false;
   const uid = extraKey ?? mon.guideUid ?? (mon.virtual ? null : "r:" + mon.rosterIndex);
+  const form = lineupFormKey(mon);
   const species = lineupSpeciesKey(mon);
+  const virtual = Boolean(mon.virtual) || String(extraKey ?? "").startsWith("v:");
   return lineupState.excluded.some(row => {
-    if (row.type === "species") return row.speciesId === species || row.speciesId === String(projectionBase(mon.id));
-    if (row.type === "uid") return uid != null && row.key === uid;
+    if (row.type === "uid") {
+      if (uid != null && row.key === uid) return true;
+      return virtual && row.formId === form;
+    }
+    if (row.type === "form") return row.formId === form;
+    if (row.type === "species") return row.speciesId === species;
     return false;
   });
+}
+// 워커(빈 자리 탐색의 메가진화 폼 후보 등)에 넘기는 직렬화 가능한 제외 규칙.
+function lineupExclusionSpec() {
+  const spec = {uids: [], forms: [], species: [], virtualForms: []};
+  for (const row of lineupState.excluded) {
+    if (row.type === "uid") {
+      if (row.key) spec.uids.push(row.key);
+      if (row.formId) spec.virtualForms.push(row.formId);
+    } else if (row.type === "form") spec.forms.push(row.formId);
+    else if (row.type === "species") spec.species.push(row.speciesId);
+  }
+  return spec;
 }
 function lineupMemberKey(mon) {
   if (!mon) return null;
@@ -259,15 +354,23 @@ function lineupMemberKey(mon) {
 function lineupAddExclusion(slot) {
   const base = slot?.base;
   if (!base || slot.missing) return;
-  if (base.virtual) {
-    const species = lineupSpeciesKey(base);
-    if (!lineupState.excluded.some(row => row.type === "species" && row.speciesId === species))
-      lineupState.excluded.push({type: "species", key: "species:" + species, speciesId: species, label: base.profile?.name ?? String(base.id)});
+  const formId = lineupFormKey(base);
+  const speciesId = lineupSpeciesKey(base);
+  const name = base.profile?.name ?? String(base.id);
+  const has = (type, key) => lineupState.excluded.some(row => row.type === type && row.key === key);
+  if (lineupIsForm(base)) {
+    // 메가·원시·지역폼: 같은 폼 ID(도감 ID) 전체를 제외한다. 다른 메가는 그대로 둔다.
+    if (!has("form", "form:" + formId))
+      lineupState.excluded.push({type: "form", key: "form:" + formId, formId, speciesId, label: name});
+  } else if (base.virtual) {
+    // 전체 도감 가상 후보(개별 uid 없음): 같은 종 전체(그 종의 폼 포함)를 제외한다.
+    if (!has("species", "species:" + speciesId))
+      lineupState.excluded.push({type: "species", key: "species:" + speciesId, speciesId, formId, label: name});
   } else {
+    // 보유 개체 1마리만 제외한다. 같은 종·폼 전체는 칩의 체크박스로 넓힌다.
     const key = lineupMemberKey(base);
-    if (!lineupState.excluded.some(row => row.type === "uid" && row.key === key))
-      lineupState.excluded.push({type: "uid", key, speciesId: lineupSpeciesKey(base),
-        label: (base.profile?.name ?? String(base.id)) + (base.lent ? " · 대여" : ""), uid: key});
+    if (!has("uid", key))
+      lineupState.excluded.push({type: "uid", key, formId, speciesId, label: name + (base.lent ? " · 대여" : ""), uid: key});
   }
   lineupState.fillResult = null;
 }
@@ -614,11 +717,25 @@ function lineupRenderExclusions() {
       box.addEventListener("change", () => {
         if (box.checked) {
           row.type = "species"; row.key = "species:" + row.speciesId;
-          row.label = (gameData.dex[row.speciesId]?.name ?? row.label) + " (종·폼)";
+          row.label = (gameData.dex[row.speciesId]?.name ?? row.label) + " (종·폼 전체)";
         }
         lineupDraftChanged();
       });
       label.append(box, " 같은 종·폼 전체 제외");
+      body.append(label);
+    } else if (row.type === "form") {
+      // 메가 등 폼 하나만 제외했다. 체크하면 기본 종까지 포함해 제외한다.
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.addEventListener("change", () => {
+        if (box.checked) {
+          row.type = "species"; row.key = "species:" + row.speciesId;
+          row.label = (gameData.dex[row.speciesId]?.name ?? row.label) + " (종 전체)";
+        }
+        lineupDraftChanged();
+      });
+      label.append(box, " 같은 종 전체 제외 (" + (gameData.dex[row.speciesId]?.name ?? "기본 종") + " 포함)");
       body.append(label);
     }
     body.append(rankButton("제외 해제", () => {
@@ -655,9 +772,13 @@ function lineupRenderFillResult() {
     return;
   }
   const sample = result.members ?? [];
+  // v0.5.6 (issue #76): 메가진화 폼 채우기 후보는 speciesId(폼 ID)로 이름을 찾는다.
+  // 같은 rosterIndex 의 원본 개체(예: 야도란) 이름을 잘못 붙이지 않는다.
   const labelFor = member => {
+    const speciesId = member.speciesId ?? null;
+    if (speciesId != null) return gameData.dex[speciesId]?.name ?? `도감 #${speciesId}`;
     const mon = sample.find(row => row.rosterIndex === member.id);
-    return mon?.name ?? (gameData.dex[member.speciesId ?? member.id]?.name ?? `도감 #${member.speciesId ?? member.id}`);
+    return mon?.name ?? (gameData.dex[member.id]?.name ?? `도감 #${member.id}`);
   };
   const renderCombo = (combo, index) => {
     const card = document.createElement("article");
@@ -685,8 +806,20 @@ function lineupRenderFillResult() {
   }
   const note = document.createElement("p");
   note.className = "detail";
-  note.textContent = `휴리스틱 탐색 · 비교 조합 ${Number(result.compared ?? 0).toLocaleString("ko-KR")}개 · 최종 후보 검증 ${Number(stage.trials ?? result.verifyTrials ?? 0).toLocaleString("ko-KR")}회 — 완전 최적을 보장하지 않아요. 검증 횟수는 설정의 직접 편성 검증값을 따릅니다.`;
+  note.textContent = `휴리스틱 탐색 · 비교 조합 ${Number(result.compared ?? 0).toLocaleString("ko-KR")}개 · 최종 후보 검증 ${Number(stage.trials ?? result.verifyTrials ?? 0).toLocaleString("ko-KR")}회 — 완전 최적을 보장하지 않아요. 검증 횟수는 설정의 직접 편성 검증값을 따릅니다. · 후보 가정: ${lineupSourceLabel(result.source ?? lineupState.searchSource)}${simSettings.includeMega === false ? " · 메가진화 추천 OFF" : ""}`;
   root.append(note);
+}
+function lineupSourceLabel(source = lineupState.searchSource) {
+  return source === "all" ? "전체 도감 V · Lv.100"
+    : source === "ownedV" ? "내 보유 V (레벨 유지)" : "내 보유 · 설정 기준";
+}
+function lineupSourceShort(source = lineupState.searchSource) {
+  return source === "all" ? "전체 도감 V" : source === "ownedV" ? "내 보유 V" : "내 보유";
+}
+function lineupPoolNote(source = lineupState.searchSource) {
+  if (source === "all") return "전체 도감 V · Lv.100: 미보유 포함 · 최종진화체만 · Lv.100 / 랭크 V 가상 개체. 이로치 가정·공격형 포록(탐색 옵션)도 함께 적용돼요.";
+  if (source === "ownedV") return "내 보유 V: 내 보유 개체의 랭크만 V로 가정하고 레벨·개체·이로치 보너스·포록은 그대로 써요. 대여 개체는 실제 랭크를 유지해요.";
+  return "내 보유 · 설정 기준: 내 보유 개체를 실제 랭크·레벨로 검색해요. 랭크 I 이상·친구 대여 포함 등 설정을 따르고, 보유 개체의 메가진화 후보도 함께 비교해요.";
 }
 function lineupRenderFindMenu() {
   const menu = rankNode("lineup-find-menu");
@@ -694,8 +827,13 @@ function lineupRenderFindMenu() {
     const allNote = rankNode("lineup-all-note");
     if (allNote) allNote.hidden = !(rankNode("lineup-all-taste")?.checked);
   }
-  const sourceSelect = rankNode("lineup-fill-source");
-  if (sourceSelect) sourceSelect.value = lineupState.searchSource;
+  // v0.5.6 (issue #76 steering): 후보 풀은 라디오 하나로 고르고, 아래 탐색 버튼이 그 풀에서 검색한다.
+  for (const source of ["owned", "ownedV", "all"]) {
+    const radio = rankNode("lineup-pool-" + source);
+    if (radio) radio.checked = lineupState.searchSource === source;
+  }
+  const note = rankNode("lineup-pool-note");
+  if (note) note.textContent = lineupPoolNote();
 }
 function renderLineupEditor() {
   if (!lineupState.open) return;
@@ -717,16 +855,7 @@ function renderLineupEditor() {
     contextLine.textContent = parts.filter(Boolean).join(" · ");
   }
   const findMenu = rankNode("lineup-find-menu");
-  if (findMenu) {
-    findMenu.hidden = !lineupIsSupported(context);
-    const ownedBtn = rankNode("lineup-find-owned");
-    const allBtn = rankNode("lineup-find-all");
-    const unavailable = lineupState.busy || !lineupEffectiveMembers().length;
-    if (ownedBtn) ownedBtn.disabled = Boolean(unavailable);
-    if (allBtn) allBtn.disabled = Boolean(unavailable);
-    if (ownedBtn) ownedBtn.textContent = "내 보유 전체 V로 탐색" + (lineupState.searchSource === "all" ? "" : "");
-    if (allBtn) allBtn.textContent = "전체 도감 V로 탐색";
-  }
+  if (findMenu) findMenu.hidden = !lineupIsSupported(context);
   lineupRenderSlots();
   lineupRenderExclusions();
   const members = lineupEffectiveMembers();
@@ -739,14 +868,22 @@ function renderLineupEditor() {
     const virtualRanks = lineupState.slots.filter(lineupIsVirtualRank).length;
     const virtualMembers = lineupState.slots.filter(slot => slot?.base?.virtual).length;
     const lens = members.filter(mon => mon.lent).length;
-    summary.textContent = `편성 ${members.length}/${lineupMaxSlots} · 빈 자리 ${lineupMaxSlots - members.length} · 가상 V ${virtualRanks} · 전체 도감 가상 ${virtualMembers} · 대여 ${lens}`;
+    summary.textContent = `편성 ${members.length}/${lineupMaxSlots} · 빈 자리 ${lineupMaxSlots - members.length} · 가상 V ${virtualRanks} · 전체 도감 가상 ${virtualMembers} · 대여 ${lens} · 후보 가정 ${lineupSourceLabel()}`;
   }
   const fillButton = rankNode("lineup-fill-search");
   const fillable = members.length >= 1 && members.length <= 5 && !pairError && !missingCount;
   if (fillButton) {
     fillButton.hidden = !fillable;
     fillButton.disabled = !fillable || Boolean(lineupState.busy);
-    fillButton.textContent = `빈 자리 조합 탐색 · ${lineupMaxSlots - members.length}자리`;
+    fillButton.textContent = `빈 자리 조합 탐색 · ${lineupMaxSlots - members.length}자리 · ${lineupSourceShort()}`;
+  }
+  // 6마리가 다 찼을 때는 같은 풀에서 전체 팀을 다시 찾는 버튼이 검색을 맡는다.
+  const teamButton = rankNode("lineup-team-search");
+  if (teamButton) {
+    const teamSearchable = members.length === lineupMaxSlots && !pairError && !missingCount;
+    teamButton.hidden = !teamSearchable;
+    teamButton.disabled = !teamSearchable || Boolean(lineupState.busy);
+    teamButton.textContent = `이 풀에서 팀 다시 찾기 · ${lineupSourceShort()}`;
   }
   // v0.5.0 review #5: direct calculation allows the actual mode's minimum (elite /
   // legendary Mega capture: 1..6 members, empty slots allowed). Fill-search above stays
@@ -775,6 +912,7 @@ function renderLineupEditor() {
   }
   const legacyNote = rankNode("lineup-all-note");
   if (legacyNote) legacyNote.hidden = !(rankNode("lineup-all-taste")?.checked);
+  if (!lineupState.busy) lineupProgressClear();
 }
 
 /* ---------- picker ---------- */
@@ -880,7 +1018,22 @@ function lineupOwnedCandidates(context, {includeFriendLend = simSettings.include
   const eligibility = lineupBattleEligibility(context?.mode);
   return (candidates ?? []).filter(mon => mon && mon[eligibility] === true &&
     (!mon.lent || (includeFriendLend && !context?.worldBoss)) && simRecommendEligible(mon) &&
+    // v0.5.6 (issue #76): 메가진화 추천 OFF면 보유 메가·원시폼을 추천/채우기 후보에서 뺀다.
+    (simSettings.includeMega !== false || !mon.profile?.mega) &&
     fixed.every(other => !other || projectionTeamError([other, mon], false, context) === null));
+}
+// v0.5.6 (issue #76): 빈 자리 탐색·다른 팀 찾기도 본 비교(elite)처럼 보유 개체의
+// 메가진화 폼을 후보로 만들 수 있게, 같은 메가스톤 인벤토리와 진화 가능 개체를 넘긴다.
+function lineupMegaInventory() {
+  if (!game?.growthInventory) return null;
+  return {...game.growthInventory, owned: game.ownedDex};
+}
+function lineupFormCandidates(context) {
+  if (!context || context.worldBoss || simSettings.includeMega === false) return [];
+  const megaBases = new Set(Object.values(shinyDexData.megaBase ?? {}));
+  const eligibility = lineupBattleEligibility(context.mode);
+  return (candidates ?? []).filter(mon => mon && mon[eligibility] === true && megaBases.has(mon.id) &&
+    simRecommendEligible(mon) && (simSettings.includeFriendLend || !mon.lent));
 }
 function lineupFillPool(fixedEffective, source) {
   const usedKeys = new Set(fixedEffective.map(mon => lineupMemberKey(mon)).filter(Boolean));
@@ -893,12 +1046,16 @@ function lineupFillPool(fixedEffective, source) {
   });
   let raw;
   if (source === "all") {
-    raw = projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex});
+    // v0.5.6 (issue #76): 전체 도감 가상 후보는 개별 uid 가 없다. virtual 표시를 하고
+    // 고정 자리(-1..-6)와 겹치지 않는 rosterIndex 를 준다.
+    raw = projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex})
+      .map((mon, index) => ({...mon, virtual: true, rosterIndex: -(1000 + index)}));
   } else {
     raw = lineupOwnedCandidates(lineupState.context, {includeFriendLend: simSettings.includeFriendLend, fixed: fixedEffective});
   }
   const out = [];
   for (const mon of raw) {
+    if (simSettings.includeMega === false && mon.profile?.mega) continue;
     const key = lineupMemberKey(mon);
     if (usedKeys.has(key)) continue;
     if (!mon.virtual && usedUids.has(mon.guideUid ?? ("r:" + mon.rosterIndex))) continue;
@@ -942,11 +1099,13 @@ async function lineupRunFillSearch() {
   lineupState.busy = "fill";
   lineupState.draftAtSearch = signature;
   const status = rankNode("lineup-status");
-  if (status) { status.dataset.ownMessage = "1"; status.textContent = "빈 자리 조합 탐색 중…"; }
+  // 버튼을 누른 즉시 상태 문구 + <progress> 바를 띄운다(issue #76 steering).
+  lineupProgressShow("빈 자리 조합 탐색");
   renderLineupEditor();
   let worker;
   try { worker = createSimulationWorker(); } catch {
     lineupState.busy = null;
+    lineupProgressClear();
     if (status) status.textContent = "조합 탐색을 시작하지 못했어요.";
     renderLineupEditor();
     return;
@@ -955,12 +1114,18 @@ async function lineupRunFillSearch() {
   const lookup = new Map(payload.pool.map(({mon}) => [mon.rosterIndex, mon]));
   // The context already carries the normalized opponent snapshot (modeKind/threat/
   // screen.chroma) built by currentLineupContext(), the same one team comparison uses.
-  const screen = {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null,
+  // v0.5.6 (issue #76): 본 비교(elite)와 같은 메가진화 폼 후보·제외 목록을 넘긴다.
+  // (전체 도감 V 가상 후보에는 메가 폼이 이미 들어 있으므로 formCandidates 는 비운다.)
+  const screen = {...context.screen, currentTeam: [], includeMega: simSettings.includeMega !== false,
+    formCandidates: source === "all" ? [] : lineupFormCandidates(context),
+    megaInventory: source === "all" ? null : lineupMegaInventory(),
+    excludeSpec: lineupExclusionSpec(),
     exactProjection: false, fullDexProjection: source === "all", projectionAlternatives: false, chroma: context.screen.chroma ?? null};
   const threat = {...context.threat};
   const finish = () => { if (lineupState.busy === "fill") lineupState.busy = null; };
   const release = () => {
     finish();
+    lineupProgressClear();
     if (lineupState.worker === worker) lineupState.worker = null;
     if (lineupState.draftAtSearch === signature) lineupState.draftAtSearch = null;
     try { worker.terminate(); } catch {}
@@ -972,7 +1137,7 @@ async function lineupRunFillSearch() {
       return;
     }
     if (data.searchProgress) {
-      if (status) { status.dataset.ownMessage = "1"; status.textContent = `빈 자리 조합 탐색 · ${data.searchProgress.stage ?? ""}`; }
+      lineupProgressUpdate(data.searchProgress);
       return;
     }
     release();
@@ -1001,7 +1166,8 @@ async function lineupRunFillSearch() {
   try {
     worker.postMessage({kind: "lineup-fill", requestId, modeKind: context.mode, threat, screen,
       candidates: payload.fixedMons, fillMons: payload.pool.map(({mon}) => mon),
-      opponentTier: context.opponentStage ?? null, trials: simSettings.directTrials, deep: true});
+      opponentTier: context.opponentStage ?? null, trials: simSettings.directTrials, deep: true,
+      candidateRules: simCandidateRules()});
   } catch {
     release();
     if (status) status.textContent = "빈 자리 조합 탐색을 시작하지 못했어요.";
@@ -1021,8 +1187,16 @@ function lineupApplyCombo(combo, result) {
   const lookup = lineupState.fillLookup;
   emptySlots.forEach((slot, i) => {
     const rosterIndex = combo.fills[i];
-    const mon = lookup?.get(rosterIndex);
+    let mon = lookup?.get(rosterIndex);
     if (!mon) return;
+    // v0.5.6 (issue #76): 워커가 만든 메가진화 폼 후보(formFrom)는 같은 rosterIndex 의
+    // 보유 개체를 폼 ID(speciesId)로 바꿔 적용한다.
+    const speciesId = combo.fillSpecies?.[i] ?? null;
+    if (speciesId != null && Number(mon.id) !== Number(speciesId)) {
+      const profile = gameData.dex[speciesId];
+      if (!profile) return;
+      mon = {...mon, id: speciesId, profile, formFrom: combo.fillForms?.[i] ?? mon.id};
+    }
     const snapshot = lineupSnapshotFromRoster(mon, slot);
     if (snapshot) lineupState.slots[slot] = {base: snapshot, override: null, missing: false};
   });
@@ -1067,7 +1241,7 @@ function lineupStartCalculation() {
   lineupState.draftAtSearch = signature;
   lineupState.lastCalcSignature = signature;
   const status = rankNode("lineup-status");
-  if (status) { status.dataset.ownMessage = "1"; status.textContent = `가상 편성 ${payload.members.length}마리 · ${Number(simSettings.directTrials).toLocaleString("ko-KR")}회 검증 중…`; }
+  lineupProgressShow(`가상 편성 ${payload.members.length}마리 · ${Number(simSettings.directTrials).toLocaleString("ko-KR")}회 검증`);
   renderLineupEditor();
   let worker;
   try { worker = createSimulationWorker(); } catch {
@@ -1082,6 +1256,7 @@ function lineupStartCalculation() {
   const finish = () => { if (lineupState.busy === "exact") lineupState.busy = null; };
   const release = () => {
     finish();
+    lineupProgressClear();
     if (lineupState.worker === worker) lineupState.worker = null;
     if (lineupState.draftAtSearch === signature) lineupState.draftAtSearch = null;
     try { worker.terminate(); } catch {}
@@ -1093,8 +1268,7 @@ function lineupStartCalculation() {
       return;
     }
     if (data.searchProgress) {
-      const p = data.searchProgress;
-      if (status) { status.dataset.ownMessage = "1"; status.textContent = `직접 편성 ${Number(p.done ?? 0).toLocaleString("ko-KR")}/${Number(p.total ?? 0).toLocaleString("ko-KR")} · ${p.stage ?? ""}`; }
+      lineupProgressUpdate(data.searchProgress);
       return;
     }
     release();
@@ -1120,39 +1294,51 @@ function lineupStartCalculation() {
   };
   worker.postMessage({kind: "lineup-exact", requestId, modeKind: payload.modeKind, candidates: snapshotTeam,
     threat: payload.threat, screen: payload.screen, opponentTier: payload.opponentTier ?? null,
-    trials: simSettings.directTrials, deep: true});
+    trials: simSettings.directTrials, deep: true, candidateRules: simCandidateRules()});
 }
 
 /* "다른 팀 찾기": re-search the whole team using the owned-V or full-dex-V projection. */
-function lineupStartSearch(source) {
+function lineupStartSearch(source = lineupState.searchSource) {
   if (lineupState.busy) return;
   const context = lineupState.context;
   if (!lineupIsSupported(context)) return;
-  const owned = source === "ownedV";
-  // Owned-V search uses the same battle-eligibility flags as fill search; lent copies
+  // v0.5.6 (issue #76 steering): 라디오로 고른 후보 풀(owned / ownedV / all)에서 팀 전체를 다시 찾는다.
+  const poolSource = ["owned", "ownedV", "all"].includes(source) ? source : "ownedV";
+  const owned = poolSource !== "all";
+  const projectedRank = poolSource === "ownedV";
+  // Owned search uses the same battle-eligibility flags as fill search; lent copies
   // are allowed only when friend lending is on and keep their actual rank/bonuses.
-  const pool = owned
-    ? lineupOwnedCandidates(context).map(mon => mon.lent ? mon : ({...mon, rank: 5}))
-    : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex});
+  // v0.5.6 (issue #76): 후보 제외 목록과 메가진화 추천 설정을 탐색 풀에도 적용한다.
+  // 전체 도감 V 가상 후보는 virtual 표시와 고정 자리와 겹치지 않는 rosterIndex 를 받는다.
+  const pool = (owned
+    ? lineupOwnedCandidates(context).map(mon => projectedRank && !mon.lent ? {...mon, rank: 5} : mon)
+    : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex})
+      .map((mon, index) => ({...mon, virtual: true, rosterIndex: -(1000 + index)})))
+    .filter(mon => (simSettings.includeMega !== false || !mon.profile?.mega) &&
+      !lineupExcludedMatch(mon, mon.virtual ? "v:" + mon.id : null));
   if (!pool.length) {
     const status = rankNode("lineup-status");
-    if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "랭크 I 이상 출전 후보가 없어요. 랭크 0 개체는 자동으로 넣지 않아요." : "전체 도감 후보를 만들지 못했어요."; renderLineupEditor(); }
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "추천 조건을 충족하는 포켓몬이 없어요. " + simCandidateShortageHint() : "전체 도감 후보를 만들지 못했어요."; renderLineupEditor(); }
     return;
   }
   const requestId = ++lineupState.requestId;
   const signature = lineupDraftSignature();
   lineupState.busy = "search";
   lineupState.draftAtSearch = signature;
-  lineupState.searchSource = owned ? "ownedV" : "all";
+  lineupState.searchSource = poolSource;
   const status = rankNode("lineup-status");
-  if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "내 보유 전체 V로 팀 탐색 중…" : "전체 도감 V로 팀 탐색 중…"; }
+  // 버튼을 누른 즉시 상태 문구 + <progress> 바를 띄우고, 실행 가정도 함께 알린다.
+  lineupProgressShow(poolSource === "all" ? "전체 도감 V 팀 탐색 · 미보유 포함 · 최종진화체만 · Lv.100/랭크 V"
+    : poolSource === "ownedV" ? "내 보유 V 팀 탐색 · 랭크만 V 가정 · 레벨 유지"
+    : "내 보유 팀 탐색 · 실제 랭크·레벨");
   renderLineupEditor();
   let worker;
-  try { worker = createSimulationWorker(); } catch { lineupState.busy = null; lineupState.draftAtSearch = null; renderLineupEditor(); return; }
+  try { worker = createSimulationWorker(); } catch { lineupState.busy = null; lineupState.draftAtSearch = null; lineupProgressClear(); renderLineupEditor(); return; }
   lineupState.worker = worker;
   const finish = () => { if (lineupState.busy === "search") lineupState.busy = null; };
   const release = () => {
     finish();
+    lineupProgressClear();
     if (lineupState.worker === worker) lineupState.worker = null;
     if (lineupState.draftAtSearch === signature) lineupState.draftAtSearch = null;
     try { worker.terminate(); } catch {}
@@ -1164,7 +1350,7 @@ function lineupStartSearch(source) {
       return;
     }
     if (data.searchProgress) {
-      if (status) { status.dataset.ownMessage = "1"; status.textContent = `${owned ? "내 보유 V" : "전체 도감 V"} 탐색 · ${data.searchProgress.stage ?? ""}`; }
+      lineupProgressUpdate(data.searchProgress);
       return;
     }
     release();
@@ -1193,7 +1379,9 @@ function lineupStartSearch(source) {
     });
     lineupState.slots = slots;
     lineupState.fillResult = null;
-    if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "내 보유 V 탐색 결과를 초안에 불러왔어요. 실제 개체·레벨은 유지하고 랭크만 V로 가정했어요." : "전체 도감 V 탐색 결과를 초안에 불러왔어요. Lv.100·랭크 V 가상 개체예요."; }
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = poolSource === "all" ? "전체 도감 V 탐색 결과를 초안에 불러왔어요. 미보유 포함 · 최종진화체만 · Lv.100·랭크 V 가상 개체예요."
+      : poolSource === "ownedV" ? "내 보유 V 탐색 결과를 초안에 불러왔어요. 실제 개체·레벨은 유지하고 랭크만 V로 가정했어요."
+      : "내 보유 탐색 결과를 초안에 불러왔어요. 실제 랭크·레벨 그대로예요."; }
     renderLineupEditor();
   };
   worker.onerror = () => {
@@ -1202,9 +1390,16 @@ function lineupStartSearch(source) {
     if (status) { status.dataset.ownMessage = "1"; status.textContent = "팀 탐색을 마치지 못했어요. 다시 시도해 주세요."; }
     renderLineupEditor();
   };
+  // v0.5.6 (issue #76): 내 보유 V 탐색은 본 비교처럼 보유 개체의 메가진화 폼
+  // 후보(formCandidates + megaInventory)를 함께 평가한다(전체 도감 V는 풀에 이미 포함).
   worker.postMessage({kind: owned ? "elite-rank-five" : "elite-rank-five-all", requestId,
-    candidates: pool, threat: context.threat, screen: {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null},
-    opponentTier: context.opponentStage ?? null, trials: simSettings.generalTrials, deep: true});
+    candidates: pool, threat: context.threat, keepRank: poolSource === "owned",
+    screen: {...context.screen, currentTeam: [], includeMega: simSettings.includeMega !== false,
+      formCandidates: owned ? lineupFormCandidates(context) : [],
+      megaInventory: owned ? lineupMegaInventory() : null,
+      excludeSpec: lineupExclusionSpec()},
+    opponentTier: context.opponentStage ?? null, trials: simSettings.generalTrials, deep: true,
+    candidateRules: simCandidateRules()});
 }
 
 function lineupOpenBlank() {
@@ -1388,8 +1583,14 @@ function bindRankProjectionPanel() {
   rankNode("lineup-restore")?.addEventListener("click", lineupRestoreOriginal);
   rankNode("lineup-fill-search")?.addEventListener("click", () => void lineupRunFillSearch());
   rankNode("lineup-calculate")?.addEventListener("click", lineupStartCalculation);
-  rankNode("lineup-find-owned")?.addEventListener("click", () => lineupStartSearch("ownedV"));
-  rankNode("lineup-find-all")?.addEventListener("click", () => lineupStartSearch("all"));
+  rankNode("lineup-team-search")?.addEventListener("click", () => lineupStartSearch(lineupState.searchSource));
+  for (const source of ["owned", "ownedV", "all"]) {
+    rankNode("lineup-pool-" + source)?.addEventListener("change", ({target}) => {
+      if (!target.checked) return;
+      lineupState.searchSource = source;
+      lineupDraftChanged();
+    });
+  }
   rankNode("lineup-all-shiny")?.addEventListener("change", ({target}) => { lineupState.allShiny = target.checked; renderLineupEditor(); });
   rankNode("lineup-all-taste")?.addEventListener("change", ({target}) => { lineupState.allTaste = target.checked; renderLineupEditor(); });
   rankNode("rank-exclusion-clear")?.addEventListener("click", () => { lineupState.excluded = lineupState.excluded.filter(row => row.type !== "species"); renderLineupEditor(); });
@@ -1397,6 +1598,4 @@ function bindRankProjectionPanel() {
   rankNode("rank-custom-search")?.addEventListener("input", lineupRenderPicker);
   rankNode("rank-custom-close")?.addEventListener("click", lineupClosePicker);
   rankNode("lineup-blank")?.addEventListener("click", lineupOpenBlank);
-  // The fill source selector lives in the find menu when present.
-  rankNode("lineup-fill-source")?.addEventListener("change", ({target}) => { lineupState.searchSource = target.value; lineupDraftChanged(); });
 }

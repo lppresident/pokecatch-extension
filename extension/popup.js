@@ -70,6 +70,13 @@ function message(text) {
   $("#results").append(p);
 }
 
+// v0.5.x: 키우미집 경험치·배치 추천 패널 ('재화 실측' 탭 안 섹션, 새 탭 없음).
+function refreshDaycareXp(options = {}) {
+  if (typeof renderDaycareXpFromGame !== "function") return;
+  if (!$("#daycare-xp-body")) return;
+  renderDaycareXpFromGame(game, options);
+}
+
 function renderLegendHistory() {
   if (!game) return;
   const resultsRoot = $("#results");
@@ -184,6 +191,7 @@ function renderFriendLendSummary() {
   const lend = game?.friendLend;
   if (!lend || !modeUsesFriendLend()) { section.hidden = true; return; }
   section.hidden = false;
+  section.dataset.enabled = isFriendLendExcluded() ? "OFF" : "ON";
   const copies = Array.isArray(lend.copies) ? lend.copies : [];
   const liveCount = copies.filter((copy) => copy.live).length;
   const emptyHint = "게임에서 '친구가 빌려준 포켓몬' 탭을 한 번 열면 전체 목록이 자동 반영돼요.";
@@ -199,7 +207,7 @@ function renderFriendLendSummary() {
   const modeNames = {expedition: "지하통로", "daily-raid": "오늘의 레이드", elite: "엘리트", capture: "포획", "elite-league": "엘리트 리그"};
   const usableForMode = (copy) => {
     if (copy.legendary || copy.usedToday || !copy.regionOk) return false;
-    if (simRankState(copy) !== "ranked") return false;
+    if (!simRecommendEligible({...copy, lent: true})) return false;
     const candidate = (candidates ?? []).find((entry) => entry.lent && entry.guideUid === copy.uid);
     if (mode === "expedition") return Boolean(candidate?.expedition);
     if (mode === "daily-raid") return Boolean(game.screen?.lentMons?.some((mon) => mon.uid === copy.uid));
@@ -212,17 +220,21 @@ function renderFriendLendSummary() {
     if (copy.legendary) return "전설은 대여 불가";
     if (copy.usedToday) return `오늘 이미 사용함 · ${resetLabel} 후 복귀`;
     if (!copy.regionOk) return "지역 리그 미클리어";
-    if (simRankState(copy) !== "ranked") return simRankLabel(copy) + " · 자동 추천 제외";
+    if (!simRecommendEligible({...copy, lent: true})) return simRankLabel(copy) + " · 자동 추천 제외";
     if (isFriendLendExcluded()) return "친구 대여 제외 설정 중";
     const label = modeNames[mode];
     if (!label) return "사용 가능";
     return usableForMode(copy) ? `${label} 대여 가능` : `${label}에는 사용 불가`;
   };
-  const details = document.createElement("details");
+  const inline = Boolean(section.closest("#mobile-calc-details"));
+  const details = document.createElement(inline ? "div" : "details");
   details.id = "friend-lend-details";
-  details.open = friendLendOpen;
-  details.addEventListener("toggle", () => { friendLendOpen = details.open; });
-  const summary = document.createElement("summary");
+  if (!inline) {
+    details.open = friendLendOpen;
+    details.addEventListener("toggle", () => { friendLendOpen = details.open; });
+  }
+  const summary = document.createElement(inline ? "p" : "summary");
+  if (inline) summary.className = "detail";
   summary.id = "friend-lend-toggle";
   const usableCount = copies.filter((copy) => usableForMode(copy)).length;
   const maxLoot = copies.reduce((best, copy) => Math.max(best, Number(copy.loot) || 0), 0);
@@ -365,6 +377,8 @@ function disconnectGame(statusText) {
   $("#status").textContent = statusText;
   $("#main").hidden = true;
   showGuideView("game");
+  if (typeof resetDaycareXpRender === "function") resetDaycareXpRender();
+  refreshDaycareXp();
   $("#open-dex-view").disabled = true;
   $("#open-trade-view").disabled = true;
   $("#open-legends").disabled = true;
@@ -465,6 +479,7 @@ async function readGame(force) {
       renderAdventureRewards(next.adventureRewards);
       renderEventRules();
       if (activeGuideTab === "legends" && $("main")?.hidden === false) renderLegendHistory();
+      if (activeGuideTab === "meter") refreshDaycareXp();
       return true;
     }
     const previousMode = mode;
@@ -477,6 +492,7 @@ async function readGame(force) {
       next.dailyOffers = next.screen.offersOpen ? next.screen.availableHelpers : changed ? null : game?.dailyOffers;
     }
     game = composeGuideGame(next);
+    if (activeGuideTab === "meter") refreshDaycareXp();
     candidates = game.captured.map((mon, rosterIndex) => ({...mon, rosterIndex, profile: gameData.dex[mon.id]}))
       .filter(({profile}) => profile);
     observedThreat = makeEliteThreat(game.screen);
@@ -535,6 +551,7 @@ async function readGame(force) {
         if (updateDex?.show) updateDex.show(activeGuideTab === "trade");
         if (activeGuideTab === "trade") shinyTradePanel.update(game);
       }
+      if (activeGuideTab === "meter") refreshDaycareXp();
     }
     if (typeof onExpeditionSnapshotChange === "function") onExpeditionSnapshotChange();
     return true;
@@ -631,6 +648,11 @@ function syncGuideContext(tab) {
       if (activeGuideTab === "legends" && game) renderLegendHistory();
     });
   }
+  if (tab === "meter") {
+    void refreshGame(true).then(() => {
+      if (activeGuideTab === "meter") refreshDaycareXp({force: true});
+    });
+  }
 }
 
 onGuideTabChange((tab, previous) => {
@@ -680,6 +702,9 @@ bindSimulationFilters();
 bindExpeditionThemeExclusions();
 bindRankProjectionPanel();
 bindFixedSimulator();
+$("#daycare-adventure-xp")?.addEventListener("change", () => {
+  refreshDaycareXp({force: true});
+});
 
 function reportInlineRun(ok, detail = "") {
   if (inlineRunToken && attachedGameTab !== null) {

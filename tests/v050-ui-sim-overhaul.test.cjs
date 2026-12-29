@@ -55,7 +55,7 @@ test("sim-policy: 실제 보유 랭크 I 이상만 자동 추천 후보로 쓰�
     ], {includeFriendLend: true})
   `, ctx);
   assert.deepEqual([...pool.pool].map(mon => mon.id), [1, 2, 6, 8]);
-  assert.deepEqual([...pool.rank0].map(mon => mon.id), [3, 5]);
+  assert.deepEqual([...pool.belowMin].map(mon => mon.id), [3, 5]);
   assert.deepEqual([...pool.unknown].map(mon => mon.id), [4, 7]);
   const withoutLent = vm.runInContext(`
     simRecommendationPool([{id: 2, rank: 1}, {id: 6, rank: 5, lent: true}], {includeFriendLend: false})
@@ -69,23 +69,36 @@ test("sim-policy: 실제 보유 랭크 I 이상만 자동 추천 후보로 쓰�
   assert.equal(vm.runInContext(`simRankLabel({rank: 0, rankKnown: false})`, ctx), "랭크 미확인");
   assert.equal(vm.runInContext(`simRecommendEligible({rank: 0})`, ctx), false);
   assert.equal(vm.runInContext(`simRecommendEligible({rank: 1})`, ctx), true);
-  const shortage = vm.runInContext(`simShortageNote(4, 6, {rank0: 2, unknown: 1})`, ctx);
+  const shortage = vm.runInContext(`simShortageNote(4, 6, {belowMin: 2, unknown: 1})`, ctx);
   assert.match(shortage, /4마리/);
   assert.match(shortage, /2자리 부족/);
-  assert.match(shortage, /랭크 0 2마리/);
+  assert.match(shortage, /기준 미달 2마리/);
   assert.match(shortage, /랭크 미확인 1마리/);
-  assert.match(shortage, /랭크 0 개체는 자동으로 추가하지 않아요/);
+  assert.match(shortage, /초보자 후보 추가/);
   assert.equal(vm.runInContext(`simShortageNote(6, 6, {})`, ctx), "");
+  const rookiePool = vm.runInContext(`simRecommendationPool([
+    {id: 1, rank: 1, level: 100, ivPercent: 80},
+    {id: 2, rank: 1, level: 99, ivPercent: 95},
+    {id: 3, rank: 1, level: 100, ivPercent: 79.99},
+    {id: 4, rank: 1, level: 100, ivPercent: 100, lent: true},
+    {id: 5, rank: 1, level: 100, ivPercent: null},
+    {id: 6, rank: 3, level: 1},
+    {id: 7, rankKnown: false, level: 100, ivPercent: 90},
+  ], {rules: simCandidateRules({minRecommendRank: 3, noviceCandidates: true})})`, ctx);
+  assert.deepEqual([...rookiePool.pool].map(mon => mon.id), [1, 6, 7]);
+  assert.equal(vm.runInContext(`simRecommendEligible({rank: 1, level: 100, ivPercent: 90}, simCandidateRules({minRecommendRank: 3}))`, ctx), false);
+  assert.equal(vm.runInContext(`simRecommendEligible({rank: 0}, simCandidateRules({minRecommendRank: 0}))`, ctx), true);
+  assert.equal(vm.runInContext(`simRecommendEligible({rank: null}, simCandidateRules({minRecommendRank: 0}))`, ctx), false);
   // 정책 버전은 캐시 키에 들어간다.
-  assert.match(simPopup, /\[kind, level100, trials, gameTab\?\.id, \$\("#sim-opponent-tier"\)\?\.value, SIM_POLICY_VERSION\]/);
+  assert.match(simPopup, /\[kind, level100, trials, gameTab\?\.id, \$\("#sim-opponent-tier"\)\?\.value, SIM_POLICY_VERSION, simCandidateRules\(\)\]/);
   // 워커 측 보충 경로도 rankPolicy가 켜지면 랭크 I 미만·미확인을 자동 후보에서 뺀다.
-  assert.ok(simWorker.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon)) : candidates;"));
-  assert.ok(simWorker.includes("if (rankPolicy && !simRecommendEligible(mon)) continue;"));
-  assert.ok(simPopup.includes("rankPolicy: true, includeFriendLend: simSettings.includeFriendLend"));
+  assert.ok(simWorker.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules) && megaAllowed(mon)) : candidates;"));
+  assert.ok(simWorker.includes("if (rankPolicy && !simRecommendEligible(mon, candidateRules)) continue;"));
+  assert.ok(simPopup.includes("rankPolicy: true, candidateRules: simCandidateRules(), includeFriendLend: simSettings.includeFriendLend"));
   // 현재팀은 랭크 정책 풀과 별도로 평가한다(현재 편성 후보 스냅샷은 필터하지 않음).
   assert.ok(simPopup.includes("const currentTeam = selected.map((id) => candidates.find((mon) => mon.rosterIndex === id && !mon.away));"));
   // 자동 추천 풀에 랭크 0/미확인 부족 안내가 붙는다.
-  assert.ok(simPopup.includes("simShortageNote(pool.length, 6, {rank0: stats?.rank0.length ?? 0"));
+  assert.ok(simPopup.includes("simShortageNote(pool.length, 6, {belowMin: stats?.belowMin.length ?? 0"));
   assert.ok(rankPanel.includes("next.rank = Math.max(0, Math.min(5, Math.floor(Number(slot.override.rank))));"));
 });
 
@@ -99,6 +112,9 @@ test("sim-settings: 기본값(500회·직접 20,000회·100시간·친구 대여
   assert.equal(settings.directTrials, 20000);
   assert.equal(settings.farmHours, 100);
   assert.equal(settings.includeFriendLend, true);
+  assert.equal(settings.minRecommendRank, 1);
+  assert.equal(settings.noviceCandidates, false);
+  vm.runInContext("saveSimSettings({minRecommendRank: 4, noviceCandidates: true, noviceMinLevel: 70, noviceMinIv: 90})", ctx);
   assert.equal(settings.collapsed, false);
   assert.deepEqual(JSON.parse(JSON.stringify(settings.bossAnalysis)),
     {active: false, kind: "elite", target: null, stage: 5, eliteStage: 5, captureStage: 6, region: "kanto", tier: 5});
@@ -117,12 +133,21 @@ test("sim-settings: 기본값(500회·직접 20,000회·100시간·친구 대여
   const reloaded = loadInVm([["sim-settings.js", settingsSrc]], {localStorage: store.localStorage});
   assert.equal(vm.runInContext("simSettings.generalTrials", reloaded), 500);
   assert.equal(vm.runInContext("simSettings.directTrials", reloaded), 5000);
+  assert.equal(vm.runInContext("simSettings.minRecommendRank", reloaded), 4);
+  assert.equal(vm.runInContext("simSettings.noviceCandidates", reloaded), true);
+  assert.equal(vm.runInContext("simSettings.noviceMinLevel", reloaded), 70);
+  assert.equal(vm.runInContext("simSettings.noviceMinIv", reloaded), 90);
+  assert.match(css, /#simulation #sim-actions \{ display: flex; flex-wrap: nowrap/);
+  assert.match(css, /#sim-actions > #simulate \{ flex: 1 1 0; width: auto/);
   // 설정 UI: 일반 100~500, 직접 500~20,000, 모험 100~500시간, 친구 대여 포함.
   const depth = html.slice(html.indexOf('id="sim-depth"'), html.indexOf('id="sim-depth"') + 900);
   for (const choice of ["100", "200", "300", "400", "500"]) assert.ok(depth.includes(`value="${choice}"`));
   const direct = html.slice(html.indexOf('id="sim-custom-depth"'), html.indexOf('id="sim-custom-depth"') + 900);
   for (const choice of ["500", "2000", "5000", "10000", "20000"]) assert.ok(direct.includes(`value="${choice}"`));
   assert.ok(html.includes('id="sim-include-friend-lend"'));
+  assert.ok(html.includes('id="sim-min-recommend-rank"'));
+  assert.match(html, /id="sim-novice-candidates"[^>]*>/);
+  assert.doesNotMatch(html, /id="sim-novice-candidates"[^>]*checked/);
   assert.ok(html.includes('id="farm-trials"'));
   assert.ok(html.includes('id="guide-settings"'));
   assert.ok(html.includes('data-game-alert=') || html.includes('id="game-alert-status"'));
@@ -214,8 +239,9 @@ test("popup.html: 헤더·6개 동등 탭·보스 분석 패널 분리·제거�
     assert.ok(!html.includes(removed), "removed control still present: " + removed);
   }
   // 가상 편성 편집기와 설정
-  for (const id of ["lineup-editor", "lineup-slots", "lineup-all-v", "lineup-restore", "lineup-find-owned", "lineup-find-all",
-    "lineup-fill-search", "lineup-calculate", "lineup-fill-source", "lineup-exclusions", "rank-fill-exclusion-chips", "rank-fill-exclusion-count", "rank-fill-exclusion-clear"]) {
+  for (const id of ["lineup-editor", "lineup-slots", "lineup-all-v", "lineup-restore", "lineup-pool-owned", "lineup-pool-ownedV",
+    "lineup-pool-all", "lineup-pool-note", "lineup-team-search", "lineup-progress", "sim-include-mega",
+    "lineup-fill-search", "lineup-calculate", "lineup-exclusions", "rank-fill-exclusion-chips", "rank-fill-exclusion-count", "rank-fill-exclusion-clear"]) {
     assert.ok(html.includes(`id="${id}"`), "missing " + id);
   }
 });
@@ -478,13 +504,13 @@ test("가상 편성 편집기: 빈 자리 탐색·제외·오래된 결과 차�
   assert.ok(rankPanel.includes("같은 종·폼 전체 제외"));
   assert.ok(rankPanel.includes("v1 저장 엔트리"));
   assert.ok(rankPanel.includes("lineup-legacy-note") || rankPanel.includes("legacyNote"));
-  assert.ok(rankPanel.includes("lineup-fill-source"));
+  assert.ok(rankPanel.includes("lineup-pool-") && rankPanel.includes("lineup-team-search"));
   // 워커 계약: 정확 계산(실제 레벨), 빈 자리 실제 개체 fillMons, 내 보유 V는 레벨 유지·전체 도감 V만 Lv.100
   assert.ok(simWorker.includes('if (kind === "lineup-exact" || kind === "lineup-fill") {'));
   assert.ok(simWorker.includes("fillMons: kind === \"lineup-fill\" ? (data.fillMons ?? []) : undefined"));
   assert.ok(simWorker.includes("(screen.fillMons ?? (screen.fillCandidates ?? [])"));
   assert.ok(simWorker.includes('if (kind === "elite-rank-five" || kind === "elite-rank-five-all") {'));
-  assert.ok(simWorker.includes("const projected = candidates.map(mon => ({...mon, rank: !all && mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));"));
+  assert.ok(simWorker.includes(".map(mon => ({...mon, rank: all || keepRank || mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));"));
   assert.ok(simWorker.includes("fullDexProjection: all, exactProjection: false, projectionAlternatives: true"));
   assert.ok(simWorker.includes("function lineupMemberSummary(mon)"));
   // 카드에서 편집기 열기: 현재팀/추천팀/부분팀/최종 결과
@@ -546,9 +572,9 @@ test("제거된 비교 화면·Lv.100 가정·후보 필터·육성 비교 경�
 });
 
 /* ---------------- Safari 동기화 ---------------- */
-test("Safari 유저스크립트 v0.5.4: 새 모듈·6탭 마크업·CSS·버전 동기화", () => {
-  assert.ok(safari.includes("// @version      0.5.4"));
-  assert.ok(safari.includes('version: "0.5.4", site: "https://lppresident.github.io/pokecatch-extension"'));
+test("Safari 유저스크립트 v0.5.5: 새 모듈·6탭 마크업·CSS·버전 동기화", () => {
+  assert.ok(safari.includes("// @version      0.5.5"));
+  assert.ok(safari.includes('version: "0.5.5", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes("function safariSimulationWorker(safariSimulation);") || safari.includes("return safariSimulationWorker(safariSimulation);"));
   for (const [name, source] of [["sim-policy.js", policySrc], ["sim-settings.js", settingsSrc], ["simulation-common.js", read("extension/simulation-common.js")],
     ["rank-five-panel.js", rankPanel], ["fixed-simulator.js", fixedSrc], ["guide-navigation.js", navSrc],
@@ -565,7 +591,7 @@ test("Safari 유저스크립트 v0.5.4: 새 모듈·6탭 마크업·CSS·버전 
   assert.ok(!safari.includes("function renderGrowthGuide({team"));
   // Safari 스크립트 안에서도 보스 분석·가상 편성 코드가 살아 있다.
   assert.ok(safari.includes("function lineupRestoreOrigin()"));
-  assert.ok(safari.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon)) : candidates;"));
+  assert.ok(safari.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules) && megaAllowed(mon)) : candidates;"));
   assert.ok(safari.includes("if (kind === \"lineup-exact\" || kind === \"lineup-fill\") {"));
 });
 

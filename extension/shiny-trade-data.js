@@ -1,8 +1,8 @@
 "use strict";
 
-// PokéCatch v0.6.353 (build fcec65bbe0) client tiers and world trade scores. WORLD_SHINY weights + latest-region multiplier are applied in shiny-trade-plan.js.
+// PokéCatch v0.6.354 (build 94ea9c5723) client tiers and world trade scores. WORLD_SHINY weights + latest-region multiplier are applied in shiny-trade-plan.js.
 const shinyTradeData = {
-  build: "fcec65bbe0",
+  build: "94ea9c5723",
   commonBase: 2,
   bonusBadges: ["Maître Johto","Maître Sinnoh","Maître Kalos"],
   uncommon: 2,

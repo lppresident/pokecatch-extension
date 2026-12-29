@@ -115,13 +115,13 @@ function teamComparisonKind() {
 function simulationResultKey(kind = teamComparisonKind(), level100 = false,
     {frozen = false, trials = selectedSimulationTrials()} = {}) {
   const expedition = kind?.startsWith("expedition");
-  const options = [kind, level100, trials, gameTab?.id, $("#sim-opponent-tier")?.value, SIM_POLICY_VERSION];
+  const options = [kind, level100, trials, gameTab?.id, $("#sim-opponent-tier")?.value, SIM_POLICY_VERSION, simCandidateRules()];
   if (expedition) options.push($("#theme")?.value, $("#exp-objective")?.value, $("#exp-keep-bays")?.checked,
     $("#sim-start")?.value, [...expeditionExcluded].sort());
   if (frozen) return JSON.stringify(options);
   const roster = candidates.map(mon => [mon.guideUid, mon.id, mon.level, mon.rank, mon.shiny,
     mon.shinyBonus, mon.shinyBonusEstimated, mon.statMult, mon.taste, mon.bannedMoves, mon.lent,
-    mon.lootBonus, mon.away, mon.usedToday, mon.raidActive, mon[simulatorEligibility(mode)], mon.rankKnown]);
+    mon.lootBonus, mon.away, mon.usedToday, mon.raidActive, mon[simulatorEligibility(mode)], mon.rankKnown, mon.ivPercent]);
   return JSON.stringify([options, game?.battleKey, game?.contextKey, roster]);
 }
 
@@ -137,6 +137,19 @@ function syncSimSettingsUi() {
   if (direct) direct.value = String(simSettings.directTrials);
   if (farm) farm.value = String(simSettings.farmHours);
   if (friend) friend.checked = Boolean(simSettings.includeFriendLend);
+  const mega = $("#sim-include-mega");
+  if (mega) mega.checked = simSettings.includeMega !== false;
+  const rank = $("#sim-min-recommend-rank");
+  const novice = $("#sim-novice-candidates");
+  if (rank) rank.value = String(simSettings.minRecommendRank);
+  if (novice) novice.checked = simSettings.noviceCandidates;
+  for (const [id, key] of [["sim-novice-min-level", "noviceMinLevel"], ["sim-novice-min-iv", "noviceMinIv"]]) {
+    const input = $("#" + id);
+    if (input) {
+      input.value = String(simSettings[key]);
+      input.disabled = !simSettings.noviceCandidates;
+    }
+  }
   const note = $("#sim-settings-migration");
   if (note) {
     const text = simSettingsMigrationNote();
@@ -151,6 +164,23 @@ function bindSimulationFilters() {
   const direct = $("#sim-custom-depth");
   const farm = $("#farm-trials");
   const friend = $("#sim-include-friend-lend");
+  const updateCandidateSettings = (patch) => {
+    saveSimSettings(patch);
+    syncSimSettingsUi();
+    frozenExpedition = null;
+    expeditionAutoArmed = false;
+    if (game?.screen) showCompactRecommendation(simulationModeTitle(mode), [], {screen: game.screen});
+    if (typeof renderFriendLendSummary === "function") renderFriendLendSummary();
+    if (game) resetSimulation();
+  };
+  $("#sim-min-recommend-rank")?.addEventListener("change", ({target}) =>
+    updateCandidateSettings({minRecommendRank: target.value}));
+  $("#sim-novice-candidates")?.addEventListener("change", ({target}) =>
+    updateCandidateSettings({noviceCandidates: target.checked}));
+  $("#sim-novice-min-level")?.addEventListener("change", ({target}) =>
+    updateCandidateSettings({noviceMinLevel: target.value}));
+  $("#sim-novice-min-iv")?.addEventListener("change", ({target}) =>
+    updateCandidateSettings({noviceMinIv: target.value}));
   depth?.addEventListener("change", () => {
     saveSimSettings({generalTrials: Number(depth.value) || 500});
     syncSimSettingsUi();
@@ -172,6 +202,14 @@ function bindSimulationFilters() {
     if (typeof renderFriendLendSummary === "function") renderFriendLendSummary();
     if (game) resetSimulation();
   });
+  // v0.5.6 (issue #76): 메가진화 추천 ON/OFF. 끄면 자동 추천·탐색 후보에서만
+  // 메가·원시폼과 보유 개체의 메가진화 후보를 뺀다(직접 고정한 편성은 그대로 계산).
+  $("#sim-include-mega")?.addEventListener("change", ({target}) => {
+    saveSimSettings({includeMega: target.checked});
+    syncSimSettingsUi();
+    if (typeof lineupState !== "undefined" && lineupState.open && typeof renderLineupEditor === "function") renderLineupEditor();
+    if (game) resetSimulation();
+  });
 }
 
 function hasSimulationRestrictions() {
@@ -188,7 +226,7 @@ function rankFiveCandidatePool(roster) {
   const eligible = roster.filter(mon => mon.eliteProjection);
   const finalists = eligible.filter(({id, profile}) => projectionIsFinal(id, profile));
   const ranked = simRecommendationPool(finalists, {includeFriendLend: simSettings.includeFriendLend});
-  return {pool: ranked.pool, excluded: eligible.length - finalists.length, rankExcluded: ranked.rank0.length,
+  return {pool: ranked.pool, excluded: eligible.length - finalists.length, rankExcluded: ranked.belowMin.length,
     unknownExcluded: ranked.unknown.length, friendExcluded: ranked.friendExcluded};
 }
 
@@ -385,19 +423,19 @@ function clearSimulation() {
   if (farm) resetFarmAnalysis();
   else if (optimizationModes.includes(mode)) {
     let stats, pool;
-    if (tower) stats = {pool: candidates.filter(mon => mon.tower && !mon.lent), rank0: [], unknown: [], friendExcluded: 0};
+    if (tower) stats = {pool: candidates.filter(mon => mon.tower && !mon.lent), belowMin: [], unknown: [], friendExcluded: 0};
     else if (dailyEventModes.includes(mode)) stats = simRecommendationPool(candidates.filter(mon => mon.eventEligible), {includeFriendLend: simSettings.includeFriendLend});
     else stats = simRecommendationPool(candidates.filter(mon => mon[simulatorEligibility(mode)]), {includeFriendLend: simSettings.includeFriendLend});
     const priority = stats.pool.filter(isPriorityCandidate);
     const regular = stats.pool.filter(mon => !isPriorityCandidate(mon));
     pool = tower ? stats.pool : priority.concat(regular.slice(0, Math.max(0, maxSimulationCandidates - priority.length)));
     const requiredSlots = {expedition: 3, elite: 6, capture: Number(game?.screen?.size) || 6, "elite-league": 6, "daily-raid": 2, bloc: 10, candy: 6}[mode] ?? 0;
-    const shortage = requiredSlots ? simShortageNote(pool.length, requiredSlots, {rank0: stats.rank0.length, unknown: stats.unknown.length}) : "";
+    const shortage = requiredSlots ? simShortageNote(pool.length, requiredSlots, {belowMin: stats.belowMin.length, unknown: stats.unknown.length}) : "";
     const parts = [
       `${tower ? "전체 보유 대상 · 종별 선별" : "출전 후보"} ${pool.length}마리`,
-      tower ? "랭크 무관" : "자동 추천은 실제 보유 랭크 I 이상",
+      tower ? "랭크 무관" : "자동 추천 · " + simRecommendationRankLabel(),
     ];
-    if (stats.rank0.length) parts.push(`제외 랭크 0 ${stats.rank0.length}마리`);
+    if (stats.belowMin.length) parts.push(`기준 미달 ${stats.belowMin.length}마리`);
     if (stats.unknown.length) parts.push(`제외 랭크 미확인 ${stats.unknown.length}마리`);
     if (stats.friendExcluded) parts.push(`친구 대여 제외 ${stats.friendExcluded}마리`);
     const opponentTier = chosenOpponentTier(false) ?? raidOpponentStage(game.screen, mode);
@@ -477,9 +515,8 @@ function simulationInputs(growth = false) {
       const threat = observedThreat;
       if (!threat?.target) return null;
       const cached = game.dailyOffers;
-      const lentMons = simSettings.includeFriendLend
-        ? (screen.lentMons ?? []).filter(mon => simRecommendEligible(mon))
-        : [];
+      const lentMons = (screen.lentMons ?? []).filter(mon => mon.selected ||
+        (simSettings.includeFriendLend && simRecommendEligible({...mon, lent: true})));
       return {kind: mode, candidates: pool, threat, screen: {...screen, encounter: "raid",
         currentTeam: readable, availableHelpers: screen.offersOpen ? screen.availableHelpers : cached ?? [],
         lentMons, sawChooser: screen.offersOpen || Boolean(cached), restrictCandidates: hasSimulationRestrictions()}};
@@ -490,7 +527,7 @@ function simulationInputs(growth = false) {
   const pool = eligibleSimulationCandidates(candidates, mode);
   if ((mode === "elite" || mode === "capture" || mode === "elite-league") && pool.length < 6 && !game?.screen?.fixed) {
     const stats = eligibleSimulationCandidates.lastStats;
-    const note = simShortageNote(pool.length, 6, {rank0: stats?.rank0.length ?? 0, unknown: stats?.unknown.length ?? 0});
+    const note = simShortageNote(pool.length, 6, {belowMin: stats?.belowMin.length ?? 0, unknown: stats?.unknown.length ?? 0});
     if (note) $("#sim-eligibility").textContent += " · " + note;
   }
   if (mode === "elite-league") {
@@ -1066,6 +1103,15 @@ function raidComparisonSummary(current, recommended) {
   return parts;
 }
 
+// v0.5.6 (issue #76): Safari 인라인 패널은 chrome.runtime 이 없을 수 있어 manifest 버전이
+// null 로 직렬화됐다. Safari shim 의 runtime.getManifest 또는 전역 버전을 함께 읽는다.
+function simulationExtensionVersion() {
+  let version = null;
+  try { version = chrome?.runtime?.getManifest?.()?.version ?? null; } catch {}
+  if (!version && typeof PKC_EXTENSION_VERSION !== "undefined") version = PKC_EXTENSION_VERSION;
+  return version ? String(version) : null;
+}
+
 function renderRaidDiagnostics(parent, diagnostics) {
   if (!diagnostics) return;
   const detail = document.createElement("details");
@@ -1081,7 +1127,7 @@ function renderRaidDiagnostics(parent, diagnostics) {
   area.rows = 6;
   area.style.width = "100%";
   area.style.boxSizing = "border-box";
-  area.value = JSON.stringify({extensionVersion:chrome.runtime?.getManifest?.()?.version ?? null,...diagnostics},null,2);
+  area.value = JSON.stringify({extensionVersion:simulationExtensionVersion(),...diagnostics},null,2);
   area.hidden = true;
   button.addEventListener("click", async () => {
     try {
@@ -2434,9 +2480,9 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   const {status, bar} = farmTask ? farmFeedback(farmTask) : {status: $("#sim-status"), bar: $("#sim-progress")};
   if (!inputs.candidates.length && !inputs.screen?.currentTeam?.length && !inputs.currentTeam?.length &&
       !inputs.requests?.some(({currentTeams}) => currentTeams.some(({reason}) => !reason))) {
-    status.textContent = inputs.kind === "tower" || inputs.kind === "expedition"
-      ? "실제 보유 랭크 I 이상 출전 후보가 부족해요. 랭크 0·미확인 개체는 자동으로 추가하지 않아요. 현재 편성은 그대로 평가할 수 있어요."
-      : "시뮬레이션에 넣을 수 있는 랭크 I 이상 포켓몬이 없어요. 현재 편성은 그대로 평가할 수 있지만 자동 추천팀은 완성하지 못했어요.";
+    status.textContent = inputs.kind === "tower"
+      ? "배틀타워에 출전할 수 있는 내 포켓몬이 없어요."
+      : "자동 추천 조건을 충족하는 포켓몬이 없어요. " + simCandidateShortageHint();
     return;
   }
   if (farmTask) {
@@ -2575,7 +2621,8 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     if (worker === simulationWorker) fail();
   };
   worker.postMessage({...inputs, level100: false, deep: !automatic, quickRefresh: automatic, trials, requestId,
-    rankPolicy: true, includeFriendLend: simSettings.includeFriendLend});
+    rankPolicy: true, candidateRules: simCandidateRules(), includeFriendLend: simSettings.includeFriendLend,
+    includeMega: simSettings.includeMega !== false});
 }
 
 function farmClearTime(seconds) {

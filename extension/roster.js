@@ -1460,7 +1460,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const uid = compressed ? row[0] : row.uid;
       feed([uid, compressed ? row[1] : row.id, compressed ? row[2] : row.level,
         compressed ? state.mz?.r?.[row[4]] : row.reg, extras.rank, extras.shiny,
-        extras.statMult, extras.taste, extras.ban,
+        extras.statMult, extras.taste, extras.ban, extras.ivs,
         Boolean(used[uid]), active.has(uid), candy.has(uid), tradeUids.has(uid), raidActive.has(uid)]);
     }
     // v0.4.118: an exploring team leaves the PC roster, so its ordered team,
@@ -1472,7 +1472,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
           const packed = Array.isArray(mon);
           const extras = packed ? mon[7] ?? {} : mon ?? {};
           return [packed ? mon[0] : mon?.uid, packed ? mon[1] : mon?.id, packed ? mon[2] : mon?.level,
-            extras.rank, extras.shiny, extras.statMult, extras.taste, extras.ban, extras.sb, mon?.lent ?? extras.lent ?? null];
+            extras.rank, extras.shiny, extras.statMult, extras.taste, extras.ban, extras.ivs, extras.sb, mon?.lent ?? extras.lent ?? null];
         })]);
     }
     feed([under.next ?? null,
@@ -1488,9 +1488,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const tradeView = document.querySelector("#screen-trade.active") ? "trade" :
     document.querySelector("#screen-pokedex.active") ? "pokedex" : watchTrade ? "guide" : null;
   const tradeGuide = tradeView || knownContext === null ? readTradeGuide() : null;
-  function averageIvs(extras) {
+  function averageIvs(extras, fallback = .5) {
     const ivs = Object.values(extras.ivs ?? {});
-    return ivs.length && ivs.every(Number.isFinite) ? ivs.reduce((sum, value) => sum + value, 0) / (31 * ivs.length) : .5;
+    return ivs.length && ivs.every(value => Number.isFinite(value) && value >= 0 && value <= 31)
+      ? ivs.reduce((sum, value) => sum + value, 0) / (31 * ivs.length) : fallback;
   }
   function readTradeGuide() {
     // The live bundle does not expose window.Game, so the MAIN-world bridge never answers.
@@ -1610,9 +1611,79 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     friendLendKey]);
   const contextKey = Object.keys(expeditionHistory).length
     ? JSON.stringify([displayContextKey, expeditionHistory]) : displayContextKey;
+  // v0.5.x: 키우미집 경험치·가족 배치·파트너 효율 계산기용 스냅샷 (읽기 전용 · daycare-xp.js가 계산).
+  // 수신 풀 Sn() = mons(PC+모험팀) + pension.mons + under.slots(대여 lent 제외).
+  function readDaycareSnapshot() {
+    const packedRows = state?.fmt === 2;
+    const rows = packedRows ? state?.mz?.m : state?.mons;
+    if (!Array.isArray(rows)) return null;
+    const linkRaw = state.link && typeof state.link === "object" ? state.link : null;
+    const link = linkRaw?.to ? {side: linkRaw.side === "to" ? "to" : "from", from: linkRaw.from ?? null, to: linkRaw.to} : null;
+    const readRow = (row) => {
+      if (!row || typeof row !== "object") return null;
+      const compact = Array.isArray(row);
+      const extras = compact ? (row[7] ?? {}) : row;
+      const uid = compact ? row[0] : row.uid;
+      const id = Number(compact ? row[1] : row.id);
+      const level = Number(compact ? row[2] : row.level);
+      if (typeof uid !== "string" || !uid || !Number.isInteger(id) || !Number.isInteger(level) || level < 1 || level > 100) return null;
+      const xpRaw = Number(compact ? row[3] : row.xp);
+      const regRaw = compact ? state.mz?.r?.[row[4]] : row.reg;
+      const reg = regRaw === "kanto2" ? "johto" : (typeof regRaw === "string" && regRaw ? regRaw : "kanto");
+      return {uid, id, level, xp: Number.isFinite(xpRaw) && xpRaw > 0 ? xpRaw : 0,
+        shiny: Boolean(extras?.shiny),
+        rank: Math.max(0, Math.min(5, Math.floor(Number(extras?.rank) || 0))),
+        fav: Boolean(extras?.fav), reg, lent: Boolean(extras?.lent ?? row.lent)};
+    };
+    const teamSet = new Set((Array.isArray(state.team) ? state.team : []).map(String));
+    const mons = new Map();
+    const monsList = [];
+    const add = (entry) => { if (!mons.has(entry.uid)) { mons.set(entry.uid, entry); monsList.push(entry); } };
+    for (const row of rows) {
+      const mon = readRow(row);
+      if (!mon || mon.lent) continue;
+      add({...mon, place: teamSet.has(mon.uid) ? "team" : "pc"});
+    }
+    const pension = [];
+    for (const slot of Array.isArray(state.pension?.mons) ? state.pension.mons : []) {
+      const mon = readRow(slot?.mon);
+      if (!mon) continue;
+      const candyRaw = Number(slot?.candy);
+      const candy = Number.isFinite(candyRaw) ? Math.min(299999, Math.max(0, Math.floor(candyRaw))) : 0;
+      const entry = {...mon, place: "pension", candy};
+      pension.push(entry);
+      const existing = mons.get(entry.uid);
+      if (existing) Object.assign(existing, entry);
+      else add(entry);
+    }
+    for (const slot of Array.isArray(state.under?.slots) ? state.under.slots : []) {
+      for (const row of Array.isArray(slot?.mons) ? slot.mons : []) {
+        const mon = readRow(row);
+        if (!mon || mon.lent) continue;
+        add({...mon, place: "under"});
+      }
+    }
+    const itemsRaw = state.items && typeof state.items === "object" ? state.items : {};
+    const count = (id) => Math.max(0, Math.floor(Number(itemsRaw[id]) || 0));
+    const openRaw = Number(state.pension?.open?.slots);
+    const openSlots = Math.min(4, Math.max(1, Number.isFinite(openRaw) ? Math.floor(openRaw) : 1, pension.length));
+    return {
+      takenAt: Date.now(), packed: packedRows,
+      unlocked: Math.max(0, Math.floor(Number(state.adv?.unlocked) || 0)),
+      badges: Array.isArray(state.adv?.badges) ? state.adv.badges.length : 0,
+      link, openSlots,
+      mons: monsList, pension,
+      team: [...teamSet].filter((uid) => mons.has(uid)),
+      buddy: {uid: typeof state.buddy?.uid === "string" && state.buddy.uid ? state.buddy.uid : null,
+        ko: Math.max(0, Math.floor(Number(state.buddy?.ko) || 0))},
+      items: {s: count("exp-candy-s"), m: count("exp-candy-m"), xl: count("exp-candy-xl"), big: count("exp-candy-big"), rare: count("rare-candy")},
+      money: Math.max(0, Math.floor(Number(state.money) || 0)),
+      tick: Number(state.pension?.tick) || 0,
+    };
+  }
   if (knownContext === contextKey) return {contextKey, unchanged: true, expeditionPreview, expeditionUsed, usedCount, remaining, adventureRewards, megaRotation,
     dailyOffers: screen?.offersOpen ? screen.availableHelpers : null, megaStone: screen?.megaStone, runs: screen?.runs,
-    tradeStatus};
+    tradeStatus, daycare: readDaycareSnapshot()};
   const reserved = new Map();
   for (let bay = 0; bay < bayCount; bay++) {
     const team = state.eventTeams?.[`under:${bay}`];
@@ -1712,6 +1783,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       region: region === "kanto2" ? "johto" : region || "kanto",
       ...(screen?.mode === "farm" ? {xp: Math.max(0, Number(compressed ? row[3] : row.xp) || 0)} : {}),
       rank: Math.max(0, Math.min(5, Math.floor(Number(extras.rank) || 0))),
+      ivPercent: averageIvs(extras, NaN) * 100,
       // v0.5.0: distinguish a confirmed rank 0 from an unknown/absent rank.
       rankKnown: extras.rank !== undefined && extras.rank !== null && extras.rank !== "" && Number.isFinite(Number(extras.rank)),
       shiny: Boolean(extras.shiny),
@@ -1995,6 +2067,6 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       cacheCount: friendLendCacheOffersCount, cacheUpdatedAt: friendLendCacheUpdatedAt, cacheSource: friendLendCacheSource,
       resetMinutes: friendLendResetMinutes,
     },
-    screen, liveScreen,
+    screen, liveScreen, daycare: readDaycareSnapshot(),
   };
 }

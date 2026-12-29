@@ -76,6 +76,29 @@ select { width: 100%; }
   padding: 4px 8px;
 }
 .farm-meter-help p { margin: 4px 0 0; }
+/* v0.5.x: 키우미집 경험치·배치 추천 (재화 실측 탭 안 섹션) */
+#daycare-xp { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; min-width: 0; }
+#daycare-xp > summary { color: var(--blue); font-weight: 700; cursor: pointer; padding: 2px 0; }
+#daycare-xp > .detail { margin: 5px 0 6px; font-size: .82rem; }
+#daycare-xp label[for="daycare-adventure-xp"] { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: .82rem; color: var(--muted); margin: 0 0 6px; }
+.daycare-xp-unit { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#daycare-adventure-xp { width: 96px; min-width: 0; padding: 4px 6px; font-size: .86rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); }
+#daycare-xp-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#daycare-xp-status { margin: 0; font-size: .8rem; overflow-wrap: anywhere; }
+.daycare-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.daycare-card h3 { margin: 0 0 5px; font-size: .9rem; color: var(--blue); }
+.daycare-card .detail, .daycare-family .detail { margin: 3px 0; font-size: .82rem; line-height: 1.4; overflow-wrap: anywhere; }
+.daycare-plan-line { color: var(--amber) !important; font-weight: 650; }
+.daycare-family { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; margin-top: 6px; min-width: 0; }
+.daycare-family > summary { cursor: pointer; font-weight: 650; font-size: .85rem; line-height: 1.35; overflow-wrap: anywhere; }
+.daycare-targets { list-style: none; padding: 0; margin: 4px 0; }
+.daycare-targets li { display: flex; flex-direction: column; gap: 1px; padding: 4px 0; border-top: 1px solid var(--line); font-size: .82rem; min-width: 0; }
+.daycare-targets li span { color: var(--muted); overflow-wrap: anywhere; }
+.daycare-targets li strong { color: var(--ink); overflow-wrap: anywhere; }
+.daycare-candidates > summary, .daycare-notes > summary { cursor: pointer; color: var(--blue); font-size: .82rem; padding: 3px 0; }
+.daycare-notes ul { margin: 4px 0 0; padding-left: 16px; color: var(--muted); font-size: .8rem; }
+.daycare-notes li { margin: 2px 0; overflow-wrap: anywhere; }
+@media (max-width: 420px) { #daycare-xp { padding: 8px 9px; } .daycare-card { padding: 7px 8px; } }
 #expedition-preview { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
 #expedition-preview > summary { color: var(--blue); cursor: pointer; }
 #expedition-reward-tabs { margin: 7px 0 5px; }
@@ -219,6 +242,8 @@ body[data-guide-collapsed] .guide-body { display: none; }
 @media (min-width: 700px) { body { max-width: 480px; margin-inline: auto; } #guide-tabs > button { font-size: 12px; } }
 
 #sim-progress { display: block; width: 100%; height: .55rem; margin: 2px 0 8px; accent-color: var(--blue); }
+#lineup-progress { display: block; width: 100%; height: .55rem; margin: 2px 0 8px; accent-color: var(--blue); }
+#lineup-find-hint { margin: 0; }
 
 .sim-depth { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 8px; }
 .sim-depth label { margin: 0; }
@@ -331,7 +356,11 @@ body[data-guide-collapsed] .guide-body { display: none; }
 body[data-docked] #guide-settings > summary { display: none; }
 body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto auto; width: min(calc(100% - 16px), 340px); }
 /* Contextual controls */
-#sim-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#simulation #sim-actions { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 6px; margin-top: 8px; }
+#simulation #sim-actions > #simulate { flex: 1 1 0; width: auto; min-width: 0; min-height: 34px; margin: 0; padding-block: 4px; }
+#simulation #sim-actions > #lineup-blank {
+  flex: 0 0 auto; min-height: 34px; padding: 3px 7px; font-size: 11px; white-space: nowrap;
+}
 #main[data-guide-drawer] { display: none !important; }
 .guide-inline-settings {
   margin: 0 0 8px; padding: 0 8px 4px; border: 1px solid var(--line); border-radius: 8px;
@@ -629,7 +658,7 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #dex-results .dex-region-section details[open] > summary::after { content: "▾"; }
 #dex-results .dex-region-section summary strong, #dex-results .dex-region-section .dex-region-empty strong { margin-right: auto; }
 #dex-results .dex-region-section summary small, #dex-results .dex-region-section .dex-region-empty small { font-size: 11px; font-variant-numeric: tabular-nums; }
-#dex-results li.dex-card, #dex-results li.dex-card.dex-level100-row {
+#dex-results li.dex-card, #dex-results li.dex-card.dex-level100-row, #daycare-target-picker .dex-card {
   --dex-rarity-top: #34404f; --dex-rarity-bottom: #222b38; --dex-rarity-border: #657084;
   display: flex; position: relative; flex-direction: column; align-items: center; justify-content: flex-start;
   min-width: 0; max-width: 100%; min-height: 84px; height: auto; aspect-ratio: auto; gap: 2px; margin: 0; padding: 4px 3px; text-align: center; overflow: hidden;
@@ -637,25 +666,25 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
   background: linear-gradient(165deg,var(--dex-rarity-top),var(--dex-rarity-bottom) 75%);
   box-shadow: inset 0 1px 0 #ffffff12, 0 2px 3px #080c1530; overflow-wrap: anywhere;
 }
-#dex-results li.dex-card[data-rarity="0"] { --dex-rarity-top: #424954; --dex-rarity-bottom: #262e39; --dex-rarity-border: #687382; }
-#dex-results li.dex-card[data-rarity="1"] { --dex-rarity-top: #2e5778; --dex-rarity-bottom: #21334b; --dex-rarity-border: #5888b0; }
-#dex-results li.dex-card[data-rarity="2"] { --dex-rarity-top: #533c72; --dex-rarity-bottom: #302642; --dex-rarity-border: #906bb4; }
-#dex-results li.dex-card[data-rarity="3"] { --dex-rarity-top: #64512e; --dex-rarity-bottom: #38301e; --dex-rarity-border: #b18a45; }
-#dex-results li.dex-card[data-rarity="4"] { --dex-rarity-top: #326653; --dex-rarity-bottom: #233c35; --dex-rarity-border: #50a38b; }
-#dex-results li.dex-card[data-rarity="5"] { --dex-rarity-top: #77434e; --dex-rarity-bottom: #432b36; --dex-rarity-border: #b96577; }
+#dex-results li.dex-card[data-rarity="0"], #daycare-target-picker .dex-card[data-rarity="0"] { --dex-rarity-top: #424954; --dex-rarity-bottom: #262e39; --dex-rarity-border: #687382; }
+#dex-results li.dex-card[data-rarity="1"], #daycare-target-picker .dex-card[data-rarity="1"] { --dex-rarity-top: #2e5778; --dex-rarity-bottom: #21334b; --dex-rarity-border: #5888b0; }
+#dex-results li.dex-card[data-rarity="2"], #daycare-target-picker .dex-card[data-rarity="2"] { --dex-rarity-top: #533c72; --dex-rarity-bottom: #302642; --dex-rarity-border: #906bb4; }
+#dex-results li.dex-card[data-rarity="3"], #daycare-target-picker .dex-card[data-rarity="3"] { --dex-rarity-top: #64512e; --dex-rarity-bottom: #38301e; --dex-rarity-border: #b18a45; }
+#dex-results li.dex-card[data-rarity="4"], #daycare-target-picker .dex-card[data-rarity="4"] { --dex-rarity-top: #326653; --dex-rarity-bottom: #233c35; --dex-rarity-border: #50a38b; }
+#dex-results li.dex-card[data-rarity="5"], #daycare-target-picker .dex-card[data-rarity="5"] { --dex-rarity-top: #77434e; --dex-rarity-bottom: #432b36; --dex-rarity-border: #b96577; }
 #dex-results li.dex-card.dex-level100-row { box-shadow: inset 0 0 0 1px var(--amber); }
-#dex-results li.dex-card > .dex-card-name { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-width: 0; }
-#dex-results .dex-card-number { align-self: center; color: #c6d0df; font-size: 9px; line-height: 1; }
-#dex-results .dex-card-icons { display: flex; flex: none; justify-content: center; align-items: center; height: 50px; width: 100%; max-width: 100%; overflow: hidden; }
-#dex-results .dex-card-icons > .pokemon-icon { transform: scale(1.5); transform-origin: center; }
-#dex-results .dex-card-icons > .pokemon-icon-shiny { width: 60px; height: 50px; max-width: 100%; object-fit: contain; }
+#dex-results li.dex-card > .dex-card-name, #daycare-target-picker .dex-card > .dex-card-name { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-width: 0; }
+#dex-results .dex-card-number, #daycare-target-picker .dex-card-number { align-self: center; color: #c6d0df; font-size: 9px; line-height: 1; }
+#dex-results .dex-card-icons, #daycare-target-picker .dex-card-icons { display: flex; flex: none; justify-content: center; align-items: center; height: 50px; width: 100%; max-width: 100%; overflow: hidden; }
+#dex-results .dex-card-icons > .pokemon-icon, #daycare-target-picker .dex-card-icons > .pokemon-icon { transform: scale(1.5); transform-origin: center; }
+#dex-results .dex-card-icons > .pokemon-icon-shiny, #daycare-target-picker .dex-card-icons > .pokemon-icon-shiny { width: 60px; height: 50px; max-width: 100%; object-fit: contain; }
 #dex-results .dex-card-icons > .pokemon-icon:first-child:nth-last-child(2),
 #dex-results .dex-card-icons > .pokemon-icon-shiny:first-child:nth-last-child(2) { margin-right: -12px; }
 #dex-results .dex-card-icons:has(> :nth-child(2)) > .pokemon-icon { transform: scale(1.0); }
 #dex-results .dex-card-icons:has(> :nth-child(2)) > .pokemon-icon-shiny { width: 38px; height: 38px; }
-#dex-results .dex-card-label { max-width: 100%; min-width: 0; white-space: normal; color: var(--ink); font-size: 10px; font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+#dex-results .dex-card-label, #daycare-target-picker .dex-card-label { max-width: 100%; min-width: 0; white-space: normal; color: var(--ink); font-size: 10px; font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 #dex-results .dex-card-link { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; text-decoration: none; }
-#dex-results .dex-card-details, #dex-results .dex-evolution-replacement { color: #d5ddec; font-size: 10px; line-height: 1.25; text-align: center; }
+#dex-results .dex-card-details, #dex-results .dex-evolution-replacement, #daycare-target-picker .dex-card-details { color: #d5ddec; font-size: 10px; line-height: 1.25; text-align: center; }
 #dex-results .dex-row-meta { text-align: center; width: 100%; }
 #dex-results .dex-level100-badges { justify-content: center; font-size: 10px; gap: 2px; }
 #dex-results li.dex-card > button.dex-card-action {
@@ -761,6 +790,11 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 .lineup-slot .lineup-slot-detail { display: grid; gap: 4px; padding-top: 4px; }
 .lineup-slot .lineup-slot-detail label { font-size: .72rem; margin: 0; }
 .lineup-exclusions { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+.lineup-pool { display: grid; gap: 4px; margin: 8px 0 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.lineup-pool > legend { padding: 0 4px; font-size: .8rem; font-weight: 650; color: var(--muted); }
+.lineup-pool > label { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: .84rem; }
+.lineup-pool > label input { accent-color: var(--blue); }
+.lineup-pool > #lineup-pool-note { margin: 0; }
 .lineup-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .lineup-actions > button { flex: 1 1 auto; min-height: 34px; padding: 5px 7px; font-size: .82rem; }
 .lineup-actions > #lineup-calculate { flex-basis: 100%; background: var(--amber); color: var(--bg); border-color: var(--amber); font-weight: 760; }
@@ -788,13 +822,13 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 .dex-tier-chips > button { min-width: 0; min-height: 25px; padding: 2px 1px; font-size: 10px; white-space: nowrap; }
 .dex-tier-chips > button[aria-pressed="true"] { color: var(--amber); background: #233047; border-color: var(--amber); }
 #dex-results, #dex-results .dex-region-grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px; padding: 1px 0 3px; }
-#dex-results li.dex-card { min-height: 70px; gap: 1px; padding: 3px 1px; border-radius: 6px; }
-#dex-results .dex-card-icons { height: 39px; }
-#dex-results .dex-card-icons > .pokemon-icon { transform: scale(1.15); }
-#dex-results .dex-card-icons > .pokemon-icon-shiny { width: 44px; height: 39px; }
-#dex-results .dex-card-number { font-size: 8px; }
-#dex-results .dex-card-label { font-size: 10px; line-height: 1.15; }
-#dex-results .dex-card-details, #dex-results .dex-evolution-replacement { font-size: 9px; line-height: 1.2; }
+#dex-results li.dex-card, #daycare-target-picker .dex-card { min-height: 70px; gap: 1px; padding: 3px 1px; border-radius: 6px; }
+#dex-results .dex-card-icons, #daycare-target-picker .dex-card-icons { height: 39px; }
+#dex-results .dex-card-icons > .pokemon-icon, #daycare-target-picker .dex-card-icons > .pokemon-icon { transform: scale(1.15); }
+#dex-results .dex-card-icons > .pokemon-icon-shiny, #daycare-target-picker .dex-card-icons > .pokemon-icon-shiny { width: 44px; height: 39px; }
+#dex-results .dex-card-number, #daycare-target-picker .dex-card-number { font-size: 8px; }
+#dex-results .dex-card-label, #daycare-target-picker .dex-card-label { font-size: 10px; line-height: 1.15; }
+#dex-results .dex-card-details, #dex-results .dex-evolution-replacement, #daycare-target-picker .dex-card-details { font-size: 9px; line-height: 1.2; }
 #dex-results li.dex-region-section { margin-bottom: 6px; }
 @media (max-width: 339px) {
   #dex-results, #dex-results .dex-region-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
@@ -822,7 +856,7 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 
 /* Collectible cards — retain the compact six-column guide grid. */
 #dex-results, #dex-results .dex-region-grid { gap: 4px; }
-#dex-results li.dex-card {
+#dex-results li.dex-card, #daycare-target-picker .dex-card {
   min-height: 79px; padding: 3px 2px 4px; border-radius: 9px;
   gap: 2px; border-color: var(--dex-rarity-border);
   background:
@@ -830,31 +864,31 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
     linear-gradient(166deg, var(--dex-rarity-top) 0%, var(--dex-rarity-bottom) 78%);
   box-shadow: inset 0 1px 0 #ffffff25, inset 0 -2px 0 #00000022, 0 2px 3px #060a143d;
 }
-#dex-results li.dex-card > .dex-card-name, #dex-results .dex-card-link { gap: 2px; }
-#dex-results .dex-card-icons {
+#dex-results li.dex-card > .dex-card-name, #dex-results .dex-card-link, #daycare-target-picker .dex-card > .dex-card-name { gap: 2px; }
+#dex-results .dex-card-icons, #daycare-target-picker .dex-card-icons {
   height: 46px; min-width: 0; overflow: hidden;
   background: radial-gradient(ellipse at 50% 68%, #becff91a, transparent 67%);
   border-radius: 7px;
 }
-#dex-results .dex-card-icons > .pokemon-icon {
+#dex-results .dex-card-icons > .pokemon-icon, #daycare-target-picker .dex-card-icons > .pokemon-icon {
   transform: scale(1.28); filter: drop-shadow(0 2px 1px #0006);
 }
-#dex-results .dex-card-icons > .pokemon-icon-shiny {
+#dex-results .dex-card-icons > .pokemon-icon-shiny, #daycare-target-picker .dex-card-icons > .pokemon-icon-shiny {
   width: 100%; max-width: 54px; height: 46px; object-fit: contain;
   image-rendering: pixelated; filter: drop-shadow(0 2px 1px #0006);
 }
 #dex-results .dex-card-icons:has(> :nth-child(2)) > .pokemon-icon { transform: scale(.88); }
 #dex-results .dex-card-icons:has(> :nth-child(2)) > .pokemon-icon-shiny { width: 33px; height: 35px; }
-#dex-results .dex-card-number {
+#dex-results .dex-card-number, #daycare-target-picker .dex-card-number {
   display: block; font-size: 9px; font-weight: 600; letter-spacing: .15px;
   color: #d3deef; line-height: 1.1; font-variant-numeric: tabular-nums;
   text-shadow: 0 1px #111927;
 }
-#dex-results .dex-card-label {
+#dex-results .dex-card-label, #daycare-target-picker .dex-card-label {
   color: #f1f5fb; font-size: 10px; font-weight: 650;
   line-height: 1.15; text-shadow: 0 1px #111927;
 }
-#dex-results .dex-card-details, #dex-results .dex-evolution-replacement { font-size: 9px; line-height: 1.2; color: #d2dbea; }
+#dex-results .dex-card-details, #dex-results .dex-evolution-replacement, #daycare-target-picker .dex-card-details { font-size: 9px; line-height: 1.2; color: #d2dbea; }
 #dex-results li.dex-card > button.dex-card-action {
   padding: 2px 3px; font-size: 10px; color: #e8eefd; border-radius: 9px;
   text-shadow: 0 1px 2px #151b28;
@@ -925,3 +959,9 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 .chrome-update-line #check-update[data-update-state="available"] { color: var(--amber); }
 .chrome-update-package { grid-column: 1 / -1; justify-content: flex-start; margin: 0; }
 body[data-docked] .guide-header .brand > .mark, body[data-docked] .guide-header h1 { display: none; }
+
+#daycare-target-picker { display: grid; gap: 5px; }
+#daycare-target-picker h3 { margin: 0; font-size: .88rem; }
+#daycare-target-picker .detail { margin: 0 0 2px; }
+.daycare-target-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(68px, 100%), 1fr)); gap: 4px; }
+#daycare-target-picker .daycare-target-tile[aria-pressed="true"] { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }

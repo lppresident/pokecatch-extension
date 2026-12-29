@@ -22,6 +22,11 @@ const simSettingsDefaults = Object.freeze({
   directTrials: 20000,
   farmHours: 100,
   includeFriendLend: true,
+  includeMega: true,
+  minRecommendRank: 1,
+  noviceCandidates: false,
+  noviceMinLevel: 100,
+  noviceMinIv: 80,
   collapsed: false,
   bossAnalysis: Object.freeze({active: false, kind: "elite", target: null, stage: 5, eliteStage: 5, captureStage: 6, region: "kanto", tier: 5}),
 });
@@ -40,6 +45,18 @@ function simJson(raw) {
 function simChoice(value, choices, fallback) {
   const number = Number(value);
   return choices.includes(number) ? number : fallback;
+}
+function simInteger(value, min, max, fallback) {
+  const number = Number(value);
+  return value != null && value !== "" && Number.isInteger(number) && number >= min && number <= max ? number : fallback;
+}
+function simNormalizeCandidateSettings(settings) {
+  return {
+    minRecommendRank: simInteger(settings.minRecommendRank, 0, 5, simSettingsDefaults.minRecommendRank),
+    noviceCandidates: settings.noviceCandidates === true,
+    noviceMinLevel: simInteger(settings.noviceMinLevel, 1, 100, simSettingsDefaults.noviceMinLevel),
+    noviceMinIv: simInteger(settings.noviceMinIv, 0, 100, simSettingsDefaults.noviceMinIv),
+  };
 }
 function simBoolean(value, fallback) {
   return typeof value === "boolean" ? value : fallback;
@@ -76,10 +93,13 @@ function loadSimSettings() {
   const legacyCollapsed = simStorageGet(simLegacyStorageKeys.collapsed);
   if (stored && typeof stored === "object") {
     base.schema = simSettingsSchema;
+    Object.assign(base, simNormalizeCandidateSettings(stored));
     base.generalTrials = simChoice(stored.generalTrials, simGeneralTrialChoices, simSettingsDefaults.generalTrials);
     base.directTrials = simChoice(stored.directTrials, simDirectTrialChoices, simSettingsDefaults.directTrials);
     base.farmHours = simChoice(stored.farmHours, simFarmHourChoices, simSettingsDefaults.farmHours);
     base.includeFriendLend = simBoolean(stored.includeFriendLend, legacyExclude === "true" ? false : true);
+    // v0.5.6 (issue #76): 메가진화 추천 허용 토글. 없던 저장값은 기본 ON이다.
+    base.includeMega = simBoolean(stored.includeMega, true);
     base.collapsed = simBoolean(stored.collapsed, legacyCollapsed === "true");
     base.bossAnalysis = simNormalizeBossAnalysis(stored.bossAnalysis, simSettingsDefaults.bossAnalysis);
     if (stored.migration && typeof stored.migration === "object") base.migration = stored.migration;
@@ -87,6 +107,7 @@ function loadSimSettings() {
   }
   // First run after v0.4.118 → schema 2. Convert once; old keys stay for rollback.
   base.includeFriendLend = legacyExclude === "true" ? false : true;
+  base.includeMega = true;
   base.collapsed = legacyCollapsed === "true";
   const legacyViewName = legacyView === "growth" ? "team" : legacyView === "rank-five" ? "team" : legacyView === "team" ? "team" : null;
   const draftPreserved = legacyView === "rank-five" || (Array.isArray(legacyCustom) && legacyCustom.some(row => row && row.id));
@@ -105,6 +126,8 @@ function loadSimSettings() {
 }
 function saveSimSettings(patch = {}) {
   Object.assign(simSettings, patch);
+  simSettings.includeMega = simSettings.includeMega !== false;
+  Object.assign(simSettings, simNormalizeCandidateSettings(simSettings));
   simSettings.schema = simSettingsSchema;
   simSettings.bossAnalysis = simNormalizeBossAnalysis(simSettings.bossAnalysis, simSettingsDefaults.bossAnalysis);
   simStorageSet(simSettingsStorageKey, JSON.stringify(simSettings));
