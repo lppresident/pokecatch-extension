@@ -330,7 +330,7 @@ function dailyCollisionPaths(keys,count,bays,requests,excluded = new Set()) {
 }
 
 function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100, sample}) {
-  const grades = ["uncommon", "rare", "legendary"];
+  const grades = ["uncommon", "rare", "legendary", "mega"];
   const objective = [...grades, "totalLoot"].includes(data.dailyObjective) ? data.dailyObjective : "floors";
   const excludedThemes=excludedExpeditionThemes(data.excludedThemes);
   const excluded=new Set(excludedThemes);

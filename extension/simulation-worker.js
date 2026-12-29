@@ -606,6 +606,146 @@ function* attachExpeditionOrderComparison(plan, data, level100, deep) {
   if (comparison) plan.orderComparison = comparison;
 }
 
+// v0.4.118: dedicated current-lineup path. The saved/exploring lineup is
+// measured from floor 1 with the same fighter + undergroundRoute +
+// expeditionCachedSampleTask path as slotTeamsTask's currentTeams, so the same
+// team, theme, autoSwitch and seed give identical mean/low/high. No candidate
+// search, replacement search or mining forecast runs here.
+const expeditionCurrentVersion = 1;
+const expeditionCurrentTrials = 100;
+const expeditionOrderSearchTrials = 24;
+const expeditionOrderVerifyTrials = 100;
+const expeditionOrderSearchSeed = 100000;
+const expeditionOrderVerifySeeds = [120000, 140000];
+const expeditionOrderThreshold = 1.0;
+const expeditionOrderPermutations = [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+
+function expeditionCurrentCombatKey(mon) {
+  return [mon.id, mon.level, mon.rank ?? 0, Boolean(mon.shiny), mon.shinyBonus ?? null,
+    Boolean(mon.shinyBonusEstimated), mon.statMult ?? 1, mon.taste ?? null,
+    Array.isArray(mon.bannedMoves) ? mon.bannedMoves : [], Boolean(mon.lent), mon.lootBonus ?? 0];
+}
+// Ordered identity for the cache key. Exploring teams carry their UID; a roster
+// index is only the fallback for callers that pass the live candidate roster.
+function expeditionCurrentMemberKey(mon, index = 0) {
+  if (mon?.key != null && mon.key !== "") return String(mon.key);
+  if (mon?.uid != null && mon.uid !== "") return String(mon.uid);
+  if (mon?.guideUid != null && mon.guideUid !== "") return String(mon.guideUid);
+  if (mon?.rosterIndex != null) return "r" + mon.rosterIndex;
+  return "m" + index + ":" + (mon?.id ?? "?") + ":" + (mon?.level ?? "?");
+}
+function expeditionCurrentContext(theme, dexEnd, autoSwitch, members) {
+  return ["expedition-current", expeditionCurrentVersion, 1, theme, dexEnd, autoSwitch !== false,
+    members.map(expeditionCurrentCombatKey)];
+}
+// Shared measurement for slotTeamsTask.currentTeams and expedition-current.
+function* measureExpeditionCurrentTeam(cache, context, route, team, units, count, seed = 0, miningStarts) {
+  return {team, ...(yield* expeditionCachedSampleTask(cache, context, route, team, units, count, seed, miningStarts))};
+}
+function expeditionCurrentUnits(members, level100 = false) {
+  return members.map((mon) => fighter(mon, level100 && isPriorityCandidate(mon)));
+}
+// Order verification for one complete 3-member lineup: stage A picks the best of
+// 5 other orders over 24 shared search seeds; stage B compares the current and
+// candidate order over two independent 100-seed ranges, paired by seed index;
+// stage C exposes the alternative only when both ranges reach +1.0 floor before
+// rounding.
+function expeditionOrderPasses(ranges) {
+  return Array.isArray(ranges) && ranges.length === expeditionOrderVerifySeeds.length &&
+    ranges.every((range) => range.difference >= expeditionOrderThreshold - 1e-9);
+}
+function* expeditionOrderVerificationTask(cache, route, theme, dexEnd, autoSwitch, members, ids, level100) {
+  const contextFor = (list) => expeditionCurrentContext(theme, dexEnd, autoSwitch, list);
+  const idsFor = (list) => list.map((mon, index) => expeditionCurrentMemberKey(mon, index));
+  const baseContext = contextFor(members);
+  const baseSearch = yield* expeditionCachedSampleTask(cache, baseContext, route, ids, expeditionCurrentUnits(members, level100),
+    expeditionOrderSearchTrials, expeditionOrderSearchSeed);
+  let best = null;
+  for (const permutation of expeditionOrderPermutations) {
+    const ordered = permutation.map((index) => members[index]);
+    const orderedIds = permutation.map((index) => ids[index]);
+    const result = yield* expeditionCachedSampleTask(cache, contextFor(ordered), route, orderedIds,
+      expeditionCurrentUnits(ordered, level100), expeditionOrderSearchTrials, expeditionOrderSearchSeed);
+    if (!best || result.mean > best.mean) best = {mean: result.mean, ordered, orderedIds, context: contextFor(ordered)};
+  }
+  if (!best || best.mean - baseSearch.mean < expeditionOrderThreshold - 1e-9) return null;
+  const ranges = [];
+  for (const seed of expeditionOrderVerifySeeds) {
+    const current = yield* expeditionCachedSampleTask(cache, baseContext, route, ids, expeditionCurrentUnits(members, level100),
+      expeditionOrderVerifyTrials, seed);
+    const alternative = yield* expeditionCachedSampleTask(cache, best.context, route, best.orderedIds,
+      expeditionCurrentUnits(best.ordered, level100), expeditionOrderVerifyTrials, seed);
+    const difference = alternative.mean - current.mean;
+    ranges.push({trials: expeditionOrderVerifyTrials, seed: seed,
+      current: {mean: current.mean, low: current.low, high: current.high},
+      alternative: {mean: alternative.mean, low: alternative.low, high: alternative.high},
+      difference});
+  }
+  if (!expeditionOrderPasses(ranges)) return null;
+  const improvement = ranges.reduce((sum, range) => sum + range.difference, 0) / ranges.length;
+  return {team: ids, alternative: best.orderedIds, improvement, trials: expeditionOrderVerifyTrials,
+    searchTrials: expeditionOrderSearchTrials, ranges};
+}
+function* expeditionCurrentTask(data, level100 = false) {
+  const count = Math.max(1, Math.min(1000, Math.trunc(Number(data.trials) || expeditionCurrentTrials)));
+  const dexEnd = data.dexEnd;
+  const autoSwitch = data.autoSwitch !== false;
+  const bays = Array.isArray(data.bays) ? data.bays : [];
+  const cache = new Map();
+  const results = [];
+  const order = {};
+  const failed = [];
+  const total = bays.length;
+  const requestId = data.requestId ?? null;
+  const progress = (phase, done) => self.postMessage({requestId, expeditionCurrentProgress: {phase, done, total}});
+  // Basic results for every complete bay are delivered first; order
+  // verification never delays them.
+  for (const [index, entry] of bays.entries()) {
+    const {bay, theme, members} = entry;
+    progress("base", index);
+    if (!Array.isArray(members) || members.length !== 3) {
+      failed.push({bay});
+      self.postMessage({requestId, expeditionCurrentError: {bay, message: "incomplete"}});
+      continue;
+    }
+    try {
+      const ids = members.map((mon, position) => expeditionCurrentMemberKey(mon, position));
+      const route = undergroundRoute(theme, dexEnd, 1, autoSwitch);
+      const sample = yield* measureExpeditionCurrentTeam(cache, expeditionCurrentContext(theme, dexEnd, autoSwitch, members),
+        route, ids, expeditionCurrentUnits(members, level100), count, 0);
+      const row = {bay, theme, team: ids, trials: sample.trials, mean: sample.mean, low: sample.low, high: sample.high};
+      results.push(row);
+      self.postMessage({requestId, expeditionCurrent: {bay, row}});
+    } catch (error) {
+      failed.push({bay, message: String(error?.message ?? error)});
+      self.postMessage({requestId, expeditionCurrentError: {bay, message: "failed"}});
+    }
+    yield;
+  }
+  progress("base", total);
+  self.postMessage({requestId, expeditionCurrentBaseDone: {total, completed: results.length}});
+  yield;
+  if (data.orderCheck !== false) for (const [index, entry] of bays.entries()) {
+    const {bay, theme, members} = entry;
+    progress("order", index);
+    try {
+      if (!Array.isArray(members) || members.length !== 3) continue;
+      const ids = members.map((mon, position) => expeditionCurrentMemberKey(mon, position));
+      if (new Set(ids).size !== 3) continue;
+      const route = undergroundRoute(theme, dexEnd, 1, autoSwitch);
+      const comparison = yield* expeditionOrderVerificationTask(cache, route, theme, dexEnd, autoSwitch, members, ids, level100);
+      if (comparison) order[bay] = comparison;
+      self.postMessage({requestId, expeditionCurrentOrder: {bay, comparison: comparison ?? null}});
+    } catch {
+      self.postMessage({requestId, expeditionCurrentOrder: {bay, comparison: null, failed: true}});
+    }
+    yield;
+  }
+  progress("order", total);
+  return {kind: "expedition-current", requestId, version: expeditionCurrentVersion, trials: count, seed: 0, dexEnd,
+    autoSwitch, level100: Boolean(level100), bays: results, order, failed};
+}
+
 // Display-only underground copy comparison. Exact ordered lineup, same theme,
  // and the largest available sample; no call to the battle engine.
 function expeditionCopyComparison(team, pool, samples, {blocked = new Set(), starts, totals} = {}) {
@@ -694,7 +834,8 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
     const team = members.map(({rosterIndex}) => rosterIndex);
     if (new Set(team).size !== 3) { currentTeams.push({bay, reason: "unavailable"}); continue; }
     const units = members.map((mon) => fighter(mon, level100 && isPriorityCandidate(mon)));
-    currentTeams.push({bay, team, lent: members.filter((mon) => mon.lent).length, lootBonus: friendLootBonus(members), ...(yield* verify(team, units))});
+    const measured = yield* measureExpeditionCurrentTeam(samples, sampleContext, route, team, units, trials, 0, miningStarts);
+    currentTeams.push({bay, lent: members.filter((mon) => mon.lent).length, lootBonus: friendLootBonus(members), ...measured});
     yield;
   }
   const pool = eligible.map(({mon}) => ({mon, unit: fighter(mon, level100 && isPriorityCandidate(mon))}));
@@ -1837,6 +1978,10 @@ function* simulationTask({data}) {
     if (kind === "shiny-trade") {
       const report = searchProgress(["이로치 교환 경로 비교"]);
       self.postMessage({result: yield* planShinyTradesTask(data.snapshot, data.options, (depth, total) => report(0, depth, total))});
+      return;
+    }
+    if (kind === "expedition-current") {
+      self.postMessage({result: yield* expeditionCurrentTask(data, level100)});
       return;
     }
     if (kind === "tower") {

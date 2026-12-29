@@ -405,6 +405,10 @@
         <label class="growth-bay" for="sim-growth-bay" hidden>탐험 자리</label>
         <select class="growth-bay" id="sim-growth-bay" hidden></select>
       </div>
+      <div id="exp-view-tabs" class="sim-levels sim-view" role="group" aria-label="지하통로 시뮬레이터 보기" hidden>
+        <button type="button" data-exp-view="current" aria-pressed="false">현재 편성</button>
+        <button type="button" data-exp-view="recommend" aria-pressed="false">팀 추천</button>
+      </div>
       <div id="exp-controls">
         <div class="exp-theme-heading"><label for="theme" id="exp-theme-label">탐험 추천</label><button type="button" class="context-settings-button" id="exp-exclude-shortcut" aria-controls="simulation-context-settings">제외 설정</button></div>
         <select id="theme">
@@ -436,6 +440,11 @@
           </div>
           <label class="exp-pin"><input type="checkbox" id="exp-keep-bays"> 저장 개체 자리 고정</label>
         </div>
+        <details id="exp-advanced" class="exp-advanced">
+          <summary>고급 설정 · 검증 횟수 · 배정 기준</summary>
+          <div id="exp-advanced-slot"></div>
+          <button type="button" id="exp-advanced-settings-open" class="context-settings-button">제외 테마 · 추천 후보 제한 설정 열기</button>
+        </details>
       </div>
       <div id="sim-floors">
         <label for="sim-start">시작 층</label>
@@ -467,11 +476,13 @@
         </select>
       </details>
       <p id="sim-eligibility" class="detail"></p>
-      <div class="sim-depth" id="sim-depth-controls" hidden>
-        <label for="sim-depth">검증 횟수</label>
-        <select id="sim-depth">
-          <option value="100">100회</option><option value="200">200회</option><option value="300">300회</option><option value="400">400회</option><option value="500">500회</option>
-        </select>
+      <div id="sim-depth-home">
+        <div class="sim-depth" id="sim-depth-controls" hidden>
+          <label for="sim-depth">검증 횟수</label>
+          <select id="sim-depth">
+            <option value="100">100회</option><option value="200">200회</option><option value="300">300회</option><option value="400">400회</option><option value="500">500회</option>
+          </select>
+        </div>
       </div>
       <div class="sim-depth" id="sim-custom-depth-controls" hidden>
         <label for="sim-custom-depth">직접 편성 전투 횟수</label>

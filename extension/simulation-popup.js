@@ -13,6 +13,14 @@ try {
 } catch {
   // Embedded panels can run even if the browser restricts their storage.
 }
+const expeditionViewPreference = "pokecatch-guide.expedition-view";
+let expeditionView = null;
+try {
+  const storedExpedition = localStorage.getItem(expeditionViewPreference);
+  if (storedExpedition === "current" || storedExpedition === "recommend") expeditionView = storedExpedition;
+} catch {
+  // Embedded panels can run even if the browser restricts their storage.
+}
 let growthUseCurrent = false;
 let growthResult;
 // Set only while the "빈 자리 조합 탐색" run reads its inputs.
@@ -404,6 +412,23 @@ function clearSimulation() {
   for (const tab of document.querySelectorAll("#sim-view-tabs [data-sim-view]")) {
     tab.setAttribute("aria-pressed", String(tab.dataset.simView === view));
   }
+  const expeditionTeamView = mode === "expedition" && !growthView && !forecast;
+  const expeditionCurrentTab = expeditionTeamView && expeditionTab() === "current";
+  const expeditionTabs = $("#exp-view-tabs");
+  if (expeditionTabs) {
+    expeditionTabs.hidden = !expeditionTeamView;
+    for (const tab of expeditionTabs.querySelectorAll("[data-exp-view]")) {
+      tab.setAttribute("aria-pressed", String(tab.dataset.expView === expeditionTab()));
+    }
+  }
+  if (!expeditionCurrentTab && expeditionCurrentWorker) cancelExpeditionCurrent();
+  const depthControls = $("#sim-depth-controls");
+  const depthHome = $("#sim-depth-home");
+  const advancedSlot = $("#exp-advanced-slot");
+  if (depthControls && depthHome && advancedSlot) {
+    if (expeditionTeamView && !expeditionCurrentTab) advancedSlot.append(depthControls);
+    else if (depthControls.parentElement !== depthHome) depthHome.append(depthControls);
+  }
   $("#simulation").hidden = !optimizationModes.includes(mode);
   const dailyExpedition = mode === "expedition" && !growthView && ["daily", "raid-aware"].includes($("#theme").value);
   const allThemes = mode === "expedition" && !growthView && $("#theme").value === "all-themes";
@@ -418,7 +443,7 @@ function clearSimulation() {
   renderOpponentControls(forecast, megaTeam);
   renderFixedOpponentSummary(forecast, megaTeam, growthView ? null :
     chosenOpponentTier(forecast) ?? (forecast ? 5 : raidOpponentStage(game?.screen, mode)));
-  $("#exp-controls").hidden = growthView || mode !== "expedition";
+  $("#exp-controls").hidden = growthView || mode !== "expedition" || expeditionCurrentTab;
   $("#exp-assignment-settings").hidden = $("#theme").value !== "auto";
   $("#sim-growth-controls").hidden = !growthView;
   $("#growth-recommended").setAttribute("aria-pressed", String(!growthUseCurrent));
@@ -430,7 +455,7 @@ function clearSimulation() {
   if (rankEntryLibraryPanel) rankEntryLibraryPanel.hidden = !(["elite", "capture", "elite-league"].includes(mode) && !growthView);
   const simActions = $("#sim-actions");
   if (simActions) simActions.hidden = farm;
-  $("#sim-eligibility").hidden = farm || growthView;
+  $("#sim-eligibility").hidden = farm || growthView || expeditionCurrentTab;
   for (const element of document.querySelectorAll(".growth-bay")) element.hidden = mode !== "expedition";
   if (mode === "expedition") {
     const select = $("#sim-growth-bay");
@@ -442,11 +467,17 @@ function clearSimulation() {
     if (!select.options.length) addOption(select, "빈 탐험 자리 없음", "");
     if ([...select.options].some(({value}) => value === previous)) select.value = previous;
   }
-  $("#sim-status").textContent = "";
   $("#sim-progress").hidden = true;
+  renderSavedRaid();
+  if (expeditionCurrentTab) {
+    for (const option of $("#sim-depth").options) option.textContent = option.value + "회";
+    renderExpeditionCurrent();
+    return;
+  }
+  $("#sim-status").textContent = "";
   $("#sim-results").replaceChildren();
   delete $("#sim-results").dataset.raidOutput;
-  renderSavedRaid();
+  if (expeditionTeamView && typeof renderFriendLendSummary === "function") renderFriendLendSummary();
   if (farm) resetFarmAnalysis();
   else if (!growthView && optimizationModes.includes(mode)) {
     const rankFive = forecast && rankProjectionSource === "owned" ? rankFiveCandidatePool(candidates) : null;
@@ -485,6 +516,7 @@ function clearSimulation() {
 // calculation roster, not necessarily the current save's row order.
 function restoreExpeditionSnapshot() {
   const snapshot = frozenExpedition;
+  if (typeof expeditionTab === "function" && !showingGrowth() && expeditionTab() === "current") return false;
   if (mode !== "expedition" || showingGrowth() || !snapshot || snapshot.tabId !== gameTab?.id ||
       snapshot.key !== simulationResultKey(undefined, undefined, {frozen:true})) return false;
   const liveRoster = candidates;
@@ -900,19 +932,20 @@ function miningTime(ms) {
 function renderExpeditionLoot(parent, forecasts) {
   if (!forecasts?.length) return;
   const withMining = forecasts.some(({miningMs}) => Number.isFinite(miningMs));
-  const grades = ["uncommon", "rare", "legendary"];
-  const maxima = grades.map(grade => Math.max(...forecasts.map(row => Number(row[grade].toFixed(2)))));
+  const grades = ["uncommon", "rare", "legendary", "mega"];
+  const maxima = grades.map(grade => Math.max(...forecasts.map(row => Number((row[grade] ?? 0).toFixed(2)))));
   const region = document.createElement("div");
   region.className = "sim-table";
   const table = document.createElement("table");
   table.setAttribute("aria-label", withMining ? "출발층별 평균 원석과 예상 채굴 시간" : "출발층별 평균 원석 획득량");
   const header = table.createTHead().insertRow();
-  const labels = ["출발", "조금 드묾", "드묾", "전설"];
+  const labels = ["출발", "조금 드묾", "드묾", "전설", "지존"];
   if (withMining) labels.push("예상 채굴");
   for (const label of labels) {
     const column = document.createElement("th");
     column.scope = "col";
     column.textContent = label;
+    if (label === "지존") column.title = "지존의 원석";
     header.append(column);
   }
   const body = table.createTBody();
@@ -924,7 +957,7 @@ function renderExpeditionLoot(parent, forecasts) {
     row.append(start);
     for (const [index, grade] of grades.entries()) {
       const cell = row.insertCell();
-      const value = forecast[grade];
+      const value = Number(forecast[grade] ?? 0);
       cell.textContent = expeditionLootCount(value);
       if (maxima[index] > 0 && Number(value.toFixed(2)) === maxima[index]) {
         cell.className = "exp-loot-max " + grade;
@@ -1313,6 +1346,664 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
       : "보스별 HP와 기술을 반영합니다. 승률은 보스를 쓰러뜨린 비율입니다.");
 }
 
+/* v0.4.118: 지하통로 시뮬레이터 개편 — [현재 편성] [팀 추천] 탭, 현재 편성 스냅샷,
+   전용 expedition-current 요청, 모든 추천 모드가 공유하는 결과 카드. */
+const expeditionReasonLabels = {
+  empty: "저장된 편성 없음",
+  incomplete: "3마리 미만",
+  duplicate: "중복된 개체",
+  excess: "3마리 초과",
+  conflict: "편성 데이터가 서로 달라요",
+  unreadable: "개체 정보를 읽을 수 없어요",
+  "order-unknown": "편성 순서를 알 수 없어요",
+  "no-theme": "테마 정보 없음",
+  "unknown-theme": "알 수 없는 테마",
+  missing: "개체 정보를 찾지 못했어요",
+  "no-profile": "도감 정보가 없어요",
+};
+const expeditionCardOpen = new Map();
+function createSimulationWorker() {
+  return new Worker("simulation-worker.js");
+}
+const expeditionCurrentState = {
+  requestId: 0,
+  calcKey: null,
+  rows: new Map(),
+  expanded: new Set(),
+  failed: new Set(),
+  progress: null,
+  running: false,
+};
+let expeditionCurrentWorker = null;
+
+function expeditionViewPreferenceValue() {
+  try { return localStorage.getItem(expeditionViewPreference); } catch { return null; }
+}
+function expeditionSnapshot() {
+  const snapshot = game?.currentExpedition;
+  return snapshot && Array.isArray(snapshot.bays) ? snapshot : null;
+}
+function expeditionThemeName(themeKey) {
+  return themes[themeKey]?.name ?? "알 수 없는 테마";
+}
+function expeditionCurrentRow(raw) {
+  const members = Array.isArray(raw?.members) ? raw.members : [];
+  let reason = raw?.reason ?? null;
+  if (!reason) {
+    if (!raw?.theme || !Object.hasOwn(themes, raw.theme)) reason = raw?.theme ? "unknown-theme" : "no-theme";
+    else if (members.some((mon) => !gameData.dex[mon.id])) reason = "no-profile";
+  }
+  const enriched = members.map((mon) => ({...mon, profile: gameData.dex[mon.id]}));
+  return {...raw, reason, members: enriched, complete: !reason && enriched.length === 3};
+}
+function expeditionRows() {
+  const snapshot = expeditionSnapshot();
+  return snapshot ? snapshot.bays.map(expeditionCurrentRow) : [];
+}
+function hasReadableCurrentLineup() {
+  return expeditionRows().some((row) => row.complete);
+}
+function expeditionTab() {
+  if (expeditionView === "current" || expeditionView === "recommend") return expeditionView;
+  return hasReadableCurrentLineup() ? "current" : "recommend";
+}
+function setExpeditionView(next) {
+  if (next !== "current" && next !== "recommend") return;
+  if (expeditionTab() === next && expeditionView === next) return;
+  expeditionView = next;
+  try { localStorage.setItem(expeditionViewPreference, next); } catch {}
+  if (expeditionCurrentWorker) cancelExpeditionCurrent();
+  if (next === "recommend" && mode === "expedition") frozenExpedition = null;
+  clearSimulation();
+  if (next === "current") maybeAutoStartExpeditionCurrent();
+}
+function maybeAutoStartExpeditionCurrent() {
+  if (mode !== "expedition" || showingGrowth() || rankFiveForecast() || expeditionTab() !== "current") return false;
+  if (expeditionCurrentState.autoStarted || expeditionCurrentWorker) return false;
+  if (!hasReadableCurrentLineup()) return false;
+  expeditionCurrentState.autoStarted = true;
+  return startExpeditionCurrent();
+}
+function expeditionRowSignature(row) {
+  return JSON.stringify([row.bay, row.busy, row.theme, row.reason ?? null,
+    row.members.map((mon) => [mon.guideUid, mon.id, mon.level, mon.rank, Boolean(mon.shiny),
+      mon.shinyBonus ?? null, Boolean(mon.shinyBonusEstimated), mon.statMult ?? 1, mon.taste ?? null,
+      mon.bannedMoves ?? [], Boolean(mon.lent), mon.lootBonus ?? 0]),
+    game?.dexEnd ?? expeditionSnapshot()?.dexEnd ?? null,
+    game?.autoSwitch !== false, usingLevel100(), selectedSimulationTrials()]);
+}
+function expeditionCurrentCalcKey() {
+  const snapshot = expeditionSnapshot();
+  return snapshot ? JSON.stringify([snapshot.key, game?.dexEnd ?? snapshot.dexEnd ?? null, game?.autoSwitch !== false, usingLevel100(), selectedSimulationTrials()]) : null;
+}
+function expeditionCurrentMemberPayload(mon) {
+  return {key: mon.guideUid, uid: mon.guideUid, rosterIndex: mon.rosterIndex ?? null, id: mon.id, level: mon.level,
+    rank: mon.rank ?? 0, shiny: Boolean(mon.shiny), shinyBonus: mon.shinyBonus, shinyBonusEstimated: Boolean(mon.shinyBonusEstimated),
+    statMult: mon.statMult ?? 1, taste: mon.taste ?? null, bannedMoves: mon.bannedMoves ?? [], lent: Boolean(mon.lent),
+    lootBonus: mon.lootBonus ?? 0, profile: mon.profile};
+}
+function cancelExpeditionCurrent() {
+  expeditionCurrentState.requestId++;
+  if (expeditionCurrentWorker) {
+    const worker = expeditionCurrentWorker;
+    expeditionCurrentWorker = null;
+    try { worker.terminate(); } catch {}
+  }
+  // No worker is left to complete pending cards. Keep completed measurements,
+  // but return unfinished rows to the uncalculated state.
+  for (const [bay, stored] of expeditionCurrentState.rows) {
+    if (stored.status === "pending") expeditionCurrentState.rows.delete(bay);
+  }
+  expeditionCurrentState.running = false;
+  expeditionCurrentState.progress = null;
+}
+function reconcileExpeditionCurrent() {
+  const snapshot = expeditionSnapshot();
+  if (!snapshot) {
+    if (expeditionCurrentWorker) cancelExpeditionCurrent();
+    expeditionCurrentState.rows.clear();
+    expeditionCurrentState.failed.clear();
+    expeditionCurrentState.calcKey = null;
+    return;
+  }
+  const rows = snapshot.bays.map(expeditionCurrentRow);
+  const valid = new Set();
+  let invalidated = false;
+  for (const row of rows) {
+    valid.add(row.bay);
+    if (!row.complete) {
+      expeditionCurrentState.rows.delete(row.bay);
+      expeditionCurrentState.failed.delete(row.bay);
+      continue;
+    }
+    const signature = expeditionRowSignature(row);
+    const stored = expeditionCurrentState.rows.get(row.bay);
+    if (stored && stored.signature !== signature) {
+      if (stored.status === "pending") invalidated = true;
+      expeditionCurrentState.rows.delete(row.bay);
+      expeditionCurrentState.failed.delete(row.bay);
+    }
+  }
+  for (const bay of [...expeditionCurrentState.rows.keys()]) {
+    if (!valid.has(bay)) { expeditionCurrentState.rows.delete(bay); expeditionCurrentState.failed.delete(bay); }
+  }
+  const calcKey = expeditionCurrentCalcKey();
+  // A snapshot change cancels the in-flight request, but completed rows with
+  // identical individual signatures remain valid. Global battle settings are
+  // included in each row signature so a real rules change invalidates every row.
+  if (expeditionCurrentState.calcKey && expeditionCurrentState.calcKey !== calcKey &&
+      expeditionCurrentState.running) invalidated = true;
+  expeditionCurrentState.calcKey = calcKey;
+  if (invalidated && expeditionCurrentWorker) cancelExpeditionCurrent();
+}
+function onExpeditionSnapshotChange() {
+  if (mode !== "expedition") {
+    if (expeditionCurrentWorker) cancelExpeditionCurrent();
+    return;
+  }
+  reconcileExpeditionCurrent();
+  if (!showingGrowth() && !rankFiveForecast() && expeditionTab() === "current") renderExpeditionCurrent();
+}
+function hasCurrentResults() {
+  for (const stored of expeditionCurrentState.rows.values()) if (stored.status === "done") return true;
+  return false;
+}
+function expeditionCurrentMember(mon, index) {
+  return {id: mon.id, shiny: Boolean(mon.shiny), name: mon.profile?.name ?? `도감 #${mon.id}`,
+    lent: Boolean(mon.lent), friendName: mon.friendName, order: index + 1};
+}
+function expeditionMemberFromId(id) {
+  const mon = candidates.find((entry) => entry.rosterIndex === id);
+  if (!mon) return {id: null, shiny: false, name: "개체 정보 없음", order: 0};
+  return {id: mon.id, shiny: Boolean(mon.shiny), name: mon.profile?.name ?? `도감 #${mon.id}`,
+    lent: Boolean(mon.lent), friendName: mon.friendName};
+}
+function expeditionSpriteCell(member, index) {
+  const cell = document.createElement("span");
+  cell.className = "exp-sprite";
+  const order = index + 1;
+  if (!member || member.id == null) {
+    cell.classList.add("exp-sprite-empty");
+    cell.setAttribute("role", "img");
+    cell.setAttribute("aria-label", `${order}번 자리 빈 슬롯`);
+    cell.textContent = "빈";
+    return cell;
+  }
+  const label = `${order}번 ${member.shiny ? "이로치 " : ""}${member.name}${member.lent ? " 대여" : ""}`;
+  cell.setAttribute("role", "img");
+  cell.setAttribute("aria-label", label);
+  cell.title = label;
+  const well = document.createElement("span");
+  well.className = "exp-sprite-icon";
+  const icon = globalThis.pokemonIcons?.icon ? globalThis.pokemonIcons.icon(member.id, member.shiny) : null;
+  if (icon) {
+    if (icon.tagName === "IMG") { icon.alt = label; icon.width = 40; icon.height = 30; }
+    well.append(icon);
+  } else {
+    const fallback = document.createElement("span");
+    fallback.className = "exp-sprite-fallback";
+    fallback.textContent = member.name.slice(0, 1);
+    well.append(fallback);
+  }
+  cell.append(well);
+  if (member.shiny) {
+    const star = document.createElement("span");
+    star.className = "exp-sprite-shiny";
+    star.setAttribute("aria-hidden", "true");
+    star.textContent = "✦";
+    cell.append(star);
+  }
+  return cell;
+}
+function expeditionCard(parent, spec) {
+  const article = document.createElement("article");
+  article.className = ["exp-card", spec.className ?? ""].filter(Boolean).join(" ");
+  if (spec.bay != null) article.dataset.bay = String(spec.bay);
+  if (spec.key != null) article.dataset.expCard = String(spec.key);
+  const head = document.createElement("div");
+  head.className = "exp-card-head";
+  const main = document.createElement("div");
+  main.className = "exp-card-main";
+  const titleLine = document.createElement("p");
+  titleLine.className = "exp-card-title";
+  if (spec.bay != null) {
+    const num = document.createElement("span");
+    num.className = "exp-card-num";
+    num.textContent = `${spec.bay + 1}.`;
+    titleLine.append(num, " ");
+  }
+  const themeName = document.createElement("span");
+  themeName.className = "exp-card-theme";
+  themeName.textContent = spec.title ?? "지하통로";
+  titleLine.append(themeName);
+  main.append(titleLine);
+  if (spec.stateLabel) {
+    const state = document.createElement("p");
+    state.className = "exp-card-state" + (spec.stateTone ? " " + spec.stateTone : "");
+    state.textContent = spec.stateLabel;
+    main.append(state);
+  }
+  head.append(main);
+  if (spec.members) {
+    const sprites = document.createElement("div");
+    sprites.className = "exp-card-sprites";
+    sprites.setAttribute("role", "group");
+    sprites.setAttribute("aria-label", "편성 순서");
+    for (let index = 0; index < 3; index++) sprites.append(expeditionSpriteCell(spec.members[index] ?? null, index));
+    head.append(sprites);
+  } else {
+    head.classList.add("exp-card-head-plain");
+  }
+  const metricBox = document.createElement("div");
+  metricBox.className = "exp-card-metric";
+  const floor = document.createElement("p");
+  floor.className = "exp-card-floor";
+  if (Number.isFinite(spec.metric)) {
+    const strong = document.createElement("strong");
+    strong.textContent = spec.metric.toFixed(1);
+    const unit = document.createElement("span");
+    unit.textContent = "층";
+    floor.append(strong, unit);
+  } else if (spec.metricText) {
+    floor.textContent = spec.metricText;
+    floor.classList.add("exp-card-floor-text");
+  } else {
+    floor.textContent = spec.metricLabel ?? "계산 불가";
+    floor.classList.add("exp-card-floor-none");
+  }
+  metricBox.append(floor);
+  let detailBox = null, toggle = null, detailId = null;
+  if (typeof spec.detail === "function") {
+    detailId = "exp-card-detail-" + String(spec.key ?? String(expeditionCardOpen.size + 1)).replace(/[^\w-]/g, "-");
+    toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "exp-card-toggle";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-controls", detailId);
+    toggle.textContent = "상세 ▾";
+    metricBox.append(toggle);
+  }
+  head.append(metricBox);
+  article.append(head);
+  if (spec.compare && Number.isFinite(spec.compare.current) && Number.isFinite(spec.compare.recommended)) {
+    const line = document.createElement("p");
+    line.className = "exp-card-compare";
+    const delta = spec.compare.recommended - spec.compare.current;
+    const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
+    line.append(`현재 ${spec.compare.current.toFixed(1)} → 추천 ${spec.compare.recommended.toFixed(1)} `);
+    const strong = document.createElement("strong");
+    strong.className = delta > 0 ? "exp-delta-up" : "exp-delta-flat";
+    strong.textContent = `${sign}${Math.abs(delta).toFixed(1)}층`;
+    line.append(strong);
+    article.append(line);
+  } else if (spec.compareLine) {
+    const line = document.createElement("p");
+    line.className = "exp-card-compare";
+    line.textContent = spec.compareLine;
+    article.append(line);
+  }
+  if (spec.orderLine) {
+    const line = document.createElement("p");
+    line.className = "exp-card-order";
+    line.textContent = spec.orderLine;
+    article.append(line);
+  }
+  for (const text of spec.lines ?? []) {
+    if (!text) continue;
+    const line = document.createElement("p");
+    line.className = "exp-card-line";
+    line.textContent = text;
+    article.append(line);
+  }
+  if (spec.actions) article.append(spec.actions);
+  if (toggle) {
+    detailBox = document.createElement("div");
+    detailBox.className = "exp-card-detail";
+    detailBox.id = detailId;
+    detailBox.hidden = true;
+    spec.detail(detailBox);
+    article.append(detailBox);
+    const open = spec.key != null && expeditionCardOpen.get(spec.key) === true;
+    const apply = (value) => {
+      detailBox.hidden = !value;
+      toggle.setAttribute("aria-expanded", String(value));
+      toggle.textContent = value ? "상세 ▴" : "상세 ▾";
+    };
+    toggle.addEventListener("click", () => {
+      const next = detailBox.hidden;
+      apply(next);
+      if (spec.key != null) expeditionCardOpen.set(spec.key, next);
+    });
+    apply(open);
+  }
+  parent.append(article);
+  return article;
+}
+function expeditionOrderSummary(comparison) {
+  if (!comparison) return null;
+  if (Number.isFinite(comparison.improvement) && Array.isArray(comparison.alternative)) {
+    if (comparison.improvement < 1 - 1e-9) return null;
+    return {improvement: comparison.improvement, team: comparison.team ?? [], alternative: comparison.alternative, comparison};
+  }
+  const rows = comparison.rows;
+  if (!Array.isArray(rows) || rows.length < 2) return null;
+  const [base, ...alternatives] = rows;
+  const best = alternatives.filter((row) => row.mean >= base.mean + 1 - 1e-9).sort((a, b) => b.mean - a.mean)[0];
+  if (!best) return null;
+  return {improvement: best.mean - base.mean, team: base.team, alternative: best.team, comparison};
+}
+function expeditionOrderNames(ids) {
+  return ids.map((id) => {
+    const mon = candidates.find((entry) => entry.rosterIndex === id) ?? candidates.find((entry) => entry.guideUid === id);
+    if (mon) return mon.profile?.name ?? gameData.dex[mon.id]?.name ?? "개체";
+    for (const raw of expeditionSnapshot()?.bays ?? []) {
+      for (const member of raw.members ?? []) {
+        if (member.guideUid === id) return gameData.dex[member.id]?.name ?? `도감 #${member.id}`;
+      }
+    }
+    return "개체";
+  }).join(" → ");
+}
+function expeditionOrderLine(comparison, busy = false) {
+  const summary = expeditionOrderSummary(comparison);
+  if (!summary) return null;
+  const suffix = busy ? " · 다음 출전 참고" : "";
+  return `순서 변경 시 +${summary.improvement.toFixed(1)}층${suffix}`;
+}
+function renderExpeditionOrderDetail(detail, comparison, busy = false) {
+  const summary = expeditionOrderSummary(comparison);
+  if (!summary) return;
+  const {comparison: raw} = summary;
+  simulationLine(detail, `현재 순서 ${expeditionOrderNames(summary.team)}`);
+  simulationLine(detail, `대안 순서 ${expeditionOrderNames(summary.alternative)} · +${summary.improvement.toFixed(1)}층`);
+  if (Array.isArray(raw.ranges)) {
+    for (const range of raw.ranges) {
+      simulationLine(detail, `${range.current.mean.toFixed(1)} → ${range.alternative.mean.toFixed(1)}층 (+${range.difference.toFixed(1)}) · ${range.trials}회 검증 · 가운데 80% ${range.current.low}–${range.current.high} → ${range.alternative.low}–${range.alternative.high}`);
+    }
+    simulationLine(detail, `같은 3마리의 순서만 ${raw.searchTrials}회 탐색으로 고른 뒤, 겹치지 않는 두 시드 구간에서 현재 순서와 대안 순서를 각 ${raw.trials}회 짝지어 비교해 두 구간 모두 1.0층 이상일 때만 보여요.`);
+  } else {
+    for (const [index, row] of (raw.rows ?? []).entries()) {
+      simulationLine(detail, `${index ? "대안" : "기준"} · ${row.team.map((id) => simulationName(id)).join(" → ")} · ${floorSummary(row)}`);
+    }
+  }
+  simulationLine(detail, busy ? "이미 출발한 팀은 편성·탐험을 바꾸지 않아요. 다음 출전 때 참고하세요."
+    : "순서를 바꾸려면 게임에서 직접 편성하세요. 편성을 자동으로 바꾸지 않아요.");
+}
+function expeditionMemberMeta(mon, order) {
+  const rank = ["0", "I", "II", "III", "IV", "V"][mon.rank ?? 0] ?? "0";
+  const shiny = mon.shiny
+    ? ` · 이로치${mon.shinyBonus != null ? " +" + Math.round(mon.shinyBonus * 100) + "%" + (mon.shinyBonusEstimated ? "(추정)" : "") : ""}`
+    : "";
+  const lent = mon.lent ? ` · 대여${mon.friendName ? "(" + mon.friendName + ")" : ""}${mon.lootBonus ? " 전리품 +" + Math.round(mon.lootBonus * 100) + "%" : ""}` : "";
+  return `${order}. ${mon.shiny ? "✦ " : ""}${mon.profile?.name ?? `도감 #${mon.id}`} · Lv.${mon.level} · 랭크 ${rank}${shiny}${lent}`;
+}
+function expeditionCurrentMeanForTheme(themeKey, trials, bay = null) {
+  const snapshot = expeditionSnapshot();
+  if (!snapshot || !themeKey || expeditionCurrentState.calcKey !== expeditionCurrentCalcKey()) return null;
+  const matching = snapshot.bays.map(expeditionCurrentRow).filter((row) =>
+    row.theme === themeKey && (bay == null || row.bay === bay));
+  // A theme-only result has no unambiguous baseline if more than one bay uses
+  // that theme. Never substitute a different bay, even if its result is ready.
+  if (matching.length !== 1 || !matching[0].complete) return null;
+  const row = matching[0];
+  const stored = expeditionCurrentState.rows.get(row.bay);
+  if (!stored || stored.status !== "done" || !stored.row ||
+      stored.signature !== expeditionRowSignature(row) ||
+      (Number.isFinite(trials) && stored.row.trials !== trials)) return null;
+  return Number.isFinite(stored.row.mean) ? stored.row.mean : null;
+}
+function expeditionSlotCurrentMean(slot) {
+  const matching = (slot?.currentTeams ?? []).filter((team) =>
+    slot.bay == null || team.bay === slot.bay);
+  if (matching.length !== 1) return null;
+  const current = matching[0];
+  return !current.reason && Array.isArray(current.team) && current.team.length === 3 &&
+    Number.isFinite(current.mean) ? current.mean : null;
+}
+function expeditionCurrentCard(row, parent) {
+  const stored = expeditionCurrentState.rows.get(row.bay);
+  let stateLabel = row.busy ? "탐험 중" : "출발 가능", stateTone = row.busy ? "is-exploring" : "is-ready";
+  let metric = null, metricLabel = null;
+  if (row.reason && row.reason !== "empty" && row.reason !== "incomplete") {
+    stateLabel = `계산 불가 · ${expeditionReasonLabels[row.reason] ?? row.reason}`;
+    stateTone = "is-error";
+    metricLabel = "계산 불가";
+  } else if (!row.complete) {
+    stateLabel = `${row.members.length}/3 편성${row.reason === "empty" ? " · 저장된 팀 없음" : ""}`;
+    stateTone = "is-partial";
+    metricLabel = "계산 불가";
+  } else if (stored?.status === "done" && stored.row) {
+    metric = stored.row.mean;
+  } else if (stored?.status === "error") {
+    metricLabel = "계산 실패";
+    stateTone = "is-error";
+  } else if (stored?.status === "pending") {
+    metricLabel = "계산 중";
+    stateTone = "is-pending";
+  } else {
+    metricLabel = "미계산";
+  }
+  const orderLine = expeditionOrderSummary(stored?.order) ? expeditionOrderLine(stored.order, row.busy) : null;
+  const members = row.members.map((mon, index) => expeditionCurrentMember(mon, index));
+  const detail = (box) => {
+    for (const [index, mon] of row.members.entries()) simulationLine(box, expeditionMemberMeta(mon, index + 1));
+    if (row.complete) {
+      const measured = stored?.status === "done" ? stored.row : null;
+      if (measured) simulationLine(box, `평균 ${measured.mean.toFixed(1)}층 · 가운데 80% ${measured.low}–${measured.high}층 · ${measured.trials}회 · 1층 출발 · 자동 교체 ${game?.autoSwitch === false ? "꺼짐" : "켜짐"} · ${usingLevel100() ? "Lv.100 가정" : "현재 레벨"}`);
+      else simulationLine(box, `1층 출발 · 자동 교체 ${game?.autoSwitch === false ? "꺼짐" : "켜짐"} · ${usingLevel100() ? "Lv.100 가정" : "현재 레벨"}`);
+      if (stored?.order) renderExpeditionOrderDetail(box, stored.order, row.busy);
+    }
+    if (row.busy) simulationLine(box, "탐험 중인 팀은 지금 능력치와 현재 순서로 1층부터 다시 계산한 값이에요. 실제 남은 탐험 결과가 아니며 편성이나 탐험을 바꾸지 않아요.");
+    else if (!row.complete) simulationLine(box, row.reason === "no-theme" ? "게임에서 테마가 정해지면 계산할 수 있어요." : "게임에서 이 자리에 3마리를 저장하면 계산할 수 있어요.");
+  };
+  return expeditionCard(parent, {
+    key: `current:${row.bay}`, className: "exp-current-card", bay: row.bay,
+    title: expeditionThemeName(row.theme),
+    stateLabel, stateTone, members, metric, metricLabel, orderLine, detail,
+  });
+}
+function updateExpeditionCurrentButton() {
+  const button = $("#simulate");
+  if (!button) return;
+  if (mode === "expedition" && !showingGrowth() && !rankFiveForecast() && expeditionTab() === "current") {
+    button.textContent = expeditionCurrentWorker ? "계산 취소" : hasCurrentResults() ? "다시 계산" : "전체 계산";
+  } else button.textContent = simulationButtonLabel(mode);
+}
+function updateExpeditionCurrentStatus() {
+  if (mode !== "expedition" || showingGrowth() || rankFiveForecast() || expeditionTab() !== "current") return;
+  const status = $("#sim-status");
+  if (!status) return;
+  const rows = expeditionRows();
+  const complete = rows.filter((row) => row.complete);
+  const state = expeditionCurrentState;
+  updateExpeditionCurrentButton();
+  if (!complete.length) {
+    status.textContent = "완성된 3마리 편성이 없어 계산할 수 없어요. 게임에서 팀을 저장하거나 채우면 계산할 수 있어요.";
+    return;
+  }
+  const done = complete.filter((row) => state.rows.get(row.bay)?.status === "done").length;
+  if (state.running && state.progress) {
+    const phase = state.progress.phase === "order" ? "순서 검증" : "현재 편성 계산";
+    status.textContent = state.progress.phase === "order"
+      ? `${phase} ${state.progress.done}/${state.progress.total} 완료 · 기본 결과 먼저 표시`
+      : `${phase} ${done}/${complete.length} 완료`;
+    return;
+  }
+  if (state.failed.size) {
+    status.textContent = `${state.failed.size}개 편성을 계산하지 못했어요. 실패한 항목만 다시 시도할 수 있어요.`;
+    return;
+  }
+  if (done && done === complete.length) {
+    status.textContent = `편성별 1층 출발 재시뮬레이션 · ${selectedSimulationTrials()}회 · 현재 순서 기준`;
+    return;
+  }
+  if (done) { status.textContent = "일부 편성만 계산됐어요. 다시 계산할 수 있어요."; return; }
+  status.textContent = "전체 계산을 누르면 편성별 평균 도달층을 계산해요.";
+}
+function renderExpeditionCurrent() {
+  const parent = $("#sim-results");
+  if (!parent) return;
+  const scroller = document.scrollingElement ?? document.documentElement;
+  const scrollTop = scroller?.scrollTop ?? 0;
+  reconcileExpeditionCurrent();
+  parent.replaceChildren();
+  delete parent.dataset.raidOutput;
+  const rows = expeditionRows();
+  if (!expeditionSnapshot()) {
+    simulationLine(parent, "게임에서 지하통로 화면을 열어 주세요.");
+    updateExpeditionCurrentStatus();
+    return;
+  }
+  const summary = document.createElement("p");
+  summary.className = "exp-current-summary detail";
+  summary.textContent = `현재 능력치 · 1층부터 · ${usingLevel100() ? "Lv.100 가정" : "현재 레벨"} · ${selectedSimulationTrials()}회`;
+  parent.append(summary);
+  if (expeditionCurrentState.failed.size) {
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.id = "exp-current-retry";
+    retry.className = "exp-current-retry";
+    retry.textContent = `실패한 편성만 다시 계산 (${expeditionCurrentState.failed.size})`;
+    retry.addEventListener("click", () => startExpeditionCurrent({onlyFailed: true}));
+    parent.append(retry);
+  }
+  const list = document.createElement("div");
+  list.className = "exp-card-list";
+  for (const row of rows) expeditionCurrentCard(row, list);
+  parent.append(list);
+  const note = document.createElement("p");
+  note.className = "detail exp-current-note";
+  note.textContent = "평균 도달층은 현재 능력치와 현재 순서로 1층부터 다시 계산한 재시뮬레이션 값이에요. 탐험 중인 팀도 같은 기준으로 비교하며, 편성 수정·탐험 중단·게임 저장 변경은 하지 않아요.";
+  parent.append(note);
+  updateExpeditionCurrentStatus();
+  if (scroller) scroller.scrollTop = scrollTop;
+}
+function startExpeditionCurrent({onlyFailed = false} = {}) {
+  if (mode !== "expedition" || showingGrowth() || rankFiveForecast() || expeditionTab() !== "current") return false;
+  const snapshot = expeditionSnapshot();
+  if (!snapshot) return false;
+  reconcileExpeditionCurrent();
+  const rows = snapshot.bays.map(expeditionCurrentRow).filter((row) => row.complete);
+  const missing = rows.filter((row) => expeditionCurrentState.rows.get(row.bay)?.status !== "done");
+  const targets = onlyFailed ? rows.filter((row) => expeditionCurrentState.failed.has(row.bay))
+    : missing.length ? missing : rows;
+  if (!targets.length) {
+    if (!rows.length) renderExpeditionCurrent();
+    return false;
+  }
+  if (expeditionCurrentWorker) cancelExpeditionCurrent();
+  let worker;
+  try { worker = createSimulationWorker(); } catch {
+    $("#sim-status").textContent = "시뮬레이션을 시작하지 못했어요.";
+    return false;
+  }
+  const requestId = ++expeditionCurrentState.requestId;
+  const trials = selectedSimulationTrials();
+  expeditionCurrentWorker = worker;
+  expeditionCurrentState.running = true;
+  expeditionCurrentState.progress = {phase: "base", done: 0, total: targets.length};
+  expeditionCurrentState.calcKey = expeditionCurrentCalcKey();
+  for (const row of targets) expeditionCurrentState.failed.delete(row.bay);
+  for (const row of targets) {
+    expeditionCurrentState.rows.set(row.bay, {signature: expeditionRowSignature(row), status: "pending", row: null, order: null, error: null});
+  }
+  const payload = {
+    kind: "expedition-current", requestId, trials,
+    level100: usingLevel100(), dexEnd: game.dexEnd, autoSwitch: game.autoSwitch !== false, orderCheck: true,
+    bays: targets.map((row) => ({bay: row.bay, theme: row.theme, members: row.members.map(expeditionCurrentMemberPayload)})),
+  };
+  worker.onmessage = ({data}) => handleExpeditionCurrentMessage(worker, data);
+  worker.onerror = event => {
+    if (worker !== expeditionCurrentWorker) return;
+    console.warn("PokéCatch Guide / expedition-current worker", event?.message ?? event);
+    failExpeditionCurrent("현재 편성 계산을 마치지 못했어요. 잠시 후 다시 시도해 주세요.");
+  };
+  worker.postMessage(payload);
+  renderExpeditionCurrent();
+  return true;
+}
+function failExpeditionCurrent(message) {
+  const state = expeditionCurrentState;
+  for (const [bay, stored] of state.rows) {
+    if (stored.status === "pending") { stored.status = "error"; stored.error = "failed"; state.failed.add(bay); }
+  }
+  state.running = false;
+  state.progress = null;
+  if (expeditionCurrentWorker) {
+    const worker = expeditionCurrentWorker;
+    expeditionCurrentWorker = null;
+    try { worker.terminate(); } catch {}
+  }
+  if (mode === "expedition" && expeditionTab() === "current" && !showingGrowth()) renderExpeditionCurrent();
+  if (message) $("#sim-status").textContent = message;
+}
+function handleExpeditionCurrentMessage(worker, data) {
+  if (worker !== expeditionCurrentWorker) return;
+  if (data.requestId != null && data.requestId !== expeditionCurrentState.requestId) return;
+  reconcileExpeditionCurrent();
+  if (worker !== expeditionCurrentWorker) return;
+  const state = expeditionCurrentState;
+  if (data.expeditionCurrentProgress) {
+    state.progress = {...state.progress, ...data.expeditionCurrentProgress};
+    updateExpeditionCurrentStatus();
+    return;
+  }
+  if (data.expeditionCurrentBaseDone) {
+    state.progress = {phase: "order", done: 0, total: data.expeditionCurrentBaseDone.total};
+    updateExpeditionCurrentStatus();
+    return;
+  }
+  if (data.expeditionCurrent) {
+    const {bay, row} = data.expeditionCurrent;
+    const stored = state.rows.get(bay);
+    if (!stored) return;
+    stored.status = "done";
+    stored.row = row;
+    stored.error = null;
+    state.failed.delete(bay);
+    renderExpeditionCurrent();
+    return;
+  }
+  if (data.expeditionCurrentOrder) {
+    const {bay, comparison} = data.expeditionCurrentOrder;
+    const stored = state.rows.get(bay);
+    if (stored) stored.order = comparison ?? null;
+    renderExpeditionCurrent();
+    return;
+  }
+  if (data.expeditionCurrentError) {
+    const {bay, message} = data.expeditionCurrentError;
+    const stored = state.rows.get(bay);
+    if (stored) { stored.status = "error"; stored.error = message ?? "failed"; }
+    state.failed.add(bay);
+    renderExpeditionCurrent();
+    return;
+  }
+  if (data.error) { failExpeditionCurrent(); return; }
+  if (data.result) {
+    for (const row of data.result.bays ?? []) {
+      const stored = state.rows.get(row.bay);
+      if (stored) { stored.status = "done"; stored.row = row; stored.error = null; state.failed.delete(row.bay); }
+    }
+    for (const [bay, comparison] of Object.entries(data.result.order ?? {})) {
+      const stored = state.rows.get(Number(bay));
+      if (stored) stored.order = comparison;
+    }
+    for (const failed of data.result.failed ?? []) {
+      const stored = state.rows.get(failed.bay);
+      if (stored && stored.status === "pending") { stored.status = "error"; stored.error = failed.message ?? "failed"; }
+      state.failed.add(failed.bay);
+    }
+    state.running = false;
+    state.progress = null;
+    if (expeditionCurrentWorker === worker) {
+      expeditionCurrentWorker = null;
+      try { worker.terminate(); } catch {}
+    }
+    renderExpeditionCurrent();
+  }
+}
+
 function renderDailyExpedition(result) {
   const {plans, remaining, from, trials, reserve={}, objective="floors"} = result;
   const parent=$("#sim-results");
@@ -1337,40 +2028,49 @@ function renderDailyExpedition(result) {
   if (fixed+expectedRuns<remaining-.01) simulationLine(parent,`예상 배정 가능 ${+(fixed+expectedRuns).toFixed(1)}/${remaining}회 · ${result.excludedThemes?.length ? "제외 테마 또는 후보 부족으로 미배정" : "일부 출전 조합이 부족해요."}`);
   if (result.raidAware) simulationLine(parent, `레이드 출전 후보 ${result.raidCount??0}마리 · 레이드 종료 시 재사용 가능 가정`);
   for (const plan of [...now,...waiting,...next]) {
-    const card=simulationCard(`${plan.bay+1}번 · ${themes[plan.theme].name} · ${plan.stage==="now"?(plan.waitRaid?"레이드 종료 후":result.raidAware?"즉시 출발":"현재"):"다음(저장됨)"}`,parent);
-    simulationTeamLine(card,"추천팀",plan.team);
     const scenario=plan.scenarios[0];
-    if (scenario) simulationLine(card,floorSummary(scenario));
-    if (objective!=="floors" && plan.bestFrom) simulationLine(card,`${objectiveNames[objective]} 기준 추천 출발 · ${plan.bestFrom}층`);
-    renderExpeditionLoot(card,plan.loot);
-    renderExpeditionOrderComparison(card, plan.orderComparison ?? scenario?.orderComparison);
-    renderExpeditionHistory(card, plan.theme, plan);
-    renderEstimatedFriendBonus(card, plan.team);
-    if(scenario) renderExpeditionCopyComparison(card,plan,scenario);
-    if (plan.lootBonus > 0) simulationLine(card, `대여 보너스 · 전리품 +${Math.round(plan.lootBonus * 100)}% (팀 내 최대값)`);
-    if(plan.waitRaid) simulationLine(card,"레이드 종료 후 출전 가능 여부를 확인하세요.");
-    if(plan.stage==="next")simulationLine(card,"현재 출전하지 말고 다음 테마가 확정되면 확인하세요.");
+    const mean=scenario?.mean ?? plan.mean;
+    const currentMean=expeditionCurrentMeanForTheme(plan.theme, trials, plan.bay);
+    const orderComparison=plan.orderComparison ?? scenario?.orderComparison;
+    const lines=[];
+    if (objective!=="floors" && plan.bestFrom) lines.push(`${objectiveNames[objective]} 기준 추천 출발 · ${plan.bestFrom}층`);
+    if (plan.lootBonus > 0) lines.push(`대여 보너스 · 전리품 +${Math.round(plan.lootBonus * 100)}% (팀 내 최대값)`);
+    if(plan.waitRaid) lines.push("레이드 종료 후 출전 가능 여부를 확인하세요.");
+    if(plan.stage==="next") lines.push("현재 출전하지 말고 다음 테마가 확정되면 확인하세요.");
+    expeditionCard(parent, {
+      key:`rec:daily:${plan.bay}:${plan.theme}:${trials}`, className:"exp-recommend-card",
+      bay:plan.bay, title:themes[plan.theme].name,
+      stateLabel:plan.stage==="now"?(plan.waitRaid?"레이드 종료 후":result.raidAware?"즉시 출발":"지금 출전"):"다음(저장됨)",
+      members:plan.team.map(expeditionMemberFromId), metric:mean,
+      compare:currentMean!=null ? {current:currentMean,recommended:mean} : null,
+      orderLine:expeditionOrderLine(orderComparison), lines,
+      detail:(detail)=>{
+        if (scenario) simulationLine(detail, floorSummary(scenario));
+        renderExpeditionOrderDetail(detail, orderComparison);
+        renderExpeditionLoot(detail, plan.loot);
+        renderExpeditionHistory(detail, plan.theme, plan);
+        renderEstimatedFriendBonus(detail, plan.team);
+        if (scenario) renderExpeditionCopyComparison(detail, plan, scenario);
+      },
+    });
   }
   if (unknown>0) {
-    const card=simulationCard(`테마 미정 · ${unknown}회`,parent);
     const conflicts=reserve.conflicts??[];
-    if(conflicts.length){
-      const labels=conflicts.map(row=>`${row.bay+1}번 ${themes[row.theme]?.name??"미정"}`);
-      simulationLine(card,`${labels.join(" · ")} · 겹침으로 재추첨 가능 (확정 후 재추천)`);
-    }
-    simulationLine(card,`후보 ${candidateIds.length}마리 · ${Math.min(unknown*3,candidateIds.length)}마리까지 사용 예정 · 팀 미고정`);
-    if (expectedRuns>0) {
-      simulationLine(card,`예상 도달층 합계 ${Number(reserve.expectedFloors??0).toFixed(1)}층 · ${reserve.scenarioCount??0}개 테마 순서 비교`);
-      if(reserve.loot?.length){simulationLine(card,"미정 탐험 전체의 예상 보상 합계");renderExpeditionLoot(card,reserve.loot);}
-    }
-    if(shortlistIds.length || reserve.nextByTheme?.length) {
-      const detail=document.createElement("details");
-      const summary=document.createElement("summary");summary.textContent="남겨 둘 주요 후보 · 다음 테마별 예상";detail.append(summary);
-      if(shortlistIds.length) simulationTeamLine(detail,"자주 선택되는 후보 (팀 고정 아님)",shortlistIds.slice(0,Math.max(18,unknown*3)));
-      for(const row of reserve.nextByTheme??[])if(themes[row.theme]&&Number.isFinite(row.mean))simulationLine(detail,`${themes[row.theme].name} · 평균 ${row.mean.toFixed(1)}층`);
-      card.append(detail);
-    }
-    simulationLine(card,"새 테마가 나오면 남은 후보들끼리 자유롭게 다시 조합하세요.");
+    const lines=[];
+    if(conflicts.length) lines.push(`${conflicts.map(row=>`${row.bay+1}번 ${themes[row.theme]?.name??"미정"}`).join(" · ")} · 겹침으로 재추첨 가능 (확정 후 재추천)`);
+    lines.push(`후보 ${candidateIds.length}마리 · ${Math.min(unknown*3,candidateIds.length)}마리까지 사용 예정 · 팀 미고정`);
+    if (expectedRuns>0) lines.push(`예상 도달층 합계 ${Number(reserve.expectedFloors??0).toFixed(1)}층 · ${reserve.scenarioCount??0}개 테마 순서 비교`);
+    expeditionCard(parent, {
+      key:`rec:daily:unknown:${unknown}:${trials}`, className:"exp-recommend-card",
+      title:`테마 미정 · ${unknown}회`, stateLabel:"팀 미정", members:null, metricLabel:`${unknown}회`,
+      lines,
+      detail:(detail)=>{
+        if(reserve.loot?.length){simulationLine(detail,"미정 탐험 전체의 예상 보상 합계");renderExpeditionLoot(detail,reserve.loot);}
+        if(shortlistIds.length) simulationTeamLine(detail,"자주 선택되는 후보 (팀 고정 아님)",shortlistIds.slice(0,Math.max(18,unknown*3)));
+        for(const row of reserve.nextByTheme??[])if(themes[row.theme]&&Number.isFinite(row.mean))simulationLine(detail,`${themes[row.theme].name} · 평균 ${row.mean.toFixed(1)}층`);
+        simulationLine(detail,"새 테마가 나오면 남은 후보들끼리 자유롭게 다시 조합하세요.");
+      },
+    });
   }
   if(result.loot?.length) {
     const detail=document.createElement("details");const summary=document.createElement("summary");summary.textContent="남은 탐험 전체의 시작층별 보상 합계";detail.append(summary);
@@ -1410,21 +2110,33 @@ function renderThemeExpedition(result) {
   const rows = independent ? [...ordered.map(plan=>[plan.theme,themes[plan.theme]]),
     ...included.filter(([theme])=>!byTheme.has(theme))] : included;
   for (const [theme,profile] of rows) {
-    const card=simulationCard(independent && ordered[0]?.theme===theme ? `${profile.name} · 최고 예상층` : profile.name,parent);
     const plan=byTheme.get(theme);
+    const top = independent && ordered[0]?.theme===theme;
     if (!plan) {
-      simulationLine(card,"추천 가능한 3마리 없음");
-      renderExpeditionHistory(card, theme);
+      expeditionCard(parent, {key:`rec:themes:${independent?"peaks":"all"}:${theme}:${trials}`,
+        className:"exp-recommend-card", title:profile.name, stateLabel:"추천 불가", members:[], metricLabel:"계산 불가",
+        lines:["추천 가능한 3마리 없음"],
+        detail:(detail)=>{renderExpeditionHistory(detail, theme);}});
       continue;
     }
-    simulationTeamLine(card,"추천팀",plan.team);
-    simulationLine(card,floorSummary(plan.scenarios[0]));
-    renderExpeditionLoot(card,plan.loot);
-    renderExpeditionOrderComparison(card, plan.orderComparison ?? plan.scenarios[0]?.orderComparison);
-    renderExpeditionHistory(card, theme, plan);
-    renderEstimatedFriendBonus(card, plan.team);
-    renderExpeditionCopyComparison(card,plan,plan.scenarios[0]);
-    if (plan.lootBonus > 0) simulationLine(card, `대여 보너스 · 전리품 +${Math.round(plan.lootBonus * 100)}% (팀 내 최대값)`);
+    const orderComparison=plan.orderComparison ?? plan.scenarios[0]?.orderComparison;
+    const currentMean=expeditionCurrentMeanForTheme(theme, trials);
+    const lines=[];
+    if (plan.lootBonus > 0) lines.push(`대여 보너스 · 전리품 +${Math.round(plan.lootBonus * 100)}% (팀 내 최대값)`);
+    expeditionCard(parent, {key:`rec:themes:${independent?"peaks":"all"}:${theme}:${trials}`,
+      className:"exp-recommend-card", title:profile.name + (top ? " · 최고 예상층" : ""),
+      stateLabel:independent?"추천팀 (독립)":"추천팀",
+      members:plan.team.map(expeditionMemberFromId), metric:plan.scenarios[0]?.mean ?? plan.mean,
+      compare:currentMean!=null ? {current:currentMean,recommended:plan.scenarios[0]?.mean ?? plan.mean} : null,
+      orderLine:expeditionOrderLine(orderComparison), lines,
+      detail:(detail)=>{
+        simulationLine(detail,floorSummary(plan.scenarios[0]));
+        renderExpeditionOrderDetail(detail, orderComparison);
+        renderExpeditionLoot(detail,plan.loot);
+        renderExpeditionHistory(detail, theme, plan);
+        renderEstimatedFriendBonus(detail, plan.team);
+        renderExpeditionCopyComparison(detail,plan,plan.scenarios[0]);
+      }});
   }
   showCompactRecommendation(independent ? "지하탐험 · 테마별 최고층 추천" : "지하탐험 · 테마별 추천", plans.map(plan => ({
     theme: plan.theme, label: themes[plan.theme].name,
@@ -1445,13 +2157,11 @@ function renderExpeditionThemeAudit(result) {
   const stages = row => `현재 출발 ${row.currentCount ?? 0}팀 · 현재 ${fmt(row.currentFloors)}층 · 후속 ${fmt(row.futureFloors)}층`;
   $("#sim-status").textContent = `오늘 ${baseline.targetCount}회 남음 · ${alternatives.length}개 테마 비교 · 팀당 ${trials}회 검증`;
   if (excludedThemes.length) simulationLine(parent, "이미 제외 · " + excludedThemes.map(key => themes[key].name).join(", "));
-  const base = simulationCard("현재 설정", parent);
-  simulationLine(base, metrics(baseline));
-  if (Number.isFinite(baseline.currentFloors)) simulationLine(base, stages(baseline));
+  const baseLines = [metrics(baseline)];
+  if (Number.isFinite(baseline.currentFloors)) baseLines.push(stages(baseline));
+  expeditionCard(parent, {key:`rec:audit:${trials}:base`, className:"exp-recommend-card", title:"현재 설정",
+    stateLabel:"기준", members:null, metricText:`${fmt(baseline.total)}층`, lines:baseLines});
   if (recommendation) {
-    const card = simulationCard(`제외 추천 · ${themes[recommendation.theme].name}`, parent);
-    simulationLine(card, metrics(recommendation));
-    simulationLine(card, `합계 ${signed(recommendation.totalDelta)}층 · 현재 ${signed(recommendation.currentDelta)}층 · 후속 ${signed(recommendation.futureDelta)}층`);
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = `${themes[recommendation.theme].name} 제외하고 오늘 전체 보기`;
@@ -1459,27 +2169,27 @@ function renderExpeditionThemeAudit(result) {
       $("#theme").value = "daily";
       setExpeditionThemeExclusions([...excludedThemes, recommendation.theme]);
     });
-    card.append(button);
+    expeditionCard(parent, {key:`rec:audit:${trials}:recommend:${recommendation.theme}`, className:"exp-recommend-card",
+      title:`제외 추천 · ${themes[recommendation.theme].name}`, stateLabel:"제외 추천", members:null,
+      metricText:`${fmt(recommendation.total)}층`,
+      lines:[metrics(recommendation), `합계 ${signed(recommendation.totalDelta)}층 · 현재 ${signed(recommendation.currentDelta)}층 · 후속 ${signed(recommendation.futureDelta)}층`],
+      actions:button});
   } else {
     simulationLine(parent, !alternatives.length ? "비교할 테마가 없어요." : !expectedRuns(baseline)
       ? "오늘 출전할 수 있는 팀이 부족해요." : "출발팀과 예상 횟수를 유지하면서 합계가 오르는 제외안은 없어요.");
   }
   for (const row of alternatives) {
-    const card = simulationCard(`${themes[row.theme].name} 제외`, parent);
-    simulationLine(card, metrics(row));
-    simulationLine(card, `기준 대비 ${signed(row.totalDelta)}층 · ${signed(row.runDelta)}회`);
-    if (Number.isFinite(row.currentFloors)) simulationLine(card, stages(row));
-    if (row.plans.length) {
-      const detail = document.createElement("details");
-      const summary = document.createElement("summary");
-      summary.textContent = "확정 테마 재배정 팀";
-      detail.append(summary);
-      for (const plan of row.plans) {
-        const bay = Number.isInteger(plan.bay) ? `${plan.bay + 1}번 · ` : "";
-        simulationTeamLine(detail, `${bay}${themes[plan.theme].name} · ${fmt(plan.mean)}층`, plan.team);
-      }
-      card.append(detail);
-    }
+    expeditionCard(parent, {key:`rec:audit:${trials}:alt:${row.theme}`, className:"exp-recommend-card",
+      title:`${themes[row.theme].name} 제외`, stateLabel:"제외안", members:null,
+      metricText:`${fmt(row.total)}층`,
+      lines:[metrics(row), `기준 대비 ${signed(row.totalDelta)}층 · ${signed(row.runDelta)}회`, Number.isFinite(row.currentFloors) ? stages(row) : null].filter(Boolean),
+      detail:row.plans.length ? ((detail)=>{
+        simulationLine(detail, "확정 테마 재배정 팀");
+        for (const plan of row.plans) {
+          const bay = Number.isInteger(plan.bay) ? `${plan.bay + 1}번 · ` : "";
+          simulationTeamLine(detail, `${bay}${themes[plan.theme].name} · ${fmt(plan.mean)}층`, plan.team);
+        }
+      }) : null});
   }
   simulationLine(parent, "같은 남은 탐험 횟수에서 비교했어요. 후속 테마와 도달층은 추정치예요.");
 }
@@ -1741,50 +2451,49 @@ function renderSimulation(kind, result) {
   }
   for (const slot of slots) {
     const priority = objective === "peak" && slot === deepest && assigned.length > 1 ? " · 최고층 우선" : "";
-    const label = `${slot.bay === undefined ? "" : `${slot.bay + 1}번 · `}${themes[slot.theme].name}${priority}`;
-    const card = simulationCard(label);
+    const title = `${themes[slot.theme].name}${priority}`;
+    const cardKey = `rec:slot:${trials}:${slot.bay ?? ""}:${slot.theme}`;
     if (!slot.plan) {
       const reason = slot.reason === "daily-limit" ? "남은 일일 탐험 횟수로 배정할 수 없어요"
         : "겹치지 않는 출전 가능 개체 3마리를 찾지 못했어요";
-      simulationLine(card, `추천팀 · ${reason}`);
-      renderExpeditionCurrentTeams(card, slot.currentTeams, automatic);
-      renderExpeditionHistory(card, slot.theme);
+      expeditionCard($("#sim-results"), {key:cardKey, className:"exp-recommend-card", bay:slot.bay, title,
+        stateLabel:"추천 불가", members:[], metricLabel:"계산 불가", lines:[`추천팀 · ${reason}`],
+        detail:(detail)=>{renderExpeditionCurrentTeams(detail, slot.currentTeams, automatic);renderExpeditionHistory(detail, slot.theme);}});
       continue;
     }
     const current = slot.currentTeams.length === 1 && !slot.currentTeams[0].reason ? slot.currentTeams[0] : null;
     const keepCurrent = current && slot.plan.team.length === current.team.length &&
       slot.plan.team.every((id, position) => id === current.team[position]);
-    simulationTeamLine(card, keepCurrent ? "현재 팀 유지" : assigned.length > 1 ? "갱도 전체 배정" : "추천팀", slot.plan.team);
     const moves = slot.plan.team.flatMap((id) => {
       const previous = previousBays.get(id);
       return previous === undefined || previous === slot.bay ? []
         : [`${simulationName(id)} ${previous + 1}번 → ${slot.bay + 1}번`];
     });
-    if (moves.length) {
-      const line = document.createElement("p");
-      line.className = "exp-moves";
-      line.textContent = moves.join(" · ");
-      card.append(line);
-    }
-    simulationLine(card, floorSummary(slot.plan));
-    renderExpeditionLoot(card, slot.plan.loot);
-    renderExpeditionOrderComparison(card, slot.plan.orderComparison);
-    renderExpeditionHistory(card, slot.theme, slot.plan);
-    renderEstimatedFriendBonus(card, slot.plan.team);
-    renderExpeditionCopyComparison(card,slot.plan);
-    if (slot.plan.lootBonus > 0) simulationLine(card, `대여 보너스 · 전리품 +${Math.round(slot.plan.lootBonus * 100)}% (팀 내 최대값)`);
-    if (!keepCurrent && slot.currentTeams.some(({reason}) => !reason)) {
-      const detail = document.createElement("details");
-      const summary = document.createElement("summary");
-      summary.textContent = "현재 팀 비교";
-      detail.append(summary);
-      renderExpeditionCurrentTeams(detail, slot.currentTeams, automatic);
-      if (current) {
-        const delta = Math.round((slot.plan.mean - current.mean) * 10) / 10;
-        simulationLine(detail, `평균 도달 층 차이 · ${delta > 0 ? "+" : ""}${delta.toFixed(1)}층`);
-      }
-      card.append(detail);
-    }
+    const lines=[];
+    if (moves.length) lines.push(moves.join(" · "));
+    if (slot.plan.lootBonus > 0) lines.push(`대여 보너스 · 전리품 +${Math.round(slot.plan.lootBonus * 100)}% (팀 내 최대값)`);
+    const compareMean = keepCurrent ? null : (expeditionSlotCurrentMean(slot) ?? expeditionCurrentMeanForTheme(slot.theme, trials, slot.bay));
+    expeditionCard($("#sim-results"), {key:cardKey, className:"exp-recommend-card", bay:slot.bay, title,
+      stateLabel:keepCurrent ? "현재 팀 유지" : assigned.length > 1 ? "갱도 전체 배정" : "추천팀",
+      members:slot.plan.team.map(expeditionMemberFromId), metric:slot.plan.mean,
+      compare:compareMean!=null ? {current:compareMean,recommended:slot.plan.mean} : null,
+      orderLine:expeditionOrderLine(slot.plan.orderComparison), lines,
+      detail:(detail)=>{
+        simulationLine(detail, floorSummary(slot.plan));
+        renderExpeditionOrderDetail(detail, slot.plan.orderComparison);
+        renderExpeditionLoot(detail, slot.plan.loot);
+        renderExpeditionHistory(detail, slot.theme, slot.plan);
+        renderEstimatedFriendBonus(detail, slot.plan.team);
+        renderExpeditionCopyComparison(detail, slot.plan);
+        if (!keepCurrent && slot.currentTeams.some(({reason}) => !reason)) {
+          simulationLine(detail, "현재 팀 비교");
+          renderExpeditionCurrentTeams(detail, slot.currentTeams, automatic);
+          if (current) {
+            const delta = Math.round((slot.plan.mean - current.mean) * 10) / 10;
+            simulationLine(detail, `평균 도달 층 차이 · ${delta > 0 ? "+" : ""}${delta.toFixed(1)}층`);
+          }
+        }
+      }});
   }
   if (assigned.length) {
     simulationLine($("#sim-results"), "예상 도달층은 1층 출발 전투 기준이에요. 원석 표는 각 시작 층 이후의 탐험 1회당 평균을 보여줘요.");
