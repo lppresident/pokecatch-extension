@@ -185,7 +185,7 @@ test("Safari markup carries the update notice, check button and direct userscrip
 test("Safari mount binds the update check right after the embedded markup is inserted", () => {
   assert.ok(safari.includes('content.innerHTML = markup;\n  compactSafariHeader(dock, content, settings);'));
   assert.ok(safari.includes('bindSafariUpdate(dock, site, version, {compact: true, onDetails:'));
-  assert.ok(safariMount().css.includes('.pkc-mobile-content #guide-tabs { margin: 0 0 4px;'));
+  assert.ok(safariMount().css.includes('.pkc-mobile-content #guide-tabs { margin: 0 0 3px;'));
   assert.ok(safariMount().css.includes('.pkc-mobile-bar #check-update[data-update-state="available"]'));
 });
 
@@ -308,14 +308,22 @@ test("Compact update button exposes the state and opens details only after an ac
   const handle = api.bindSafariUpdate(content, SITE, INSTALLED, {compact: true, onDetails: () => {details++;}});
   await handle.ready;
   const check = nodes["#check-update"];
-  assert.equal(check.textContent, "↻ Dev");
+  assert.equal(check.textContent, "↻");
+  assert.equal(check.getAttribute("data-update-state"), "ahead");
   assert.equal(check.getAttribute("title"), "설치 v0.5.0 · 배포 v0.4.118");
   await check.listeners.click();
   assert.equal(details, 0);
   version = "0.5.1";
   await check.listeners.click();
-  assert.equal(check.textContent, "↻ 새 버전");
+  assert.equal(check.textContent, "↻");
   assert.equal(check.getAttribute("data-update-state"), "available");
   assert.equal(details, 1);
   assert.equal(nodes["#download-update"].hidden, false);
+});
+
+test("Safari compact controls override coarse-pointer heights without shrinking the settings sheet", () => {
+  const {css} = safariMount();
+  assert.match(css, /\.pkc-mobile-bar button, \.pkc-mobile-bar #open-site \{\s*min-height: 26px; height: 26px;/);
+  assert.match(css, /\.pkc-mobile-content #guide-tabs > button \{\s*min-height: 28px; font-size: 11px;/);
+  assert.match(css, /\.pkc-mobile-content \.guide-actions button \{\s*min-height: 30px;/);
 });
