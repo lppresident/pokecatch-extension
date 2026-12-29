@@ -310,7 +310,7 @@ function setupDexView(data) {
 
   // Every open region shows all matches; closed regions defer card construction
   // until opened. Preserve the existing priority ordering inside each region.
-  function renderRegionGroups(showCompleted = false) {
+  function renderRegionGroups(showRegionProgress = false, unlockedRegions = new Set()) {
     const groups = new Map();
     for (const row of matches) {
       const key = regionOf(row.id) || "other";
@@ -320,15 +320,17 @@ function setupDexView(data) {
     for (const [key, title] of regionLabels) {
       const rows = groups.get(key) ?? [];
       const progress = regionalShinyProgress.get(key);
-      const completed = showCompleted && progress?.bonus === 20 && !rows.length;
-      if (!rows.length && !completed) continue;
+      const empty = !rows.length;
+      const showEmpty = showRegionProgress && progress && unlockedRegions.has(key);
+      const completed = empty && showEmpty && progress.bonus === 20;
+      if (empty && !showEmpty) continue;
       const section = document.createElement("li");
       section.className = "dex-region-section";
       section.dataset.region = key;
       const details = document.createElement("details");
       details.open = !closedRegions.has(key);
-      const summary = document.createElement(completed ? "div" : "summary");
-      if (completed) summary.className = "dex-region-completed";
+      const summary = document.createElement(empty ? "div" : "summary");
+      if (empty) summary.className = completed ? "dex-region-completed" : "dex-region-empty";
       const label = document.createElement("strong");
       label.textContent = title;
       const total = document.createElement("small");
@@ -341,7 +343,8 @@ function setupDexView(data) {
         bonus.title = "이로치 도감 능력치 보너스 · 다음 단계까지 남은 종";
         summary.append(bonus);
       }
-      if (completed) {
+      if (empty) {
+        if (!completed) summary.append(total);
         section.append(summary);
         list.append(section);
         continue;
@@ -428,13 +431,15 @@ function setupDexView(data) {
     // on the game's periodic roster refresh (preserve scroll and open sections).
     const progress = regionalShinyProgress.get(region.value);
     if (progress) count.textContent += " · 능력치 " + dexShinyBonusLabel(progress);
-    const showCompleted = mode === "shiny" && !text && !selectedTiers.size;
-    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches, [...regionalShinyProgress], showCompleted]);
+    const showRegionProgress = mode === "shiny" && !text;
+    const unlockedRegions = new Set([...region.options].map(option => option.value).filter(Boolean));
+    for (const row of sources.shiny) unlockedRegions.add(regionOf(row.id));
+    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches, [...regionalShinyProgress], showRegionProgress, [...unlockedRegions]]);
     if (signature === renderedSignature && (!matches.length || list.childElementCount)) return;
     list.dataset.mode = mode;
     list.dataset.grouped = String(!region.value);
     list.replaceChildren();
-    if (!region.value) renderRegionGroups(showCompleted);
+    if (!region.value) renderRegionGroups(showRegionProgress, unlockedRegions);
     else appendRows();
     // Only cache a successful render so a transient failure can be retried.
     renderedSignature = signature;
