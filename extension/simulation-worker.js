@@ -800,7 +800,7 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
   return pkcDrainTask(slotTeamsTask(request, candidates, dexEnd, level100, report, deep, autoSwitch, options));
 }
 function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}, deep = false, autoSwitch = true,
-  {movableBays, allowExchanges = false, restrictCandidates = false, independentTheme = false, miningStarts, rankPolicy = false} = {}) {
+  {movableBays, allowExchanges = false, restrictCandidates = false, independentTheme = false, miningStarts, rankPolicy = false, candidateRules = simCandidateRules({})} = {}) {
   const {theme, bay} = request;
   const eligibleAtBay = (mon) => bay === undefined || (mon.reservedBays ?? []).every((reserved) =>
     reserved === bay || movableBays?.has(reserved));
@@ -844,7 +844,7 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
     for (const mon of current.members) {
       // v0.5.0: a rank-0/unknown current-team member is still measured as the current
       // team, but never re-enters the automatic recommendation pool.
-      if (rankPolicy && !simRecommendEligible(mon)) continue;
+      if (rankPolicy && !simRecommendEligible(mon, candidateRules)) continue;
       if (eligibleAtBay(mon) && !pool.some((entry) => entry.mon.rosterIndex === mon.rosterIndex)) {
         pool.push({mon, unit: fighter(mon, level100 && isPriorityCandidate(mon))});
       }
@@ -1994,7 +1994,11 @@ function* simulationTask({data}) {
   trials = simulatorTrials(kind, data.trials);
   const deep = data.deep === true;
   const rankPolicy = data.rankPolicy === true;
-  const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon)) : candidates;
+  const candidateRules = simCandidateRules(data.candidateRules ?? {});
+  const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules)) : candidates;
+  const rankedScreen = rankPolicy && data.screen ? {...data.screen, restrictCandidates: true, candidateRules,
+    includeFriendLend: data.includeFriendLend !== false,
+    formCandidates: (data.screen.formCandidates ?? []).filter(mon => simRecommendEligible(mon, candidateRules))} : data.screen;
   try {
     if (kind === "shiny-trade") {
       const report = searchProgress(["이로치 교환 경로 비교"]);
@@ -2022,7 +2026,7 @@ function* simulationTask({data}) {
     }
     if (kind === "elite-league") {
       self.postMessage({result: yield* eliteLeagueBenchmarksTask(autoCandidates, data.region, data.tier, level100, data.currentTeam, deep,
-        data.autoSwitch, data.restrictCandidates)});
+        data.autoSwitch, rankPolicy || data.restrictCandidates)});
       return;
     }
     if (kind === "farm") {
@@ -2040,11 +2044,11 @@ function* simulationTask({data}) {
       const current = data.currentTeam.map((mon) =>
         entries.find((entry) => entry.mon.rosterIndex === mon.rosterIndex) ?? makeEntry(mon));
       const benchmark = kind === "bloc" ? blocBossBenchmarksTask : candyFactoryBenchmarksTask;
-      self.postMessage({result: yield* benchmark(entries, current, data.screen, deep)});
+      self.postMessage({result: yield* benchmark(entries, current, rankedScreen, deep)});
       return;
     }
     if (raidSimulationModes.includes(kind)) {
-      const result = yield* raidBenchmarksTask(kind, autoCandidates, data.threat, data.screen, level100, undefined, deep);
+      const result = yield* raidBenchmarksTask(kind, autoCandidates, data.threat, rankedScreen, level100, undefined, deep);
       if (kind === "elite" || kind === "capture" && data.screen.legendaryMega) Object.assign(result, {
         opponentStage:kind === "capture" ? (data.screen.chroma ? 6 : 7) : eliteOpponentStage(data.threat.tier, data.screen.chroma),
         chroma:data.screen.chroma});
@@ -2099,7 +2103,7 @@ function* simulationTask({data}) {
     }
     if (kind === "expedition-audit") {
       const stages=["테마 상성 계산","편성 탐색","팀 교환","최종 검증"];
-      self.postMessage({result: yield* expeditionThemeAuditTask(data,level100,(i,n,stage,done,total)=>{
+      self.postMessage({result: yield* expeditionThemeAuditTask({...data, candidates: autoCandidates},level100,(i,n,stage,done,total)=>{
         searchProgress(stages,i,n,i===0?"기준":themes[allowedExpeditionThemes(data.excludedThemes)[i-1]].name+" 제외")(stage,done,total);
       })});
       return;
@@ -2149,7 +2153,7 @@ function* simulationTask({data}) {
       slots.push(yield* slotTeamsTask(request, autoCandidates, data.dexEnd, level100,
         searchProgress(["개체 비교", "편성 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`], i, segments,
           request.bay === undefined ? themes[request.theme].name : `${request.bay + 1}번 갱도`), deep, data.autoSwitch,
-        {allowExchanges, movableBays, restrictCandidates:data.restrictCandidates, miningStarts:starts, rankPolicy}));
+        {allowExchanges, movableBays, restrictCandidates:data.restrictCandidates, miningStarts:starts, rankPolicy, candidateRules}));
     }
     const stages = ["갱도별 편성 배정", "자리 교환 후보 비교", "전체 다시 배정", "시작 층별 보상 계산"];
     const report = searchProgress(stages, slots.length, segments);

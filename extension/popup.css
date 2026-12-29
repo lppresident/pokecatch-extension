@@ -353,7 +353,11 @@ body[data-guide-collapsed] .guide-body { display: none; }
 body[data-docked] #guide-settings > summary { display: none; }
 body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto auto; width: min(calc(100% - 16px), 340px); }
 /* Contextual controls */
-#sim-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#simulation #sim-actions { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 6px; margin-top: 8px; }
+#simulation #sim-actions > #simulate { flex: 1 1 0; width: auto; min-width: 0; min-height: 34px; margin: 0; padding-block: 4px; }
+#simulation #sim-actions > #lineup-blank {
+  flex: 0 0 auto; min-height: 34px; padding: 3px 7px; font-size: 11px; white-space: nowrap;
+}
 #main[data-guide-drawer] { display: none !important; }
 .guide-inline-settings {
   margin: 0 0 8px; padding: 0 8px 4px; border: 1px solid var(--line); border-radius: 8px;

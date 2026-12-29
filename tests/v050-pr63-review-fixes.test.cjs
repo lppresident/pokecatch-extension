@@ -119,6 +119,25 @@ function workerHarness() {
   };
 }
 
+test("최소 랭크와 초보자 조건을 워커에 적용하고 현재 편성은 그대로 비교한다", () => {
+  const worker = workerHarness();
+  worker.run(`raidBenchmarksTask = function* (_kind, pool, _threat, screen) {
+    return {pool: pool.map(mon => mon.id), current: screen.currentTeam.map(mon => mon.id),
+      formPool: screen.formCandidates.map(mon => mon.id), restricted: screen.restrictCandidates};
+  };`);
+  const advanced = {id: 25, rank: 0, level: 100, ivPercent: 80};
+  const below = {id: 6, rank: 2, level: 100, ivPercent: 70};
+  const high = {id: 9, rank: 3, level: 80};
+  const result = worker.runTask({kind: "elite", trials: 100, rankPolicy: true,
+    candidateRules: {minRecommendRank: 3, noviceCandidates: true},
+    candidates: [advanced, below, high], threat: {tier: 1},
+    screen: {currentTeam: [below], formCandidates: [below, high]}}).result;
+  assert.deepEqual(result.pool, [25, 9]);
+  assert.deepEqual(result.current, [6]);
+  assert.deepEqual(result.formPool, [9]);
+  assert.equal(result.restricted, true);
+});
+
 /* ---------------- 실제 roster 판독기로 출전 가능/불가 후보 구성 ---------------- */
 const DAY = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit"}).format(Date.now());
 function rosterSave() {

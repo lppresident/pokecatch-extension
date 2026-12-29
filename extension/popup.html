@@ -106,9 +106,24 @@
                   <option value="500">500시간</option>
                 </select>
               </label>
+              <label for="sim-min-recommend-rank">최소 추천 랭크
+                <select id="sim-min-recommend-rank">
+                  <option value="0">0 이상</option><option value="1" selected>I 이상</option><option value="2">II 이상</option>
+                  <option value="3">III 이상</option><option value="4">IV 이상</option><option value="5">V</option>
+                </select>
+              </label>
               <label class="sim-settings-switch"><input type="checkbox" role="switch" id="sim-include-friend-lend" checked> 친구 대여 포함</label>
             </div>
-            <p class="detail">※ 자동 추천은 실제 보유 랭크 I 이상만 사용해요. 배틀타워·현재 편성·직접 고정 자리·전체 도감 가상 탐색은 예외예요.</p>
+            <details>
+              <summary>고급</summary>
+              <div class="sim-settings-grid">
+                <label class="sim-settings-switch"><input type="checkbox" role="switch" id="sim-novice-candidates"> 초보자 후보 추가</label>
+                <label for="sim-novice-min-level">최소 레벨 <input id="sim-novice-min-level" type="number" min="1" max="100" step="1" value="100" disabled></label>
+                <label for="sim-novice-min-iv">최소 평균 개체값 (%) <input id="sim-novice-min-iv" type="number" min="0" max="100" step="1" value="80" disabled></label>
+              </div>
+              <p class="detail">레벨과 개체값을 모두 충족한 내 포켓몬을 자동 추천 후보에 추가해요.</p>
+            </details>
+            <p class="detail">최소 랭크는 자동 추천에 적용돼요. 배틀타워·현재 편성·직접 고정 자리·전체 도감 가상 탐색은 기존 방식으로 계산해요.</p>
             <p id="sim-settings-migration" class="detail" hidden></p>
           </details>
           <details class="supplemental-settings" open>
@@ -500,7 +515,7 @@
           <p id="lineup-all-note" class="detail" hidden>모든 최종진화체·진화 불가 및 메가·원시폼 · Lv.100 / 랭크 V · 5개 능력치 중 공격 또는 특공 1개만 +20%, 반대 능력치 1개만 −20%.</p>
           <label for="lineup-fill-source" class="lineup-fill-source">후보 가정
             <select id="lineup-fill-source">
-              <option value="owned">내 보유 실제 랭크 I 이상</option>
+              <option value="owned">내 보유 · 설정 기준</option>
               <option value="ownedV">내 보유 V (레벨 유지)</option>
               <option value="all">전체 도감 V · Lv.100</option>
             </select>
