@@ -406,6 +406,10 @@ test("가족 단위 배치 최적화: 빈 자리는 이득이 큰 가족부터 �
   const chosen = analysis.families.find(f => f.key === plan.key);
   const other = analysis.families.find(f => f.key !== plan.key);
   assert.equal(plan.key, faster.key, "생산자 배치 후 완료 시간이 더 짧아지는 가족을 고른다");
+  const prioritized = analyze(save, {priorityFamilies: [other.family]});
+  assert.equal(prioritized.additionPlan[0].key, other.key, "효율순과 달라도 우선 가족에 유일한 입소 자리를 준다");
+  assert.equal(analyze(save, {priorityFamilies: []}).additionPlan[0].key, faster.key);
+
   assert.equal(chosen.planSumEtaH, faster.planSumEtaH);
   assert.equal(other.planSumEtaH, null, "자리를 못 받은 가족은 생산자 없음(∞)");
   assert.equal(plan.added[0].shiny, true, "이로치(z=10) 생산자를 우선 추천");
@@ -575,7 +579,18 @@ test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실�
   // 6탭 구조 유지: 패널은 기존 panel-meter 안에만 있고 새 탭을 만들지 않는다
   assert.equal(doc.querySelectorAll("[data-guide-panel]").length, 0);
   // 저장소·게임 상태 변경 없음 (render는 document만 읽는다)
-  assert.equal(doc.getElementById("daycare-xp-body").querySelectorAll("button").length, 0);
+  const picker = doc.getElementById("daycare-family-picker");
+  const card = picker.querySelector("button");
+  assert.equal(picker.querySelectorAll("button").length, 1, "즐겨찾기가 없는 계열은 표시하지 않는다");
+  assert.equal(card.querySelectorAll(".daycare-family-mon").length, 4, "미즐겨찾기와 Lv.100 개체도 가족에 포함한다");
+  assert.match(card.textContent, /라이츄✦ Lv\.100/);
+  assert.equal(card.getAttribute("aria-pressed"), "false");
+  card.click();
+  assert.equal(doc.getElementById("daycare-family-picker").querySelector("button").getAttribute("aria-pressed"), "true");
+  assert.match(doc.getElementById("daycare-xp-plan").textContent, /우선 육성 계획.*모험팀 유지.*파트너 유지/);
+  doc.getElementById("daycare-family-picker").querySelector("button").click();
+  assert.equal(doc.getElementById("daycare-family-picker").querySelector("button").getAttribute("aria-pressed"), "false");
+  assert.match(doc.getElementById("daycare-xp-plan").textContent, /효율순 추천 배치/);
   // 스냅샷이 없으면 안내 문구
   assert.equal(vm.runInContext(`renderDaycareXp(null, {document})`, panel), null);
   assert.match(doc.getElementById("daycare-xp-body").textContent, /게임 저장 데이터를 읽으면/);
