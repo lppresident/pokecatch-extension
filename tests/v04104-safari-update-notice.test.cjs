@@ -27,7 +27,7 @@ function loadApi(fetchImpl) {
   });
   if (fetchImpl) context.fetch = fetchImpl;
   vm.runInContext(
-    HELPERS + "\nthis.api = {compareSafariVersions, safariUpdateStatusText, checkSafariUpdate, bindSafariUpdate};",
+    HELPERS + "\nthis.api = {compareSafariVersions, safariUpdateStatusText, checkSafariUpdate, bindSafariUpdate, compactSafariHeader};",
     context,
   );
   return context.api;
@@ -176,15 +176,17 @@ test("Safari markup carries the update notice, check button and direct userscrip
   assert.equal(markup.split('id="update-status"').length, 2);
   // Mobile overrides make the meta full-width and the notice a tappable target, reusing the shared update CSS.
   assert.ok(css.includes(".update-package:not(:has(a:not([hidden]))) { display: none; }"));
-  assert.ok(css.includes(".pkc-mobile-content .update-meta {"));
-  assert.ok(css.includes(".pkc-mobile-content .update-package[hidden] { display: none; }"));
-  assert.ok(css.includes(".pkc-mobile-content .update-meta.has-update #update-status {"));
-  assert.ok(css.includes(".pkc-mobile-content #download-update {"));
+  assert.ok(css.includes(".pkc-mobile-settings .update-meta {"));
+  assert.ok(css.includes(".pkc-mobile-settings .update-package[hidden] { display: none; }"));
+  assert.ok(css.includes(".pkc-mobile-settings .update-meta.has-update #update-status {"));
+  assert.ok(css.includes(".pkc-mobile-settings #download-update {"));
 });
 
 test("Safari mount binds the update check right after the embedded markup is inserted", () => {
-  assert.ok(safari.includes('content.innerHTML = markup;\n  // The notice is extra'));
-  assert.ok(safari.includes('try { bindSafariUpdate(content, site, version); } catch (error)'));
+  assert.ok(safari.includes('content.innerHTML = markup;\n  compactSafariHeader(dock, content, settings);'));
+  assert.ok(safari.includes('bindSafariUpdate(dock, site, version, {compact: true, onDetails:'));
+  assert.ok(safariMount().css.includes('.pkc-mobile-content #guide-tabs { margin: 0 0 4px;'));
+  assert.ok(safariMount().css.includes('.pkc-mobile-bar #check-update[data-update-state="available"]'));
 });
 
 test("bindSafariUpdate reveals the userscript link for a newer version and hides it when up to date", async () => {
@@ -279,4 +281,41 @@ test("Safari 초기화: 이동된 설정과 shadow DOM 전용 document에서 Chr
   const chromePopup = fs.readFileSync(path.join(root,"extension/popup.js"),"utf8");
   assert.match(chromePopup, /document\.body\.toggleAttribute\("data-guide-collapsed"/,
     "Chrome retains its own collapse behavior");
+});
+
+test("Safari header moves the original controls and metadata without duplicating the visible header", () => {
+  const {compactSafariHeader} = loadApi();
+  const actions = {children: [], prepend(...nodes) {this.children.unshift(...nodes);}};
+  const settings = {children: [], prepend(...nodes) {this.children.unshift(...nodes);}};
+  const site = fakeElement(), check = fakeElement(), meta = fakeElement(), detail = fakeElement();
+  const header = {removed: false, remove() {this.removed = true;}};
+  const nodes = {"#open-site": site, "#check-update": check, ".update-meta": meta, ".guide-header": header};
+  compactSafariHeader({querySelector: () => actions}, {
+    querySelector: selector => nodes[selector],
+    querySelectorAll: () => [detail],
+  }, settings);
+  assert.deepEqual(actions.children, [site, check]);
+  assert.deepEqual(settings.children, [meta, detail]);
+  assert.equal(site.textContent, "↗");
+  assert.equal(site.getAttribute("aria-label"), "가이드 사이트 열기");
+  assert.equal(header.removed, true);
+});
+
+test("Compact update button exposes the state and opens details only after an actionable check", async () => {
+  let version = "0.4.118", details = 0;
+  const api = loadApi(() => Promise.resolve(jsonResponse({version})));
+  const {nodes, content} = fakeContent();
+  const handle = api.bindSafariUpdate(content, SITE, INSTALLED, {compact: true, onDetails: () => {details++;}});
+  await handle.ready;
+  const check = nodes["#check-update"];
+  assert.equal(check.textContent, "↻ Dev");
+  assert.equal(check.getAttribute("title"), "설치 v0.5.0 · 배포 v0.4.118");
+  await check.listeners.click();
+  assert.equal(details, 0);
+  version = "0.5.1";
+  await check.listeners.click();
+  assert.equal(check.textContent, "↻ 새 버전");
+  assert.equal(check.getAttribute("data-update-state"), "available");
+  assert.equal(details, 1);
+  assert.equal(nodes["#download-update"].hidden, false);
 });
