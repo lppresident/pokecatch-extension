@@ -533,13 +533,14 @@ function loadPanelContext(document) {
   return context;
 }
 
-test("UI: 팝업 '재화 실측' 탭 패널이 가족·파트너·사탕·실측 미확인 표시를 읽기 전용으로 렌더한다", () => {
+test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실측 미확인 표시를 읽기 전용으로 렌더한다", () => {
   const doc = createDocument(`
     <section id="panel-meter"><details id="daycare-xp" open>
-      <input id="daycare-koh" type="number" value="300">
+      <input id="daycare-adventure-xp" type="text" value="800만">
       <div id="daycare-xp-body"></div>
     </details></section>
   `);
+  doc.getElementById("daycare-adventure-xp").value = "800만";
   const panel = loadPanelContext(doc);
   panel.__save = kalosSave();
   const analysis = vm.runInContext(`renderDaycareXp(daycareSnapshotFromSave(__save, 1000), {document})`, panel);
@@ -549,9 +550,20 @@ test("UI: 팝업 '재화 실측' 탭 패널이 가족·파트너·사탕·실측
   assert.match(doc.getElementById("daycare-xp-status").textContent, /입소 0\/4자리/);
   assert.ok(text.includes("추천 배치"));
   assert.ok(text.includes("피츄 가족"));
+  const familySummary = doc.querySelector(".daycare-family summary").textContent;
+  const lastTargetHours = Math.max(...analysis.families[0].targets.map(target => target.afterH));
+  assert.match(familySummary, /피츄 가족 · 육성 2마리 · 추천 배치로 모두 완료까지 약/);
+  assert.ok(familySummary.includes(lastTargetHours.toFixed(1) + "h"), "가족 제목은 시간 합계 대신 마지막 완료 시점을 표시한다");
+  assert.ok(text.includes("XP를 나눠 받는 가족 3마리"));
   assert.ok(text.includes("✦ 라이츄 Lv.100"));
   assert.ok(text.includes("Lv.100까지"));
   assert.ok(text.includes("적용 XP/h"));
+  assert.match(text, /모험 Lv\.100까지 약 .*입력값 기준/);
+  for (const input of ["800만", "8,000,000", "8000000"]) {
+    panel.__xp = input;
+    assert.equal(vm.runInContext("parseDaycareAdventureXp(__xp)", panel), 8000000);
+  }
+  assert.equal(vm.runInContext('parseDaycareAdventureXp("800만 XP")', panel), null);
   assert.ok(text.includes("파트너(버디)"));
   assert.ok(text.includes("KO 목표 5마리"));
   assert.ok(text.includes("사탕 환산"));
@@ -570,7 +582,7 @@ test("UI: 팝업 '재화 실측' 탭 패널이 가족·파트너·사탕·실측
 });
 
 /* ---------------- 10. DOM: 게임 키우미집 화면 오버레이 ---------------- */
-test("UI: 게임 키우미집 화면에서 추천 생산 후보에 테두리·이유를 표시하고, Lv.100 생산자는 유지 표시만 한다 (퇴소 권고 없음)", () => {
+test("UI: 게임 키우미집 화면에서 넣을 후보에만 테두리를 표시한다", () => {
   const save = kalosSave({
     open: {slots: 4},
     pension: {mons: [{mon: {uid: "p2", id: 172, level: 20, xp: 0, shiny: false, rank: 1, fav: false, reg: "kalos"}, candy: 0}], open: {slots: 4}},
@@ -601,19 +613,10 @@ test("UI: 게임 키우미집 화면에서 추천 생산 후보에 테두리·�
   assert.equal(typeof stop, "function");
   const cells = Object.fromEntries(doc.querySelectorAll("#pen-grid .pc-cell").map(cell => [cell.dataset.uid, cell]));
   assert.equal(cells.p1.getAttribute("data-pkc-daycare"), "recommended");
-  assert.match(cells.p1.querySelector("[data-pkc-daycare-reason]").textContent, /생산 추천 · 피츄 가족/);
-  assert.match(cells.p1.title, /키우미집 추천/);
-  // 세 번째 추천(p2? 이미 입소 → 제외): f2·t1은 같은 가족 후보(이로치 p1 다음 일반 2마리)
   assert.equal(cells.f2.getAttribute("data-pkc-daycare"), "recommended");
   assert.equal(cells.x99.getAttribute("data-pkc-daycare"), null);
-  const summary = doc.querySelector("[data-pkc-daycare-summary]");
-  assert.ok(summary, "요약 줄이 #pen-sum 아래에 붙는다");
-  assert.match(summary.textContent, /키우미집 추천: .*피츄 가족/);
-  assert.match(summary.textContent, /Lv\.100 생산자도 그대로 생산/);
-  const bodyText = doc.body.textContent;
-  for (const banned of ["빼세요", "퇴소하", "퇴소 권장", "꺼내세요"]) assert.ok(!bodyText.includes(banned), banned);
-  // 모든 추천 이유에 "Lv.100" 이어도 퇴소 안내가 아니어야 한다
-  assert.ok(![...doc.querySelectorAll("[data-pkc-daycare-reason]")].some(n => /퇴소|빼/.test(n.textContent)));
+  assert.equal(doc.querySelector("[data-pkc-daycare-summary]"), null);
+  assert.equal(doc.querySelectorAll("[data-pkc-daycare-reason]").length, 0);
   const changed = JSON.parse(store["gachamon-save-v1"]);
   for (const mon of changed.mons) mon.fav = false;
   store["gachamon-save-v1"] = JSON.stringify(changed);
@@ -643,7 +646,8 @@ test("Safari 유저스크립트·팝업·매니페스트가 같은 계산기와 
   const markup = markupString.value;
   assert.ok(markup.includes('<details id="daycare-xp" open>'));
   assert.ok(markup.includes('id="daycare-xp-body"'));
-  assert.ok(markup.includes('id="daycare-koh"'));
+  assert.ok(markup.includes('id="daycare-adventure-xp"'));
+  assert.ok(markup.includes("<span>측정·육성</span>"));
   assert.ok(markup.includes('data-supplemental="daycareXp"'));
   assert.ok(markup.includes('data-guide-panel="meter"'));
   // CSS 블록
