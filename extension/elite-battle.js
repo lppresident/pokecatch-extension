@@ -99,8 +99,8 @@ function makeEliteBattle(boss, zone, tier, night, options) {
     }
     const bossPower = auraMode === "hp" ? options.power : options.power * aura ** 2;
     const enemy = auraMode ? {...boss, maxHp: Math.floor(boss.maxHp * aura)} : boss;
-    // a.CONFIG.LEGEND_ZONE.RAGE_TEAM: each hit adds TEAM_SIZE / brought rage (brought <= 6).
-    const rageStep = 6 / Math.max(1, Math.min(6, team.length));
+    // v0.6.354: a.CONFIG.LEGEND_ZONE.RAGE_TEAM adds TEAM_SIZE / max(1, min(TEAM_SIZE, alive allies))
+    // on each damaging ally hit — fainted Pokémon no longer count (previously the brought count).
     let wins = 0, winningActions = 0, losingActions = 0, totalDamage = 0;
     for (let trial = 0; trial < count; trial++) {
       yield;
@@ -248,7 +248,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
             (foe.status === "paralysis" && random() < .2)) return;
         const alive = living();
         if (!alive.length) return;
-        charge += rageStep;
+        charge += 6 / Math.max(1, Math.min(6, alive.length));
         if (charge >= 8 - 1e-9) {
           charge = 0;
           const shared = bestMove(foe, alive);

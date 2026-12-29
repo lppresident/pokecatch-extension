@@ -614,6 +614,13 @@ test("UI: 게임 키우미집 화면에서 추천 생산 후보에 테두리·�
   for (const banned of ["빼세요", "퇴소하", "퇴소 권장", "꺼내세요"]) assert.ok(!bodyText.includes(banned), banned);
   // 모든 추천 이유에 "Lv.100" 이어도 퇴소 안내가 아니어야 한다
   assert.ok(![...doc.querySelectorAll("[data-pkc-daycare-reason]")].some(n => /퇴소|빼/.test(n.textContent)));
+  const changed = JSON.parse(store["gachamon-save-v1"]);
+  for (const mon of changed.mons) mon.fav = false;
+  store["gachamon-save-v1"] = JSON.stringify(changed);
+  intervalFn();
+  assert.equal(cells.p1.getAttribute("data-pkc-daycare"), null, "추천이 바뀌면 같은 DOM에서도 테두리를 지운다");
+  assert.equal(cells.p1.querySelector("[data-pkc-daycare-reason]"), null);
+  assert.equal(cells.p1.getAttribute("data-pkc-daycare-title"), null);
   stop();
   assert.equal(cells.p1.getAttribute("data-pkc-daycare"), null, "정리하면 표시가 사라진다");
   assert.equal(doc.querySelector("[data-pkc-daycare-summary]"), null);
@@ -659,10 +666,10 @@ test("Safari 유저스크립트·팝업·매니페스트가 같은 계산기와 
   // 탭은 여전히 6개 (새 탭 없음)
   assert.deepEqual([...popup.matchAll(/data-guide-tab="([^"]+)"/g)].map(match => match[1]),
     ["current", "boss", "dex", "trade", "legends", "meter"]);
-  // 버전은 0.5.4 그대로 (PR #65와 머지 순서 조율 시 범프)
-  assert.equal(manifest.version, "0.5.4");
-  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.4");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.4$/m);
+  // Dev 통합 패키지의 버전은 매니페스트·배포 메타데이터·Safari 헤더가 동일하다.
+  assert.equal(manifest.version, "0.5.5");
+  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.5");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.5$/m);
 });
 
 function scanJsonString(text, start) {

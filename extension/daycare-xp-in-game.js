@@ -25,7 +25,7 @@ function watchDaycareXpRecommendation(doc) {
   `;
   doc.head.append(style);
   let lastRaw = null, lastResult = null, stopped = false;
-  const marks = new Map();      // cell -> reason element
+  const marks = new Map();      // cell -> overlay state
   const keep = new Set();
   let summary = null;
 
@@ -43,11 +43,16 @@ function watchDaycareXpRecommendation(doc) {
     return lastResult;
   }
 
+  function removeMark(cell, {reason, originalTitle, addedTitle}) {
+    cell.removeAttribute(marker);
+    if (cell.title === addedTitle) cell.title = originalTitle;
+    cell.removeAttribute("data-pkc-daycare-title");
+    reason.remove();
+    marks.delete(cell);
+  }
+
   function clearMarks() {
-    for (const [cell, reason] of marks) {
-      cell.removeAttribute(marker);
-      reason.remove();
-    }
+    for (const [cell, mark] of marks) removeMark(cell, mark);
     marks.clear();
     for (const cell of keep) cell.removeAttribute(marker);
     keep.clear();
@@ -77,39 +82,41 @@ function watchDaycareXpRecommendation(doc) {
       if (mon.level >= mon.ia && !mon.ditto) keeps.add(mon.uid);
     }
     const cells = [...doc.querySelectorAll("#pen-grid .pc-cell[data-uid]")];
-    const seen = new Set();
+    const visible = new Set(cells);
+    for (const [cell, mark] of marks) {
+      if (!visible.has(cell) || !reasons.has(cell.dataset.uid)) removeMark(cell, mark);
+    }
+    for (const cell of keep) {
+      const uid = cell.dataset.uid;
+      if (!visible.has(cell) || !keeps.has(uid) || reasons.has(uid)) {
+        cell.removeAttribute(marker);
+        keep.delete(cell);
+      }
+    }
     for (const cell of cells) {
       const uid = cell.dataset.uid;
       const reasonText = reasons.get(uid);
       if (reasonText) {
-        seen.add(uid);
-        let reason = marks.get(cell);
-        if (!reason) {
-          reason = doc.createElement("span");
+        let mark = marks.get(cell);
+        if (!mark) {
+          const reason = doc.createElement("span");
           reason.setAttribute("data-pkc-daycare-reason", "");
           cell.append(reason);
-          marks.set(cell, reason);
+          mark = {reason, originalTitle: cell.title ?? "", addedTitle: null};
+          marks.set(cell, mark);
         }
         if (cell.getAttribute(marker) !== "recommended") cell.setAttribute(marker, "recommended");
-        if (reason.textContent !== reasonText) reason.textContent = reasonText;
+        if (mark.reason.textContent !== reasonText) mark.reason.textContent = reasonText;
         const title = `키우미집 추천: ${reasonText} · 코드상 기준(실측 일부 미확인)`;
-        if (cell.getAttribute("data-pkc-daycare-title") !== title) {
+        if (mark.addedTitle !== title) {
           cell.setAttribute("data-pkc-daycare-title", title);
           cell.title = title;
+          mark.addedTitle = title;
         }
       } else if (keeps.has(uid)) {
-        seen.add(uid);
         if (cell.getAttribute(marker) !== "keep") cell.setAttribute(marker, "keep");
+        keep.add(cell);
       }
-    }
-    for (const [cell, reason] of [...marks]) {
-      if (!cells.includes(cell)) { cell.removeAttribute(marker); reason.remove(); marks.delete(cell); }
-    }
-    for (const cell of [...keep]) if (!cells.includes(cell)) { cell.removeAttribute(marker); keep.delete(cell); }
-    keep.clear();
-    for (const cell of cells) if (keeps.has(cell.dataset.uid) && !marks.has(cell)) {
-      cell.setAttribute(marker, "keep");
-      keep.add(cell);
     }
 
     // 요약 한 줄 (#pen-sum 아래)

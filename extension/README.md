@@ -1,3 +1,14 @@
+## 포케캐치 가이드 v0.5.5 · 게임 v0.6.354 반영 — 보스의 분노·엘리트 전설·메가 공격력 조정
+
+- 게임 v0.6.354(빌드 `94ea9c5723`, `app.a1d85fb417.js`) 번들 대조: POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·FORMS·STATUS 동일, `CONFIG.ELITE.CHROMA.STAT: 0.15` 1건 추가. 공식 변경 기록 144건(2026-10-10 ~ 2026-12-29).
+- `elite-battle.js`: 보스 분노 증가량을 출전 팀 수 기준에서 **생존 아군 수** 기준(`6 / max(1, min(6, alive.length))`)으로 변경.
+- `simulation-data.js`: `knobs` 70종 중 60종 공격력 배율 갱신(HP 동일).
+- `raid-rules-data.js`: `shinyEliteKnobs` 71종(기존 64종 갱신 + 칼로스 716·717·718·719·720·721·72001 추가).
+- `elite-data.js`: `timedMegaRaids` 4종 공격력(70181 0.896→0.82 · 70801 0.6→0.56 · 73341 0.82→0.755 · 74481 0.42→0.4).
+- `simulation-worker.js`: 색이 다른 엘리트 보스(정적 `chroma` 조우)의 `shinyBonus`를 0.15로(기본 0.1 유지). `shiny-trade-data.js` 빌드 표기 `94ea9c5723`.
+- 공략 게시판 `#guide-patch-06354` 추가(핵심 요약 박스+카테고리 불릿), `#guide-patch-notes` 144건·v0.6.354 기준 갱신(v0.6.351은 한 줄 요약).
+- Safari 유저스크립트 내장 사본·버전 동기화, Chrome ZIP 재빌드, `tests/v06354-guide-patch.test.cjs` 추가, 고정시드·골든 4건 갱신.
+
 ## 포케캐치 가이드 v0.5.4 · 도감 지방 헤더 정렬
 
 - 이로치 미등록 도감에서 0종인 지방도 다른 지방과 행 간격, 보너스 및 종 수 위치가 같게 정렬됩니다.
