@@ -53,10 +53,7 @@ function daycareXpPlanText(analysis) {
 }
 
 function parseDaycareAdventureXp(value) {
-  const input = String(value ?? "").trim().normalize("NFKC");
-  const match = /^(\d+(?:\.\d+)?|\d{1,3}(?:,\d{3})+)(?:\s*(만|억))?$/.exec(input);
-  if (!match) return null;
-  const amount = Number(match[1].replaceAll(",", "")) * (match[2] === "만" ? 10000 : match[2] === "억" ? 100000000 : 1);
+  const amount = Math.round(Number(value) * 10000);
   return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
 }
 
@@ -133,7 +130,7 @@ function renderDaycareXp(snapshot, options = {}) {
   host.replaceChildren();
   xpInput?.setAttribute("aria-invalid", String(Boolean(xpText && !adventureXp)));
   if (xpText && !adventureXp) {
-    host.append(daycareXpLine(doc, "시간당 XP를 800만 또는 8,000,000처럼 입력해 주세요."));
+    host.append(daycareXpLine(doc, "시간당 XP를 만 단위 숫자로 입력해 주세요. 예: 800"));
   }
   if (!analysis) {
     host.append(daycareXpLine(doc, "게임 저장 데이터를 읽으면 키우미집 경험치·배치 추천을 계산해요. 포케캐치 게임 탭을 열어 주세요."));

@@ -81,7 +81,8 @@ select { width: 100%; }
 #daycare-xp > summary { color: var(--blue); font-weight: 700; cursor: pointer; padding: 2px 0; }
 #daycare-xp > .detail { margin: 5px 0 6px; font-size: .82rem; }
 #daycare-xp label[for="daycare-adventure-xp"] { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: .82rem; color: var(--muted); margin: 0 0 6px; }
-#daycare-adventure-xp { width: 112px; max-width: 40%; padding: 4px 6px; font-size: .86rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); }
+.daycare-xp-unit { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#daycare-adventure-xp { width: 96px; min-width: 0; padding: 4px 6px; font-size: .86rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); }
 #daycare-xp-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 #daycare-xp-status { margin: 0; font-size: .8rem; overflow-wrap: anywhere; }
 .daycare-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }

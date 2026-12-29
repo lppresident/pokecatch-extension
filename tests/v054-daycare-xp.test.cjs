@@ -554,11 +554,11 @@ function loadPanelContext(document) {
 test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실측 미확인 표시를 읽기 전용으로 렌더한다", () => {
   const doc = createDocument(`
     <section id="panel-meter"><details id="daycare-xp" open>
-      <input id="daycare-adventure-xp" type="text" value="800만">
+      <input id="daycare-adventure-xp" type="number" value="800">
       <div id="daycare-xp-body"></div>
     </details></section>
   `);
-  doc.getElementById("daycare-adventure-xp").value = "800만";
+  doc.getElementById("daycare-adventure-xp").value = "800";
   const panel = loadPanelContext(doc);
   panel.__save = kalosSave();
   const analysis = vm.runInContext(`renderDaycareXp(daycareSnapshotFromSave(__save, 1000), {document})`, panel);
@@ -577,11 +577,10 @@ test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실�
   assert.ok(text.includes("Lv.100까지"));
   assert.ok(text.includes("적용 XP/h"));
   assert.match(text, /모험 Lv\.100까지 약 .*입력값 기준/);
-  for (const input of ["800만", "8,000,000", "8000000"]) {
-    panel.__xp = input;
-    assert.equal(vm.runInContext("parseDaycareAdventureXp(__xp)", panel), 8000000);
-  }
-  assert.equal(vm.runInContext('parseDaycareAdventureXp("800만 XP")', panel), null);
+  assert.equal(vm.runInContext('parseDaycareAdventureXp("800")', panel), 8000000);
+  assert.equal(vm.runInContext('parseDaycareAdventureXp("800.5")', panel), 8005000);
+  assert.equal(vm.runInContext('parseDaycareAdventureXp("800만")', panel), null);
+  assert.equal(vm.runInContext('parseDaycareAdventureXp("")', panel), null);
   assert.ok(text.includes("파트너(버디)"));
   assert.ok(text.includes("KO 목표 5마리"));
   assert.ok(text.includes("사탕 환산"));
