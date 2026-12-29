@@ -92,7 +92,7 @@ test("sim-policy: 실제 보유 랭크 I 이상만 자동 추천 후보로 쓰�
   // 정책 버전은 캐시 키에 들어간다.
   assert.match(simPopup, /\[kind, level100, trials, gameTab\?\.id, \$\("#sim-opponent-tier"\)\?\.value, SIM_POLICY_VERSION, simCandidateRules\(\)\]/);
   // 워커 측 보충 경로도 rankPolicy가 켜지면 랭크 I 미만·미확인을 자동 후보에서 뺀다.
-  assert.ok(simWorker.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules)) : candidates;"));
+  assert.ok(simWorker.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules) && megaAllowed(mon)) : candidates;"));
   assert.ok(simWorker.includes("if (rankPolicy && !simRecommendEligible(mon, candidateRules)) continue;"));
   assert.ok(simPopup.includes("rankPolicy: true, candidateRules: simCandidateRules(), includeFriendLend: simSettings.includeFriendLend"));
   // 현재팀은 랭크 정책 풀과 별도로 평가한다(현재 편성 후보 스냅샷은 필터하지 않음).
@@ -239,8 +239,9 @@ test("popup.html: 헤더·6개 동등 탭·보스 분석 패널 분리·제거�
     assert.ok(!html.includes(removed), "removed control still present: " + removed);
   }
   // 가상 편성 편집기와 설정
-  for (const id of ["lineup-editor", "lineup-slots", "lineup-all-v", "lineup-restore", "lineup-find-owned", "lineup-find-all",
-    "lineup-fill-search", "lineup-calculate", "lineup-fill-source", "lineup-exclusions", "rank-fill-exclusion-chips", "rank-fill-exclusion-count", "rank-fill-exclusion-clear"]) {
+  for (const id of ["lineup-editor", "lineup-slots", "lineup-all-v", "lineup-restore", "lineup-pool-owned", "lineup-pool-ownedV",
+    "lineup-pool-all", "lineup-pool-note", "lineup-team-search", "lineup-progress", "sim-include-mega",
+    "lineup-fill-search", "lineup-calculate", "lineup-exclusions", "rank-fill-exclusion-chips", "rank-fill-exclusion-count", "rank-fill-exclusion-clear"]) {
     assert.ok(html.includes(`id="${id}"`), "missing " + id);
   }
 });
@@ -503,13 +504,13 @@ test("가상 편성 편집기: 빈 자리 탐색·제외·오래된 결과 차�
   assert.ok(rankPanel.includes("같은 종·폼 전체 제외"));
   assert.ok(rankPanel.includes("v1 저장 엔트리"));
   assert.ok(rankPanel.includes("lineup-legacy-note") || rankPanel.includes("legacyNote"));
-  assert.ok(rankPanel.includes("lineup-fill-source"));
+  assert.ok(rankPanel.includes("lineup-pool-") && rankPanel.includes("lineup-team-search"));
   // 워커 계약: 정확 계산(실제 레벨), 빈 자리 실제 개체 fillMons, 내 보유 V는 레벨 유지·전체 도감 V만 Lv.100
   assert.ok(simWorker.includes('if (kind === "lineup-exact" || kind === "lineup-fill") {'));
   assert.ok(simWorker.includes("fillMons: kind === \"lineup-fill\" ? (data.fillMons ?? []) : undefined"));
   assert.ok(simWorker.includes("(screen.fillMons ?? (screen.fillCandidates ?? [])"));
   assert.ok(simWorker.includes('if (kind === "elite-rank-five" || kind === "elite-rank-five-all") {'));
-  assert.ok(simWorker.includes("const projected = candidates.map(mon => ({...mon, rank: !all && mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));"));
+  assert.ok(simWorker.includes(".map(mon => ({...mon, rank: all || keepRank || mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));"));
   assert.ok(simWorker.includes("fullDexProjection: all, exactProjection: false, projectionAlternatives: true"));
   assert.ok(simWorker.includes("function lineupMemberSummary(mon)"));
   // 카드에서 편집기 열기: 현재팀/추천팀/부분팀/최종 결과
@@ -590,7 +591,7 @@ test("Safari 유저스크립트 v0.5.5: 새 모듈·6탭 마크업·CSS·버전 
   assert.ok(!safari.includes("function renderGrowthGuide({team"));
   // Safari 스크립트 안에서도 보스 분석·가상 편성 코드가 살아 있다.
   assert.ok(safari.includes("function lineupRestoreOrigin()"));
-  assert.ok(safari.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules)) : candidates;"));
+  assert.ok(safari.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules) && megaAllowed(mon)) : candidates;"));
   assert.ok(safari.includes("if (kind === \"lineup-exact\" || kind === \"lineup-fill\") {"));
 });
 

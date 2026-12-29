@@ -1330,6 +1330,22 @@ function raidFormEntries(candidates, inventory, makeEntry) {
   return forms;
 }
 
+// v0.5.6 (issue #76): 가상 편성의 후보 제외 목록을 워커 쪽 후보(메가진화 폼 포함)에도 적용한다.
+//  - uids: 보유 개체 키(guideUid / "r:<rosterIndex>")
+//  - forms: 도감 ID(폼 ID 포함) 전체 제외 — 메가·원시·지역폼
+//  - species: 기본 종 ID(같은 종 전체 — 그 종의 폼 포함)
+//  - virtualForms: 보유 개체 1마리 제외가 전체 도감 가상 후보까지 막지 않도록,
+//    가상 후보(rosterIndex < 0)에는 같은 도감 ID로만 적용한다.
+function raidExclusionMatch(mon, spec) {
+  if (!mon || !spec) return false;
+  if (mon.guideUid && spec.uids?.includes(mon.guideUid)) return true;
+  const id = String(mon.id);
+  if (spec.forms?.includes(id)) return true;
+  if (spec.virtualForms?.includes(id) && (mon.virtual || Number(mon.rosterIndex) < 0)) return true;
+  const base = String(projectionBase(mon.id));
+  return Boolean(spec.species?.includes(id) || spec.species?.includes(base));
+}
+
 function raidShortTeam(team, best, run, compare, report = () => {}) {
   return pkcDrainTask(raidShortTeamTask(team, best, run, compare, report));
 }
@@ -1450,9 +1466,11 @@ function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeT
   const pool = fillEntries.filter((entry) => (!worldBoss || !entry.mon.lent) && fixedEntries.every((fixed) => compatible(entry, fixed)));
   if (!pool.length) return {combos: [], compared: 0, fillMembers: []};
 
-  const byRoster = (a, b) => a.mon.rosterIndex - b.mon.rosterIndex;
+  // v0.5.6 (issue #76): 같은 개체의 원본과 메가진화 폼은 rosterIndex 가 같으므로
+  // 채우기 후보 키/정렬에 도감 ID(폼 ID)를 함께 넣는다.
+  const byRoster = (a, b) => a.mon.rosterIndex - b.mon.rosterIndex || a.mon.id - b.mon.id;
   const sortFills = (fills) => fills.slice().sort(byRoster);
-  const keyOf = (fills) => fills.map((entry) => entry.mon.rosterIndex).join(",");
+  const keyOf = (fills) => fills.map((entry) => entry.mon.rosterIndex + ":" + entry.mon.id).join(",");
   const assemble = (fills) => {
     const team = new Array(size).fill(null);
     for (const entry of fixedEntries) team[-entry.mon.rosterIndex - 1] = entry;
@@ -1565,13 +1583,16 @@ function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeT
   const fillMembers = [];
   const seenMembers = new Set();
   for (const row of verified) for (const entry of row.fills) {
-    if (seenMembers.has(entry.mon.rosterIndex)) continue;
-    seenMembers.add(entry.mon.rosterIndex);
-    const {id, rosterIndex, rank, shiny, shinyBonus, taste} = entry.mon;
-    fillMembers.push({id, rosterIndex, rank, shiny, shinyBonus, taste});
+    const memberKey = entry.mon.rosterIndex + ":" + entry.mon.id;
+    if (seenMembers.has(memberKey)) continue;
+    seenMembers.add(memberKey);
+    const {id, rosterIndex, rank, shiny, shinyBonus, taste, formFrom} = entry.mon;
+    fillMembers.push({id, rosterIndex, rank, shiny, shinyBonus, taste, ...(formFrom ? {formFrom, speciesId: id} : {})});
   }
   return {combos: verified.map((row, index) => ({rank: index + 1, team: row.team.map(raidMember),
-    fills: row.fills.map((entry) => entry.mon.rosterIndex), ...row.result})),
+    fills: row.fills.map((entry) => entry.mon.rosterIndex),
+    fillSpecies: row.fills.map((entry) => entry.mon.id),
+    fillForms: row.fills.map((entry) => entry.mon.formFrom ?? null), ...row.result})),
     compared: evaluated.size, fillMembers, verifyTrials};
 }
 
@@ -1580,6 +1601,10 @@ function raidBenchmarks(kind, candidates, threat, screen, level100, growthSettin
 }
 function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthSettings, deep = false, progressContext = {}) {
   const {target, foeTypes, tier} = threat;
+  // v0.5.6 (issue #76): includeMega OFF면 탐색 후보에서 메가·원시폼(profile.mega)과
+  // 보유 개체의 메가진화 폼(raidFormEntries)을 뺀다. 사용자가 직접 고정한 자리
+  // (exactProjection·fillProjection 의 fixedEntries·currentTeam)는 그대로 계산한다.
+  const includeMega = screen.includeMega !== false;
   const elite = kind === "elite" || screen.legendaryMega;
   const timedRaid = screen.timedMega ? timedMegaRaids[screen.target] : null;
   const regional = !elite && !timedRaid && screen.encounter === "raid";
@@ -1637,7 +1662,8 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     ...mon, auraLevel: level100 && isPriorityCandidate(mon) ? 100 : mon.level,
     level: Math.min(timedRaid && screen.megaInChapter ? 100 : cap, level100 && isPriorityCandidate(mon) ? 100 : mon.level),
   });
-  const projected = candidates.map(project);
+  const projected = (screen.exactProjection || screen.fillProjection ? candidates
+    : candidates.filter(mon => includeMega || !mon.profile?.mega)).map(project);
   function makeEntry(mon) {
     const unit = fighter(mon, false, tier);
     if (normalZone) unit.hp = Math.floor(unit.stats.hp * raidLevelHp(mon.level));
@@ -1703,6 +1729,13 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     b.damage - a.damage || (b.lossSeconds ?? 0) - (a.lossSeconds ?? 0);
   const progress = searchProgress(["개체별 전투", "교체 조합 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`, "접전 및 동종 개체 재검증", "적은 인원 검증", "메가 대안 비교"],
     progressContext.index, progressContext.total, progressContext.label);
+  const excludeSpec = screen.excludeSpec ?? null;
+  const formSources = new Map([...candidates, ...(screen.formCandidates ?? []), ...(screen.restrictCandidates ? [] : screen.currentTeam ?? [])]
+    .map(mon => [mon.rosterIndex, mon]));
+  const formEntries = includeMega && screen.megaInventory
+    ? raidFormEntries(formSources.values(), screen.megaInventory, mon => makeEntry(project(mon)))
+      .filter((entry) => !raidExclusionMatch(entry.mon, excludeSpec))
+    : [];
   if (screen.fillProjection) {
     const fixedEntries = entries;
     const fixedSlots = projected.map((mon) => -mon.rosterIndex - 1);
@@ -1713,16 +1746,16 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     // v0.5.0: the unified lineup fill passes actual mon snapshots (fillMons) so owned
     // candidates keep their real level/rank/bonuses; virtual full-dex candidates are
     // built explicitly as Lv.100 rank V objects by the panel.
+    // v0.5.6 (issue #76): 보유 개체의 메가진화 폼(formEntries)도 같은 빈 자리 후보로
+    // 넣어, 본 비교(elite)에서 나온 "야도란 → 메가야도란" 과 같은 개체를 평가한다.
     const fillEntries = (screen.fillMons ?? (screen.fillCandidates ?? []).map((spec, index) => projectionMember(spec, 1000 + index)))
-      .map((mon) => mon ? makeEntry(project(mon)) : null).filter(Boolean);
-    return yield* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeTypes, threat, elite, worldBoss: Boolean(screen.worldBoss),
-      compare, run, trials, deep,
+      .filter((mon) => mon && !raidExclusionMatch(mon, excludeSpec) && (includeMega || !mon.profile?.mega))
+      .map((mon) => makeEntry(project(mon)));
+    return yield* rankFiveFillBenchmarkTask({fixedEntries, fillEntries: [...fillEntries, ...formEntries], emptySlots, foeTypes, threat, elite,
+      worldBoss: Boolean(screen.worldBoss), compare, run, trials, deep,
       progress: searchProgress(["빈 자리 후보 평가", "빈 자리 조합 탐색", "유력 조합 재검증", "최종 조합 비교"],
         progressContext.index, progressContext.total, progressContext.label)});
   }
-  const formSources = new Map([...candidates, ...(screen.formCandidates ?? []), ...(screen.restrictCandidates ? [] : screen.currentTeam ?? [])]
-    .map(mon => [mon.rosterIndex, mon]));
-  const formEntries = raidFormEntries(formSources.values(), screen.megaInventory, mon => makeEntry(project(mon)));
   const pool = [...entries, ...formEntries];
   const ranked = [];
   for (const [index, entry] of pool.entries()) {
@@ -1983,6 +2016,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
 // rankPolicy: true; raw engine callers/tests without the flag keep their exact roster.
 function lineupMemberSummary(mon) {
   return {rosterIndex: mon.rosterIndex, id: mon.id, level: mon.level, rank: mon.rank,
+    ...(mon.formFrom ? {speciesId: mon.id, formFrom: mon.formFrom} : {}),
     rankKnown: mon.rankKnown !== false, shiny: Boolean(mon.shiny), shinyBonus: mon.shinyBonus,
     shinyBonusEstimated: Boolean(mon.shinyBonusEstimated), lent: Boolean(mon.lent), friendName: mon.friendName,
     virtual: Boolean(mon.virtual) || Number(mon.rosterIndex) < 0, taste: mon.taste ?? null,
@@ -1995,10 +2029,15 @@ function* simulationTask({data}) {
   const deep = data.deep === true;
   const rankPolicy = data.rankPolicy === true;
   const candidateRules = simCandidateRules(data.candidateRules ?? {});
-  const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules)) : candidates;
-  const rankedScreen = rankPolicy && data.screen ? {...data.screen, restrictCandidates: true, candidateRules,
+  // v0.5.6 (issue #76): 메가진화 추천 허용(기본 ON). OFF면 자동 추천 후보와
+  // 보유 개체의 메가진화 폼 후보에서만 메가·원시폼을 뺀다.
+  const includeMega = candidateRules.includeMega !== false;
+  const megaAllowed = mon => includeMega || !mon?.profile?.mega;
+  const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules) && megaAllowed(mon)) : candidates;
+  const rankedScreen = rankPolicy && data.screen ? {...data.screen, includeMega, restrictCandidates: true, candidateRules,
     includeFriendLend: data.includeFriendLend !== false,
-    formCandidates: (data.screen.formCandidates ?? []).filter(mon => simRecommendEligible(mon, candidateRules))} : data.screen;
+    formCandidates: (data.screen.formCandidates ?? []).filter(mon => simRecommendEligible(mon, candidateRules) && megaAllowed(mon))}
+    : data.screen ? {...data.screen, includeMega} : data.screen;
   try {
     if (kind === "shiny-trade") {
       const report = searchProgress(["이로치 교환 경로 비교"]);
@@ -2062,7 +2101,14 @@ function* simulationTask({data}) {
       // stage cannot be lost on the way to the direct lineup or fill search.
       const opponent = raidOpponentSnapshot({kind: modeKind, threat: data.threat, screen: data.screen,
         stage: data.opponentTier ?? null});
-      const screen = {...opponent.screen, currentTeam: [], formCandidates: [], megaInventory: null,
+      // v0.5.6 (issue #76): 빈 자리 탐색(lineup-fill)도 본 비교와 같은 메가진화
+      // (formCandidates + megaInventory)와 후보 제외(excludeSpec) 입력을 받는다.
+      // 직접 편성 계산(lineup-exact)은 고정한 편성만 그대로 계산한다.
+      const lineupScreen = kind === "lineup-fill"
+        ? {formCandidates: data.screen?.formCandidates ?? [], megaInventory: data.screen?.megaInventory ?? null,
+           excludeSpec: data.screen?.excludeSpec ?? null}
+        : {formCandidates: [], megaInventory: null, excludeSpec: null};
+      const screen = {...opponent.screen, includeMega, currentTeam: [], ...lineupScreen,
         fullDexProjection: false, projectionAlternatives: false, diagnosticCapture: false,
         exactProjection: kind === "lineup-exact", fillProjection: kind === "lineup-fill",
         fillMons: kind === "lineup-fill" ? (data.fillMons ?? []) : undefined};
@@ -2086,19 +2132,31 @@ function* simulationTask({data}) {
     }
     if (kind === "elite-rank-five" || kind === "elite-rank-five-all") {
       const all = kind === "elite-rank-five-all";
+      // v0.5.6 (issue #76 steering): 후보 풀은 라디오(내 보유 · 내 보유 V · 전체 도감 V)에서 고른다.
+      // keepRank = "내 보유 · 설정 기준"(실제 랭크 유지), 아니면 랭크만 V로 가정, 전체 도감 V는 Lv.100 가상.
+      const keepRank = !all && data.keepRank === true;
       // Owned V keeps the real level (only the rank is projected to V) and lent copies
       // keep their actual rank / owner shiny bonus (v0.5.0 review #3); the full-dex
       // V search is an explicit virtual Lv.100/rank V assumption.
-      const projected = candidates.map(mon => ({...mon, rank: !all && mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));
+      // v0.5.6 (issue #76): 탐색 후보에서만 메가·원시폼을 거른다(includeMega OFF).
+      // 전체 도감 V 는 가상 후보 목록 자체에 메가 폼이 들어 있으므로 패널이 거른다.
+      const projected = candidates.filter(megaAllowed)
+        .map(mon => ({...mon, rank: all || keepRank || mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));
       const opponent = raidOpponentSnapshot({kind: "elite", threat: data.threat, screen: data.screen,
         stage: data.opponentTier ?? null});
-      const screen = {...opponent.screen, currentTeam: [], formCandidates: [], megaInventory: null,
+      // 내 보유(·V) 탐색은 본 비교처럼 보유 개체의 메가진화 폼 후보(formCandidates + megaInventory)를
+      // 함께 평가하고, 후보 제외(excludeSpec)도 폼 후보에 적용한다.
+      const screen = {...opponent.screen, includeMega, currentTeam: [],
+        formCandidates: all ? [] : (data.screen?.formCandidates ?? []),
+        megaInventory: all ? null : (data.screen?.megaInventory ?? null),
+        excludeSpec: data.screen?.excludeSpec ?? null,
         fullDexProjection: all, exactProjection: false, projectionAlternatives: true};
+      const label = all ? "전체 도감 V" : keepRank ? "내 보유" : "내 보유 V";
       const outcome = yield* raidBenchmarksTask(opponent.kind, projected, opponent.threat, screen, false, undefined, deep,
-        {label: all ? "전체 도감 V" : "내 보유 V", index: 0, total: 1});
+        {label, index: 0, total: 1});
       self.postMessage({result: {scenarios: [{stage: opponent.stage ?? opponent.threat.tier ?? 5,
-        label: all ? "전체 도감 V" : "내 보유 V", best: outcome.best, alternatives: outcome.alternatives}],
-        source: all ? "all" : "owned", members: projected.map(lineupMemberSummary), count: projected.length, trials}});
+        label, best: outcome.best, alternatives: outcome.alternatives}],
+        source: all ? "all" : keepRank ? "owned" : "ownedV", members: projected.map(lineupMemberSummary), count: projected.length, trials}});
       return;
     }
     if (kind === "expedition-audit") {
