@@ -10,12 +10,19 @@ const shinyTradePanel = (() => {
   const display = get("display");
   const localMap = get("local");
   const includeRanked = get("include-ranked");
+  const rankedOptions = includeRanked.closest("label");
   const levelMapOptions = localMap.closest("label");
   const levelMapNote = levelMapOptions.nextElementSibling;
   const objective = get("objective");
   const start = get("start");
-  const query = document.getElementById("dex-query");
-  const region = document.getElementById("dex-region");
+  const query = get("query");
+  const region = get("level-region");
+  const dexRegion = document.getElementById("dex-region");
+  const queryRow = get("query-row");
+  const levelFilter = get("level-filter");
+  const objectiveMode = () => objective.value === "target" ? "target" : "max";
+  const activeRegion = () => goal === "level" ? region.value : objective.value.startsWith("max:") ? objective.value.slice(4) : "";
+  const regionLabel = key => [...dexRegion.options].find(option => option.value === key)?.textContent ?? key;
   const shinyGoal = get("goal-shiny");
   const levelGoal = get("goal-level");
   const levelPanel = get("level");
@@ -29,6 +36,7 @@ const shinyTradePanel = (() => {
   const controls = [objective, start, query, region, includeRanked, run];
   let goal = "shiny";
   let target = 0;
+  let shinyQuery = "";
   let worker;
   let revision = 0;
   let selectedCard = null;
@@ -79,6 +87,7 @@ const shinyTradePanel = (() => {
     const enabled = level ? showLevelMarks : showMarks;
     display.hidden = level;
     levelMapOptions.hidden = !level;
+    if (rankedOptions) rankedOptions.hidden = level;
     if (levelMapNote) levelMapNote.hidden = !level;
     display.setAttribute("aria-pressed", String(!level && enabled));
     display.textContent = showMarks ? "교환 화면 강조 켜짐" : "교환 화면 강조 꺼짐";
@@ -104,6 +113,7 @@ const shinyTradePanel = (() => {
     levelPanel.hidden = !level;
     display.hidden = level;
     levelMapOptions.hidden = !level;
+    if (rankedOptions) rankedOptions.hidden = level;
     if (levelMapNote) levelMapNote.hidden = !level;
   }
   syncGoalControls();
@@ -128,7 +138,7 @@ const shinyTradePanel = (() => {
       card.setAttribute("aria-pressed", "true");
       card.textContent = "선택됨";
     }
-    lastGuide = {goal, region: region.value, target, localMap: localMap.checked, paths, levelFocus};
+    lastGuide = {goal, region: activeRegion(), target, localMap: localMap.checked, paths, levelFocus};
     if (goal === "level") levelPreferences = {target, region: region.value, query: query.value};
     saveSettings();
     updateDisplay();
@@ -261,7 +271,7 @@ const shinyTradePanel = (() => {
   }
 
   function updateBonus(data) {
-    const members = shinyDexData.members[region.value];
+    const members = shinyDexData.members[activeRegion()];
     bonus.hidden = goal !== "shiny" || !members?.length || !data?.registeredShinyDex;
     if (bonus.hidden) return;
     const registered = new Set(data.registeredShinyDex.filter(id => !gameData.dex[id]?.mega)
@@ -273,7 +283,29 @@ const shinyTradePanel = (() => {
       (stage < 10 ? " · 다음 단계까지 " + (next - caught) + "종" : " · 최대");
   }
 
+  function syncTradeRegions() {
+    const previous = objective.value;
+    const previousLevel = region.value;
+    const available = [...dexRegion.options].filter(option => option.value);
+    const signature = available.map(option => option.value).join("|");
+    if (objective.dataset.regions === signature) return;
+    objective.dataset.regions = signature;
+    const all = Object.assign(document.createElement("option"), {value:"max",textContent:"전체 도감 채우기"});
+    const specific = Object.assign(document.createElement("option"), {value:"target",textContent:"특정 포켓몬 등록"});
+    objective.replaceChildren(all);
+    region.replaceChildren(Object.assign(document.createElement("option"), {value:"",textContent:"전체 지방"}));
+    for (const option of available) {
+      objective.append(Object.assign(document.createElement("option"), {value:"max:"+option.value,textContent:option.textContent+" 지방 채우기"}));
+      region.append(Object.assign(document.createElement("option"), {value:option.value,textContent:option.textContent}));
+    }
+    objective.append(specific);
+    objective.value = [...objective.options].some(option => option.value === previous) ? previous : "max";
+    region.value = [...region.options].some(option => option.value === previousLevel) ? previousLevel : "";
+    updateObjective();
+  }
+
   function update(data) {
+    if (data) syncTradeRegions();
     const snapshot = data?.shinyTrade;
     updateQuota(snapshot);
     if (!data) {
@@ -368,8 +400,7 @@ const shinyTradePanel = (() => {
     card.className = "shiny-trade-option";
     card.open = expanded;
     const route = option.paths ? "시작 " + option.paths.length + "마리" : name(option.start) + " → " + name(option.id);
-    const regionLabel = focus ? region.selectedOptions[0]?.textContent ?? focus : "";
-    const label = shinyTradeGainLabel(option.gain, focus, regionLabel, option.focusGain ?? null);
+    const label = shinyTradeGainLabel(option.gain, focus, focus ? regionLabel(focus) : "", option.focusGain ?? null);
     line(card, label.text + " · 교환 " + option.tradeCount + "회 · " + route, "summary");
     const tradeSpend = option.spend.map((count, i) => count ? shinyTradeGrades[i] + " " + count + "회" : "").filter(Boolean);
     if (tradeSpend.length) line(card, tradeSpend.join(" · ")).className = "detail";
@@ -397,9 +428,9 @@ const shinyTradePanel = (() => {
         : "현재 보유몹과 남은 교환 횟수에 맞는 경로가 없어요.";
       return;
     }
-    status.textContent = best.length ? (focus ? region.selectedOptions[0].textContent + " · " : "") + "추천 " + best.length + "개" + (efficient.length
+    status.textContent = best.length ? (focus ? regionLabel(focus) + " · " : "") + "추천 " + best.length + "개" + (efficient.length
       ? " · " + efficient.map(row => row.tradeCount + "회 → " + (focus
-        ? region.selectedOptions[0].textContent + " " + row.count + "종" + (row.otherCount ? " + 타 지방 " + row.otherCount + "종" : "")
+        ? regionLabel(focus) + " " + row.count + "종" + (row.otherCount ? " + 타 지방 " + row.otherCount + "종" : "")
         : "신규 " + row.count + "종")).join(" · ") : "")
       : "월드 트레이너에게 제안할 수 있는 경로를 찾지 못했어요.";
     const bestMarks = best.map((option, index) => renderOption(option, index === 0, focus));
@@ -421,18 +452,36 @@ const shinyTradePanel = (() => {
   }
 
   function updateObjective() {
-    start.closest("label").hidden = objective.value !== "target";
+    const targetMode = objectiveMode() === "target";
+    start.closest("label").hidden = !targetMode;
+    queryRow.hidden = goal === "shiny" && !targetMode;
+    levelFilter.hidden = goal !== "level";
+    if (goal === "level") {
+      if (queryRow.nextElementSibling !== levelPanel) levelPanel.before(queryRow);
+    } else if (queryRow.previousElementSibling !== objective.closest("label")) {
+      objective.closest("label").after(queryRow);
+    }
   }
 
   function setGoal(next, id = null) {
     const changed = goal !== next;
+    if (goal === "shiny" && changed) shinyQuery = query.value;
     goal = next;
     if (goal === "level" && changed && id === null) {
       target = 0;
+      query.value = "";
+      region.value = "";
       restoreLevelPreferences();
+    } else if (goal === "shiny" && changed) {
+      query.value = shinyQuery;
     }
-    else if (id !== null || goal !== "level") target = id ?? 0;
+    if (id !== null) {
+      query.value = name(id);
+      target = id;
+      if (goal === "level") region.value = "";
+    } else if (goal !== "level") target = 0;
     syncGoalControls();
+    updateObjective();
     resetPlan();
     updateBonus(game);
     renderLevel(game);
@@ -440,7 +489,6 @@ const shinyTradePanel = (() => {
   }
 
   function setTarget(next, id) {
-    query.value = name(id);
     if (next === "shiny") {
       objective.value = "target";
       updateObjective();
@@ -495,8 +543,9 @@ const shinyTradePanel = (() => {
       query.focus();
       return;
     }
-    const options = {objective: objective.value, startId: Number(start.value), query: query.value,
-      region: region.value, includeRanked: includeRanked.checked};
+    const options = {objective: objectiveMode(), startId: objectiveMode() === "target" ? Number(start.value) : 0,
+      query: objectiveMode() === "target" ? query.value : "",
+      region: activeRegion(), includeRanked: includeRanked.checked};
     const attempt = ++revision;
     publish();
     for (const control of controls) control.disabled = true;

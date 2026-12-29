@@ -209,6 +209,11 @@ function popupHarness({pinned, tabId = 1}) {
     fixedSimulationActive: true,
     get fixedBoss() { return state.pinned?.target ?? null; },
     fixedSimulationScreen: () => state.pinned,
+    bossAnalysisPinnedScreen: () => state.pinned,
+    fixedBossInfo: () => null,
+    bossAnalysisMode: () => null,
+    bossAnalysisActive: () => true,
+    resetFixedOpponentOverride() {},
     syncFarmMeter() {}, savedRaid: null, renderSavedRaid() {}, loadSavedRaid() {},
     gameData: {dex: new Proxy({}, {get: () => ({name: "포켓몬", types: ["노말"]})})},
     makeEliteThreat: screen => ["elite", "capture", "daily-raid"].includes(screen?.mode)
@@ -228,7 +233,7 @@ function popupHarness({pinned, tabId = 1}) {
   context.renderCalls = 0;
   const source = pick(safari, "function simulationContinuesAcrossRefresh(", "async function refreshGame(force = false) {");
   // readGame/safariNeedsRender are `let` state in the panel scope: keep them on the context.
-  vm.runInContext("let safariNeedsRender = false;\n" + source + "\nthis.readGame = readGame;", context);
+  vm.runInContext("let safariNeedsRender = false;\nlet activeGuideTab = \"current\";\nlet simSettings = {bossAnalysis: {kind: \"elite\", target: null, stage: 5, region: \"kanto\", tier: 5}};\n" + source + "\nthis.readGame = readGame;", context);
   return {
     context, store, state,
     setWorker(worker) { context.simulationWorker = worker; },
@@ -309,7 +314,7 @@ test("popup: the extension and the Safari copy carry the same keep-running guard
   assert.ok(rosterJs.includes("screen?.throws,\n    tradeView ? [tradeView, tradeGuideFingerprint()] : null,\n    friendLendKey]);"));
   assert.ok(popupJs.includes("if (simulationContinuesAcrossRefresh({sameTab, worker: simulationWorker, previousBattleKey,"));
   assert.ok(safari.includes("if (simulationContinuesAcrossRefresh({sameTab, worker: simulationWorker, previousBattleKey,"));
-  assert.ok(safari.includes("nextBattleKey: next.battleKey, previousMode, nextMode: mode})) {"));
+  assert.ok(safari.includes("nextBattleKey: next.battleKey, previousMode, nextMode})) {"));
   // The friend-lend cache timestamp must not be part of the polling key.
   for (const source of [rosterJs, safari]) {
     const block = pick(source, "const friendLendKey = JSON.stringify([rawFriendLend?.day ?? null", "]);");

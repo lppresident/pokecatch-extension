@@ -9,7 +9,6 @@ const farmTaskButtons = {
   analysis: ["#farm-analyze", "내 팀 분석"],
   best: ["#farm-find-team", "최상 편성 찾기"],
   substitutes: ["#farm-find-substitute", "대체 포켓몬 비교"],
-  growth: ["#farm-grow", "내 팀 육성 효과 비교"],
 };
 const farmCount = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 0});
 const farmDecimal = new Intl.NumberFormat("ko-KR", {minimumFractionDigits: 1, maximumFractionDigits: 1});
@@ -119,7 +118,7 @@ function setFarmWorking(task) {
 function clearFarmComparisons() {
   farmRecommendedTeam = [];
   farmExcluded.clear();
-  for (const selector of ["#farm-best-results", "#farm-exclude-list", "#farm-substitute-results", "#farm-growth-results"]) {
+  for (const selector of ["#farm-best-results", "#farm-exclude-list", "#farm-substitute-results"]) {
     $(selector).replaceChildren();
   }
   $("#farm-exclude").hidden = true;
@@ -135,7 +134,6 @@ function resetFarmAnalysis() {
   $("#farm-analysis-status").textContent = "";
   $("#farm-more").open = false;
   $("#farm-substitutes").open = false;
-  $("#farm-long-term").open = false;
   const screen = game.screen;
   const route = farmData.routes[screen.chapter];
   const offline = ensureFarmTimingMode(screen);
@@ -160,19 +158,22 @@ function farmAnalysisRequest(task) {
     return null;
   }
   const {pool, team, settings, growth, error} = context;
-  const detail = {kind: "farm", scenario: task, settings, currentTeam: team, candidates: pool,
+  // v0.5.0: auto recommendation / substitute candidates follow the actual-roster
+  // rank I policy; the user's current team is still measured exactly.
+  const recommendPool = pool.filter((mon) => simRecommendEligible(mon) && (simSettings.includeFriendLend || !mon.lent));
+  const detail = {kind: "farm", scenario: task, settings, currentTeam: team, candidates: recommendPool,
     jewels: growth.jewels ?? {}};
   if (task === "best") {
-    detail.candidates = pool.filter((mon) => !farmExcluded.has(mon.rosterIndex) && matchesSimulationFilters(mon));
-    if (team.some((mon) => farmExcluded.has(mon.rosterIndex) || !matchesSimulationFilters(mon))) detail.currentTeam = [];
+    detail.candidates = recommendPool.filter((mon) => !farmExcluded.has(mon.rosterIndex));
+    if (team.some((mon) => farmExcluded.has(mon.rosterIndex) || !simRecommendEligible(mon))) detail.currentTeam = [];
     if (!detail.candidates.length) {
-      status.textContent = "출전 가능한 후보가 없어요. 제외할 포켓몬을 다시 선택해 주세요.";
+      status.textContent = "출전 가능한 랭크 I 이상 후보가 없어요. 랭크 0 개체는 자동으로 추가하지 않아요.";
       return null;
     }
   } else if (task === "substitutes") {
     detail.currentTeam = $("#farm-rank-basis").value === "recommended" ? farmRecommendedTeam : team;
     detail.memberIds = farmRankTargets();
-    detail.candidates = pool.filter((mon) => !farmExcluded.has(mon.rosterIndex) && matchesSimulationFilters(mon));
+    detail.candidates = recommendPool.filter((mon) => !farmExcluded.has(mon.rosterIndex));
     if (!detail.memberIds.length || !detail.memberIds.every((id) =>
       detail.currentTeam.some((mon) => mon.rosterIndex === id && mon.rank < 5))) {
       status.textContent = "랭크업할 포켓몬을 선택해 주세요.";
@@ -181,11 +182,6 @@ function farmAnalysisRequest(task) {
   } else if (error) {
     status.textContent = error;
     return null;
-  }
-  if (task === "growth") {
-    detail.kind = "growth";
-    detail.mode = "farm";
-    detail.growthSettings = {jewels: {}, normalStones: {}, shinyStones: {}, ...growth, currentTeam: team, useCurrent: true, owned: growth.owned ?? []};
   }
   return {context, detail};
 }
@@ -499,11 +495,6 @@ function renderFarmTask(task, result, request, status) {
   keepFarmSnapshot(context);
   if (task === "best") renderFarmBest(result, context);
   if (task === "substitutes") renderFarmSubstitutes(result, detail.currentTeam === farmRecommendedTeam ? "추천 편성" : "내 팀");
-  if (task === "growth") {
-    const container = $("#farm-growth-results");
-    container.replaceChildren();
-    renderGrowthGuide(result, container, status);
-  }
 }
 
 for (const [task, [selector]] of Object.entries(farmTaskButtons)) {

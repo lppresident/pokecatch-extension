@@ -1708,6 +1708,8 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       region: region === "kanto2" ? "johto" : region || "kanto",
       ...(screen?.mode === "farm" ? {xp: Math.max(0, Number(compressed ? row[3] : row.xp) || 0)} : {}),
       rank: Math.max(0, Math.min(5, Math.floor(Number(extras.rank) || 0))),
+      // v0.5.0: distinguish a confirmed rank 0 from an unknown/absent rank.
+      rankKnown: extras.rank !== undefined && extras.rank !== null && extras.rank !== "" && Number.isFinite(Number(extras.rank)),
       shiny: Boolean(extras.shiny),
       shinyBonus: extras.shiny && shinyDex ? shinyBonuses.get(shinyDex.regionOf[shinySpecies]) ?? 0 : undefined,
       statMult: Number.isFinite(extras.statMult) && extras.statMult > 0 ? extras.statMult : 1,
@@ -1749,7 +1751,8 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     if (reserved.has(copy.uid)) expeditionMembers.set(copy.uid, captured.length);
     captured.push({
       id: copy.id, level: copy.level, guideUid: copy.uid, region: copy.region ?? "kanto",
-      rank: copy.rank, shiny: copy.shiny, statMult: 1, taste: copy.taste,
+      rank: copy.rank, rankKnown: copy.rank != null && Number.isFinite(Number(copy.rank)),
+      shiny: copy.shiny, statMult: 1, taste: copy.taste,
       reservedBays: reserved.get(copy.uid) ?? [], bannedMoves: [],
       usedToday: copy.usedToday, away: false, raidActive: false,
       tower: false, farmEligible: false,
@@ -1813,7 +1816,9 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
         }
       }
       const friendName = borrowed ? String((row.lent?.name ?? extras.lent?.name ?? "")).split("#")[0] : undefined;
-      return {id, level, guideUid: uid, key: uid, region: row.reg ?? "kanto", rank, shiny, shinyBonus,
+      return {id, level, guideUid: uid, key: uid, region: row.reg ?? "kanto", rank,
+        rankKnown: extras.rank !== undefined && extras.rank !== null && extras.rank !== "" && Number.isFinite(Number(extras.rank)),
+        shiny, shinyBonus,
         ...(borrowed ? {shinyBonusEstimated} : {}), statMult, taste,
         reservedBays: [], bannedMoves: Array.isArray(extras.ban) ? extras.ban.filter((key) => typeof key === "string") : [],
         usedToday: false, away: false, raidActive: false, tower: false, farmEligible: false,

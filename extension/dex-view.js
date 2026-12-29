@@ -5,11 +5,6 @@ function setupDexView(data) {
   const open = get("open-dex-view");
   const panel = get("dex-view");
   const tradeTab = get("open-trade-view");
-  const sendButton = get("dex-send");
-  const receiveButton = get("dex-receive");
-  const level100Button = get("dex-level100");
-  const ownedButton = get("dex-owned");
-  const missingButton = get("dex-missing");
   const shinyButton = get("dex-shiny-missing");
   const breedOwnedButton = get("dex-breed-owned");
   const evolveOwnedButton = get("dex-evolve-owned");
@@ -38,7 +33,8 @@ function setupDexView(data) {
     families.get(key).push(normalize(mon.name));
   }
   const labels = ["흔함", "조금 드묾", "드묾", "전설", "유일", "지존"];
-  let mode = "normal";
+  let mode = "shiny";
+  const selectedTiers = new Set();
   let sources = {};
   let matches = [];
   let renderedSignature;
@@ -128,6 +124,7 @@ function setupDexView(data) {
         action.title = row.name + " 교환 목표";
         action.setAttribute("aria-label", row.name + " 교환 목표");
         action.addEventListener("click", () => {
+          if (typeof setGuideTab === "function") setGuideTab("trade");
           activateTab(true);
           shinyTradePanel.setTarget(mode === "shiny" ? "shiny" : "level", row.id);
         });
@@ -156,6 +153,7 @@ function setupDexView(data) {
       if (!rows?.length) continue;
       const section = document.createElement("li");
       section.className = "dex-region-section";
+      section.dataset.region = key;
       const details = document.createElement("details");
       details.open = !closedRegions.has(key);
       const summary = document.createElement("summary");
@@ -201,8 +199,6 @@ function setupDexView(data) {
 
   function render() {
     const showMissing = mode !== "owned";
-    ownedButton.setAttribute("aria-pressed", String(!showMissing));
-    missingButton.setAttribute("aria-pressed", String(mode === "normal"));
     shinyButton.setAttribute("aria-pressed", String(mode === "shiny"));
     breedOwnedButton.setAttribute("aria-pressed", String(mode === "breedOwned"));
     evolveOwnedButton.setAttribute("aria-pressed", String(mode === "evolveOwned"));
@@ -211,10 +207,10 @@ function setupDexView(data) {
     completionButton.setAttribute("aria-pressed", String(completion));
     help.hidden = !completion;
     tier.hidden = completion;
-    sendButton.setAttribute("aria-pressed", String(mode === "send"));
-    level100Button.setAttribute("aria-pressed", String(mode === "level100"));
-    receiveButton.setAttribute("aria-pressed", String(mode === "receive"));
-    get("dex-receive-help").hidden = mode !== "receive";
+    for (const button of tier.querySelectorAll("[data-dex-tier]")) {
+      button.setAttribute("aria-pressed", String(selectedTiers.has(Number(button.dataset.dexTier))));
+    }
+    get("dex-tier-status").textContent = selectedTiers.size ? "희귀도 · " + selectedTiers.size + "개 선택" : "희귀도 · 전체";
     const copiesMode = ["owned", "send", "level100"].includes(mode);
     copies.hidden = !copiesMode;
     let regional = sources[mode].filter(({id}) => !region.value || regionOf(id) === region.value);
@@ -224,7 +220,7 @@ function setupDexView(data) {
     }
     const text = normalize(query.value);
     matches = regional.filter(({id, name, registered}) =>
-      (completion ? !registered : !tier.value || rarity[id] === Number(tier.value)) &&
+      (completion ? !registered : !selectedTiers.size || selectedTiers.has(Number(rarity[id]))) &&
       (!text || normalize(name).includes(text) || families.get(familyOf(id))?.some(value => value.includes(text))))
       .sort((a, b) => {
         if (["owned", "send", "level100"].includes(mode)) {
@@ -245,7 +241,7 @@ function setupDexView(data) {
     }
     // Full lists can contain hundreds of cards. Do not rebuild identical results
     // on the game's periodic roster refresh (preserve scroll and open sections).
-    const signature = JSON.stringify([mode, region.value, copies.value, matches]);
+    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches]);
     if (signature === renderedSignature && (!matches.length || list.childElementCount)) return;
     list.dataset.mode = mode;
     list.dataset.grouped = String(!region.value);
@@ -256,32 +252,18 @@ function setupDexView(data) {
     renderedSignature = signature;
   }
 
+  // v0.5.0: 내 도감 / 교환 are equal top-level tabs controlled by guide-navigation.js.
   function activateTab(exchange) {
-    showGuideView(exchange ? "trade" : "dex");
     panel.hidden = false;
     panel.setAttribute("aria-label", exchange ? "교환" : "내 도감");
     open.setAttribute("aria-expanded", String(!exchange));
     tradeTab.setAttribute("aria-expanded", String(exchange));
     get("dex-list").hidden = exchange;
+    query.parentElement.hidden = exchange;
     get("shiny-trade").hidden = !exchange;
     if (exchange) shinyTradePanel.update(data);
     else render();
   }
-  sendButton.addEventListener("click", () => { mode = "send"; render(); });
-  level100Button.addEventListener("click", () => { mode = "level100"; render(); });
-  receiveButton.addEventListener("click", () => { mode = "receive"; render(); });
-  for (const [button, exchange] of [[open, false], [tradeTab, true]]) {
-    button.addEventListener("click", () => {
-      if (button.getAttribute("aria-expanded") === "true") {
-        showGuideView("game");
-        return;
-      }
-      activateTab(exchange);
-      void refreshGame(true);
-    });
-  }
-  ownedButton.addEventListener("click", () => { mode = "owned"; render(); });
-  missingButton.addEventListener("click", () => { mode = "normal"; render(); });
   shinyButton.addEventListener("click", () => { mode = "shiny"; render(); });
   breedOwnedButton.addEventListener("click", () => { mode = "breedOwned"; render(); });
   evolveOwnedButton.addEventListener("click", () => { mode = "evolveOwned"; render(); });
@@ -293,7 +275,14 @@ function setupDexView(data) {
   });
   query.addEventListener("input", render);
   copies.addEventListener("change", render);
-  tier.addEventListener("change", render);
+  for (const button of tier.querySelectorAll("[data-dex-tier]")) {
+    button.addEventListener("click", () => {
+      const value = Number(button.dataset.dexTier);
+      if (selectedTiers.has(value)) selectedTiers.delete(value);
+      else selectedTiers.add(value);
+      render();
+    });
+  }
   region.addEventListener("change", render);
   function setData(next) {
     data = next;
@@ -314,7 +303,6 @@ function setupDexView(data) {
     }));
     const send = owned.filter(row => row.spare > 0);
     const level100 = owned.filter(row => row.count >= 2 && row.maxLevel >= 100);
-    level100Button.textContent = "Lv.100 중복 보유 · " + level100.length + "종";
     const receive = dexTradeReceiveCandidates(data);
     const missing = (shiny, seen) => seen ? species.filter(({id}) =>
       id <= data.dexEnd && !seen.has(id) && (!shiny || shinyBonusSpecies.has(id))) : [];
@@ -343,10 +331,10 @@ function setupDexView(data) {
       evolveOwned: evolving.filter(row => row.shiny > 0),
       breedMissing: breeding.filter(row => row.shiny === 0), owned, normal: missing(false, registered), shiny: missing(true, registeredShiny), completion, send, receive, level100};
     completionButton.disabled = !data.registeredCompletion;
-    missingButton.disabled = !registered;
     shinyButton.disabled = !registeredShiny;
     breedOwnedButton.disabled = evolveOwnedButton.disabled = breedMissingButton.disabled = !registeredShiny;
-    if ((mode === "normal" && !registered) || (["shiny", "breedOwned", "evolveOwned", "breedMissing"].includes(mode) && !registeredShiny)) mode = "owned";
+    if (!registeredShiny && mode !== "completion") mode = data.registeredCompletion ? "completion" : "shiny";
+    if (mode === "completion" && !data.registeredCompletion) mode = "shiny";
     const selectedRegion = region.value;
     region.replaceChildren(region.options[0]);
     fillRegions(region, Math.max(data.dexEnd, ...owned.map(({id}) => baseOf(id)).filter((id) => id <= 721)));
@@ -354,6 +342,7 @@ function setupDexView(data) {
     if (!panel.hidden) render();
   }
   setData(data);
+  setData.show = activateTab;
   return setData;
 
 }

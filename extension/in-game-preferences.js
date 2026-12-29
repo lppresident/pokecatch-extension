@@ -123,10 +123,6 @@ function mountInGameSettings(doc) {
   get("dex-query").parentElement.append(dexControl.button);
   get("dex-list").prepend(dex);
 
-  const candidateSettings = get("simulation-candidate-settings");
-  candidateSettings.classList.add("guide-inline-settings");
-  candidateSettings.open = true;
-
   const panels = {
     farm: group("게임 화면 표시"),
     expedition: group("지하통로 표시"),
@@ -137,7 +133,7 @@ function mountInGameSettings(doc) {
   const battleLabels = [byFeature("recommendations")].filter(Boolean);
   put(panels.battle, ...battleLabels);
   const settingsPanel = doc.createElement("div");
-  settingsPanel.append(...Object.values(panels), candidateSettings);
+  settingsPanel.append(...Object.values(panels));
   const simulationControl = control(settingsPanel, "simulation-context-settings", "현재 화면 설정");
   const row = headingButton(get("mode-heading"), simulationControl.button);
   row.after(settingsPanel);

@@ -1,12 +1,13 @@
 "use strict";
 
-let fixedSimulationActive = false;
-let fixedBoss = null;
-let fixedStage = 5;
-let fixedUpdating = false;
-let fixedQueued = false;
-let fixedBossOptions;
+// v0.5.0: independent 보스 분석 tab state (design §3.1). Replaces the old
+// 화면 연동 / 보스 고정 mode toggle. Selection is stored in simSettings.bossAnalysis
+// so another game screen never changes it.
 const megaLegendaryBossIds = [71501,71502,73801,73811,73821,73831,73841,77191];
+let fixedBossOptions;
+let bossAnalysisUpdating = false;
+let bossAnalysisQueued = false;
+const bossLeagueRegions = {kanto:"관동",johto:"성도",hoenn:"호연",sinnoh:"신오",unova:"하나",kalos:"칼로스"};
 
 function fixedBossList() {
   if (fixedBossOptions) return fixedBossOptions;
@@ -22,121 +23,248 @@ function fixedBossList() {
       group:worldBoss?"월드보스":mega?"전설 메가 · 원시":regions[zone.region]??"기타", mega, worldBoss}];
   });
 }
-function fixedBossInfo(id = fixedBoss) { return fixedBossList().find(entry=>entry.id===Number(id)); }
-function fixedSimulationScreen() {
-  if (!fixedSimulationActive) return null;
-  const info = fixedBossInfo();
-  if (!info) return null;
-  const capture = info.worldBoss || info.mega && fixedStage >= 6;
-  return {mode:capture?"capture":"elite", target:info.id, zone:info.id, tier:info.worldBoss?null:fixedStage===7?1:Math.min(5,fixedStage),
-    chroma:!info.worldBoss && fixedStage===6?2:null, legendaryMega:info.mega, worldBoss:info.worldBoss,
-    region:info.region, title:info.label};
+function fixedBossInfo(id = simSettings.bossAnalysis.target) {
+  return fixedBossList().find(entry => entry.id === Number(id));
 }
-function renderFixedSimulator() {
+function bossAnalysisState() { return simSettings.bossAnalysis; }
+function bossAnalysisActive() { return typeof currentGuideTab === "function" && currentGuideTab() === "boss"; }
+function bossKindCapable(info, kind) {
+  if (!info) return false;
+  if (kind === "capture") return Boolean(info.mega || info.worldBoss);
+  return !info.worldBoss;
+}
+function bossStageOptions(info, kind) {
+  if (!info) return [];
+  if (kind === "capture") {
+    if (info.worldBoss) return [[7, "포획전"]];
+    return [[6, "이로치 포획"], [7, "일반 포획"]];
+  }
+  if (info.worldBoss) return [[7, "포획전"]];
+  return info.mega
+    ? [[1,"엘리트 I"],[2,"엘리트 II"],[3,"엘리트 III"],[4,"엘리트 IV"],[5,"엘리트 V"]]
+    : [[1,"엘리트 I"],[2,"엘리트 II"],[3,"엘리트 III"],[4,"엘리트 IV"],[5,"엘리트 V"],[6,"이로치 V"]];
+}
+function normalizeBossStage(state) {
+  const info = fixedBossInfo(state.target);
+  const options = bossStageOptions(info, state.kind).map(([key]) => key);
+  if (!options.length) return state.stage;
+  return options.includes(Number(state.stage)) ? Number(state.stage) : (state.kind === "capture" ? options[0] : 5);
+}
+function bossAnalysisPinnedScreen() {
+  if (!bossAnalysisActive()) return null;
+  const state = simSettings.bossAnalysis;
+  if (state.kind === "elite-league") return null;
+  const info = fixedBossInfo(state.target);
+  if (!info) return null;
+  const stage = normalizeBossStage(state);
+  const capture = state.kind === "capture";
+  return {mode: capture ? "capture" : "elite", target: info.id, zone: info.id,
+    tier: info.worldBoss ? null : capture && stage === 7 ? 1 : Math.min(5, stage),
+    chroma: !info.worldBoss && stage === 6 ? 2 : null,
+    legendaryMega: info.mega, worldBoss: info.worldBoss, region: info.region, title: info.label};
+}
+function bossAnalysisMode() {
+  if (!bossAnalysisActive()) return null;
+  const state = simSettings.bossAnalysis;
+  if (state.kind === "elite-league") return "elite-league";
+  if (!fixedBossInfo(state.target)) return null;
+  return state.kind === "capture" ? "capture" : "elite";
+}
+function bossAnalysisOpponentTier(forecast = false) {
+  if (!bossAnalysisActive()) return null;
+  const state = simSettings.bossAnalysis;
+  if (state.kind === "elite-league") return null;
+  const info = fixedBossInfo(state.target);
+  if (!info) return null;
+  if (info.worldBoss) return 7;
+  const stage = normalizeBossStage(state);
+  if (state.kind === "capture") return stage === 7 ? 7 : 6;
+  return stage;
+}
+function updateBossAnalysis(patch) {
+  const previous = simSettings.bossAnalysis;
+  const next = {...previous, ...patch};
+  const info = fixedBossInfo(next.target);
+  if (patch.kind && info && !bossKindCapable(info, next.kind)) next.target = null;
+  // Explicit choices are remembered per challenge type. A temporary fallback
+  // for an incompatible boss does not replace the user's preferred stage.
+  const preference = next.kind === "capture" ? "captureStage" : "eliteStage";
+  if (next.kind !== "elite-league") {
+    const fallback = next.kind === "capture" ? 6 : 5;
+    const choices = bossStageOptions(fixedBossInfo(next.target), next.kind).map(([key]) => key);
+    if (patch.stage !== undefined && choices.includes(Number(patch.stage))) {
+      next[preference] = Number(patch.stage);
+    }
+    if (patch.kind || patch.target !== undefined || patch.stage !== undefined) {
+      next.stage = next[preference] ?? (previous.kind === next.kind ? previous.stage : fallback);
+      next.stage = normalizeBossStage(next);
+    }
+  }
+  saveSimSettings({bossAnalysis: next});
+  renderBossAnalysis();
+}
+let bossBossQuery = "";
+let bossPickerOpen = false;
+function bossFilteredOptions(kind) {
+  const bosses = fixedBossList().filter(boss => bossKindCapable(boss, kind));
+  const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g, "").replaceAll("져", "저");
+  const phrase = normalize(bossBossQuery);
+  return bosses.filter(boss => {
+    const names = [boss.label, ...(gameData.dex[boss.id].aliases ?? [])];
+    return names.some(name => normalize(name).includes(phrase));
+  }).sort((a, b) => Number(normalize(b.label).startsWith(phrase)) - Number(normalize(a.label).startsWith(phrase))
+    || a.label.localeCompare(b.label, "ko"));
+}
+function setBossPickerOpen(open) {
+  bossPickerOpen = open;
+  bossBossQuery = "";
+  renderBossAnalysis();
+}
+function chooseBoss(id) {
+  bossPickerOpen = false;
+  bossBossQuery = "";
+  updateBossAnalysis({target: Number(id) || null});
+  void applyBossAnalysis();
+}
+function renderBossPicker(matching, current) {
+  const picker = document.getElementById("boss-picker-results");
+  const query = document.getElementById("fixed-boss-query");
+  const toggle = document.getElementById("boss-picker-toggle");
+  if (!picker || !query) return;
+  const text = bossPickerOpen ? bossBossQuery : current?.label ?? "";
+  if (query.value !== text) query.value = text;
+  query.setAttribute("aria-expanded", String(bossPickerOpen));
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", String(bossPickerOpen));
+    toggle.textContent = bossPickerOpen ? "닫기" : "⌄";
+  }
+  picker.hidden = !bossPickerOpen;
+  picker.replaceChildren();
+  if (!bossPickerOpen) return;
+  if (!matching.length) {
+    const message = document.createElement("p");
+    message.className = "detail";
+    message.textContent = "검색 결과가 없어요.";
+    picker.append(message);
+  }
+  for (const boss of matching) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = boss.label;
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(boss.id === current?.id));
+    button.addEventListener("click", () => chooseBoss(boss.id));
+    button.addEventListener("keydown", event => {
+      if (event.key === "Escape") { event.preventDefault(); setBossPickerOpen(false); }
+      if (event.key === "ArrowDown") { event.preventDefault(); button.nextElementSibling?.focus(); }
+      if (event.key === "ArrowUp") { event.preventDefault(); button.previousElementSibling?.focus(); }
+    });
+    picker.append(button);
+  }
+}
+function renderBossAnalysis() {
   const root = document.getElementById("fixed-simulator");
   if (!root) return;
-  for (const button of root.querySelectorAll("[data-simulator-source]"))
-    button.setAttribute("aria-pressed",String((button.dataset.simulatorSource==="fixed")===fixedSimulationActive));
-  document.getElementById("fixed-simulator-settings").hidden=!fixedSimulationActive;
-  if (!fixedSimulationActive) return;
-  const select=document.getElementById("fixed-boss");
-  select.value=fixedBoss??"";
-  const info=fixedBossInfo();
-  const stage=document.getElementById("fixed-stage");
-  const options=info?.worldBoss?[[7,"포획전"]]:[[1,"엘리트 I"],[2,"엘리트 II"],[3,"엘리트 III"],[4,"엘리트 IV"],[5,"엘리트 V"],
-    [6,info?.mega?"이로치 포획":"이로치 V"],...(info?.mega?[[7,"일반 포획"]]:[])];
-  if (!options.some(([key])=>key===fixedStage)) fixedStage=info?.worldBoss?7:5;
-  const stageKey=info?.worldBoss?"world":info?.mega?"mega":"elite";
-  if (stage.dataset.stageKind!==stageKey) {
-    stage.replaceChildren();
-    for (const [key,label] of options) {
-      const option=document.createElement("option");option.value=key;option.textContent=label;stage.append(option);
-    }
-    stage.dataset.stageKind=stageKey;
+  const state = simSettings.bossAnalysis;
+  const kind = document.getElementById("boss-kind");
+  if (kind) kind.value = state.kind;
+  const league = state.kind === "elite-league";
+  const targetControls = document.getElementById("boss-target-controls");
+  const leagueControls = document.getElementById("boss-league-controls");
+  if (targetControls) targetControls.hidden = league;
+  if (leagueControls) leagueControls.hidden = !league;
+  if (league) {
+    const region = document.getElementById("boss-league-region");
+    const tier = document.getElementById("boss-league-tier");
+    if (region) region.value = state.region;
+    if (tier) tier.value = String(state.tier);
+    const note = document.getElementById("fixed-simulator-note");
+    if (note) note.textContent = "리그 단계를 독립적으로 선택해요. 게임에서 같은 리그·단계의 편성을 열고 있으면 현재 팀도 함께 평가해요.";
+    return;
   }
-  stage.value=String(fixedStage);
-  document.getElementById("fixed-stage-row").hidden=!info||Boolean(info.worldBoss);
-  document.getElementById("fixed-simulator-note").textContent=info?.worldBoss
-    ?"보호막 공격이 아닌 Lv.100 아르세우스 포획전만 계산해요."
-    :info?.mega
-    ?"공개된 보스 데이터로 미리 계산해요. 실제 예정 레이드 안내는 아니에요."
-    :info?"다른 게임 화면에서도 이 보스를 유지해요.":"목록에서 비교할 보스를 선택해 주세요.";
+  const select = document.getElementById("fixed-boss");
+  const query = document.getElementById("fixed-boss-query");
+  const count = document.getElementById("fixed-boss-count");
+  if (!select) return;
+  const matching = bossFilteredOptions(state.kind);
+  const option = (value, label) => Object.assign(document.createElement("option"), {value, textContent: label});
+  const selected = fixedBossInfo(state.target);
+  const current = selected && bossKindCapable(selected, state.kind) ? selected : null;
+  select.replaceChildren(option("", "상대 보스 선택"));
+  if (current && !matching.includes(current)) select.append(option(current.id, current.label));
+  for (const boss of matching) select.append(option(boss.id, boss.label));
+  select.value = current ? String(current.id) : "";
+  if (count) {
+    count.textContent = matching.length + "종";
+    count.hidden = !bossPickerOpen;
+  }
+  renderBossPicker(matching, current);
+  const stageSelect = document.getElementById("fixed-stage");
+  const stageRow = document.getElementById("fixed-stage-row");
+  const stageOptions = bossStageOptions(current, state.kind);
+  if (stageSelect) {
+    const stage = normalizeBossStage(state);
+    stageSelect.replaceChildren();
+    for (const [key, label] of stageOptions) stageSelect.append(option(key, label));
+    stageSelect.value = String(stage);
+  }
+  if (stageRow) stageRow.hidden = !current || stageOptions.length <= 1;
+  const note = document.getElementById("fixed-simulator-note");
+  if (note) {
+    note.textContent = !current
+      ? (state.kind === "capture" ? "전설 메가·원시 또는 월드보스를 선택해 주세요." : "목록에서 분석할 보스를 선택해 주세요.")
+      : current.worldBoss ? "보호막 공격이 아닌 Lv.100 아르세우스 포획전만 계산해요."
+      : current.mega ? "공개된 보스 데이터로 미리 계산해요. 실제 예정 레이드 안내는 아니에요."
+      : "게임 화면과 별개로 이 보스의 계산을 유지해요.";
+  }
 }
-async function applyFixedSimulator() {
-  renderFixedSimulator();
-  if (fixedUpdating) { fixedQueued=true; return; }
-  fixedUpdating=true;
+async function applyBossAnalysis() {
+  renderBossAnalysis();
+  if (typeof refreshGame !== "function") return;
+  if (bossAnalysisUpdating) { bossAnalysisQueued = true; return; }
+  bossAnalysisUpdating = true;
   try {
     do {
-      fixedQueued=false;
+      bossAnalysisQueued = false;
       await refreshGame(true);
-      if (game && !fixedQueued) {
-        const nextMode=fixedSimulationActive&&!fixedBoss?null:game.screen?.mode;
-        if (mode!==nextMode) { mode=nextMode; render(); }
-      }
-    } while (fixedQueued);
-  } finally { fixedUpdating=false; }
+    } while (bossAnalysisQueued);
+  } finally { bossAnalysisUpdating = false; }
 }
 function bindFixedSimulator() {
-  const select=document.getElementById("fixed-boss");
+  renderBossAnalysis();
+  const kind = document.getElementById("boss-kind");
+  if (!kind) return;
+  kind.addEventListener("change", () => {
+    bossPickerOpen = false; bossBossQuery = "";
+    updateBossAnalysis({kind: kind.value}); void applyBossAnalysis();
+  });
   const query = document.getElementById("fixed-boss-query");
-  const category = document.getElementById("fixed-boss-group");
-  const count = document.getElementById("fixed-boss-count");
-  const bosses = fixedBossList();
-  const categories = [...new Set(bosses.map(boss => boss.group))];
-  const placeholder = select.options[0];
-  const option = (value, label) => Object.assign(document.createElement("option"), {value, textContent: label});
-  for (const label of categories) category.append(option(label, label));
-
-  const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g, "").replaceAll("져", "저");
-  function renderOptions() {
-    const phrase = normalize(query.value);
-    const matching = bosses.filter(boss => {
-      const names = [boss.label, ...(gameData.dex[boss.id].aliases ?? [])];
-      return (!category.value || category.value === boss.group) &&
-        names.some(name => normalize(name).includes(phrase));
-    });
-    const current = fixedBossInfo();
-    select.replaceChildren(placeholder);
-    if (current && !matching.includes(current)) {
-      select.append(option(current.id, current.label + " · 고정 중"));
+  query?.addEventListener("focus", () => { if (!bossPickerOpen) setBossPickerOpen(true); });
+  query?.addEventListener("click", () => { if (!bossPickerOpen) setBossPickerOpen(true); });
+  query?.addEventListener("input", () => { bossPickerOpen = true; bossBossQuery = query.value; renderBossAnalysis(); });
+  query?.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); setBossPickerOpen(false); }
+    if (event.key === "ArrowDown" && bossPickerOpen) {
+      event.preventDefault(); document.getElementById("boss-picker-results")?.querySelector("button")?.focus();
     }
-    for (const label of categories) {
-      const entries = matching.filter(boss => boss.group === label);
-      if (!entries.length) continue;
-      const group = document.createElement("optgroup");
-      group.label = label;
-      for (const boss of entries) group.append(option(boss.id, boss.label));
-      select.append(group);
+    if (event.key === "Enter" && bossPickerOpen) {
+      const first = bossFilteredOptions(simSettings.bossAnalysis.kind)[0];
+      if (first) { event.preventDefault(); chooseBoss(first.id); }
     }
-    select.value = fixedBoss ?? "";
-    count.textContent = matching.length ? matching.length + "종" : "검색 결과 없음";
-  }
-  query.addEventListener("input", renderOptions);
-  category.addEventListener("change", renderOptions);
-  renderOptions();
-  for (const button of document.querySelectorAll("[data-simulator-source]")) button.addEventListener("click",async()=>{
-    const active = button.dataset.simulatorSource==="fixed";
-    if (fixedUpdating || active===fixedSimulationActive) return;
-    if (active && !fixedBoss) {
-      const screen=game?.screen;
-      if (fixedBossInfo(screen?.target)) {
-        fixedBoss=screen.target;
-        renderOptions();
-        fixedStage=screen.worldBoss?7:screen.legendaryMega&&screen.mode==="capture"?(screen.chroma?6:7):screen.chroma?6:screen.tier??5;
-      }
-    }
-    fixedSimulationActive=active;
-    await applyFixedSimulator();
   });
-  select.addEventListener("change", async()=>{
-    fixedBoss = Number(select.value) || null;
-    fixedStage = 5;
-    resetFixedOpponentOverride();
-    renderOptions();
-    await applyFixedSimulator();
+  document.getElementById("boss-picker-toggle")?.addEventListener("click", () => setBossPickerOpen(!bossPickerOpen));
+  const select = document.getElementById("fixed-boss");
+  select?.addEventListener("change", () => {
+    chooseBoss(select.value);
   });
-  document.getElementById("fixed-stage").addEventListener("change",async({target})=>{
-    fixedStage=Number(target.value)||5; await applyFixedSimulator();
+  document.getElementById("fixed-stage")?.addEventListener("change", ({target}) => {
+    updateBossAnalysis({stage: Number(target.value) || 5});
+    void applyBossAnalysis();
+  });
+  document.getElementById("boss-league-region")?.addEventListener("change", ({target}) => {
+    updateBossAnalysis({region: target.value}); void applyBossAnalysis();
+  });
+  document.getElementById("boss-league-tier")?.addEventListener("change", ({target}) => {
+    updateBossAnalysis({tier: Number(target.value) || 5}); void applyBossAnalysis();
   });
 }

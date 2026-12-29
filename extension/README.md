@@ -1,3 +1,13 @@
+## 포케캐치 가이드 v0.5.0 · 전체 UI·시뮬레이터 정리
+- `sim-policy.js` 추가(랭크 I 이상 자동 추천 후보 정책·부족 안내), `sim-settings.js` 추가(v2 설정 스키마·마이그레이션).
+- `guide-navigation.js`: 6개 동등 탭(`current/boss/dex/trade/legends/meter`)과 패널 전환.
+- `fixed-simulator.js`: 독립 보스 분석 상태 관리, 마지막 선택 도전 단계 종류별 기억, 직접 검색·선택.
+- `rank-five-panel.js`: 단일 가상 편성 편집기·빈 자리 조합 탐색·엔트리 v2 라이브러리(v1 마이그레이션).
+- `simulation-popup.js`·`popup.js`·`popup.html`·`popup.css`: 6탭 헤더/본문, 컨텍스트·요청 ID 분리, 설정 통합, 원석 표 요약/전체 상세 분리, 제거된 육성 비교·Lv.100 가정·후보 필터 경로 정리.
+- `simulation-worker.js`: `lineup-exact`·`lineup-fill`·`elite-rank-five(-all)` 경로, `fillMons` 실제 개체 스냅샷 지원, `rankPolicy` 워커 측 정책 게이트.
+- `roster.js`: `rankKnown` 추가, `dex-view.js`·`farm-meter.js`·`farm-analysis-panel.js`·`in-game-preferences.js` 정리.
+- Safari 유저스크립트 내장 사본·CSS·마크업 동기화, Chrome ZIP 재빌드, v0.5.0 테스트 추가.
+
 ## 포케캐치 가이드 v0.4.118 · 지하통로 시뮬레이터 개편 — 현재 편성·전용 계산·공통 결과 카드
 - `roster.js`: `currentExpedition` 스냅샷(갱도별 테마·탐험 중 여부·UID 순서·전투 정보·스냅샷 키) 추가. 탐험 중 개체는 이 스냅샷에만 넣고 추천 후보로 유출하지 않습니다.
 - `simulation-worker.js`: `expedition-current` 요청, 공유 `measureExpeditionCurrentTeam`, 순서 검증(24 탐색 시드·두 100회 구간·1.0층 기준) 추가.

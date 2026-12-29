@@ -40,12 +40,12 @@ function renderSavedRaid() {
     const label = labels[raidMemberLabelKey(member)];
     return globalThis.pokemonIcons.label(node, label?.id, label?.text ?? "포켓몬",
       label?.shiny ?? label?.text?.startsWith("✦ "));
-  });
+  }, savedRaid.lineupSnapshot ?? null);
   renderedRaid = savedRaid;
 }
 
 function saveRaidResult(run, result) {
-  const {tabId, roster, ...metadata} = run;
+  const {tabId, roster, context, ...metadata} = run;
   const labels = {};
   for (const member of [...result.rows, ...(result.current?.team ?? []), ...(result.best?.team ?? []),
     ...(result.shortTeam?.better?.team ?? []), ...(result.shortTeam?.better?.removed ?? [])]) {
@@ -58,7 +58,9 @@ function saveRaidResult(run, result) {
         text: simulationMember(member, roster)};
     }
   }
-  const snapshot = {...metadata, result, labels, megaBonusUsesBaseRegion: true, permanentMega: true};
+  const lineupSnapshot = typeof buildSavedRaidLineupSnapshot === "function" ? buildSavedRaidLineupSnapshot(run, result) : null;
+  const snapshot = {...metadata, result, labels, megaBonusUsesBaseRegion: true, permanentMega: true,
+    ...(lineupSnapshot ? {lineupSnapshot} : {})};
   if (gameTab?.id === tabId) {
     savedRaid = snapshot;
     renderSavedRaid();

@@ -2,17 +2,14 @@
 
 let simulationWorker;
 let simulationTimer;
+let simulationRequestId = 0;
 let expeditionAutoArmed = false;
 let frozenExpedition = null;
-let teamAtLevel100 = false;
+let lastSimulationView = null;
+// v0.5.0 review #1: immutable calculation-time snapshot handed to renderSimulation
+// (roster clone + normalized opponent context) and the card capture currently shown.
+let simulationLineupSnapshot = null;
 const simulationViewPreference = "pokecatch-guide.simulation-view";
-let selectedSimulationView = "team";
-try {
-  const stored = localStorage.getItem(simulationViewPreference);
-  if (stored === "rank-five") selectedSimulationView = stored;
-} catch {
-  // Embedded panels can run even if the browser restricts their storage.
-}
 const expeditionViewPreference = "pokecatch-guide.expedition-view";
 let expeditionView = null;
 try {
@@ -21,10 +18,6 @@ try {
 } catch {
   // Embedded panels can run even if the browser restricts their storage.
 }
-let growthUseCurrent = false;
-let growthResult;
-// Set only while the "빈 자리 조합 탐색" run reads its inputs.
-let fillSearchRequested = false;
 const opponentOverrides = new Map();
 let renderedOpponentControl;
 
@@ -94,38 +87,21 @@ function bindExpeditionThemeExclusions() {
   sync();
 }
 
-function canCompareGrowth() {
-  return ["expedition", "elite", "capture", "elite-league"].includes(mode) && !game?.screen?.worldBoss;
-}
-
+// v0.5.0: the 육성 비교 / 상시 가상 편성(viewo tab) / Lv.100 가정 views are removed.
+// The only comparison view is the real-level team comparison; virtual edits live in
+// the unified lineup editor (rank-five-panel.js).
+function activeSimulationView() { return "team"; }
+function showingGrowth() { return false; }
+function rankFiveForecast() { return false; }
+function canChooseSimulationLevel() { return false; }
+function usingLevel100() { return false; }
 function canProjectRankFive() {
+  // Virtual lineup modes: elite, and legendary Mega capture. Pure check (no context
+  // recursion — currentLineupContext itself asks for the opponent tier).
   return mode === "elite" || (mode === "capture" && Boolean(game?.screen?.legendaryMega));
 }
 
-function activeSimulationView() {
-  if (selectedSimulationView === "growth" && canCompareGrowth()) return "growth";
-  if (selectedSimulationView === "rank-five" && canProjectRankFive()) return "rank-five";
-  return "team";
-}
-
-function showingGrowth() {
-  return activeSimulationView() === "growth";
-}
-
-function rankFiveForecast() {
-  return activeSimulationView() === "rank-five";
-}
-
-function canChooseSimulationLevel() {
-  return optimizationModes.includes(mode) && mode !== "farm" && mode !== "tower" && activeSimulationView() === "team";
-}
-
-function usingLevel100() {
-  return rankFiveForecast() || (canChooseSimulationLevel() && teamAtLevel100);
-}
-
 function teamComparisonKind() {
-  if (rankFiveForecast()) return rankProjectionKind();
   if (mode === "expedition") {
     if ($("#theme").value === "daily") return "expedition-daily";
     if ($("#theme").value === "raid-aware") return "expedition-raid";
@@ -136,146 +112,145 @@ function teamComparisonKind() {
   return selectedRaidKind() ?? mode;
 }
 
-function simulationResultKey(kind = teamComparisonKind(), level100 = usingLevel100(),
+function simulationResultKey(kind = teamComparisonKind(), level100 = false,
     {frozen = false, trials = selectedSimulationTrials()} = {}) {
   const expedition = kind?.startsWith("expedition");
-  const options = [kind, level100, trials, gameTab?.id, $("#sim-opponent-tier")?.value, simulationFilters];
+  const options = [kind, level100, trials, gameTab?.id, $("#sim-opponent-tier")?.value, SIM_POLICY_VERSION];
   if (expedition) options.push($("#theme")?.value, $("#exp-objective")?.value, $("#exp-keep-bays")?.checked,
     $("#sim-start")?.value, [...expeditionExcluded].sort());
   if (frozen) return JSON.stringify(options);
   const roster = candidates.map(mon => [mon.guideUid, mon.id, mon.level, mon.rank, mon.shiny,
     mon.shinyBonus, mon.shinyBonusEstimated, mon.statMult, mon.taste, mon.bannedMoves, mon.lent,
-    mon.lootBonus, mon.away, mon.usedToday, mon.raidActive, mon[simulatorEligibility(mode)]]);
+    mon.lootBonus, mon.away, mon.usedToday, mon.raidActive, mon[simulatorEligibility(mode)], mon.rankKnown]);
   return JSON.stringify([options, game?.battleKey, game?.contextKey, roster]);
 }
 
 const maxSimulationCandidates = 300;
-const simulationFilterKey = "pokecatch-guide.simulation-filters";
-const simulationFilterDefaults = {rankedOnly: false, minimumsEnabled: false, minLevel: 100, minBst: 500, shinyOnly: false};
-let simulationFilters = {...simulationFilterDefaults};
+
+// v0.5.0: common settings (⚙ 설정 → 시뮬레이션) replace the removed candidate filter.
+function syncSimSettingsUi() {
+  const depth = $("#sim-depth");
+  const direct = $("#sim-custom-depth");
+  const farm = $("#farm-trials");
+  const friend = $("#sim-include-friend-lend");
+  if (depth) depth.value = String(simSettings.generalTrials);
+  if (direct) direct.value = String(simSettings.directTrials);
+  if (farm) farm.value = String(simSettings.farmHours);
+  if (friend) friend.checked = Boolean(simSettings.includeFriendLend);
+  const note = $("#sim-settings-migration");
+  if (note) {
+    const text = simSettingsMigrationNote();
+    note.hidden = !text;
+    note.textContent = text;
+  }
+}
 
 function bindSimulationFilters() {
-  const ranked = $("#candidate-ranked-only");
-  const enabled = $("#candidate-limits-enabled");
-  const minimums = $("#candidate-minimums");
-  const note = $("#candidate-minimums-note");
-  const level = $("#candidate-level");
-  const bst = $("#candidate-bst");
-  const shiny = $("#candidate-shiny-only");
-  const bounded = (value, fallback, min, max) => value == null || value === "" || !Number.isFinite(Number(value))
-    ? fallback : Math.max(min, Math.min(max, Math.trunc(Number(value))));
-  function normalize({rankedOnly, minimumsEnabled, minLevel, minBst, shinyOnly}) {
-    const level = bounded(minLevel, 100, 1, 100);
-    const bst = bounded(minBst, 500, 0, 1000);
-    return {rankedOnly: Boolean(rankedOnly), minimumsEnabled: minimumsEnabled ?? (level !== 100 || bst !== 500),
-      minLevel: level, minBst: bst, shinyOnly: Boolean(shinyOnly)};
-  }
-  function sync() {
-    ranked.checked = simulationFilters.rankedOnly;
-    enabled.checked = simulationFilters.minimumsEnabled;
-    enabled.disabled = ranked.checked;
-    if (shiny) shiny.checked = simulationFilters.shinyOnly;
-    level.value = simulationFilters.minLevel;
-    bst.value = simulationFilters.minBst;
-    minimums.disabled = ranked.checked || !enabled.checked;
-    note.textContent = (ranked.checked ? "랭크 I 이상만 후보에 포함돼요."
-      : enabled.checked ? "최소 레벨과 종족값은 랭크 0 일반 포켓몬에 적용돼요."
-      : "출전 가능한 포켓몬에서 추천해요.") + (simulationFilters.shinyOnly ? " 이로치 포켓몬만 후보에 포함돼요." : "");
-  }
-  try { simulationFilters = normalize(JSON.parse(localStorage.getItem(simulationFilterKey)) ?? {}); } catch {}
-  sync();
-  const filterInputs = shiny ? [ranked, enabled, level, bst, shiny] : [ranked, enabled, level, bst];
-  for (const input of filterInputs) input.addEventListener("change", () => {
-    simulationFilters = normalize({rankedOnly: ranked.checked, minimumsEnabled: enabled.checked,
-      minLevel: level.value, minBst: bst.value, shinyOnly: shiny ? shiny.checked : simulationFilters.shinyOnly});
-    sync();
-    try { localStorage.setItem(simulationFilterKey, JSON.stringify(simulationFilters)); } catch {}
+  syncSimSettingsUi();
+  const depth = $("#sim-depth");
+  const direct = $("#sim-custom-depth");
+  const farm = $("#farm-trials");
+  const friend = $("#sim-include-friend-lend");
+  depth?.addEventListener("change", () => {
+    saveSimSettings({generalTrials: Number(depth.value) || 500});
+    syncSimSettingsUi();
     if (game) resetSimulation();
   });
-  // v0.4.62 (local): settings switch synced with the quick toggle on #friend-lend-summary.
-  const excludeFriend = $("#candidate-exclude-friend");
-  if (excludeFriend) {
-    excludeFriend.checked = isFriendLendExcluded();
-    excludeFriend.addEventListener("change", () => setFriendLendExcluded(excludeFriend.checked));
-  }
+  direct?.addEventListener("change", () => {
+    saveSimSettings({directTrials: Number(direct.value) || 20000});
+    syncSimSettingsUi();
+  });
+  farm?.addEventListener("change", () => {
+    saveSimSettings({farmHours: Number(farm.value) || 100});
+    syncSimSettingsUi();
+    if (game && mode === "farm") resetSimulation();
+  });
+  friend?.addEventListener("change", () => {
+    saveSimSettings({includeFriendLend: friend.checked});
+    try { localStorage.setItem("pokecatch-guide.exclude-friend-lend", friend.checked ? "false" : "true"); } catch {}
+    syncSimSettingsUi();
+    if (typeof renderFriendLendSummary === "function") renderFriendLendSummary();
+    if (game) resetSimulation();
+  });
 }
 
 function hasSimulationRestrictions() {
-  return simulationFilters.rankedOnly || simulationFilters.minimumsEnabled || simulationFilters.shinyOnly || isFriendLendExcluded();
+  return !simSettings.includeFriendLend;
 }
 
+// The only remaining general candidate rule is the friend-lend setting; the rank I
+// policy is enforced by simRecommendationPool / simRecommendEligible.
 function matchesSimulationFilters(mon) {
-  if (isFriendLendExcluded() && mon.lent) return false;
-  if (simulationFilters.shinyOnly && !mon.shiny) return false;
-  if (simulationFilters.rankedOnly) return mon.rank > 0;
-  return !simulationFilters.minimumsEnabled || isPriorityCandidate(mon) || (mon.level >= simulationFilters.minLevel &&
-    Object.values(mon.profile.stats).reduce((sum, stat) => sum + stat, 0) >= simulationFilters.minBst);
+  return simSettings.includeFriendLend || !mon.lent;
 }
 
 function rankFiveCandidatePool(roster) {
   const eligible = roster.filter(mon => mon.eliteProjection);
   const finalists = eligible.filter(({id, profile}) => projectionIsFinal(id, profile));
-  const pool = simulationFilters.shinyOnly ? finalists.filter(mon => mon.shiny) : finalists;
-  return {pool, excluded: eligible.length - finalists.length, shinyExcluded: finalists.length - pool.length};
+  const ranked = simRecommendationPool(finalists, {includeFriendLend: simSettings.includeFriendLend});
+  return {pool: ranked.pool, excluded: eligible.length - finalists.length, rankExcluded: ranked.rank0.length,
+    unknownExcluded: ranked.unknown.length, friendExcluded: ranked.friendExcluded};
 }
 
 function canChooseOpponentTier(forecast) {
-  return forecast || (canProjectRankFive() && activeSimulationView() === "team");
+  if (forecast) return false;
+  if (typeof bossAnalysisActive === "function" && bossAnalysisActive()) return false;
+  return canProjectRankFive() && activeSimulationView() === "team";
 }
 
 function opponentControlKey(forecast) {
-  return (fixedSimulationActive ? "fixed" : "live") + (forecast ? "-projection" : "-team");
+  return (typeof bossAnalysisActive === "function" && bossAnalysisActive() ? "boss" : "live") + (forecast ? "-projection" : "-team");
 }
 
-function setOpponentTierOverride(value, forecast = rankFiveForecast()) {
+function setOpponentTierOverride(value, forecast = false) {
   opponentOverrides.set(opponentControlKey(forecast), String(value ?? ""));
 }
 
 function resetFixedOpponentOverride() {
-  opponentOverrides.delete("fixed-team");
-  opponentOverrides.delete("fixed-projection");
+  opponentOverrides.delete("boss-team");
 }
 
 function renderOpponentControls(forecast, megaTeam) {
   const control = $("#sim-opponent-control");
+  if (!control) return;
   const options = $("#sim-opponent-tier");
   const key = opponentControlKey(forecast);
   control.hidden = !canChooseOpponentTier(forecast);
-  options.options[0].textContent = forecast ? "기본 비교 (V·이로치 V)"
-    : game?.screen?.fixed ? "고정 단계 따르기" : "현재 게임 단계";
+  options.options[0].textContent = "현재 게임 단계";
   const capture = [...options.options].find(option => option.value === "7");
   if (capture) capture.hidden = capture.disabled = !megaTeam;
   const shiny = [...options.options].find(option => option.value === "6");
   if (shiny) shiny.textContent = megaTeam ? "이로치 포획" : "이로치 V";
   const eliteV = [...options.options].find(option => option.value === "5");
-  if (eliteV) eliteV.textContent = forecast ? "엘리트 V + 이로치 V" : "엘리트 V";
+  if (eliteV) eliteV.textContent = "엘리트 V";
 
   const saved = opponentOverrides.get(key) ?? "";
   options.value = saved === "7" && !megaTeam ? "" : saved;
   if (!control.hidden && renderedOpponentControl !== key) {
-    control.open = forecast || !game?.screen?.fixed || Boolean(options.value);
+    control.open = Boolean(options.value);
     renderedOpponentControl = key;
   }
-  $("#sim-opponent-settings-label").textContent = forecast ? "가상 편성의 상대 단계"
-    : options.value ? "이번 계산의 상대 단계 · 직접 지정" : "이번 계산의 상대 단계";
+  $("#sim-opponent-settings-label").textContent = options.value ? "이번 계산의 상대 단계 · 직접 지정" : "이번 계산의 상대 단계";
 }
 
 function renderFixedOpponentSummary(forecast, megaTeam, opponentTier) {
   const summary = $("#sim-opponent-summary");
-  summary.hidden = !game?.screen?.fixed || !opponentTier;
+  if (!summary) return;
+  const bossMode = typeof bossAnalysisActive === "function" && bossAnalysisActive();
+  summary.hidden = !(bossMode || game?.screen?.fixed) || !opponentTier;
   if (summary.hidden) return;
   const fixedTier = raidOpponentStage(game.screen);
   const fixed = raidOpponentLabel(fixedTier, game.screen.legendaryMega);
-  const effective = forecast && opponentTier === 5 ? "엘리트 V + 이로치 V"
-    : raidOpponentLabel(opponentTier, megaTeam);
-  const reason = chosenOpponentTier(forecast) ? "상대 단계 직접 지정"
-    : forecast ? "가상 편성 기본 비교" : "고정 단계 연동";
-  $("#sim-opponent-base").textContent = "고정 기준 " + fixed +
-    (forecast && rankProjectionSource !== "custom" ? " · 내 후보 Lv.100 / 랭크 V" : "");
+  const effective = raidOpponentLabel(opponentTier, megaTeam);
+  const reason = bossMode ? "보스 분석 단계" : chosenOpponentTier(forecast) ? "상대 단계 직접 지정" : "고정 단계 연동";
+  $("#sim-opponent-base").textContent = "선택 기준 " + fixed;
   $("#sim-opponent-effective").textContent = "이번 계산 " + effective + " · " + reason;
 }
 
 function chosenOpponentTier(forecast) {
+  if (typeof bossAnalysisActive === "function" && bossAnalysisActive()) {
+    return typeof bossAnalysisOpponentTier === "function" ? bossAnalysisOpponentTier(forecast) : null;
+  }
   if (!canChooseOpponentTier(forecast)) return null;
   const tier = Number($("#sim-opponent-tier").value);
   return eliteOpponentStageLabel(tier) || (!forecast && game?.screen?.legendaryMega && tier === 7) ? tier : null;
@@ -302,27 +277,25 @@ function raidResultScreen(screen, stage, kind) {
     chroma:stage === 6 ? (screen.chroma || 2) : null};
 }
 
+// v0.5.0: actual-roster auto recommendation pool — mode legality + known rank >= I
+// + friend inclusion setting. Current teams are measured separately.
 function eligibleSimulationCandidates(roster, kind) {
   const eligibility = simulatorEligibility(kind);
+  const rankPool = simRecommendationPool(roster.filter(mon => mon[eligibility]),
+    {includeFriendLend: simSettings.includeFriendLend});
   const priority = [];
   const regular = [];
-  for (const mon of roster) {
-    if (isFriendLendExcluded() && mon.lent) continue;
-    if (!mon[eligibility] || !matchesSimulationFilters(mon)) continue;
-    if (isPriorityCandidate(mon)) {
-      priority.push(mon);
-    } else {
-      regular.push(mon);
-    }
+  for (const mon of rankPool.pool) {
+    if (isPriorityCandidate(mon)) priority.push(mon);
+    else regular.push(mon);
   }
   const regularLimit = Math.max(0, maxSimulationCandidates - priority.length);
+  eligibleSimulationCandidates.lastStats = rankPool;
   return priority.concat(regular.slice(0, regularLimit));
 }
 
 function selectedSimulationTrials() {
-  if (rankFiveForecast() && rankProjectionSource === "custom")
-    return simulatorTrials("elite-rank-five-custom", $("#sim-custom-depth").value);
-  return simulatorTrials(mode, $("#sim-depth").value);
+  return simulatorTrials(mode, simSettings.generalTrials);
 }
 
 function simulationWinRate(result) {
@@ -332,44 +305,12 @@ function simulationWinRate(result) {
 }
 
 function simulationButtonLabel(kind) {
-  if (showingGrowth()) return "다시 비교";
-  if (rankFiveForecast()) return rankProjectionSource === "custom" ? "이 편성으로 시뮬레이션"
-    : rankProjectionSource === "all" ? "전체 도감 최적 편성 탐색" : "내 보유 랭크 V 추천";
   if (kind === "expedition" && $("#theme").value === "daily") return "오늘 전체 편성 추천";
   if (kind === "expedition" && $("#theme").value === "raid-aware") return "레이드 고려 편성 추천";
   if (kind === "expedition" && $("#theme").value === "all-themes") return (Object.keys(themes).length-expeditionExcluded.length)+"개 테마 편성 추천";
   if (kind === "expedition" && $("#theme").value === "theme-peaks") return "테마별 최고층 추천";
   if (kind === "expedition" && $("#theme").value === "theme-audit") return "제외 테마 점검 시작";
   return simulationModes[kind]?.compare ?? "팀·개체 비교";
-}
-
-function updateFillSearchButton() {
-  const button = $("#sim-fill-search");
-  if (!button) return;
-  const custom = rankFiveForecast() && rankProjectionSource === "custom";
-  const members = custom ? rankCustomMembers() : [];
-  const fillable = custom && members.length >= 1 && members.length <= 5;
-  button.hidden = !fillable;
-  button.disabled = fillable && (Boolean(projectionTeamError(members, false)) || Boolean(simulationWorker));
-  if (fillable) button.textContent = `빈 자리 조합 탐색 · ${6 - members.length}자리`;
-}
-
-async function simulateFillSearch() {
-  if (simulationWorker || manualSimulationRequest) return;
-  if (!rankFiveForecast() || rankProjectionSource !== "custom") return;
-  const members = rankCustomMembers();
-  if (members.length < 1 || members.length > 5 || projectionTeamError(members, false)) return;
-  const requestedMode = mode;
-  const requestedView = activeSimulationView();
-  manualSimulationRequest = true;
-  fillSearchRequested = true;
-  try {
-    if (await refreshGame(true) && mode === requestedMode && activeSimulationView() === requestedView && !simulationWorker)
-      startSimulation(false);
-  } finally {
-    manualSimulationRequest = false;
-    fillSearchRequested = false;
-  }
 }
 
 function stopSimulation() {
@@ -388,32 +329,16 @@ function cancelFarmSimulation() {
 
 function clearSimulation() {
   stopSimulation();
-  const view = activeSimulationView();
-  const growthView = view === "growth";
-  const forecast = view === "rank-five";
-  renderRankFiveControls(forecast);
-  updateFillSearchButton();
-  if (game?.screen?.fixed) $("#fixed-stage-row").hidden = forecast || Boolean(game.screen.worldBoss);
-  const level100 = usingLevel100();
   const farm = mode === "farm";
   const tower = mode === "tower";
+  const megaTeam = Boolean(game?.screen?.legendaryMega);
+  const expeditionTeamView = mode === "expedition";
+  const expeditionCurrentTab = expeditionTeamView && expeditionTab() === "current";
   $("#farm-analysis").hidden = !farm;
   $("#farm-analysis-progress").hidden = true;
   $("#farm-compare-progress").hidden = true;
   $("#farm-substitute-progress").hidden = true;
   $("#simulate").hidden = farm;
-  const customProjection = forecast && rankProjectionSource === "custom";
-  $("#sim-depth-controls").hidden = farm || !optimizationModes.includes(mode) || customProjection;
-  $("#sim-custom-depth-controls").hidden = !customProjection;
-  const tabs = $("#sim-view-tabs");
-  tabs.hidden = !canProjectRankFive() && !growthView;
-  $("#sim-view-growth").hidden = !canCompareGrowth() || growthView || forecast;
-  $("#sim-view-rank-five").hidden = !canProjectRankFive();
-  for (const tab of document.querySelectorAll("#sim-view-tabs [data-sim-view]")) {
-    tab.setAttribute("aria-pressed", String(tab.dataset.simView === view));
-  }
-  const expeditionTeamView = mode === "expedition" && !growthView && !forecast;
-  const expeditionCurrentTab = expeditionTeamView && expeditionTab() === "current";
   const expeditionTabs = $("#exp-view-tabs");
   if (expeditionTabs) {
     expeditionTabs.hidden = !expeditionTeamView;
@@ -422,92 +347,63 @@ function clearSimulation() {
     }
   }
   if (!expeditionCurrentTab && expeditionCurrentWorker) cancelExpeditionCurrent();
-  const depthControls = $("#sim-depth-controls");
-  const depthHome = $("#sim-depth-home");
-  const advancedSlot = $("#exp-advanced-slot");
-  if (depthControls && depthHome && advancedSlot) {
-    if (expeditionTeamView && !expeditionCurrentTab) advancedSlot.append(depthControls);
-    else if (depthControls.parentElement !== depthHome) depthHome.append(depthControls);
-  }
   $("#simulation").hidden = !optimizationModes.includes(mode);
-  const dailyExpedition = mode === "expedition" && !growthView && ["daily", "raid-aware"].includes($("#theme").value);
-  const allThemes = mode === "expedition" && !growthView && $("#theme").value === "all-themes";
-  $("#sim-floors").hidden = mode !== "expedition" || !growthView || $("#sim-start").options.length <= 1;
+  const dailyExpedition = mode === "expedition" && ["daily", "raid-aware"].includes($("#theme").value);
+  const allThemes = mode === "expedition" && $("#theme").value === "all-themes";
+  $("#sim-floors").hidden = true;
   $("#exp-daily-note").hidden = !dailyExpedition;
   $("#exp-themes-note").hidden = !allThemes;
-  $("#exp-peaks-note").hidden = !(mode === "expedition" && !growthView && $("#theme").value === "theme-peaks");
-  $("#exp-audit-note").hidden = !(mode === "expedition" && !growthView && $("#theme").value === "theme-audit");
-  $("#sim-levels").hidden = !canChooseSimulationLevel();
-  $("#sim-level-basis").value = level100 ? "100" : "current";
-  const megaTeam = Boolean(game?.screen?.legendaryMega) && view === "team";
-  renderOpponentControls(forecast, megaTeam);
-  renderFixedOpponentSummary(forecast, megaTeam, growthView ? null :
-    chosenOpponentTier(forecast) ?? (forecast ? 5 : raidOpponentStage(game?.screen, mode)));
-  $("#exp-controls").hidden = growthView || mode !== "expedition" || expeditionCurrentTab;
+  $("#exp-peaks-note").hidden = !(mode === "expedition" && $("#theme").value === "theme-peaks");
+  $("#exp-audit-note").hidden = !(mode === "expedition" && $("#theme").value === "theme-audit");
+  renderOpponentControls(false, megaTeam);
+  renderFixedOpponentSummary(false, megaTeam, chosenOpponentTier(false) ?? raidOpponentStage(game?.screen, mode));
+  $("#exp-controls").hidden = mode !== "expedition" || expeditionCurrentTab;
   $("#exp-assignment-settings").hidden = $("#theme").value !== "auto";
-  $("#sim-growth-controls").hidden = !growthView;
-  $("#growth-recommended").setAttribute("aria-pressed", String(!growthUseCurrent));
-  $("#growth-current").setAttribute("aria-pressed", String(growthUseCurrent));
-  $("#simulation-candidate-settings").hidden = farm || tower || forecast || growthView || !optimizationModes.includes(mode);
-  const excludeFriendRow = $("#candidate-exclude-friend-row");
-  if (excludeFriendRow) excludeFriendRow.hidden = !(typeof modeUsesFriendLend === "function" ? modeUsesFriendLend() : true);
-  const rankEntryLibraryPanel = $("#rank-entry-library");
-  if (rankEntryLibraryPanel) rankEntryLibraryPanel.hidden = !(["elite", "capture", "elite-league"].includes(mode) && !growthView);
+  $("#sim-eligibility").hidden = farm || expeditionCurrentTab;
+  const depthNote = $("#sim-depth-note");
+  if (depthNote) {
+    depthNote.hidden = farm || !optimizationModes.includes(mode);
+    depthNote.textContent = `검증 ${selectedSimulationTrials()}회 적용 · ⚙ 설정 → 시뮬레이션에서 검증 횟수를 바꿀 수 있어요.`;
+  }
   const simActions = $("#sim-actions");
   if (simActions) simActions.hidden = farm;
-  $("#sim-eligibility").hidden = farm || growthView || expeditionCurrentTab;
-  for (const element of document.querySelectorAll(".growth-bay")) element.hidden = mode !== "expedition";
-  if (mode === "expedition") {
-    const select = $("#sim-growth-bay");
-    const previous = select.value;
-    select.replaceChildren();
-    for (const bay of game.bays.filter((bay) => !bay.busy && themes[bay.theme])) {
-      addOption(select, `${bay.bay + 1}번 · ${themes[bay.theme].name}`, bay.bay);
-    }
-    if (!select.options.length) addOption(select, "빈 탐험 자리 없음", "");
-    if ([...select.options].some(({value}) => value === previous)) select.value = previous;
-  }
+  const blankButton = $("#lineup-blank");
+  if (blankButton) blankButton.hidden = !(canProjectRankFive() && ["elite", "capture"].includes(mode));
+  const rankEntryLibraryPanel = $("#rank-entry-library");
+  if (rankEntryLibraryPanel) rankEntryLibraryPanel.hidden = false;
   $("#sim-progress").hidden = true;
   renderSavedRaid();
   if (expeditionCurrentTab) {
-    for (const option of $("#sim-depth").options) option.textContent = option.value + "회";
     renderExpeditionCurrent();
     return;
   }
   $("#sim-status").textContent = "";
   $("#sim-results").replaceChildren();
   delete $("#sim-results").dataset.raidOutput;
+  lastSimulationView = null;
   if (expeditionTeamView && typeof renderFriendLendSummary === "function") renderFriendLendSummary();
   if (farm) resetFarmAnalysis();
-  else if (!growthView && optimizationModes.includes(mode)) {
-    const rankFive = forecast && rankProjectionSource === "owned" ? rankFiveCandidatePool(candidates) : null;
-    const pool = forecast && rankProjectionSource !== "owned" ? rankProjectionMembers() : rankFive ? rankFive.pool
-      : tower ? candidates.filter(mon => mon.tower && (!simulationFilters.shinyOnly || mon.shiny))
-      : dailyEventModes.includes(mode) ? candidates.filter(mon => mon.eventEligible && matchesSimulationFilters(mon))
-      : eligibleSimulationCandidates(candidates, mode);
-    const filters = tower ? " · 전체 보유 대상 · 종별 선별" + (simulationFilters.shinyOnly ? " · 이로치만" : "")
-      : rankFive ? ` · 진화 전 ${rankFive.excluded}마리 제외` + (simulationFilters.shinyOnly ? ` · 이로치만(비이로치 ${rankFive.shinyExcluded}마리 제외)` : "")
-      : forecast ? (simulationFilters.shinyOnly ? " · 이로치만" : "")
-      : simulationFilters.rankedOnly ? " · 랭크 I 이상" + (simulationFilters.shinyOnly ? " · 이로치만" : "")
-      : simulationFilters.minimumsEnabled ? ` · 일반 후보 Lv.${simulationFilters.minLevel} 이상 · 종족값 ${simulationFilters.minBst} 이상` + (simulationFilters.shinyOnly ? " · 이로치만" : "")
-      : simulationFilters.shinyOnly ? " · 이로치만" : " · 후보 제한 꺼짐";
-    const opponentTier = chosenOpponentTier(forecast) ?? (forecast ? 5 : raidOpponentStage(game.screen, mode));
-    const opponent = opponentTier && !game.screen.fixed ? " · 상대 " + (forecast && opponentTier === 5
-      ? "엘리트 V + 이로치 V" : raidOpponentLabel(opponentTier, megaTeam)) : "";
-    const levels = level100 ? forecast || simulationFilters.rankedOnly ? " · Lv.100 가정"
-      : " · 랭크 I 이상과 메가·원시폼 Lv.100 가정" : "";
-    const customProjectionView = forecast && rankProjectionSource === "custom";
-    const requiredSlots = {expedition: 3, elite: 6, capture: Number(game?.screen?.size) || 6, "elite-league": 6, "daily-raid": 2, bloc: 10, candy: 6}[mode] ?? (forecast ? 6 : 0);
-    const shinyNote = simulationFilters.shinyOnly && !customProjectionView
-      ? pool.length === 0
-        ? " · 이로치만 추천: 조건에 맞는 이로치 후보가 없어요. '⚙ 설정 → 추천 후보 제한'에서 이로치만 추천을 끄거나 조건을 낮춰 주세요."
-        : requiredSlots && pool.length < requiredSlots ? ` · 이로치 후보가 ${pool.length}마리뿐이라 최대 ${pool.length}자리까지만 채워질 수 있어요.` : ""
-      : "";
-    $("#sim-eligibility").textContent = customProjectionView
-      ? `고정 ${pool.length}/6마리${pool.length > 0 && pool.length < 6 ? ` · 빈 자리 ${6 - pool.length}자리 자동 탐색 가능` : ""} · 개별 랭크·포록·이로치 적용${opponent}`
-      : `${forecast && rankProjectionSource==="all" ? "전체 도감 후보" : "출전 후보"} ${pool.length}마리${filters}${levels}${opponent}${shinyNote}`;
+  else if (optimizationModes.includes(mode)) {
+    let stats, pool;
+    if (tower) stats = simRecommendationPool(candidates.filter(mon => mon.tower), {includeFriendLend: simSettings.includeFriendLend});
+    else if (dailyEventModes.includes(mode)) stats = simRecommendationPool(candidates.filter(mon => mon.eventEligible), {includeFriendLend: simSettings.includeFriendLend});
+    else stats = simRecommendationPool(candidates.filter(mon => mon[simulatorEligibility(mode)]), {includeFriendLend: simSettings.includeFriendLend});
+    const priority = stats.pool.filter(isPriorityCandidate);
+    const regular = stats.pool.filter(mon => !isPriorityCandidate(mon));
+    pool = priority.concat(regular.slice(0, Math.max(0, maxSimulationCandidates - priority.length)));
+    const requiredSlots = {expedition: 3, elite: 6, capture: Number(game?.screen?.size) || 6, "elite-league": 6, "daily-raid": 2, bloc: 10, candy: 6}[mode] ?? 0;
+    const shortage = requiredSlots ? simShortageNote(pool.length, requiredSlots, {rank0: stats.rank0.length, unknown: stats.unknown.length}) : "";
+    const parts = [
+      `${tower ? "전체 보유 대상 · 종별 선별" : "출전 후보"} ${pool.length}마리`,
+      "자동 추천은 실제 보유 랭크 I 이상",
+    ];
+    if (stats.rank0.length) parts.push(`제외 랭크 0 ${stats.rank0.length}마리`);
+    if (stats.unknown.length) parts.push(`제외 랭크 미확인 ${stats.unknown.length}마리`);
+    if (stats.friendExcluded) parts.push(`친구 대여 제외 ${stats.friendExcluded}마리`);
+    const opponentTier = chosenOpponentTier(false) ?? raidOpponentStage(game.screen, mode);
+    const opponent = opponentTier && !game.screen.fixed ? " · 상대 " + raidOpponentLabel(opponentTier, megaTeam) : "";
+    $("#sim-eligibility").textContent = parts.join(" · ") + opponent + (shortage ? " · " + shortage : "");
   }
-  for (const option of $("#sim-depth").options) option.textContent = option.value + "회";
   $("#simulate").textContent = simulationButtonLabel(mode);
 }
 
@@ -520,81 +416,46 @@ function restoreExpeditionSnapshot() {
   if (mode !== "expedition" || showingGrowth() || !snapshot || snapshot.tabId !== gameTab?.id ||
       snapshot.key !== simulationResultKey(undefined, undefined, {frozen:true})) return false;
   const liveRoster = candidates;
+  const hasSnapshot = typeof simulationLineupSnapshot !== "undefined";
+  const previousSnapshot = hasSnapshot ? simulationLineupSnapshot : null;
   try {
     candidates = snapshot.roster;
+    if (hasSnapshot) simulationLineupSnapshot = snapshot.lineupSnapshot ?? null;
     renderSimulation(snapshot.kind, snapshot.result);
     $("#sim-status").textContent += " · 계산 시점 고정";
     expeditionAutoArmed = true;
-  } finally { candidates = liveRoster; }
+  } finally {
+    candidates = liveRoster;
+    if (hasSnapshot) simulationLineupSnapshot = previousSnapshot;
+  }
   return true;
 }
 
-function renderWithCalculationRoster(kind,result,roster) {
+function renderWithCalculationRoster(kind,result,roster,lineupSnapshot = null) {
   const liveRoster=candidates;
-  try { candidates=roster; renderSimulation(kind,result); }
-  finally { candidates=liveRoster; }
+  const hasSnapshot = typeof simulationLineupSnapshot !== "undefined";
+  const previousSnapshot = hasSnapshot ? simulationLineupSnapshot : null;
+  try {
+    candidates=roster;
+    if (hasSnapshot) simulationLineupSnapshot = lineupSnapshot;
+    renderSimulation(kind,result);
+  }
+  finally {
+    candidates=liveRoster;
+    if (hasSnapshot) simulationLineupSnapshot = previousSnapshot;
+  }
 }
 
 function resetSimulation() {
   optimizationResults.clear();
-  growthResult = null;
   clearSimulation();
-}
-
-function selectSimulationView(next) {
-  if (activeSimulationView() === next) return;
-  selectedSimulationView = next;
-  try {
-    localStorage.setItem(simulationViewPreference, next);
-  } catch {
-    // Keep the selected view for the current panel.
-  }
-  clearSimulation();
-  if (showingGrowth()) {
-    if (growthResult) renderGrowthGuide(growthResult);
-  } else if (!restoreExpeditionSnapshot()) {
-    const cached = optimizationResults.get(simulationResultKey());
-    if (cached) renderWithCalculationRoster(teamComparisonKind(),cached.result,cached.roster);
-  }
-}
-
-function activateSimulationControl(next) {
-  if (next !== "growth") {
-    selectSimulationView(next);
-    return;
-  }
-  if (!canCompareGrowth() || manualSimulationRequest || showingGrowth()) return;
-  selectSimulationView("growth");
-  $("#simulate").focus({preventScroll: true});
-  if (!growthResult) void simulateFromGame(true);
-}
-
-function selectGrowthBasis(useCurrent) {
-  if (growthUseCurrent === useCurrent) return;
-  growthUseCurrent = useCurrent;
-  growthResult = null;
-  clearSimulation();
-  if (showingGrowth()) void simulateFromGame(true);
-}
-
-function setSimulationLevel(level100) {
-  if (!canChooseSimulationLevel() || teamAtLevel100 === level100) return;
-  const hasRun = simulationWorker || optimizationResults.has(simulationResultKey());
-  teamAtLevel100 = level100;
-  clearSimulation();
-  if (restoreExpeditionSnapshot()) return;
-  const cached = optimizationResults.get(simulationResultKey());
-  if (cached) renderWithCalculationRoster(teamComparisonKind(),cached.result,cached.roster);
-  else if (hasRun && mode !== "expedition") startSimulation();
 }
 
 function simulationInputs(growth = false) {
   if (mode === "tower") {
-    const pool = candidates.filter(mon => mon.tower && (!simulationFilters.shinyOnly || mon.shiny));
+    const pool = simRecommendationPool(candidates.filter(mon => mon.tower), {includeFriendLend: simSettings.includeFriendLend}).pool;
     if (!pool.length) {
-      $("#sim-status").textContent = simulationFilters.shinyOnly
-        ? "이로치만 추천이 켜져 있어 타워에 출전할 이로치 포켓몬이 없어요. '⚙ 설정 → 추천 후보 제한'에서 이로치만 추천을 꺼 주세요."
-        : "타워에 출전할 보유 포켓몬을 찾지 못했어요.";
+      $("#sim-status").textContent = "타워에 출전할 실제 보유 랭크 I 이상 포켓몬을 찾지 못했어요. 랭크 0 개체는 자동으로 추가하지 않아요.";
       return null;
     }
     return {kind: mode, candidates: pool, screen: {...game.screen, autoSwitch: game.autoSwitch}};
@@ -606,7 +467,7 @@ function simulationInputs(growth = false) {
       return null;
     }
     const eligible = candidates.filter(mon => mon.eventEligible);
-    const pool = eligible.filter(mon => matchesSimulationFilters(mon));
+    const pool = simRecommendationPool(eligible, {includeFriendLend: simSettings.includeFriendLend}).pool;
     // Raid lent copies sit beside the MINE squad: keep the own-team baseline readable
     // even when the saved raid team also contains borrowed copies (selectedCount > size).
     const currentTeam = (screen.selected ?? []).map((id) => eligible.find((mon) => mon.rosterIndex === id)).filter(Boolean);
@@ -616,40 +477,21 @@ function simulationInputs(growth = false) {
       const threat = observedThreat;
       if (!threat?.target) return null;
       const cached = game.dailyOffers;
+      const lentMons = simSettings.includeFriendLend
+        ? (screen.lentMons ?? []).filter(mon => simRecommendEligible(mon))
+        : [];
       return {kind: mode, candidates: pool, threat, screen: {...screen, encounter: "raid",
         currentTeam: readable, availableHelpers: screen.offersOpen ? screen.availableHelpers : cached ?? [],
-        lentMons: isFriendLendExcluded() ? [] : (simulationFilters.shinyOnly ? (screen.lentMons ?? []).filter(mon => mon.shiny) : screen.lentMons),
-        sawChooser: screen.offersOpen || Boolean(cached), restrictCandidates: hasSimulationRestrictions()}};
+        lentMons, sawChooser: screen.offersOpen || Boolean(cached), restrictCandidates: hasSimulationRestrictions()}};
     }
     return {kind: mode, candidates: pool, currentTeam: readable, screen: {...screen, dexEnd: game.dexEnd,
       autoSwitch: game.autoSwitch, restrictCandidates: hasSimulationRestrictions()}};
   }
-  const projection = !growth && rankFiveForecast();
-  const pool = projection ? rankProjectionMembers()
-    : growth ? candidates.filter(mon => mon[simulatorEligibility(mode)] && !mon.lent && (!simulationFilters.shinyOnly || mon.shiny)) : eligibleSimulationCandidates(candidates, mode);
-  const fillProjection = projection && rankProjectionSource === "custom" && fillSearchRequested;
-  if (projection && rankProjectionSource === "custom") {
-    const pairError = projectionTeamError(pool, false);
-    if (pairError) { $("#sim-status").textContent = pairError; return null; }
-    if (fillProjection) {
-      if (pool.length < 1 || pool.length > 5) {
-        $("#sim-status").textContent = "빈 자리 조합 탐색은 고정할 포켓몬을 1~5마리 채우면 사용할 수 있어요.";
-        return null;
-      }
-    } else {
-      const error = projectionTeamError(pool);
-      if (error) { $("#sim-status").textContent = error; return null; }
-    }
-  }
-  if (growth && mode === "expedition") {
-    const bay = game.bays.find((bay) => String(bay.bay) === $("#sim-growth-bay").value && !bay.busy);
-    if (!bay) {
-      $("#sim-status").textContent = "육성 효과를 비교할 빈 탐험 자리가 없어요.";
-      return null;
-    }
-    const available = pool.filter((mon) => !mon.reservedBays?.some((other) => other !== bay.bay));
-    return {kind: mode, candidates: available, currentTeam: bay.team.map((id) =>
-      available.find((mon) => mon.rosterIndex === id)).filter(Boolean), from: Number($("#sim-start").value), theme: bay.theme};
+  const pool = eligibleSimulationCandidates(candidates, mode);
+  if ((mode === "elite" || mode === "capture" || mode === "elite-league") && pool.length < 6 && !game?.screen?.fixed) {
+    const stats = eligibleSimulationCandidates.lastStats;
+    const note = simShortageNote(pool.length, 6, {rank0: stats?.rank0.length ?? 0, unknown: stats?.unknown.length ?? 0});
+    if (note) $("#sim-eligibility").textContent += " · " + note;
   }
   if (mode === "elite-league") {
     const {region, tier} = game.screen;
@@ -658,13 +500,16 @@ function simulationInputs(growth = false) {
       restrictCandidates: hasSimulationRestrictions()};
   }
   if (mode === "elite" || mode === "capture") {
-    const opponentTier = growth ? null : chosenOpponentTier(projection);
-    const manualTier = !projection && opponentTier;
-    const threat = manualTier ? {...observedThreat, tier: opponentTier === 7 ? 1 : Math.min(opponentTier, 5)} : observedThreat;
-    const {zone, size} = game.screen;
-    const level = Number(game.screen.level);
-    if (mode === "elite" && !(threat?.target && (projection || threat.tier >= 1 && threat.tier <= 5))) {
-      $("#sim-status").textContent = "게임 지도에서 엘리트 I~V 보스 상세 화면을 열어 주세요.";
+    const opponentTier = chosenOpponentTier(false);
+    // v0.5.0 review #4: the manual stage (or boss analysis selection) becomes one
+    // normalized opponent snapshot shared with the virtual lineup editor/search.
+    const opponent = raidOpponentSnapshot({kind: mode === "capture" ? "capture" : "elite",
+      threat: observedThreat, screen: game.screen, stage: opponentTier ?? null});
+    const threat = opponent.threat;
+    const {zone, size} = opponent.screen;
+    const level = Number(opponent.screen.level);
+    if (mode === "elite" && !(threat?.target && threat.tier >= 1 && threat.tier <= 5)) {
+      $("#sim-status").textContent = "게임 지도에서 엘리트 I~V 보스 상세 화면을 열거나 보스 분석 탭에서 보스를 선택해 주세요.";
       return null;
     }
     if (mode === "capture" && !threat?.target && game.screen.target) {
@@ -688,20 +533,19 @@ function simulationInputs(growth = false) {
     }
     const pooled = new Set(pool.map(mon => mon.rosterIndex));
     const megaBases = new Set(Object.values(shinyDexData.megaBase));
-    const formCandidates = growth || projection ? [] : candidates.filter(mon =>
-      (mode === "elite" ? mon.elite : mon.captureEligible) && megaBases.has(mon.id) && !pooled.has(mon.rosterIndex) &&
-      (!hasSimulationRestrictions() || matchesSimulationFilters(mon)));
-    return {kind: fillProjection ? "elite-rank-five-fill" : (projection ? rankProjectionKind() : (growth ? mode : selectedRaidKind() ?? mode)), candidates: pool, threat, opponentTier, currentTeam: projection ? [] : readableTeam,
-      ...(fillProjection ? {fillCandidates: rankFillCandidates(pool)} : {}),
-      screen: {target, zone, level, size, night: game.screen.night, diagnosticCapture: !growth && !projection && mode === "elite",
-      encounter: game.screen.encounter, worldBoss: game.screen.worldBoss, chroma: manualTier ? (opponentTier === 6 ? (game.screen.chroma || 2) : null) : game.screen.chroma,
-      legendaryMega: game.screen.legendaryMega,
-      restrictCandidates: !projection && !growth && hasSimulationRestrictions(),
+    const formCandidates = candidates.filter(mon =>
+      (opponent.kind === "elite" ? mon.elite : mon.captureEligible) && megaBases.has(mon.id) && !pooled.has(mon.rosterIndex) &&
+      simRecommendEligible(mon) && (simSettings.includeFriendLend || !mon.lent));
+    return {kind: opponent.kind, candidates: pool, threat, opponentTier: opponent.stage, currentTeam: readableTeam,
+      screen: {target, zone, level, size, night: opponent.screen.night, diagnosticCapture: mode === "elite",
+      encounter: opponent.screen.encounter, worldBoss: opponent.screen.worldBoss, chroma: opponent.screen.chroma,
+      legendaryMega: opponent.screen.legendaryMega,
+      restrictCandidates: hasSimulationRestrictions(),
       raidAllies: game.screen.raidAllies, raidWeather: game.screen.raidWeather,
       battleWeather: game.screen.battleWeather, battleWeatherKey: game.screen.battleWeatherKey,
       timedMega: game.screen.timedMega, megaShiny: game.screen.megaShiny, megaInChapter: game.screen.megaInChapter,
-      megaInventory: projection ? null : {...game.growthInventory, owned: game.ownedDex}, formCandidates,
-      currentTeam: projection ? [] : readableTeam}};
+      megaInventory: {...game.growthInventory, owned: game.ownedDex}, formCandidates,
+      currentTeam: readableTeam}};
   }
   const theme = $("#theme").value;
   const excludedThemes = expeditionExcluded.slice();
@@ -934,41 +778,54 @@ function renderExpeditionLoot(parent, forecasts) {
   const withMining = forecasts.some(({miningMs}) => Number.isFinite(miningMs));
   const grades = ["uncommon", "rare", "legendary", "mega"];
   const maxima = grades.map(grade => Math.max(...forecasts.map(row => Number((row[grade] ?? 0).toFixed(2)))));
-  const region = document.createElement("div");
-  region.className = "sim-table";
-  const table = document.createElement("table");
-  table.setAttribute("aria-label", withMining ? "출발층별 평균 원석과 예상 채굴 시간" : "출발층별 평균 원석 획득량");
-  const header = table.createTHead().insertRow();
-  const labels = ["출발", "조금 드묾", "드묾", "전설", "지존"];
-  if (withMining) labels.push("예상 채굴");
-  for (const label of labels) {
-    const column = document.createElement("th");
-    column.scope = "col";
-    column.textContent = label;
-    if (label === "지존") column.title = "지존의 원석";
-    header.append(column);
-  }
-  const body = table.createTBody();
-  for (const forecast of forecasts) {
-    const row = body.insertRow();
-    const start = document.createElement("th");
-    start.scope = "row";
-    start.textContent = forecast.from + "층";
-    row.append(start);
-    for (const [index, grade] of grades.entries()) {
-      const cell = row.insertCell();
-      const value = Number(forecast[grade] ?? 0);
-      cell.textContent = expeditionLootCount(value);
-      if (maxima[index] > 0 && Number(value.toFixed(2)) === maxima[index]) {
-        cell.className = "exp-loot-max " + grade;
-        cell.title = "이 원석의 최고 기댓값";
-      }
+  // v0.5.0 design §3.3: the default table hides only 조금 드묾; the full-detail table
+  // below shows every grade including 조금 드묾. Engine values are untouched.
+  function buildLootTable(shownGrades) {
+    const region = document.createElement("div");
+    region.className = "sim-table";
+    const table = document.createElement("table");
+    table.setAttribute("aria-label", withMining ? "출발층별 평균 원석과 예상 채굴 시간" : "출발층별 평균 원석 획득량");
+    const header = table.createTHead().insertRow();
+    const labels = ["출발", ...shownGrades.map(grade => ({uncommon: "조금 드묾", rare: "드묾", legendary: "전설", mega: "지존"}[grade]))];
+    if (withMining) labels.push("예상 채굴");
+    for (const label of labels) {
+      const column = document.createElement("th");
+      column.scope = "col";
+      column.textContent = label;
+      if (label === "지존") column.title = "지존의 원석";
+      header.append(column);
     }
-    if (withMining) row.insertCell().textContent = miningTime(forecast.miningMs);
+    const body = table.createTBody();
+    for (const forecast of forecasts) {
+      const row = body.insertRow();
+      const start = document.createElement("th");
+      start.scope = "row";
+      start.textContent = forecast.from + "층";
+      row.append(start);
+      for (const grade of shownGrades) {
+        const index = grades.indexOf(grade);
+        const cell = row.insertCell();
+        const value = Number(forecast[grade] ?? 0);
+        cell.textContent = expeditionLootCount(value);
+        if (maxima[index] > 0 && Number(value.toFixed(2)) === maxima[index]) {
+          cell.className = "exp-loot-max " + grade;
+          cell.title = "이 원석의 최고 기댓값";
+        }
+      }
+      if (withMining) row.insertCell().textContent = miningTime(forecast.miningMs);
+    }
+    region.append(table);
+    return region;
   }
-  region.append(table);
-  parent.append(region);
-  if (withMining) simulationLine(parent, "예상 채굴은 1층 전투 표본에서 출발층 이후의 바위 시간을 합산한 값이에요. 전투·이동 시간은 포함되지 않아요.");
+  parent.append(buildLootTable(["rare", "legendary", "mega"]));
+  const detail = document.createElement("details");
+  detail.className = "exp-loot-all";
+  const summary = document.createElement("summary");
+  summary.textContent = "전체 원석 상세 (조금 드묾 포함)";
+  detail.append(summary);
+  detail.append(buildLootTable(grades));
+  parent.append(detail);
+  if (withMining) simulationLine(parent, "예상 채굴은 1층 전투 표본에서 출발층 이후의 바위 시간을 합산한 값이에요. 전투·이동·배속(×1/×3)은 실제 게임 검증 전이라 전체 소요 시간은 표시하지 않아요.");
 }
 
 function renderExpeditionOrderComparison(parent, comparison) {
@@ -1242,7 +1099,7 @@ function renderRaidDiagnostics(parent, diagnostics) {
   parent.append(detail);
 }
 
-function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) {
+function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember, lineupCapture = null) {
   renderRaidDiagnostics(parent, result.diagnostics);
   const {rows, size, best, compared, current} = result;
   const stage = result.opponentStage ?? chosenOpponentTier(false) ?? raidOpponentStage(game.screen, kind);
@@ -1289,6 +1146,8 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
   const currentCard = renderRaidTeam("내 팀", current, current ?
     `${usesAdventureTeam ? "모험 팀 기준" : "계산 당시 편성"} · ${current.team.length}/${size}마리` :
     "팀 편성 화면을 열고 다시 비교하면 내 팀 결과도 볼 수 있어요.", parent, labelMember, offline);
+  const currentEdit = typeof lineupEditAction === "function" ? lineupEditAction(current?.team, "current", "현재팀", lineupCapture) : null;
+  if (currentEdit) currentCard.append(currentEdit);
   renderEstimatedFriendBonus(currentCard, current?.team);
   renderRaidCachedCopies(currentCard, result.currentCopies, labelMember, current, offline, result.currentMultiCopies, compatible);
   const legendaryCap = kind === "elite" || result.legendaryMega || result.regional || kind === "daily-raid";
@@ -1302,8 +1161,12 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
   if (result.keepCurrent) {
     const card = simulationCard("현재 팀 유지", parent);
     simulationLine(card, `비교한 후보 ${compared}개 중 계산 당시 편성이 가장 좋았어요. 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${offline ? offlineBossTimeLabel(best) : ""}`);
+    const keepEdit = typeof lineupEditAction === "function" ? lineupEditAction(best?.team ?? current?.team, "recommended", "추천팀", lineupCapture) : null;
+    if (keepEdit) card.append(keepEdit);
   } else {
     const card = renderRaidTeam("추천팀", best, note, parent, labelMember, offline);
+    const bestEdit = typeof lineupEditAction === "function" ? lineupEditAction(best?.team, "recommended", "추천팀", lineupCapture) : null;
+    if (bestEdit) card.append(bestEdit);
     renderEstimatedFriendBonus(card, best?.team);
     renderRaidCachedCopies(card, result.bestCopies, labelMember, best, offline, result.bestMultiCopies, compatible);
   }
@@ -1312,6 +1175,8 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
     const {better} = result.shortTeam;
     const card = renderRaidTeam(`인원 줄인 추천팀 · ${better.team.length}마리`, better,
       `${better.trials ?? 100}전 전승 유지 · 1배속 평균 ${battleTime(best.clearSeconds - better.clearSeconds)} 단축`, parent, labelMember, offline);
+    const shortEdit = typeof lineupEditAction === "function" ? lineupEditAction(better.team, "short", "부분 추천팀", lineupCapture) : null;
+    if (shortEdit) card.append(shortEdit);
     for (const member of better.removed) {
       const label = labelMember(document.createElement("p"), member);
       label.append(" 제외");
@@ -2194,106 +2059,116 @@ function renderExpeditionThemeAudit(result) {
   simulationLine(parent, "같은 남은 탐험 횟수에서 비교했어요. 후속 테마와 도달층은 추정치예요.");
 }
 
-function renderProjectionAlternatives(card,list,lookup) {
-  if(!list?.length)return;
-  // v0.4.60: no longer folded — list every alternative lineup inline.
-  const section=document.createElement("div");section.className="rank-alternatives";
-  const heading=document.createElement("p");heading.className="rank-alternatives-title";
-  heading.textContent=`대체 추천 ${list.length}마리`;section.append(heading);
-  for(const alt of list){
-    const from=lookup(alt.from.id),to=lookup(alt.to.id);
-    if(!from||!to)continue;
-    const row=document.createElement("div");row.className="rank-alternative-row";
-    const name=document.createElement("span");
-    name.textContent=gameData.dex[from.id].name+" → "+gameData.dex[to.id].name;
-    row.append(name,rankButton("이 조합 편집",()=>rankImportTeam(alt.team,lookup)));section.append(row);
-    simulationLine(section,`승률 ${simulationWinRate(alt)}${clearTimeLabel(alt)} · ${alt.trials}회`);
+// v0.5.0 review #1: a result card imports its calculation-time snapshot (immutable
+// roster clone, slot order, opponent stage/threat/screen), never the live candidates or
+// the current screen context at click time. If the live state differs, the editor says so.
+function lineupCaptureChangeNotes(capture, members) {
+  const notes = [];
+  const context = capture?.context ?? {};
+  const liveContext = typeof currentLineupContext === "function" ? currentLineupContext() : null;
+  if (liveContext) {
+    const differences = [];
+    if (Number(liveContext.target ?? 0) !== Number(context.target ?? 0)) differences.push("대상");
+    if ((liveContext.mode ?? "") !== (context.mode ?? "")) differences.push("모드");
+    if ((liveContext.opponentStage ?? null) !== (context.opponentStage ?? null)) differences.push("상대 단계");
+    if (differences.length) notes.push(`계산 당시 상대(${context.stageLabel || context.label || "기록된 조건"}) 기준으로 불러왔어요. 현재 화면은 ${differences.join("·")}가 달라요.`);
+  } else if (typeof currentLineupContext === "function") {
+    notes.push("계산 당시 기준으로 불러왔어요. 현재 화면에서는 같은 대상을 찾을 수 없어요.");
   }
-  card.append(section);
-}
-
-function renderHypotheticalRaid(result) {
-  const parent = $("#sim-results");
-  const byId = new Map(result.members.map(mon => [mon.rosterIndex, mon]));
-  const all = result.source === "all";
-  const count = result.trials ?? result.scenarios.find(({best})=>best)?.best.trials ?? selectedSimulationTrials();
-  $("#sim-status").textContent = all
-    ? `${result.count}마리 전체 개체 평가 · 최종 후보 ${count}회 검증`
-    : `직접 편성 그대로 · 상대 단계별 ${count.toLocaleString("ko-KR")}회 전투`;
-  simulationLine(parent, all
-    ? "모든 게임 도감 후보를 비교한 탐색 결과예요. 보유 여부·메가스톤 재고와 관계없는 가정이며 모든 조합의 완전탐색은 아니에요."
-    : "선택한 Lv.100 포켓몬·랭크·이로치·포록만 적용했어요. 실제 보유 개체나 게임 편성은 변경하지 않아요.");
-  for (const {label,stage,best,alternatives} of result.scenarios) {
-    const card = renderRaidTeam(label, best, best ? (best.wins ? "최종 검증 결과" : `${best.trials}회 중 승리 없음`) : "적합한 편성을 찾지 못했어요.", parent, (node, member) => {
-      const mon = byId.get(member.id);
-      const name = gameData.dex[mon.id].name;
-      const rank = ["0","I","II","III","IV","V"][mon.rank];
-      const label = `${mon.shiny?"✦ ":""}${name} · 랭크 ${rank}${mon.taste?" · "+rankTasteSummary(mon.id,mon.taste):""}`;
-      globalThis.pokemonIcons.label(node,mon.id,label,mon.shiny);
-      if (all) {
-        const button=rankButton(rankProjectionExcluded.has(mon.id)?"제외됨":"제외",()=>toggleRankExclusion(mon.id));
-        button.className="rank-exclude-button";button.dataset.excludedId=String(mon.id);
-        button.setAttribute("aria-pressed",String(rankProjectionExcluded.has(mon.id)));
-        node.append(button);
-      }
-      return node;
-    });
-    if (best) {
-      const lookup=id=>byId.get(id);
-      const actions=document.createElement("div");actions.className="rank-result-actions";
-      if(all)actions.append(rankButton("제외 후 다시 탐색",()=>{resetSimulation();void simulateFromGame();}),
-        rankButton("직접 편성으로 가져오기",()=>rankImportTeam(best.team,lookup,stage)));
-      actions.append(rankButton("엔트리 저장",()=>rankSaveEntry(label,best,lookup,{tier:stage})));
-      card.append(actions);
-      renderProjectionAlternatives(card,alternatives,lookup);
+  const liveCandidates = typeof candidates !== "undefined" && Array.isArray(candidates) ? candidates : null;
+  const captureRoster = Array.isArray(capture?.roster) ? capture.roster : [];
+  if (liveCandidates) {
+    let changed = 0;
+    for (const member of members) {
+      const mon = captureRoster.find(entry => entry?.rosterIndex === member?.id);
+      if (!mon) { changed++; continue; }
+      const live = liveCandidates.find(entry => entry && (mon.guideUid != null ? entry.guideUid === mon.guideUid : entry.rosterIndex === mon.rosterIndex && entry.id === mon.id));
+      const expectedLevel = Number(member.level ?? mon.level);
+      if (!live || live.id !== mon.id || Number(live.level) !== expectedLevel || Number(live.rank) !== Number(mon.rank) ||
+          Boolean(live.shiny) !== Boolean(mon.shiny) || Boolean(live.lent) !== Boolean(mon.lent)) changed++;
     }
+    if (changed) notes.push(`계산 당시 스냅샷으로 불러왔어요. 계산 이후 정보가 바뀌거나 사라진 자리 ${changed}개가 있어요.`);
   }
+  return notes;
+}
+function openLineupEditorFromTeam(team, {source = "recommended", label = "", capture = null} = {}) {
+  const members = (team ?? []).slice(0, 6)
+    .map(member => member == null ? null : typeof member === "number" ? {id: member} : {...member});
+  const snapshot = capture?.context ? capture : null;
+  if (!snapshot) {
+    // No calculation snapshot (legacy caller): fall back to the live context and say so.
+    const liveContext = typeof currentLineupContext === "function" ? currentLineupContext() : null;
+    if (!liveContext || typeof openLineupEditor !== "function" || !lineupIsSupported(liveContext)) {
+      if (typeof message === "function") message(typeof lineupSupportNote === "string" ? lineupSupportNote : "이 모드는 가상 편성을 지원하지 않아요.");
+      return;
+    }
+    openLineupEditor({source, team: members, roster: candidates, context: liveContext, label: label || liveContext.label,
+      legacyNote: "계산 당시 스냅샷이 없어 현재 목록 기준으로 불러왔어요. 현재 상태와 다를 수 있어요."});
+    return;
+  }
+  const roster = Array.isArray(snapshot.roster) ? snapshot.roster : [];
+  const context = {...snapshot.context, screen: {...(snapshot.context.screen ?? {})}, threat: {...(snapshot.context.threat ?? {})}};
+  if (typeof openLineupEditor !== "function" || !lineupIsSupported(context)) {
+    if (typeof message === "function") message(typeof lineupSupportNote === "string" ? lineupSupportNote : "이 모드는 가상 편성을 지원하지 않아요.");
+    return;
+  }
+  const notes = lineupCaptureChangeNotes(snapshot, members.filter(Boolean));
+  openLineupEditor({source, team: members, roster, context, label: label || context.label, legacyNote: notes.join(" ")});
+}
+function lineupEditAction(team, source, label, capture = null) {
+  const supported = capture?.context ? lineupIsSupported(capture.context) : canProjectRankFive();
+  if (!supported || !team?.some(member => member != null)) return null;
+  const row = document.createElement("div");
+  row.className = "rank-result-actions";
+  // Bind each card to its own team and calculation snapshot, even when a saved
+  // card is reused or another result is rendered before this button is clicked.
+  const cardTeam = team.slice(0, 6).map(member => member == null ? null :
+    typeof member === "number" ? member : {...member});
+  row.append(rankButton("가상 편성에서 편집", () => openLineupEditorFromTeam(cardTeam, {source, label, capture}), "lineup-edit-button"));
+  return row;
 }
 
-function renderRankFillResult(result) {
+function renderLineupCalculation(payload) {
   const parent = $("#sim-results");
-  const byId = new Map(result.members.map(mon => [mon.rosterIndex, mon]));
-  const fillCount = result.fillSlots?.length ?? 0;
-  const fixedCount = result.fixedSlots?.length ?? 0;
-  const count = result.trials ?? selectedSimulationTrials();
-  $("#sim-status").textContent = `빈 자리 ${fillCount}자리 조합 탐색 · 고정 ${fixedCount}마리 · 조합당 ${Number(count).toLocaleString("ko-KR")}회 검증`;
-  simulationLine(parent, `직접 편성에서 채운 자리는 고정하고 빈 자리는 전체 도감 후보(랭크 V·Lv.100·${simulationFilters.shinyOnly ? "이로치만" : "기본 일반"}·포록 없음)에서 골라 조합을 찾았어요. 실제 보유 개체나 게임 편성은 변경하지 않아요.`);
-  if (rankFillExcluded.size) simulationLine(parent, `제외한 후보 ${rankFillExcluded.size}종은 다음 탐색부터 빠져요.`);
+  if (!parent) return;
+  parent.replaceChildren();
+  delete parent.dataset.raidOutput;
+  const {result, context, members} = payload;
+  const scenario = result.scenario ?? result.scenarios?.[0];
+  const best = scenario?.best;
+  const status = $("#sim-status");
+  if (status) status.textContent = `가상 편성 · ${context.label} · ${Number(best?.trials ?? 0).toLocaleString("ko-KR")}회 검증`;
+  simulationLine(parent, "가상 편성 계산 결과예요. 실제 보유 개체·게임 편성·원래 추천 결과는 변경하지 않아요.");
+  const byId = new Map((members ?? []).map(mon => [mon.rosterIndex, mon]));
   const labelMember = (node, member) => {
     const mon = byId.get(member.id);
-    if (!mon || !gameData.dex[mon.id]) return node;
-    const rank = ["0", "I", "II", "III", "IV", "V"][mon.rank];
-    const text = mon.fixed
-      ? `${mon.shiny ? "✦ " : ""}${gameData.dex[mon.id].name} · 랭크 ${rank}${mon.taste ? " · " + rankTasteSummary(mon.id, mon.taste) : ""} · 고정`
-      : `${mon.shiny ? "✦ " : ""}${gameData.dex[mon.id].name} · 랭크 ${rank} · 자동`;
-    globalThis.pokemonIcons.label(node, mon.id, text, mon.shiny);
+    if (!mon) return node;
+    const text = [mon.shiny ? "✦ " : "", mon.name ?? gameData.dex[mon.id]?.name ?? `도감 #${mon.id}`,
+      `Lv.${mon.level}`, mon.lent ? `대여${mon.friendName ? `(${mon.friendName})` : ""}` : simRankLabel(mon),
+      mon.virtual ? "가상 개체" : null].filter(Boolean).join(" · ");
+    if (globalThis.pokemonIcons?.label) globalThis.pokemonIcons.label(node, mon.id, text, Boolean(mon.shiny));
+    else node.textContent = text;
     return node;
   };
-  for (const {label, stage, combos, compared} of result.scenarios) {
-    simulationLine(parent, `${label} · 조합 ${Number(compared ?? 0).toLocaleString("ko-KR")}개 비교 · 상위 ${combos.length}개`);
-    if (!combos.length) {
-      simulationLine(parent, "조건에 맞는 빈 자리 조합을 찾지 못했어요. 제외 목록을 초기화하거나 고정 포켓몬을 바꿔 보세요.");
-      continue;
-    }
-    for (const [index, combo] of combos.entries()) {
-      const card = renderRaidTeam(`${index + 1}순위 · 빈 자리 ${fillCount}자리 조합`, combo,
-        `${combo.trials.toLocaleString("ko-KR")}회 전투`, parent, labelMember);
-      const lookup = id => byId.get(id);
-      const actions = document.createElement("div"); actions.className = "rank-result-actions";
-      actions.append(rankButton("이 편성 불러오기", () => rankImportTeam(combo.team, lookup, stage)),
-        rankButton("이 조합 제외하고 다시 찾기", () => {
-          for (const member of combo.team) {
-            const mon = byId.get(member.id);
-            if (mon && !mon.fixed) rankFillExcluded.add(mon.id);
-          }
-          renderRankFillExclusions();
-          resetSimulation();
-          void simulateFillSearch();
-        }));
-      card.append(actions);
-    }
+  const card = renderRaidTeam(context.label, best, best ? `${best.trials.toLocaleString("ko-KR")}회 검증 · 가상 편성(실제 편성과 무관)` : "계산 결과가 없어요.",
+    parent, labelMember, hasOfflineBossTiming(context.mode, context.screen, context.opponentStage));
+  if (best) {
+    const actions = document.createElement("div");
+    actions.className = "rank-result-actions";
+    actions.append(rankButton("엔트리 저장", () => rankSaveEntry(context.label, best,
+      id => byId.get(id), {tier: context.opponentStage, mode: context.mode, context})),
+    rankButton("원본 결과로", () => { lineupRestoreOrigin(); }),
+    rankButton("편집기 다시 열기", () => {
+      if (typeof openLineupEditor === "function") {
+        lineupState.open = true; lineupEditorOpenState.open = true;
+        const panel = rankNode("lineup-editor"); if (panel) panel.hidden = false;
+        renderLineupEditor();
+      }
+    }));
+    card.append(actions);
   }
-  simulationLine(parent, "빈 자리 후보는 개별 평가와 조합 교체 탐색으로 고른 뒤 같은 횟수로 다시 검증한 결과예요. 모든 조합의 완전탐색은 아니에요. 순위에 든 편성은 '이 편성으로 시뮬레이션'에서 선택한 전투 횟수로 다시 확인할 수 있어요.");
+  lastSimulationView = {kind: "lineup-exact", result, roster: candidates, context, members, lineupSnapshot: null};
+  renderSavedRaid();
 }
 
 function renderSimulation(kind, result) {
@@ -2301,33 +2176,17 @@ function renderSimulation(kind, result) {
   // Callbacks created below (saving entries, importing lineups) must resolve against that
   // same roster even after a poll replaced the live `candidates` order or list.
   const resultRoster = candidates;
-  if (kind === "elite-rank-five-fill") return renderRankFillResult(result);
-  if (kind === "elite-rank-five-all" || kind === "elite-rank-five-custom") return renderHypotheticalRaid(result);
+  lastSimulationView = {kind, result, roster: resultRoster};
+  // v0.5.0 review #1: pin the calculation-time lineup snapshot for every card button.
+  const pendingCapture = typeof simulationLineupSnapshot !== "undefined" && simulationLineupSnapshot ? simulationLineupSnapshot : null;
+  const resultContext = pendingCapture?.context ?? (typeof currentLineupContext === "function" ? currentLineupContext() : null);
+  const lineupCapture = pendingCapture ?? buildLineupCaptureSnapshot(kind, result, resultRoster, resultContext);
+  lastSimulationView.context = resultContext;
+  lastSimulationView.lineupSnapshot = lineupCapture;
   if (kind === "expedition-daily" || kind === "expedition-raid") return renderDailyExpedition(result);
   if (kind === "expedition-themes") return renderThemeExpedition(result);
   if (kind === "expedition-peaks") return renderThemeExpedition(result);
   if (kind === "expedition-audit") return renderExpeditionThemeAudit(result);
-  if (kind === "elite-rank-five") {
-    const parent = $("#sim-results");
-    $("#sim-status").textContent = `${observedThreat.target.name} · 후보 전원 Lv.100·랭크 V · 상대 ${result.map(row=>row.label).join(" + ")}`;
-    for (const {label, stage, best, alternatives} of result) {
-      const note = !best ? "출전 후보가 없어요." : best.wins
-        ? `${best.wins}/${best.trials}회 승리 · 추천 편성` : `검증 ${best.trials}회에서 승리한 추천 편성을 찾지 못했어요.`;
-      const card = renderRaidTeam(label, best, note, parent, (node, member) => {
-        const mon = resultRoster.find(entry => entry.rosterIndex === member.id);
-        const rank = mon.rank < 5 ? `${["0", "I", "II", "III", "IV"][mon.rank]} → V` : "V";
-        return simulationRosterLabel(node, member.id, `${simulationName(member.id)} · Lv.${member.level} · 랭크 ${rank}`);
-      });
-      if (best) {
-        const lookup=id=>{const mon=resultRoster.find(entry=>entry.rosterIndex===id);return mon&&{...mon,rank:5,level:100};};
-        const actions=document.createElement("div");actions.className="rank-result-actions";
-        actions.append(rankButton("직접 편성으로 가져오기",()=>rankImportTeam(best.team,lookup,stage)),
-          rankButton("엔트리 저장",()=>rankSaveEntry(label,best,lookup,{tier:stage})));
-        card.append(actions);renderProjectionAlternatives(card,alternatives,lookup);
-      }
-    }
-    return;
-  }
   if (dailyEventModes.includes(kind)) return renderDailyEvent(kind, result);
   if (kind === "tower") {
     const {trials, total, mean, low, high, median, ceilingHits, limit, week, next} = result;
@@ -2389,31 +2248,34 @@ function renderSimulation(kind, result) {
   if (kind === "elite" || kind === "capture") {
     const parent = $("#sim-results");
     parent.dataset.raidOutput = "true";
-    const boss = observedThreat?.target?.name;
+    const cardScreen = resultContext?.screen ?? game.screen;
+    const boss = resultContext?.bossName ?? observedThreat?.target?.name;
     const best = result.shortTeam?.better ?? result.best ?? result.current;
-    const stage = result.opponentStage ?? chosenOpponentTier(false) ?? raidOpponentStage(game.screen, kind);
-    const opponent = stage ? "상대 " + raidOpponentLabel(stage, game.screen.legendaryMega) : "";
+    const stage = result.opponentStage ?? resultContext?.opponentStage ?? chosenOpponentTier(false) ?? raidOpponentStage(cardScreen, kind);
+    const opponent = stage ? "상대 " + raidOpponentLabel(stage, cardScreen.legendaryMega) : "";
     // Preserve the simulated mode as well as stage, including Mega capture vs elite.
-    const recommendationScreen = raidResultScreen({...game.screen, chroma:result.chroma ?? game.screen.chroma}, stage, kind);
+    const recommendationScreen = raidResultScreen({...cardScreen, chroma:result.chroma ?? cardScreen.chroma}, stage, kind);
     const title = [simulationModeTitle(kind, recommendationScreen), boss, opponent].filter(Boolean).join(" · ");
     showCompactRecommendation(title, [{
-      metric: best ? `예상 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${hasOfflineBossTiming(kind, game.screen, stage) ? offlineBossTimeLabel(best) : ""}${usingLevel100() ? " · Lv.100 가정" : ""}` : "",
+      metric: best ? `예상 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${hasOfflineBossTiming(kind, cardScreen, stage) ? offlineBossTimeLabel(best) : ""}${usingLevel100() ? " · Lv.100 가정" : ""}` : "",
       members: compactRosterMembers(best?.team),
     }], {screen:recommendationScreen});
     $("#sim-status").textContent = [opponent,
       `후보 ${result.rows.length}마리 · 개체당 ${result.searchTrials ?? result.best?.trials ?? selectedSimulationTrials()}회 · 승률순`].filter(Boolean).join(" · ");
-    renderRaidOutput(kind, result, parent, game.screen.usesAdventureTeam, (node, member) =>
+    renderRaidOutput(kind, result, parent, cardScreen.usesAdventureTeam, (node, member) =>
       member.formFrom ? globalThis.pokemonIcons.label(node, member.speciesId, simulationMember(member),
-        resultRoster.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)));
+        resultRoster.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)), lineupCapture);
     if(best) {
       const action=document.createElement("div");action.className="rank-result-actions";
-      action.append(rankButton("추천 엔트리 저장",()=>rankSaveEntry(title,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),{tier:stage})));
+      const lineupContext = resultContext ?? (typeof currentLineupContext === "function" ? currentLineupContext() : null);
+      action.append(rankButton("추천 엔트리 저장",()=>rankSaveEntry(title,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),{tier:stage, mode: kind, context: lineupContext})));
+      if (lineupEditAction(best.team, "recommended", title, lineupCapture)) action.append(rankButton("가상 편성에서 편집", () => openLineupEditorFromTeam(best.team, {source: "recommended", label: title, capture: lineupCapture}), "lineup-edit-button"));
       parent.append(action);
     }
-    if (game.screen.worldBoss) {
+    if (cardScreen.worldBoss) {
       const card = simulationCard("아르세우스 포획 확률", parent);
       simulationLine(card, "보스 격파 후 볼당 1% · 열매와 포획 게이지 보정 없이 계산");
-      if (game.screen.throws) simulationLine(card, `이번 에디션 시도 ${game.screen.throws}회`);
+      if (cardScreen.throws) simulationLine(card, `이번 에디션 시도 ${cardScreen.throws}회`);
       for (const throws of [10, 50, 100]) {
         simulationLine(card, `${throws}번 던졌을 때 누적 ${((1 - .99 ** throws) * 100).toFixed(1)}%`);
       }
@@ -2511,33 +2373,73 @@ function renderSimulation(kind, result) {
   }
 }
 
+// v0.5.0 review #1: immutable calculation-time capture helpers. The cloned roster is
+// frozen so later polling, reordering, deletion or stat changes cannot alter which
+// Pokémon (UID/form/level/rank/shiny/lent) or opponent a result card imports.
+function cloneLineupRoster(roster) {
+  const copy = (Array.isArray(roster) ? roster : []).filter(Boolean).map(mon => ({
+    ...mon,
+    bannedMoves: Array.isArray(mon.bannedMoves) ? [...mon.bannedMoves] : mon.bannedMoves,
+    taste: mon.taste ? {h: mon.taste.h, up: {...(mon.taste.up ?? {})}} : mon.taste,
+  }));
+  for (const mon of copy) {
+    if (Array.isArray(mon.bannedMoves)) Object.freeze(mon.bannedMoves);
+    if (mon.taste && typeof mon.taste === "object") {
+      if (mon.taste.up) Object.freeze(mon.taste.up);
+      Object.freeze(mon.taste);
+    }
+    Object.freeze(mon);
+  }
+  return Object.freeze(copy);
+}
+function buildLineupCaptureSnapshot(kind, result, roster, context) {
+  return {
+    kind, result: result ?? null, roster: cloneLineupRoster(roster),
+    context: context ? {...context, screen: {...(context.screen ?? {})}, threat: {...(context.threat ?? {})}} : null,
+    stage: result?.opponentStage ?? context?.opponentStage ?? null,
+  };
+}
+function lineupContextFromSimulationInputs(kind, inputs) {
+  const screen = inputs?.screen ?? {};
+  const threat = inputs?.threat ?? {};
+  const legendaryMega = Boolean(screen.legendaryMega);
+  const stage = inputs?.opponentTier ?? (typeof raidOpponentStage === "function" ? raidOpponentStage({...screen, tier: threat.tier}, kind) : null);
+  const bossName = threat.target?.name ?? "";
+  const stageLabel = stage && typeof raidOpponentLabel === "function" ? raidOpponentLabel(stage, legendaryMega) : "";
+  const target = Number(screen.target);
+  const modeTitle = typeof simulationModeTitle === "function" ? simulationModeTitle(kind, screen) : "";
+  return {
+    mode: kind, target, zone: screen.zone ?? target, level: screen.level, size: screen.size,
+    legendaryMega, worldBoss: Boolean(screen.worldBoss), chroma: screen.chroma ?? null,
+    night: screen.night, region: screen.region,
+    opponentTier: inputs?.opponentTier ?? null, opponentStage: stage ?? null,
+    stageLabel, bossName,
+    label: [modeTitle, bossName, stageLabel].filter(Boolean).join(" · "),
+    screen: {...screen}, threat: {...threat},
+    trials: simSettings.directTrials,
+    liveTeam: inputs?.currentTeam ?? [],
+  };
+}
+function buildSavedRaidLineupSnapshot(run, result) {
+  if (!run?.context || !Array.isArray(run.roster)) return null;
+  const ids = new Set();
+  for (const team of [result?.current?.team, result?.best?.team, result?.shortTeam?.better?.team])
+    for (const member of team ?? []) if (member?.id != null) ids.add(member.id);
+  const roster = cloneLineupRoster(run.roster.filter(mon => ids.has(mon?.rosterIndex)));
+  return {kind: run.kind, roster, context: {...run.context, screen: {...(run.context.screen ?? {})}, threat: {...(run.context.threat ?? {})}}};
+}
+
 function startSimulation(growth = false, farmTask = null, automatic = false) {
   if (simulationWorker) return;
   const request = farmTask ? farmAnalysisRequest(farmTask) : null;
-  const inputs = farmTask ? request?.detail : simulationInputs(growth);
+  const inputs = farmTask ? request?.detail : simulationInputs(false);
   if (!inputs) return;
-  const level100 = !growth && !farmTask && usingLevel100();
   const {status, bar} = farmTask ? farmFeedback(farmTask) : {status: $("#sim-status"), bar: $("#sim-progress")};
-  if (growth && !farmTask) {
-    const useCurrent = growthUseCurrent;
-    const size = mode === "expedition" ? 3 : mode === "capture" ? inputs.screen.size : 6;
-    const currentTeam = inputs.currentTeam ?? [];
-    if (useCurrent && currentTeam.length !== size) {
-      status.textContent = `게임에서 출전팀 ${size}자리를 채워 주세요.`;
-      return;
-    }
-    inputs.mode = mode;
-    inputs.kind = "growth";
-    inputs.growthSettings = {...game.growthInventory, currentTeam, owned: game.ownedDex, dexEnd: game.dexEnd, autoSwitch: game.autoSwitch, useCurrent};
-  }
   if (!inputs.candidates.length && !inputs.screen?.currentTeam?.length && !inputs.currentTeam?.length &&
       !inputs.requests?.some(({currentTeams}) => currentTeams.some(({reason}) => !reason))) {
-    status.textContent = simulationFilters.shinyOnly
-      ? inputs.kind?.startsWith("elite-rank-five")
-        ? "이로치만 추천이 켜져 있어 랭크 V 이로치 최종진화체 후보가 없어요. '⚙ 설정 → 추천 후보 제한'에서 이로치만 추천을 끄거나 조건을 낮춰 주세요."
-        : "이로치만 추천이 켜져 있어 조건에 맞는 이로치 포켓몬이 없어요. '⚙ 설정 → 추천 후보 제한'에서 이로치만 추천을 끄거나 조건을 낮춰 주세요."
-      : inputs.kind === "elite-rank-five" ? "출전 가능한 최종진화체나 진화가 없는 포켓몬이 없어요."
-      : "시뮬레이션에 넣을 수 있는 포켓몬이 없어요.";
+    status.textContent = inputs.kind === "tower" || inputs.kind === "expedition"
+      ? "실제 보유 랭크 I 이상 출전 후보가 부족해요. 랭크 0·미확인 개체는 자동으로 추가하지 않아요. 현재 편성은 그대로 평가할 수 있어요."
+      : "시뮬레이션에 넣을 수 있는 랭크 I 이상 포켓몬이 없어요. 현재 편성은 그대로 평가할 수 있지만 자동 추천팀은 완성하지 못했어요.";
     return;
   }
   if (farmTask) {
@@ -2550,7 +2452,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   }
   let worker;
   try {
-    worker = new Worker("simulation-worker.js");
+    worker = createSimulationWorker();
   } catch {
     if (farmTask) setFarmWorking(null);
     else resetSimulation();
@@ -2558,18 +2460,23 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     return;
   }
   simulationWorker = worker;
-  updateFillSearchButton();
-  if (mode === "expedition" && !growth && !farmTask) { expeditionAutoArmed = true; frozenExpedition = null; }
+  const requestId = ++simulationRequestId;
+  if (mode === "expedition" && !farmTask) { expeditionAutoArmed = true; frozenExpedition = null; }
   const calculationRoster = candidates;
+  const calculationCapture = ["elite", "capture"].includes(inputs.kind)
+    ? {kind: inputs.kind, roster: cloneLineupRoster(calculationRoster),
+      context: lineupContextFromSimulationInputs(inputs.kind, inputs)} : null;
+  const level100 = false;
   const startedAt = performance.now();
   const raidRun = ["elite", "capture"].includes(inputs.kind) && !game.screen?.fixed ? {
     tabId: gameTab.id,
     origin: new URL(gameTab.url).origin,
-    roster: candidates,
+    roster: calculationRoster,
+    context: calculationCapture?.context ?? null,
     kind: inputs.kind,
     boss: inputs.threat.target.name,
     tier: inputs.kind === "elite" ? inputs.threat.tier : null,
-    stage: raidOpponentStage({...inputs.screen, tier:inputs.threat.tier}, inputs.kind),
+    stage: inputs.opponentTier ?? raidOpponentStage({...inputs.screen, tier:inputs.threat.tier}, inputs.kind),
     legendaryMega: Boolean(inputs.screen.legendaryMega),
     timedMega: Boolean(inputs.screen.timedMega),
     worldBoss: Boolean(inputs.screen.worldBoss),
@@ -2577,9 +2484,9 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     usesAdventureTeam: game.screen.usesAdventureTeam,
   } : null;
   const trials = farmTask ? Number($("#farm-trials").value) : automatic ? 100 : selectedSimulationTrials();
-  const resultKey = !farmTask && !growth ? simulationResultKey(inputs.kind, level100, {trials}) : null;
+  const resultKey = !farmTask ? simulationResultKey(inputs.kind, false, {trials}) : null;
   const expeditionSnapshotKey = mode === "expedition" && resultKey
-    ? simulationResultKey(inputs.kind, level100, {frozen:true}) : null;
+    ? simulationResultKey(inputs.kind, false, {frozen:true}) : null;
   const calculationTabId = gameTab?.id;
   let progressLabel = "계산 준비 중";
   let progressFraction = null, lastInlineUpdate = -Infinity;
@@ -2587,8 +2494,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   function showElapsed() {
     const now = performance.now();
     const seconds = Math.floor((now - startedAt) / 1000);
-    const operation = automatic ? "자동 갱신" : inputs.kind === "elite-rank-five-fill" ? "빈 자리 조합 탐색"
-      : inputs.kind === "elite-rank-five-custom" ? "직접 편성" : "심층 탐색";
+    const operation = automatic ? "자동 갱신" : "심층 탐색";
     const percent = progressFraction === null ? "" : "전체 약 " + Math.min(99, Math.floor(progressFraction * 100)) + "%";
     status.textContent = [opponentProgress || operation, progressLabel, percent, seconds + "초 경과"].filter(Boolean).join(" · ");
     if (typeof inlineRunToken !== "undefined" && inlineRunToken && now - lastInlineUpdate >= 350) {
@@ -2606,7 +2512,6 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     bar.hidden = true;
     if (farmTask) setFarmWorking(null);
     else $("#simulate").textContent = simulationButtonLabel(mode);
-    updateFillSearchButton();
   }
   function fail() {
     finish();
@@ -2615,6 +2520,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   }
   worker.onmessage = ({data}) => {
     if (worker !== simulationWorker) return;
+    if (data.requestId != null && data.requestId !== requestId) return;
     if (data.error) {
       console.warn("PokéCatch Guide / simulation worker", data.message ?? data.error);
       return fail();
@@ -2633,11 +2539,6 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       showElapsed();
       return;
     }
-    if (data.growthStage) {
-      progressLabel = data.growthStage + " 중";
-      showElapsed();
-      return;
-    }
     if (data.farmBaseline && farmTask === "analysis") {
       renderFarmBaseline(data.farmBaseline, request.context);
       progressLabel = "대체 편성 비교 중";
@@ -2650,22 +2551,25 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       renderFarmTask(farmTask, data.result, request, status);
       return;
     }
-    if (growth) {
-      growthResult = data.result;
-      return renderGrowthGuide(growthResult);
-    }
-    optimizationResults.set(resultKey, {result:data.result,roster:calculationRoster});
+    // v0.5.0 review #1: keep the calculation-time lineage capture with the cached result.
+    const resultCapture = calculationCapture ? {...calculationCapture, result: data.result} : null;
+    optimizationResults.set(resultKey, {result:data.result,roster:calculationRoster,lineupSnapshot:resultCapture});
     // Context-aware keys may accumulate while the save is changing.
     if (optimizationResults.size > 8) optimizationResults.delete(optimizationResults.keys().next().value);
     if (mode === "expedition" && expeditionSnapshotKey) frozenExpedition = {kind:inputs.kind,key:expeditionSnapshotKey,
-      roster:calculationRoster,result:data.result,tabId:calculationTabId};
+      roster:calculationRoster,result:data.result,tabId:calculationTabId,lineupSnapshot:resultCapture};
     const liveRoster = candidates;
-    try { candidates = calculationRoster; renderSimulation(inputs.kind, data.result); }
+    const previousLineupSnapshot = simulationLineupSnapshot;
+    try {
+      candidates = calculationRoster;
+      simulationLineupSnapshot = resultCapture;
+      renderSimulation(inputs.kind, data.result);
+    }
     catch (error) {
       if (typeof inlineRunToken !== "undefined" && inlineRunToken) return fail();
       throw error;
     }
-    finally { candidates = liveRoster; }
+    finally { candidates = liveRoster; simulationLineupSnapshot = previousLineupSnapshot; }
     if (mode === "expedition") status.textContent += " · 계산 시점 고정";
     if (raidRun) saveRaidResult(raidRun, data.result);
   };
@@ -2673,15 +2577,13 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     console.warn("PokéCatch Guide / simulation worker", event?.message ?? event);
     if (worker === simulationWorker) fail();
   };
-  worker.postMessage({...inputs, level100, deep: !automatic, quickRefresh: automatic, trials});
+  worker.postMessage({...inputs, level100: false, deep: !automatic, quickRefresh: automatic, trials, requestId,
+    rankPolicy: true, includeFriendLend: simSettings.includeFriendLend});
 }
 
 function farmClearTime(seconds) {
   return seconds === null ? "완주 없음" : `${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초`;
 }
-
-document.getElementById("sim-depth").addEventListener("change", resetSimulation);
-document.getElementById("sim-custom-depth").addEventListener("change", resetSimulation);
 
 function renderDailyEvent(kind, result) {
   const {best, current, compared, keepCurrent} = result;

@@ -4,7 +4,7 @@ importScripts("game-data.js", "elite-data.js", "elite-threat.js", "status-data.j
   "recommend.js", "raid-rules-data.js", "expedition-optimizer-data.js", "expedition-data.js", "expedition.js", "simulation-data.js", "elite-rules-data.js", "elite-battle.js", "elite-growth-data.js", "growth-guide.js", "farm-data.js", "farm-simulation.js",
   "daily-event-data.js", "daily-event-simulation.js", "farm-analysis.js", "expedition-loot.js", "tower-data.js", "tower-simulation.js",
   "dex-species-data.js", "shiny-dex-data.js", "shiny-trade-data.js", "shiny-trade-plan.js",
-  "simulation-common.js", "friend-lend.js", "elite-projection.js", "expedition-daily-plan.js");
+  "simulation-common.js", "sim-policy.js", "friend-lend.js", "elite-projection.js", "expedition-daily-plan.js");
 
 let trials = finalSimulationTrials;
 const modeledBattleActionSeconds = 2.8;
@@ -800,7 +800,7 @@ function slotTeams(request, candidates, dexEnd, level100, report = () => {}, dee
   return pkcDrainTask(slotTeamsTask(request, candidates, dexEnd, level100, report, deep, autoSwitch, options));
 }
 function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}, deep = false, autoSwitch = true,
-  {movableBays, allowExchanges = false, restrictCandidates = false, independentTheme = false, miningStarts} = {}) {
+  {movableBays, allowExchanges = false, restrictCandidates = false, independentTheme = false, miningStarts, rankPolicy = false} = {}) {
   const {theme, bay} = request;
   const eligibleAtBay = (mon) => bay === undefined || (mon.reservedBays ?? []).every((reserved) =>
     reserved === bay || movableBays?.has(reserved));
@@ -842,6 +842,9 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   for (const current of restrictCandidates ? [] : request.currentTeams ?? []) {
     if (current.reason) continue;
     for (const mon of current.members) {
+      // v0.5.0: a rank-0/unknown current-team member is still measured as the current
+      // team, but never re-enters the automatic recommendation pool.
+      if (rankPolicy && !simRecommendEligible(mon)) continue;
       if (eligibleAtBay(mon) && !pool.some((entry) => entry.mon.rosterIndex === mon.rosterIndex)) {
         pool.push({mon, unit: fighter(mon, level100 && isPriorityCandidate(mon))});
       }
@@ -1663,7 +1666,9 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   run.task = (team, count, report) => battle.task(unitsFor(team), count, report);
 
   if (screen.exactProjection) {
-    const error = projectionTeamError(candidates);
+    // v0.5.0 review #5: mode-aware team validation (elite / legendary Mega capture
+    // allow 1..6 members with empty slots; full-six modes keep the 6-member rule).
+    const error = projectionLineupError(candidates, {mode: kind, legendaryMega: Boolean(screen.legendaryMega)});
     if (error) throw new Error(error);
     const report = searchProgress(["전투 계산"], progressContext.index, progressContext.total, progressContext.label);
     report(0, 0, trials);
@@ -1702,10 +1707,11 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
       new Set(fixedSlots).size === fixedSlots.length;
     if (!validSlots) throw new Error("Invalid fixed slots");
     const emptySlots = Array.from({length: size}, (_, slot) => slot).filter((slot) => !fixedSlots.includes(slot));
-    const fillEntries = (screen.fillCandidates ?? []).map((spec, index) => {
-      const mon = projectionMember(spec, 1000 + index);
-      return mon ? makeEntry(project(mon)) : null;
-    }).filter(Boolean);
+    // v0.5.0: the unified lineup fill passes actual mon snapshots (fillMons) so owned
+    // candidates keep their real level/rank/bonuses; virtual full-dex candidates are
+    // built explicitly as Lv.100 rank V objects by the panel.
+    const fillEntries = (screen.fillMons ?? (screen.fillCandidates ?? []).map((spec, index) => projectionMember(spec, 1000 + index)))
+      .map((mon) => mon ? makeEntry(project(mon)) : null).filter(Boolean);
     return yield* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeTypes, threat, elite,
       compare, run, trials, deep,
       progress: searchProgress(["빈 자리 후보 평가", "빈 자리 조합 탐색", "유력 조합 재검증", "최종 조합 비교"],
@@ -1970,10 +1976,22 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
 // can run it in time slices (see safariSimulationWorker in the Safari
 // userscript). self.onmessage drains it in one pass for native workers and
 // tests; the inline wrapper passes `__pkcTask` to get the resumable task back.
+// v0.5.0: automatic recommendation pool gate (rank I+ policy). The popup sets
+// rankPolicy: true; raw engine callers/tests without the flag keep their exact roster.
+function lineupMemberSummary(mon) {
+  return {rosterIndex: mon.rosterIndex, id: mon.id, level: mon.level, rank: mon.rank,
+    rankKnown: mon.rankKnown !== false, shiny: Boolean(mon.shiny), shinyBonus: mon.shinyBonus,
+    shinyBonusEstimated: Boolean(mon.shinyBonusEstimated), lent: Boolean(mon.lent), friendName: mon.friendName,
+    virtual: Boolean(mon.virtual) || Number(mon.rosterIndex) < 0, taste: mon.taste ?? null,
+    name: mon.profile?.name ?? gameData.dex[mon.id]?.name ?? null};
+}
+
 function* simulationTask({data}) {
   const {kind, candidates, level100} = data;
   trials = simulatorTrials(kind, data.trials);
   const deep = data.deep === true;
+  const rankPolicy = data.rankPolicy === true;
+  const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon)) : candidates;
   try {
     if (kind === "shiny-trade") {
       const report = searchProgress(["이로치 교환 경로 비교"]);
@@ -1985,7 +2003,7 @@ function* simulationTask({data}) {
       return;
     }
     if (kind === "tower") {
-      self.postMessage({result: yield* towerBenchmarksTask(candidates, data.screen, trials,
+      self.postMessage({result: yield* towerBenchmarksTask(autoCandidates, data.screen, trials,
         searchProgress(["전체 보유 포켓몬으로 타워 계산"]))});
       return;
     }
@@ -2000,22 +2018,22 @@ function* simulationTask({data}) {
       return;
     }
     if (kind === "elite-league") {
-      self.postMessage({result: yield* eliteLeagueBenchmarksTask(candidates, data.region, data.tier, level100, data.currentTeam, deep,
+      self.postMessage({result: yield* eliteLeagueBenchmarksTask(autoCandidates, data.region, data.tier, level100, data.currentTeam, deep,
         data.autoSwitch, data.restrictCandidates)});
       return;
     }
     if (kind === "farm") {
       const {scenario, settings, currentTeam, jewels, memberIds} = data;
-      const result = scenario === "analysis" ? yield* analyzeFarmTeamTask(currentTeam, candidates, settings, jewels)
-        : scenario === "substitutes" ? yield* compareFarmRankSubstitutesTask(currentTeam, candidates, settings, memberIds, jewels)
-        : scenario === "best" ? yield* farmPartyOptionsTask(candidates, settings, currentTeam, deep)
-          : yield* farmForecastTask(candidates, settings, trials, searchProgress(["현재 팀 파밍 표본 계산"]));
+      const result = scenario === "analysis" ? yield* analyzeFarmTeamTask(currentTeam, autoCandidates, settings, jewels)
+        : scenario === "substitutes" ? yield* compareFarmRankSubstitutesTask(currentTeam, autoCandidates, settings, memberIds, jewels)
+        : scenario === "best" ? yield* farmPartyOptionsTask(autoCandidates, settings, currentTeam, deep)
+          : yield* farmForecastTask(autoCandidates, settings, trials, searchProgress(["현재 팀 파밍 표본 계산"]));
       self.postMessage({result});
       return;
     }
     if (kind === "bloc" || kind === "candy") {
       const makeEntry = (mon) => eventEntry(mon, level100);
-      const entries = candidates.map(makeEntry);
+      const entries = autoCandidates.map(makeEntry);
       const current = data.currentTeam.map((mon) =>
         entries.find((entry) => entry.mon.rosterIndex === mon.rosterIndex) ?? makeEntry(mon));
       const benchmark = kind === "bloc" ? blocBossBenchmarksTask : candyFactoryBenchmarksTask;
@@ -2023,53 +2041,57 @@ function* simulationTask({data}) {
       return;
     }
     if (raidSimulationModes.includes(kind)) {
-      const result = yield* raidBenchmarksTask(kind, candidates, data.threat, data.screen, level100, undefined, deep);
+      const result = yield* raidBenchmarksTask(kind, autoCandidates, data.threat, data.screen, level100, undefined, deep);
       if (kind === "elite" || kind === "capture" && data.screen.legendaryMega) Object.assign(result, {
         opponentStage:kind === "capture" ? (data.screen.chroma ? 6 : 7) : eliteOpponentStage(data.threat.tier, data.screen.chroma),
         chroma:data.screen.chroma});
       self.postMessage({result});
       return;
     }
-    if (["elite-rank-five", "elite-rank-five-all", "elite-rank-five-custom", "elite-rank-five-fill"].includes(kind)) {
-      const custom = kind === "elite-rank-five-custom";
-      const fill = kind === "elite-rank-five-fill";
+    if (kind === "lineup-exact" || kind === "lineup-fill") {
+      const modeKind = data.modeKind === "capture" ? "capture" : "elite";
+      // v0.5.0 review #4: the worker applies the same normalized opponent snapshot
+      // (modeKind/threat.tier/screen.chroma) as team comparison, so a manually chosen
+      // stage cannot be lost on the way to the direct lineup or fill search.
+      const opponent = raidOpponentSnapshot({kind: modeKind, threat: data.threat, screen: data.screen,
+        stage: data.opponentTier ?? null});
+      const screen = {...opponent.screen, currentTeam: [], formCandidates: [], megaInventory: null,
+        fullDexProjection: false, projectionAlternatives: false, diagnosticCapture: false,
+        exactProjection: kind === "lineup-exact", fillProjection: kind === "lineup-fill",
+        fillMons: kind === "lineup-fill" ? (data.fillMons ?? []) : undefined};
+      if (kind === "lineup-exact") {
+        const validation = projectionLineupError(candidates, {mode: opponent.kind, legendaryMega: Boolean(screen.legendaryMega)});
+        if (validation) throw new Error(validation);
+      }
+      const outcome = yield* raidBenchmarksTask(opponent.kind, candidates, opponent.threat, screen, false, undefined, deep,
+        {label: kind === "lineup-exact" ? "가상 편성" : "빈 자리 조합", index: 0, total: 1});
+      if (kind === "lineup-exact") {
+        self.postMessage({result: {kind: "lineup-exact", source: "lineup", modeKind: opponent.kind,
+          scenario: {stage: opponent.stage ?? null, label: "가상 편성", best: outcome.best},
+          members: candidates.map(lineupMemberSummary), trials}});
+      } else {
+        const members = [...candidates, ...(data.fillMons ?? [])].map(lineupMemberSummary);
+        self.postMessage({result: {scenarios: [{stage: opponent.stage ?? null, label: "빈 자리 조합",
+          combos: outcome.combos, compared: outcome.compared}], compared: outcome.compared,
+          verifyTrials: outcome.verifyTrials, members, trials: Math.min(trials, rankFiveFillVerifyCap)}});
+      }
+      return;
+    }
+    if (kind === "elite-rank-five" || kind === "elite-rank-five-all") {
       const all = kind === "elite-rank-five-all";
-      const projected = candidates.map(mon => ({...mon, rank: custom || fill ? mon.rank : 5, level:100}));
-      const requestedStage = Number(data.opponentTier);
-      const tier = eliteTierNames[requestedStage] ? requestedStage : 5;
-      const threat = {...data.threat, tier};
-      const scenarios = requestedStage === 6 ? [{stage:6, label:eliteOpponentStageLabel(6), chroma:2}]
-        : [{stage:tier, label:eliteOpponentStageLabel(tier), chroma:null}];
-      if (requestedStage !== 6 && tier === 5) scenarios.push({stage:6, label:eliteOpponentStageLabel(6), chroma:2});
-      const result = [];
-      for (const [index, {stage, label, chroma}] of scenarios.entries()) {
-        const screen = {...data.screen, chroma, currentTeam:[], formCandidates:[], megaInventory:null,
-          fullDexProjection: all, exactProjection: custom, projectionAlternatives: !custom && !fill};
-        if (fill) Object.assign(screen, {fillProjection: true, fillCandidates: data.fillCandidates ?? []});
-        const outcome = yield* raidBenchmarksTask("elite", projected, threat, screen, true, undefined, deep,
-          {label, index, total:scenarios.length});
-        result.push(fill
-          ? {stage, label, combos: outcome.combos, compared: outcome.compared, fillMembers: outcome.fillMembers ?? []}
-          : {stage, label, best: outcome.best, alternatives: outcome.alternatives});
-      }
-      if (fill) {
-        const members = projected.map(({id, rosterIndex, rank, shiny, shinyBonus, taste}) =>
-          ({id, rosterIndex, rank, shiny, shinyBonus, taste, fixed:true}));
-        const seenMembers = new Set(members.map((member) => member.rosterIndex));
-        for (const scenario of result) for (const member of scenario.fillMembers) {
-          if (seenMembers.has(member.rosterIndex)) continue;
-          seenMembers.add(member.rosterIndex);
-          members.push({...member, fixed:false});
-        }
-        const fixedSlots = projected.map((mon) => -mon.rosterIndex - 1);
-        const fillSlots = Array.from({length: 6}, (_, slot) => slot).filter((slot) => !fixedSlots.includes(slot));
-        self.postMessage({result: {scenarios: result.map(({fillMembers, ...scenario}) => scenario), source:"fill",
-          members, fixedSlots, fillSlots, count: projected.length, trials: Math.min(trials, rankFiveFillVerifyCap)}});
-        return;
-      }
-      self.postMessage({result: all || custom ? {scenarios:result, source:all ? "all" : "custom",
-        members:projected.map(({id, rosterIndex, rank, shiny, shinyBonus, taste}) => ({id, rosterIndex, rank, shiny, shinyBonus, taste})),
-        count:projected.length, trials} : result});
+      // Owned V keeps the real level (only the rank is projected to V) and lent copies
+      // keep their actual rank / owner shiny bonus (v0.5.0 review #3); the full-dex
+      // V search is an explicit virtual Lv.100/rank V assumption.
+      const projected = candidates.map(mon => ({...mon, rank: !all && mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));
+      const opponent = raidOpponentSnapshot({kind: "elite", threat: data.threat, screen: data.screen,
+        stage: data.opponentTier ?? null});
+      const screen = {...opponent.screen, currentTeam: [], formCandidates: [], megaInventory: null,
+        fullDexProjection: all, exactProjection: false, projectionAlternatives: true};
+      const outcome = yield* raidBenchmarksTask(opponent.kind, projected, opponent.threat, screen, false, undefined, deep,
+        {label: all ? "전체 도감 V" : "내 보유 V", index: 0, total: 1});
+      self.postMessage({result: {scenarios: [{stage: opponent.stage ?? opponent.threat.tier ?? 5,
+        label: all ? "전체 도감 V" : "내 보유 V", best: outcome.best, alternatives: outcome.alternatives}],
+        source: all ? "all" : "owned", members: projected.map(lineupMemberSummary), count: projected.length, trials}});
       return;
     }
     if (kind === "expedition-audit") {
@@ -2082,7 +2104,7 @@ function* simulationTask({data}) {
     if (kind === "expedition-peaks") {
       const excludedThemes=excludedExpeditionThemes(data.excludedThemes);
       const keys = allowedExpeditionThemes(excludedThemes);
-      const pool = [...new Map(candidates.filter(mon=>mon.expedition && !mon.usedToday && !mon.away)
+      const pool = [...new Map(autoCandidates.filter(mon=>mon.expedition && !mon.usedToday && !mon.away)
         .map(mon=>[mon.rosterIndex,mon])).values()];
       const starts = unlockedExpeditionStarts(data.undergroundBest);
       const totals = expeditionLootTotals(data.undergroundPlates);
@@ -2105,7 +2127,7 @@ function* simulationTask({data}) {
     }
     if (kind === "expedition-daily" || kind === "expedition-themes" || kind === "expedition-raid") {
       const report = searchProgress(["탐험 테마 상성 계산", "오늘 전체 편성 탐색", "팀 간 개체 교환", `추천팀 테마당 ${trials}회 검증`]);
-      const result = yield* dailyExpeditionPlanTask({...data, includeMining:true}, level100, report);
+      const result = yield* dailyExpeditionPlanTask({...data, candidates: autoCandidates, includeMining:true}, level100, report);
       const best = result.plans.reduce((top, plan) => !top || plan.mean > top.mean ? plan : top, null);
       yield* attachExpeditionOrderComparison(best, data, level100, deep);
       self.postMessage({result});
@@ -2121,10 +2143,10 @@ function* simulationTask({data}) {
     const slots = [];
     const starts = unlockedExpeditionStarts(data.undergroundBest);
     for (const [i, request] of requests.entries()) {
-      slots.push(yield* slotTeamsTask(request, candidates, data.dexEnd, level100,
+      slots.push(yield* slotTeamsTask(request, autoCandidates, data.dexEnd, level100,
         searchProgress(["개체 비교", "편성 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`], i, segments,
           request.bay === undefined ? themes[request.theme].name : `${request.bay + 1}번 갱도`), deep, data.autoSwitch,
-        {allowExchanges, movableBays, restrictCandidates:data.restrictCandidates, miningStarts:starts}));
+        {allowExchanges, movableBays, restrictCandidates:data.restrictCandidates, miningStarts:starts, rankPolicy}));
     }
     const stages = ["갱도별 편성 배정", "자리 교환 후보 비교", "전체 다시 배정", "시작 층별 보상 계산"];
     const report = searchProgress(stages, slots.length, segments);
