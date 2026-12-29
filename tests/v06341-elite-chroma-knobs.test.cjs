@@ -60,14 +60,14 @@ test("simulation-worker applies shinyEliteKnobs only to chroma elites and legend
   assert.ok(worker.includes("battleOptions = {power: powerFactor * shinyPower};"));
 });
 
-test("Safari userscript embeds the v0.6.341 elite chroma knobs and v0.6.351 build", () => {
+test("Safari userscript embeds the v0.6.341 elite chroma knobs and v0.6.353 build", () => {
   const safariKnobs = loadConst(safari, /const shinyEliteKnobs = (\{[\s\S]*?\});/, "safari shinyEliteKnobs");
   for (const [id, value] of Object.entries(added)) {
     assert.deepEqual(safariKnobs[id], value, id);
   }
   assert.equal(safari.split('"71501":[0.8,0.965]').length - 1, 1);
-  assert.equal(safari.split('build: "ab134b0fa7"').length - 1, 2);
-  assert.equal(safari.split("v0.6.351 (build ab134b0fa7)").length - 1, 2);
+  assert.equal(safari.split('build: "fcec65bbe0"').length - 1, 2);
+  assert.equal(safari.split("v0.6.353 (build fcec65bbe0)").length - 1, 2);
   assert.ok(!safari.includes('build: "3a36937a76"'));
 });
 

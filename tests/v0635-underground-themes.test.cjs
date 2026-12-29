@@ -134,12 +134,12 @@ test("Safari userscript embeds the v0.6.35 themes, pools and wall helper in both
   assert.equal(safari.split("if (ranking !== \"reference\" || !expeditionBenchmarks[theme]) return byGuards;").length - 1, 2);
 });
 
-test("shiny trade data records v0.6.351 build and SHINY_MYST.POP threshold", () => {
-  assert.equal(tradeData.build, "ab134b0fa7");
+test("shiny trade data records v0.6.353 build and SHINY_MYST.POP threshold", () => {
+  assert.equal(tradeData.build, "fcec65bbe0");
   assert.equal(tradeData.shinyMyst.POP, 2 / 3);
   assert.ok(!Array.isArray(tradeData.shinyMyst.POP));
-  assert.ok(tradeSrc.includes("PokéCatch v0.6.351 (build ab134b0fa7)"));
-  assert.equal(safari.split('build: "ab134b0fa7"').length - 1, 2);
+  assert.ok(tradeSrc.includes("PokéCatch v0.6.353 (build fcec65bbe0)"));
+  assert.equal(safari.split('build: "fcec65bbe0"').length - 1, 2);
   assert.equal(safari.split("\"POP\":0.6666666666666666").length - 1, 2);
   assert.ok(!safari.includes('"POP":[0.3333333333333333,0.6666666666666666]'));
 });
@@ -161,17 +161,21 @@ test("patch card #guide-patch-0635 uses the mobile summary box and section bulle
   assert.ok(card.includes("WALL_DEEP"));
 });
 
-test("#guide-patch-notes records 141 entries at v0.6.351 with the latest three details", () => {
+test("#guide-patch-notes records 143 entries at v0.6.353 with the latest three details", () => {
   const start = index.indexOf('id="guide-patch-notes"');
   const end = index.indexOf("</details>", start);
   const notes = index.slice(start, end);
-  assert.ok(notes.includes("인게임 변경 기록 141건 · v0.6.351(12/28) 기준"));
-  assert.ok(notes.includes("141건 · 2026-10-10 ~ 2026-12-28"));
-  assert.ok(notes.includes("최근 3개 버전(v0.6.351 / v0.6.35 / v0.6.342)"));
-  for (const h of ["v0.6.351 · ", "v0.6.35 · ", "v0.6.342 · 제안 취소 수수료 안내"]) {
+  assert.ok(notes.includes("인게임 변경 기록 143건 · v0.6.353(12/28) 기준"));
+  assert.ok(notes.includes("143건 · 2026-10-10 ~ 2026-12-28"));
+  assert.ok(notes.includes("최근 3개 버전(v0.6.353 / v0.6.352 / v0.6.351)"));
+  for (const h of ["v0.6.353 · ", "v0.6.352 · ", "v0.6.351 · "]) {
     assert.ok(notes.includes("<h4>" + h), "missing detail: " + h);
   }
   assert.ok(!notes.includes("<h4>v0.6.341 · "));
+  assert.ok(!notes.includes("<h4>v0.6.35 · "));
+  assert.ok(!notes.includes("<h4>v0.6.342 · "));
+  assert.ok(notes.includes("<strong>v0.6.35 · 지하통로 새 테마"));
+  assert.ok(notes.includes("<strong>v0.6.342 · 제안 취소 수수료 안내"));
   assert.ok(notes.includes("<strong>v0.6.341 · 전설 메가 이로치 조정"));
 });
 
@@ -180,8 +184,8 @@ test("v0.6.35 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("app.443c0fff1a.js"));
   assert.ok(doc.includes("4683d5b759"));
   assert.ok(doc.includes("140건"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.116");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.4.116");
-  assert.match(safari, /^\/\/ @version\s+0\.4\.116$/m);
-  assert.ok(safari.includes('version: "0.4.116", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.4.117");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.4.117");
+  assert.match(safari, /^\/\/ @version\s+0\.4\.117$/m);
+  assert.ok(safari.includes('version: "0.4.117", site: "https://lppresident.github.io/pokecatch-extension"'));
 });

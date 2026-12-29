@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.116</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.4.117</span></a>
       </nav>
     </div>
   </header>
@@ -454,13 +454,95 @@
           <summary>
             <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
             <span class="gb-summary">
-              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-28">12/28</time></span>
-              <strong>업데이트 노트 · 전체 펼치기</strong><span class="gb-sub">게임 공식 업데이트 내역과 버전별 패치 카드 17건 · v0.6.351(12/28)까지</span>
+              <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-29">12/29</time></span>
+              <strong>업데이트 노트 · 전체 펼치기</strong><span class="gb-sub">게임 공식 업데이트 내역과 버전별 패치 카드 19건 · v0.6.353(12/28)까지</span>
             </span>
-            <span class="gb-impact">v0.6.351</span><span class="gb-expand" aria-hidden="true"></span>
+            <span class="gb-impact">v0.6.353</span><span class="gb-expand" aria-hidden="true"></span>
           </summary>
           <div class="gb-body gb-update-list">
             <p class="muted">아래 카드를 누르면 해당 버전의 변경 내용이 펼쳐집니다. <strong>업데이트</strong> 필터를 누르면 이 묶음이 열립니다.</p>
+            <details class="gb-post" id="guide-patch-06353" data-guide-category="patch">
+              <summary>
+                <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
+                <span class="gb-summary">
+                  <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-29">12/29</time></span>
+                  <strong>X(트위터) 브라우저 저장 안내 · Google 로그인 안내 · 버그 신고 채널 수정</strong><span class="gb-sub">v0.6.353 · X에서 Discord로 온라인 저장·이어하기, X에서 Google 로그인 불가 안내와 주소 복사, 설정 버그 신고 채널 복구, 트레이너 카드 가로 모드 초상 미리보기</span>
+                </span>
+                <span class="gb-impact">v0.6.353</span><span class="gb-expand" aria-hidden="true"></span>
+              </summary>
+              <div class="gb-body">
+                <p class="gb-version">v0.6.353 · 2026-12-28 (파리) · 12/29 04:28 KST 반영 · 버그 수정</p>
+                <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+                  <li>🐦 <strong>X(트위터)에서 열었다면</strong>: 로그인 전까지는 게임이 X의 브라우저에만 저장돼 잃어버릴 수 있음 — Discord로 로그인해 온라인 저장 후 Safari·Chrome에서 같은 계정으로 이어하기</li>
+                  <li>🔐 <strong>X에서는 Google 로그인 불가</strong>: Google 버튼을 누르면 Discord로 로그인하고 게임을 지키는 방법(주소 복사 포함)을 알려 주는 창이 뜹니다</li>
+                  <li>🐞 <strong>설정 ‘버그 신고’</strong>: 다시 올바른 Discord 채널을 엽니다</li>
+                  <li>📱 <strong>트레이너 카드</strong>: 휴대폰을 가로로 돌려도 초상 미리보기가 더 이상 첫 번째 줄의 외형을 가리지 않습니다</li>
+                </ul></div>
+                <div class="gb-patch-grid">
+                  <div class="gb-patch-section"><h4>💾 X(트위터)에서 플레이한다면</h4><ul class="gb-patch-list">
+                    <li>X의 링크로 게임을 열면 로그인하기 전까지 게임이 <strong>X의 브라우저에만 저장</strong>돼 잃어버릴 수 있습니다.</li>
+                    <li>게임에서 <strong>Discord로 로그인</strong>하면 게임이 온라인에 저장됩니다.</li>
+                    <li>그다음 Safari나 Chrome에서 pokecatch-online.app을 열고 <strong>같은 Discord 계정</strong>으로 로그인하면 게임을 그대로 이어서 할 수 있습니다.</li>
+                  </ul></div>
+                  <div class="gb-patch-section"><h4>🐛 버그 수정</h4><ul class="gb-patch-list">
+                    <li><strong>로그인</strong>: X의 브라우저에서는 Google을 쓸 수 없습니다. 이제 그곳에서 Google 버튼을 누르면 로그인하고 게임을 지키는 방법을 알려 줍니다.</li>
+                    <li><strong>설정</strong>: ‘버그 신고’가 다시 올바른 Discord 채널을 엽니다.</li>
+                    <li><strong>트레이너 카드</strong>: 휴대폰을 가로로 돌려도 초상 미리보기가 더 이상 첫 번째 줄의 외형을 가리지 않습니다.</li>
+                  </ul></div>
+                  <div class="gb-patch-section"><h4>🔎 게임 코드에서 확인한 내용</h4><ul class="gb-patch-list">
+                    <li><strong>데이터 스냅샷은 v0.6.351과 동일</strong>: POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·CONFIG·FORMS·STATUS 모두 변동 없음 → <strong>확장 데이터·시뮬레이터·타입별 TOP 5 변동 없음</strong>.</li>
+                    <li><strong>X(트위터) 감지</strong>: <code>/Twitter/.test(navigator.userAgent)</code>로 X 인앱 브라우저를 알아보고, Google 버튼을 누르면 안내 창(“Google ne marche pas dans X”)과 주소 복사(<code>Adresse copiée !</code>)를 보여 줍니다. 언어 파일에는 안내 문구 4쌍(8개 문자열)만 추가됐습니다.</li>
+                    <li><strong>버그 신고 채널</strong>: Discord 채널 링크가 <code>…/1558176197089689610</code>에서 <code>…/1577658665635291146</code>로 바뀌었습니다.</li>
+                    <li><strong>가로 모드 트레이너 카드</strong>: CSS에 <code>@media (max-height: 500px){.tc-pin.on&gt;div{display:none}}</code>가 추가돼 화면 높이가 낮을 때 초상 미리보기 줄을 숨깁니다.</li>
+                  </ul></div>
+                </div>
+                <aside class="gb-thread"><div><time datetime="2026-12-29">12/29</time> <strong>확장 데이터·시뮬레이터는 그대로예요</strong></div><p>이번 패치는 데이터·상수 변경이 없어 시뮬레이터와 타입별 TOP 5는 변동이 없습니다. 확장은 교환 데이터의 빌드 표기만 v0.6.353으로 맞췄고, 게임 화면의 로그인·트레이너 카드 표시는 그대로 동작합니다.</p></aside>
+                <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1558176191184240682" target="_blank" rel="noopener">공식 Discord 변경 이력</a> · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">게임 v0.6.353 변경 기록(notes/ko.json)</a> · <a href="https://pokecatch-online.app/bundle/app.a8d6877e98.js" target="_blank" rel="noopener">클라이언트 번들 대조</a></p>
+              </div>
+            </details>
+            <details class="gb-post" id="guide-patch-06352" data-guide-category="patch">
+              <summary>
+                <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
+                <span class="gb-summary">
+                  <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-29">12/29</time></span>
+                  <strong>트레이너 카드 빈 공간 제거 · 친구 우정 게이지 · 교환 위시리스트 배지 · 지하통로 타입 아이콘 · 팀 선택</strong><span class="gb-sub">v0.6.352 · 트레이너 카드 초상 미리보기·빈 공간, 우정 게이지 21/40 → 절반 조금 넘게, 위시리스트 이로치 알림 배지 제외, 작은 휴대폰 지하통로 타입 아이콘, PC 팀 선택 큰 포켓몬 축소</span>
+                </span>
+                <span class="gb-impact">v0.6.352</span><span class="gb-expand" aria-hidden="true"></span>
+              </summary>
+              <div class="gb-body">
+                <p class="gb-version">v0.6.352 · 2026-12-28 (파리) · 12/29 03:01 KST 반영 · 버그 수정</p>
+                <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+                  <li>🃏 <strong>트레이너 카드</strong>: 휴대폰 초상 미리보기 가림 수정 · 앞면 아래 큰 빈 공간 제거(보이는 면에 맞춰 창 크기 조정)</li>
+                  <li>👥 <strong>친구</strong>: 우정 게이지가 표시된 포인트에 맞게 채워짐 — 21/40이면 절반을 조금 넘게</li>
+                  <li>🔁 <strong>교환</strong>: 어떤 희귀도의 오늘 교환을 모두 마치면 위시리스트의 그 희귀도 이로치는 알림 배지에서 제외</li>
+                  <li>📱 <strong>지하통로·팀 선택</strong>: 작은 휴대폰 상대 타입 아이콘 크기 복구 · PC에서 큰 포켓몬이 이름에 바짝 붙지 않게 약간 축소</li>
+                </ul></div>
+                <div class="gb-patch-grid">
+                  <div class="gb-patch-section"><h4>🃏 트레이너 카드</h4><ul class="gb-patch-list">
+                    <li>휴대폰에서 초상 미리보기가 더 이상 첫 번째 줄의 외형을 가리지 않습니다.</li>
+                    <li>앞면 아래의 큰 빈 공간이 사라졌습니다. 이제 창이 보이는 면에 맞춰집니다.</li>
+                  </ul></div>
+                  <div class="gb-patch-section"><h4>👥 친구 · 🔁 교환</h4><ul class="gb-patch-list">
+                    <li><strong>친구</strong>: 우정 게이지가 표시된 포인트에 맞게 채워집니다(21/40이면 절반을 조금 넘음).</li>
+                    <li><strong>교환</strong>: 어떤 희귀도의 오늘 교환을 모두 마치면, 위시리스트에 있는 그 희귀도의 색이 다른 포켓몬은 더 이상 알림 배지에 표시되지 않습니다.</li>
+                  </ul></div>
+                  <div class="gb-patch-section"><h4>📱 지하통로 · 팀 선택</h4><ul class="gb-patch-list">
+                    <li><strong>지하통로</strong>: 작은 휴대폰에서 상대의 타입이 원래 크기로 돌아왔습니다.</li>
+                    <li><strong>팀 선택</strong>: 컴퓨터에서 큰 포켓몬이 조금 작아져 더 이상 이름에 바짝 붙지 않습니다.</li>
+                  </ul></div>
+                  <div class="gb-patch-section"><h4>🔎 게임 코드에서 확인한 내용</h4><ul class="gb-patch-list">
+                    <li><strong>데이터 스냅샷은 v0.6.351과 동일</strong>: POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·CONFIG·FORMS·STATUS 모두 변동 없음 → <strong>확장 데이터·시뮬레이터·타입별 TOP 5 변동 없음</strong>.</li>
+                    <li><strong>트레이너 카드 CSS</strong>: <code>.tc-breg{overflow:clip}</code>·<code>.tc-face{max-height:6000px}</code>·<code>.tc-flip… .tc-face{max-height:0;overflow:hidden}</code>로 안 보이는 면의 높이를 접어 앞면 아래 빈 공간을 없앴습니다.</li>
+                    <li><strong>우정 게이지</strong>: 채움 비율이 이전 레벨 구간 기준 <code>(D-이전)/(다음-이전)</code>에서 <strong>다음 레벨 대비 <code>D/다음×100</code></strong>으로 바뀌었습니다(예: 21/40 → 52.5%).</li>
+                    <li><strong>위시리스트 알림 배지</strong>: 오늘 그 희귀도에 남은 이로치 교환 수(<code>shinyLeft</code> − 오늘 올린 같은 희귀도 이로치 오퍼)가 0이면 해당 이로치를 배지 집계에서 뺍니다.</li>
+                    <li><strong>지하통로 타입 아이콘</strong>: 작은 화면 축소 규칙이 일본어(<code>:lang(ja)</code>, 310px)에만 적용되도록 한정돼 한국어 등에서는 원래 크기를 유지합니다.</li>
+                    <li><strong>팀 선택</strong>: PC 2열 타일의 최대 크기가 72에서 <strong>66</strong>(<code>tileScale(id, 2, 66)</code>)으로 줄었습니다.</li>
+                  </ul></div>
+                </div>
+                <aside class="gb-thread"><div><time datetime="2026-12-29">12/29</time> <strong>확장 데이터·시뮬레이터는 그대로예요</strong></div><p>이번 패치는 데이터·상수 변경이 없어 시뮬레이터와 타입별 TOP 5는 변동이 없습니다. 확장은 교환 데이터의 빌드 표기만 v0.6.353으로 맞췄습니다.</p></aside>
+                <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1558176191184240682" target="_blank" rel="noopener">공식 Discord 변경 이력</a> · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">게임 v0.6.352 변경 기록(notes/ko.json)</a> · <a href="https://pokecatch-online.app/bundle/app.a8d6877e98.js" target="_blank" rel="noopener">클라이언트 번들 대조</a></p>
+              </div>
+            </details>
             <details class="gb-post" id="guide-patch-06351" data-guide-category="patch">
               <summary>
                 <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
@@ -530,16 +612,49 @@
               <summary>
                 <span class="gb-art"><img src="assets/item-icons/vs-recorder.png" alt="" width="48" height="48"></span>
                 <span class="gb-summary">
-                  <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-28">12/28</time></span>
-                  <strong>게임 공식 업데이트 내역 (개발자 패치노트)</strong><span class="gb-sub">인게임 변경 기록 141건 · v0.6.351(12/28) 기준 · 최신순 한국어 정리</span>
+                  <span class="gb-post-meta"><span>업데이트</span><time datetime="2026-12-29">12/29</time></span>
+                  <strong>게임 공식 업데이트 내역 (개발자 패치노트)</strong><span class="gb-sub">인게임 변경 기록 143건 · v0.6.353(12/28) 기준 · 최신순 한국어 정리</span>
                 </span>
-                <span class="gb-impact">v0.6.351</span><span class="gb-expand" aria-hidden="true"></span>
+                <span class="gb-impact">v0.6.353</span><span class="gb-expand" aria-hidden="true"></span>
               </summary>
               <div class="gb-body">
-                <p class="gb-version">기준 v0.6.351 · 2026-12-28 · 인게임 설정 → 변경 기록(Changelog) 원문</p>
-                <p>개발자(Julien / SireChaussette)가 게임 안 <strong>설정 → 변경 기록</strong>에 직접 남긴 공식 패치노트를 프랑스어 원문에서 옮겨 정리했습니다. v0.6.33부터 변경 기록이 언어별 파일(<code>notes/ko.json</code>)로 나뉘어, 앱이 불러오는 기록은 <strong>141건 · 2026-10-10 ~ 2026-12-28</strong>입니다. 원문에 없는 내용은 넣지 않았고 최신 버전부터 이어집니다. 최근 3개 버전(v0.6.351 / v0.6.35 / v0.6.342)은 자세히, 그 앞은 버전별 한 줄 요약입니다.</p>
-                <h4>최신 · v0.6.351 ~ v0.6.342 (12/28)</h4>
+                <p class="gb-version">기준 v0.6.353 · 2026-12-28 · 인게임 설정 → 변경 기록(Changelog) 원문</p>
+                <p>개발자(Julien / SireChaussette)가 게임 안 <strong>설정 → 변경 기록</strong>에 직접 남긴 공식 패치노트를 프랑스어 원문에서 옮겨 정리했습니다. v0.6.33부터 변경 기록이 언어별 파일(<code>notes/ko.json</code>)로 나뉘어, 앱이 불러오는 기록은 <strong>143건 · 2026-10-10 ~ 2026-12-28</strong>입니다. 원문에 없는 내용은 넣지 않았고 최신 버전부터 이어집니다. 최근 3개 버전(v0.6.353 / v0.6.352 / v0.6.351)은 자세히, 그 앞은 버전별 한 줄 요약입니다.</p>
+                <h4>최신 · v0.6.353 ~ v0.6.351 (12/28)</h4>
                 <div class="gb-patch-grid gb-patch-grid--detail">
+                  <div><h4>v0.6.353 · X(트위터) 브라우저 저장 안내·Google 로그인 안내·버그 신고 채널 수정 (12/28)</h4>
+                    <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+                      <li>🐦 X 브라우저에서 열면 로그인 전까지 게임이 X에만 저장 — Discord로 로그인해 온라인 저장 후 Safari·Chrome에서 같은 계정으로 이어하기</li>
+                      <li>🔐 X에서는 Google 로그인 불가 — Google 버튼을 누르면 Discord 로그인·주소 복사 방법을 알려 주는 안내 창</li>
+                      <li>🐞 설정 ‘버그 신고’가 다시 올바른 Discord 채널을 엽니다 · 트레이너 카드 가로 모드 초상 미리보기 수정</li>
+                    </ul></div>
+                    <section class="gb-patch-section"><h5>💾 X에서 플레이한다면</h5><ul class="gb-patch-list">
+                      <li>로그인 전까지는 게임이 X의 브라우저에만 있어 잃어버릴 수 있습니다. 게임에서 Discord로 로그인하면 온라인에 저장되고, Safari·Chrome에서 같은 Discord 계정으로 로그인하면 그대로 이어서 할 수 있습니다.</li>
+                    </ul></section>
+                    <section class="gb-patch-section"><h5>🐛 버그 수정</h5><ul class="gb-patch-list">
+                      <li>X의 브라우저에서 Google 버튼을 누르면 로그인하고 게임을 지키는 방법을 알려 줍니다. ‘버그 신고’가 올바른 Discord 채널을 열고, 휴대폰 가로 모드에서 초상 미리보기가 첫 번째 줄 외형을 가리지 않습니다.</li>
+                    </ul></section>
+                  </div>
+                  <div><h4>v0.6.352 · 트레이너 카드 빈 공간 제거·친구 우정 게이지·교환 위시리스트 배지 (12/28)</h4>
+                    <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+                      <li>🃏 트레이너 카드: 휴대폰 초상 미리보기 가림 수정 · 앞면 아래 큰 빈 공간 제거</li>
+                      <li>👥 친구: 우정 게이지가 표시 포인트에 맞게(21/40 → 절반을 조금 넘게)</li>
+                      <li>🔁 교환: 오늘 그 희귀도 교환을 모두 마치면 위시리스트 이로치를 알림 배지에서 제외</li>
+                      <li>📱 지하통로 작은 휴대폰 타입 아이콘 크기 복구 · 팀 선택 PC 큰 포켓몬 약간 축소</li>
+                    </ul></div>
+                    <section class="gb-patch-section"><h5>🃏 트레이너 카드</h5><ul class="gb-patch-list">
+                      <li>휴대폰에서 초상 미리보기가 첫 번째 줄 외형을 가리지 않습니다.</li>
+                      <li>앞면 아래의 큰 빈 공간이 사라지고 창이 보이는 면에 맞춰집니다.</li>
+                    </ul></section>
+                    <section class="gb-patch-section"><h5>👥 친구 · 🔁 교환</h5><ul class="gb-patch-list">
+                      <li>우정 게이지가 표시된 포인트에 맞게 채워집니다(21/40이면 절반을 조금 넘음).</li>
+                      <li>어떤 희귀도의 오늘 교환을 모두 마치면 위시리스트의 그 희귀도 이로치는 알림 배지에서 빠집니다.</li>
+                    </ul></section>
+                    <section class="gb-patch-section"><h5>📱 지하통로 · 팀 선택</h5><ul class="gb-patch-list">
+                      <li>작은 휴대폰에서 상대 타입 아이콘 크기가 원래대로 돌아옵니다.</li>
+                      <li>PC에서 큰 포켓몬이 조금 작아져 이름에 바짝 붙지 않습니다.</li>
+                    </ul></section>
+                  </div>
                   <div><h4>v0.6.351 · 제작자 한마디 창·교환 후보 수요별 정리·친구 3시간 새로고침 (12/28)</h4>
                     <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
                       <li>💬 제작자 한마디 창: 다음에 게임을 열 때 딱 한 번 — 오래 플레이한 계정에만 후원 버튼 포함</li>
@@ -563,46 +678,10 @@
                       <li><strong>화면</strong>: 팀 선택 큰 포켓몬 잘림(태블릿 대여 포함)·PC 검색 흔들림·지하통로 시작 층 선택 겹침·PC 메가 필터 사용자 지정 순서·도감 희귀도 필터 빈 지방 숨김·미발견 실루엣·친구 코드를 고쳤습니다.</li>
                     </ul></section>
                   </div>
-                  <div><h4>v0.6.35 · 지하통로 새 테마 6개·바위 30초·테마별 탐험 일지 (12/27)</h4>
-                    <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
-                      <li>⛏️ 지하통로 테마 6→12개(수풀·공업·빙결·유골·아지트·운석) — 모든 타입이 두 테마에 등장</li>
-                      <li>⏱️ 바위 채굴 45→30초 · 출발 층 단축 · 250층부터 바위당 5초</li>
-                      <li>📒 테마별 탐험 일지·팀 화면에서 출발 층 선택·주얼 “부수기…” 버튼 왼쪽</li>
-                      <li>🧭 팀 선택 컴퓨터 확대·바쁜 포켓몬 회색 자리표시·속도 개선·이로치 알·도감 몬스터볼·로그인 수정</li>
-                    </ul></div>
-                    <section class="gb-patch-section"><h5>⛏️ 지하통로</h5><ul class="gb-patch-list">
-                      <li>새 탐험 테마 6개(수풀 풀·벌레·페어리, 공업 전기·강철·독, 빙결 얼음·물·비행, 유골 고스트·땅·바위, 아지트 격투·악·노말, 운석 드래곤·불꽃·에스퍼)가 추가되고, 기존 6개와 합쳐 모든 타입이 두 테마에서 주역이 됩니다.</li>
-                      <li>처음 6개 테마는 더 깊고 어두운 새 배경·새 바위·분위기 연출로 바뀌었습니다.</li>
-                      <li>바위 채굴 시간이 층마다 45초 → 30초, 25~100층 출발 시 더 짧아지고, 250층부터는 바위 하나에 5초입니다.</li>
-                      <li>테마별 탐험 일지(최고 기록 팀·최근 팀 재사용), 팀 화면에서 출발 층 선택, 탐험 결과를 탐험 카드에 바로 표시, 주얼 “부수기…” 버튼 왼쪽 고정.</li>
-                    </ul></section>
-                    <section class="gb-patch-section"><h5>🧭 편의성</h5><ul class="gb-patch-list">
-                      <li>팀 선택 컴퓨터 영역 확대. 전설의 구역·엘리트 리그에서 지하통로·키우미집·교환 중인 포켓몬은 회색 자리표시로 남습니다.</li>
-                      <li>자리를 비운 동안 계산·게임 시작·첫 방문 내려받기·도감·팀/컴퓨터·게임코너·교환·배틀 계산 속도 개선.</li>
-                    </ul></section>
-                    <section class="gb-patch-section"><h5>🐛 버그 수정</h5><ul class="gb-patch-list">
-                      <li>오래된 바로가기·북마크로 열 때마다 로그아웃되던 문제, 배틀타워·친구 선물 이로치 알의 이미 가진 모습 포함, 도감 이로치 몬스터볼 표시, 최신 Safari 연출 사각형 수정.</li>
-                    </ul></section>
-                  </div>
-                  <div><h4>v0.6.342 · 제안 취소 수수료 안내·교환 가이드 문구·iPad 메뉴 (12/27)</h4>
-                    <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
-                      <li>🔁 교환 제안 취소 창에 잃게 되는 수수료를 표시 — 아무도 받지 않고 제안이 끝나야만 환불</li>
-                      <li>📖 게임 가이드 교환 페이지 문구 조정: 표시된 시간이 지나면 성사 가능성이 낮아진다는 안내</li>
-                      <li>📱 iPad 왼쪽 메뉴 맨 아래까지 스크롤 · 가이드·Discord 버튼 잘림 수정</li>
-                    </ul></div>
-                    <section class="gb-patch-section"><h5>🔁 교환</h5><ul class="gb-patch-list">
-                      <li>제안을 철회하는 창에 “수수료 {n} ₽를 잃습니다. 수수료는 아무도 받지 않은 채 제안이 끝나야만 돌려받습니다.” 안내가 붙습니다.</li>
-                      <li>수수료 금액과 반환 규칙은 그대로이고, 이미 올린 제안을 취소할 때의 안내만 추가됐습니다.</li>
-                    </ul></section>
-                    <section class="gb-patch-section"><h5>📖 게임 가이드</h5><ul class="gb-patch-list">
-                      <li>교환 페이지 수요 표 위에 “오퍼는 표시된 시간 안에 성사될 가능성이 가장 높고, 그 시간이 지나면 가능성이 낮아집니다.”라는 안내가 추가됐습니다.</li>
-                    </ul></section>
-                    <section class="gb-patch-section"><h5>🐛 버그 수정</h5><ul class="gb-patch-list">
-                      <li>iPad: 왼쪽 메뉴를 맨 아래까지 스크롤할 수 있고, 가이드·Discord 버튼이 더 이상 잘리지 않습니다.</li>
-                    </ul></section>
-                  </div>
                 </div>
                 <h4>12월 27일 · v0.6.341 ~ v0.6.34</h4>
+                <div class="gb-thread"><time datetime="2026-12-27">12/27</time><strong>v0.6.35 · 지하통로 새 테마 6개·바위 30초·테마별 탐험 일지</strong> 지하통로 탐험 테마 6개(수풀·공업·빙결·유골·아지트·운석)를 추가해 총 12개가 됐고, 바위 채굴 시간이 45초에서 30초로 줄어 250층부터는 바위 하나에 5초입니다. 테마별 탐험 일지·팀 화면에서 출발 층 선택·주얼 ‘부수기’ 버튼 왼쪽 고정·도감 몬스터볼·최신 Safari 연출·이로치 알이 추가됐습니다.</div>
+                <div class="gb-thread"><time datetime="2026-12-27">12/27</time><strong>v0.6.342 · 제안 취소 수수료 안내·교환 가이드 문구·iPad 메뉴</strong> 교환 제안을 철회하는 창에 잃게 되는 수수료를 표시하며(아무도 받지 않고 제안이 끝나야만 환불), 게임 가이드 교환 페이지에 표시된 시간이 지나면 성사 가능성이 낮아진다는 안내가 붙었습니다. iPad 왼쪽 메뉴를 맨 아래까지 스크롤하고 가이드·Discord 버튼 잘림을 고쳤습니다.</div>
                 <div class="gb-thread"><time datetime="2026-12-27">12/27</time><strong>v0.6.341 · 전설 메가 이로치 조정·교환 편의성</strong> 전설 메가 레이드 이로치 8종의 HP를 ×0.8, 공격력을 ×0.96~0.98로 낮췄습니다(일반·엘리트 I~V는 그대로). 교환에서 내 제안 한 줄 표시·✨ Shiny 전환·받을 종 수요 순 정렬과 수요·지방·도감 미등록 필터가 추가되고, 게임 가이드 교환 페이지에 수요 등급별 확률·시간과 시장 분위기 효과표가 붙었습니다. 도감(휴대폰) 발견 장소에서 챕터 페이지 바로 열기, 키우미집 부화 시간 줄바꿈, iPhone·iPad 오래된 파일 정리를 고쳤습니다.</div>
                 <div class="gb-thread"><time datetime="2026-12-27">12/27</time><strong>v0.6.34 · 키우미집 마나피 이로치 알·교환 규칙 정리</strong> 마나피가 부화하면 알 100개를 더 부화한 뒤 마나피와 신오의 수로로 돌아가 확정 이로치 알을 받습니다(이미 이로치 마나피면 두 번째 알은 일반). 이로치 교환에서 일반 모습을 미리 잡아 둬야 하던 조건을 없앴고, 지하통로 기록이 0부터 다시 시작하며 꺼 둔 동안의 키우미집 사탕 XP와 iPhone·iPad 이미지·글자 높이를 고쳤습니다.</div>
                 <h4>12월 26일 · v0.6.332 ~ v0.6.33</h4>
@@ -749,7 +828,7 @@
                 <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>버그 사냥</strong> 도시 교환 컷신, 전투, 챕터 루프, 모바일 수정.</div>
                 <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>교환 정상화</strong> 교환 접수 오류 긴급 수정과 메뉴 정리.</div>
                 <div class="gb-thread"><time datetime="2026-10-10">10/10</time><strong>온라인 교환과 살아있는 도시</strong> 플레이어 간 온라인 교환, 도시 연출, 무지개시티 카지노, 가방.</div>
-                <p class="gb-source">원문: 게임 v0.6.351 변경 기록(설정 → 변경 기록 · <code>notes/ko.json</code>) · 141건 전수 확인 · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">pokecatch-online.app</a></p>
+                <p class="gb-source">원문: 게임 v0.6.353 변경 기록(설정 → 변경 기록 · <code>notes/ko.json</code>) · 143건 전수 확인 · <a href="https://pokecatch-online.app/" target="_blank" rel="noopener">pokecatch-online.app</a></p>
               </div>
             </details>
             <details class="gb-post" id="guide-patch-0635" data-guide-category="patch">
@@ -1703,6 +1782,143 @@
                     <p class="gb-source">2026년 12월 26일 확인 · <a href="https://pokecatch-online.app/bundle/app.b8edcb9121.js" target="_blank" rel="noopener">게임 클라이언트 v0.6.331 (3590dc75ba) 코드</a> · 검증 스크립트: <code>audit_type_top5_v0633.js</code></p>
                   </div>
                 </details>
+        <details class="gb-post" id="guide-battle-tower-forms" data-guide-category="tower">
+          <summary>
+            <span class="gb-art"><img src="assets/item-icons/medal-gold.png" alt="" width="48" height="48"></span>
+            <span class="gb-summary">
+              <span class="gb-post-meta"><span>배틀타워</span><time datetime="2026-12-29">12/29</time></span>
+              <strong>배틀타워 폼 가이드 — 어떤 폼이 탑에 오르나</strong><span class="gb-sub">종당 1자리로 묶이는 폼 vs 각자 한 자리 · 아르세우스 특수 · 6마리 선발·층수 레벨 제한 · v0.6.353</span>
+            </span>
+            <span class="gb-impact">v0.6.353</span><span class="gb-expand" aria-hidden="true"></span>
+          </summary>
+          <div class="gb-body">
+            <div class="gv-banner" style="--gv-a:#3d63e0;--gv-b:#1b2454"><div class="gv-banner-text"><span class="gv-eyebrow">배틀타워 · InsomniacPillow · v0.6.353</span><h4>어떤 폼이 배틀타워에 오르나?</h4><p>배틀타워는 <strong>종당 한 마리</strong>만 출전합니다. 어떤 폼은 같은 종으로 묶이고, 어떤 폼은 각자 한 자리를 차지합니다.</p></div><div class="gv-banner-badges"><span class="gv-meta">6마리 선발 + 예비</span><span class="gv-meta">층수 ±10레벨</span><span class="gv-meta">12/28 코드 v0.6.353</span></div></div>
+            <div class="gb-key-points"><strong>한눈에 보기</strong><ul>
+              <li>🏆 <strong>가장 강한 1마리가 종의 대표</strong>: 실능력치 합(레벨·랭크·포록·이로치 보너스)이 가장 높은 개체가 그 종의 한 자리를 차지합니다</li>
+              <li>✨ <strong>이로치도 같은 종은 한 자리</strong> · 기절해도 다른 폼이나 중복 개체가 대신 들어오지 않습니다</li>
+              <li>🧩 <strong>1자리 공유 11종 + 아르세우스 특수</strong>: 테오키스·게노세크트·기라티나·토네로스·볼트로스·랜드로스·쉐이미·메로에타(종족값 합 동일), 로토무·큐레무·후파(종족값 합 상이), 아르세우스는 1자리로 모든 타입에 대응</li>
+              <li>🎯 <strong>6마리 선발 + 예비 대기</strong>: 층 기본 레벨보다 10레벨 넘게 낮으면 불가, 10레벨 안쪽 우선, 28층부터 Lv.100도 포함 · HP는 층 사이에 회복되지 않음</li>
+            </ul></div>
+            <div class="gv-strip-head"><h4>핵심 규칙 3가지</h4><span>가장 강한 한 마리 · 이로치 여부 무관 · 기절해도 대체 불가</span></div>
+            <div class="gv-kpis">
+              <div class="gv-kpi"><small>가장 강한 1마리</small><b>종당 한 자리</b><span>실능력치 합 = 레벨·랭크·포록·이로치 보너스</span></div>
+              <div class="gv-kpi"><small>이로치 여부</small><b>같은 종은 한 자리</b><span>일반이든 이로치든 둘 중 하나만 출전</span></div>
+              <div class="gv-kpi"><small>기절했을 때</small><b>대체 불가</b><span>다른 폼이나 중복 개체가 대신 들어오지 않음</span></div>
+            </div>
+            <div class="gv-callout gv-callout--calc"><p><strong>예 — 기라티나</strong>: 어나더 Lv.100 랭크 V · 오리진 Lv.100 랭크 I · 여분 어나더 랭크 III를 보유하면 실능력치 합이 가장 높은 <strong>어나더 Lv.100 랭크 V</strong> 한 마리만 오릅니다. 오리진은 다른 폼이라도 대기하고, 기절해도 대신 들어오지 않습니다.</p></div>
+            <div class="gv-strip-head"><h4>1자리 공유 — 종족값 합이 같은 8종</h4><span>종족값 합이 같아 육성이 승부를 가릅니다 · 가장 강한 폼 하나만</span></div>
+            <div class="gv-zone-grid">
+              <article class="gv-zone" style="--zc1:#c8528a;--zc2:#6b2247"><header class="gv-zone-head"><h4>테오키스</h4><span class="gv-types"><span class="gv-type" style="--tc:#F9759F">에스퍼</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="테오키스"><i class="gv-mon-fb" aria-hidden="true">테</i></span><strong>노말폼</strong><small>기본</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="테오키스 (deoxys-attack)"><i class="gv-mon-fb" aria-hidden="true">테</i></span><strong>어택폼</strong><small>공격형</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="테오키스 (deoxys-defense)"><i class="gv-mon-fb" aria-hidden="true">테</i></span><strong>디펜스폼</strong><small>방어형</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="테오키스 (deoxys-speed)"><i class="gv-mon-fb" aria-hidden="true">테</i></span><strong>스피드폼</strong><small>속도형</small></li>
+              </ul></article>
+              <article class="gv-zone" style="--zc1:#7a8a3c;--zc2:#3f4820"><header class="gv-zone-head"><h4>게노세크트</h4><span class="gv-types"><span class="gv-type" style="--tc:#B7C94A">벌레</span><span class="gv-type" style="--tc:#C6C7DC">강철</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="게노세크트"><i class="gv-mon-fb" aria-hidden="true">게</i></span><strong>기본</strong><small>드라이브 없음</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="게노세크트"><i class="gv-mon-fb" aria-hidden="true">게</i></span><strong>아쿠아카세트</strong><small>물 테크노블래스터</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="게노세크트"><i class="gv-mon-fb" aria-hidden="true">게</i></span><strong>번개카세트</strong><small>전기 테크노블래스터</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="게노세크트"><i class="gv-mon-fb" aria-hidden="true">게</i></span><strong>블레이즈카세트</strong><small>불꽃 테크노블래스터</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="게노세크트"><i class="gv-mon-fb" aria-hidden="true">게</i></span><strong>프리즈카세트</strong><small>얼음 테크노블래스터</small></li>
+              </ul></article>
+              <article class="gv-zone" style="--zc1:#6b3fa0;--zc2:#3a1f5c"><header class="gv-zone-head"><h4>기라티나</h4><span class="gv-types"><span class="gv-type" style="--tc:#9B7FD4">고스트</span><span class="gv-type" style="--tc:#8E6BFF">드래곤</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="기라티나"><i class="gv-mon-fb" aria-hidden="true">기</i></span><strong>어나더폼</strong><small>기본</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="기라티나 (giratina-origin)"><i class="gv-mon-fb" aria-hidden="true">기</i></span><strong>오리진폼</strong><small>그리드 월드</small></li>
+              </ul></article>
+              <article class="gv-zone" style="--zc1:#3f8fb0;--zc2:#1f4c5e"><header class="gv-zone-head"><h4>토네로스</h4><span class="gv-types"><span class="gv-type" style="--tc:#B7A4F7">비행</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="토네로스"><i class="gv-mon-fb" aria-hidden="true">토</i></span><strong>화신폼</strong><small>기본</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="토네로스 (tornadus-therian)"><i class="gv-mon-fb" aria-hidden="true">토</i></span><strong>영물폼</strong><small>거울</small></li>
+              </ul></article>
+              <article class="gv-zone" style="--zc1:#c8a52c;--zc2:#6b5716"><header class="gv-zone-head"><h4>볼트로스</h4><span class="gv-types"><span class="gv-type" style="--tc:#F7D02C">전기</span><span class="gv-type" style="--tc:#B7A4F7">비행</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="볼트로스"><i class="gv-mon-fb" aria-hidden="true">볼</i></span><strong>화신폼</strong><small>기본</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="볼트로스 (thundurus-therian)"><i class="gv-mon-fb" aria-hidden="true">볼</i></span><strong>영물폼</strong><small>거울</small></li>
+              </ul></article>
+              <article class="gv-zone" style="--zc1:#b07a3c;--zc2:#5c3e1c"><header class="gv-zone-head"><h4>랜드로스</h4><span class="gv-types"><span class="gv-type" style="--tc:#E4C67A">땅</span><span class="gv-type" style="--tc:#B7A4F7">비행</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="랜드로스"><i class="gv-mon-fb" aria-hidden="true">랜</i></span><strong>화신폼</strong><small>기본</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="랜드로스 (landorus-therian)"><i class="gv-mon-fb" aria-hidden="true">랜</i></span><strong>영물폼</strong><small>거울</small></li>
+              </ul></article>
+              <article class="gv-zone" style="--zc1:#3f9a4a;--zc2:#1f5c2a"><header class="gv-zone-head"><h4>쉐이미</h4><span class="gv-types"><span class="gv-type" style="--tc:#7AC74C">풀</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="쉐이미"><i class="gv-mon-fb" aria-hidden="true">쉐</i></span><strong>랜드폼</strong><small>기본</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="쉐이미 (shaymin-sky)"><i class="gv-mon-fb" aria-hidden="true">쉐</i></span><strong>스카이폼</strong><small>그라시데아 꽃</small></li>
+              </ul></article>
+              <article class="gv-zone" style="--zc1:#8a6fb0;--zc2:#47345e"><header class="gv-zone-head"><h4>메로에타</h4><span class="gv-types"><span class="gv-type" style="--tc:#C9C8A2">노말</span><span class="gv-type" style="--tc:#F9759F">에스퍼</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="메로엣타"><i class="gv-mon-fb" aria-hidden="true">메</i></span><strong>보이스폼</strong><small>노래하는 모습</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="메로엣타 (meloetta-pirouette)"><i class="gv-mon-fb" aria-hidden="true">메</i></span><strong>스텝폼</strong><small>춤추는 모습</small></li>
+              </ul></article>
+            </div>
+            <div class="gv-strip-head"><h4>1자리 공유 — 종족값 합이 다른 3종</h4><span>숫자는 기본 스탯 총합 · 같은 육성이면 합이 높은 폼이 먼저</span></div>
+            <div class="gv-zone-grid">
+              <article class="gv-zone" style="--zc1:#d95a2b;--zc2:#8f2d16"><header class="gv-zone-head"><h4>로토무</h4><span class="gv-types"><span class="gv-type" style="--tc:#F7D02C">전기</span><span class="gv-type" style="--tc:#9B7FD4">고스트</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="로토무"><i class="gv-mon-fb" aria-hidden="true">로</i></span><strong>노말</strong><small>440</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="로토무"><i class="gv-mon-fb" aria-hidden="true">로</i></span><strong>히트폼</strong><small style="color:var(--gb-gold);font-weight:800">520</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="로토무"><i class="gv-mon-fb" aria-hidden="true">로</i></span><strong>워시폼</strong><small style="color:var(--gb-gold);font-weight:800">520</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="로토무"><i class="gv-mon-fb" aria-hidden="true">로</i></span><strong>프로스트폼</strong><small style="color:var(--gb-gold);font-weight:800">520</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="로토무"><i class="gv-mon-fb" aria-hidden="true">로</i></span><strong>스핀폼</strong><small style="color:var(--gb-gold);font-weight:800">520</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="로토무"><i class="gv-mon-fb" aria-hidden="true">로</i></span><strong>커트폼</strong><small style="color:var(--gb-gold);font-weight:800">520</small></li>
+              </ul></article>
+              <article class="gv-zone" style="--zc1:#4d8fd0;--zc2:#2a5487"><header class="gv-zone-head"><h4>큐레무</h4><span class="gv-types"><span class="gv-type" style="--tc:#8E6BFF">드래곤</span><span class="gv-type" style="--tc:#8FE4E0">얼음</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="큐레무"><i class="gv-mon-fb" aria-hidden="true">큐</i></span><strong>큐레무</strong><small>660</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="큐레무 (kyurem-black)"><i class="gv-mon-fb" aria-hidden="true">큐</i></span><strong>블랙큐레무</strong><small style="color:var(--gb-gold);font-weight:800">700</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="큐레무 (kyurem-white)"><i class="gv-mon-fb" aria-hidden="true">큐</i></span><strong>화이트큐레무</strong><small style="color:var(--gb-gold);font-weight:800">700</small></li>
+              </ul></article>
+              <article class="gv-zone" style="--zc1:#a03a8a;--zc2:#571f49"><header class="gv-zone-head"><h4>후파</h4><span class="gv-types"><span class="gv-type" style="--tc:#F9759F">에스퍼</span><span class="gv-type" style="--tc:#9B7FD4">고스트</span></span></header><ul class="gv-tier-chips" style="padding:8px">
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="후파"><i class="gv-mon-fb" aria-hidden="true">후</i></span><strong>굴레에 갇힌 후파</strong><small>600</small></li>
+                <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="후파 (hoopa-unbound)"><i class="gv-mon-fb" aria-hidden="true">후</i></span><strong>굴레를 벗어난 후파</strong><small style="color:var(--gb-gold);font-weight:800">680</small></li>
+              </ul></article>
+            </div>
+            <div class="gv-pair">
+              <div class="gv-callout"><strong>🌈 아르세우스는 1자리, 그러나 모든 타입</strong>
+                <p>한 마리만 오르지만, 상대에 따라 보유한 폼 중 <strong>가장 유리한 플레이트</strong>를 씁니다. 다른 포켓몬은 이렇게 하지 않습니다.</p>
+                <p>가장 강한 아르세우스 한 마리가 선발되고, 전투 중 상대에 맞춰 타입만 바뀝니다. 레벨·랭크·이로치·포록은 선발 개체 기준을 유지합니다.</p>
+                <span class="gv-types"><span class="gv-type" style="--tc:#C9C8A2">노말</span><span class="gv-type" style="--tc:#FF8A3D">불꽃</span><span class="gv-type" style="--tc:#63A0FF">물</span><span class="gv-type" style="--tc:#7AC74C">풀</span><span class="gv-type" style="--tc:#F7D02C">전기</span><span class="gv-type" style="--tc:#8FE4E0">얼음</span><span class="gv-type" style="--tc:#E4645C">격투</span><span class="gv-type" style="--tc:#C067C0">독</span><span class="gv-type" style="--tc:#E4C67A">땅</span><span class="gv-type" style="--tc:#B7A4F7">비행</span><span class="gv-type" style="--tc:#F9759F">에스퍼</span><span class="gv-type" style="--tc:#B7C94A">벌레</span><span class="gv-type" style="--tc:#CDBA58">바위</span><span class="gv-type" style="--tc:#9B7FD4">고스트</span><span class="gv-type" style="--tc:#8E6BFF">드래곤</span><span class="gv-type" style="--tc:#B59279">악</span><span class="gv-type" style="--tc:#C6C7DC">강철</span><span class="gv-type" style="--tc:#F091BE">페어리</span></span>
+              </div>
+              <div class="gv-warn"><strong>⚠ 다른 팀에서는 금지, 배틀타워에서는 허용</strong>
+                <p>다른 팀(레이드·전설 구역·엘리트 등)에서는 레시라무+화이트큐레무, 제크로무+블랙큐레무, 메가 2마리 이상을 함께 넣을 수 없습니다. <strong>배틀타워는 이 규칙을 검사하지 않아</strong> 나란히 싸울 수 있습니다.</p>
+                <ul>
+                  <li>레시라무 + 화이트큐레무 — 함께 출전 가능</li>
+                  <li>제크로무 + 블랙큐레무 — 함께 출전 가능</li>
+                  <li>메가진화 여러 마리 — 동시 출전 가능</li>
+                </ul>
+              </div>
+            </div>
+            <div class="gv-strip-head"><h4>폼마다 각자 한 자리 — 14종</h4><span>다른 모든 종은 폼마다 별개의 포켓몬 · 모두 각자 한 자리로 오를 수 있음</span></div>
+            <ul class="gv-tier-chips">
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="메가리자몽 X"><i class="gv-mon-fb" aria-hidden="true">리</i></span><strong>메가진화</strong><small>리자몽·메가X·메가Y 세 자리</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="원시가이오가"><i class="gv-mon-fb" aria-hidden="true">가</i></span><strong>원시회귀</strong><small>가이오가·원시가이오가 두 자리</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="비비용"><i class="gv-mon-fb" aria-hidden="true">비</i></span><strong>비비용</strong><small>무늬마다 한 자리</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="바라철록"><i class="gv-mon-fb" aria-hidden="true">바</i></span><strong>바라철록</strong><small>계절마다 한 자리</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="플라제스"><i class="gv-mon-fb" aria-hidden="true">플</i></span><strong>플라제스</strong><small>꽃마다 한 자리</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="트리미앙"><i class="gv-mon-fb" aria-hidden="true">트</i></span><strong>트리미앙</strong><small>컷마다 한 자리</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="펌킨인"><i class="gv-mon-fb" aria-hidden="true">펌</i></span><strong>펌킨인</strong><small>크기마다 한 자리</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="안농"><i class="gv-mon-fb" aria-hidden="true">안</i></span><strong>안농</strong><small>글자마다 한 자리</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="트리토돈"><i class="gv-mon-fb" aria-hidden="true">돈</i></span><strong>트리토돈</strong><small>바다마다 한 자리</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="탱탱겔"><i class="gv-mon-fb" aria-hidden="true">탱</i></span><strong>탱탱겔</strong><small>수컷·암컷 각각</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="화염레오"><i class="gv-mon-fb" aria-hidden="true">화</i></span><strong>화염레오</strong><small>수컷·암컷 각각</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="킬가르도"><i class="gv-mon-fb" aria-hidden="true">킬</i></span><strong>킬가르도</strong><small>실드폼·블레이드폼</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="불비달마"><i class="gv-mon-fb" aria-hidden="true">불</i></span><strong>불비달마</strong><small>보통·달마모드</small></li>
+              <li class="gv-chip"><span class="gv-mon" data-guide-pokemon="캐스퐁"><i class="gv-mon-fb" aria-hidden="true">캐</i></span><strong>캐스퐁</strong><small>날씨마다 한 자리</small></li>
+            </ul>
+            <div class="gv-strip-head"><h4>6마리 선발, 나머지는 대기</h4><span>보유한 전체 컬렉션이 강한 순서대로 줄을 섭니다</span></div>
+            <div class="gv-kpis">
+              <div class="gv-kpi"><small>너무 낮음</small><b>±10레벨 미만 불가</b><span>층 기본 레벨보다 10레벨 넘게 낮으면 출전하지 않음</span></div>
+              <div class="gv-kpi"><small>층 레벨 ±10</small><b>먼저 출전</b><span>10레벨 안쪽이면 먼저 출전 · 28층부터는 Lv.100도 포함</span></div>
+              <div class="gv-kpi"><small>너무 높음</small><b>예비 대기</b><span>10레벨 넘게 높으면 예비로 기다립니다</span></div>
+            </div>
+            <div class="gv-callout gv-callout--calc"><p><strong>처음 6마리가 서고, 기절할 때마다 다음 한 마리가 들어옵니다.</strong></p><p><strong>HP는 층 사이에 회복되지 않습니다.</strong> 명단의 기준선은 주간 도전 시작 시점에 정해지니 좋아하는 폼을 먼저 키우세요.</p><p>싸우지 않는 포켓몬: 고유(unique) 포켓몬과 키우미집 포켓몬. 지하통로에 있는 포켓몬은 싸웁니다. PC와 지하통로 포켓몬은 후보에 포함됩니다.</p></div>
+            <div class="gv-notes"><h4>알아둘 점 · 출처</h4><ul>
+              <li>원본: <strong>PokeCatch Helper × InsomniacPillow</strong> — 게임 코드 <strong>v0.6.353</strong>(2026-12-28) 기준. 장면·스프라이트: Poke'Catch.</li>
+              <li>게임 내 도움말도 같은 규칙을 씁니다: “가장 강한 폼 하나만. 로토무도 같아.” · “한 마리만. 상대마다 가장 유리한 플레이트를 써.” · “맡긴 포켓몬은 안 싸워. 지하통로에 있는 포켓몬은 싸워.”</li>
+              <li>같은 주제의 게임 코드 정리 카드: <a href="#guide-battle-tower">배틀타워 출전 규칙과 육성 전략</a>(12/22, v0.6.292).</li>
+            </ul></div>
+            <details class="fold gb-image-full gb-orig">
+              <summary>원본 인포그래픽 보기 (1775×5500 · 12/28 InsomniacPillow · v0.6.353)</summary>
+              <a class="gb-guide-image gb-guide-image--full" href="assets/guide-1229/battle-tower-forms.webp" target="_blank" rel="noopener"><img src="assets/guide-1229/battle-tower-forms.webp" alt="배틀타워 폼 가이드 인포그래픽 (v0.6.353, InsomniacPillow)" width="1775" height="5500" loading="lazy" decoding="async"></a>
+              <p class="muted gb-image-note">원본 인포그래픽 이미지입니다. 누르면 새 창에서 크게 열립니다.</p>
+            </details>
+            <aside class="gb-thread"><div><time datetime="2026-12-29">12/29</time> <strong>같은 주제의 게임 코드 정리</strong></div><p>출전 순서·이로치 중복·아르세우스 자동 타입·층별 최소 레벨 표는 <a href="#guide-battle-tower">배틀타워 출전 규칙과 육성 전략</a> 카드에도 정리돼 있습니다.</p></aside>
+            <p class="gb-source"><a href="https://discord.com/channels/1558172928649207899/1572678629161443501/1587227449534447646" target="_blank" rel="noopener">커뮤니티 공략 원문 · InsomniacPillow (Discord #guide-and-tips)</a></p>
+          </div>
+        </details>
         <details class="gb-post" id="guide-battle-tower" data-guide-category="tower">
           <summary>
             <span class="gb-art"><img src="assets/item-icons/medal-gold.png" alt="" width="48" height="48"></span>
@@ -2296,8 +2512,9 @@
     </section>
     <section id="sources" aria-labelledby="source-title">
       <div class="section-head"><div><p class="eyebrow">REFERENCE</p><h2 id="source-title">원본 자료</h2></div></div>
-      <p class="intro">12월 8일에 공유된 1차 가이드 9종과 12월 26~28일 <strong>@destryyy 갱신본 8종</strong>입니다. 각 이미지에 측정 버전이 표시돼 있습니다. 최신 패치의 게임 규칙과 획득 조건은 v0.6.241 배포 클라이언트에서 확인했습니다. 순위와 시간당 수치는 표에 적힌 원본 실험 버전 기준입니다. <a href="https://pokecatch-online.app/bundle/app.0f1c482e35.js">대조한 게임 코드</a></p>
+      <p class="intro">12월 8일에 공유된 1차 가이드 9종과 12월 26~28일 <strong>@destryyy 갱신본 8종</strong>, 그리고 12월 29일 <strong>InsomniacPillow 배틀타워 폼 가이드</strong>입니다. 각 이미지에 측정 버전이 표시돼 있습니다. 최신 패치의 게임 규칙과 획득 조건은 v0.6.241 배포 클라이언트에서 확인했습니다. 순위와 시간당 수치는 표에 적힌 원본 실험 버전 기준입니다. <a href="https://pokecatch-online.app/bundle/app.0f1c482e35.js">대조한 게임 코드</a></p>
       <div class="source-grid">
+        <div class="source-entry"><a href="assets/guide-1229/battle-tower-forms.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/battle-tower-forms-thumb.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>배틀타워 폼 가이드</span><small>v0.6.353 · 12/29 InsomniacPillow</small></a><a class="source-text" href="#guide-battle-tower-forms">본문 정리</a></div>
         <div class="source-entry"><a href="assets/guide-1228/underground-top10-v0635.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/underground-top10-v0635-thumb.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>지하통로 12개 구역 TOP 10</span><small>v0.6.35 · 12/28 최신</small></a><a class="source-text" href="#guide-underground-top10">본문 정리</a></div>
         <div class="source-entry"><a href="assets/guide-1228/legendary-rank-v0633.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/legendary-rank-v0633-thumb.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>전설 랭크업 티어표</span><small>v0.6.33 · 12/26 최신</small></a><a class="source-text" href="#guide-legendary-rank">본문 정리</a></div>
         <div class="source-entry"><a href="assets/guide-1228/mega-top20-v0633.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/mega-top20-v0633-thumb.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>메가 TOP 20</span><small>v0.6.33 · 12/26 최신</small></a><a class="source-text" href="#guide-mega-top20">본문 정리</a></div>
@@ -2317,7 +2534,7 @@
         <div class="source-entry"><a href="assets/guide-1208/tastes-guide.webp" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/tastes-guide.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>포록 취향과 트리미앙</span><small>v0.6.01 · 커트 조합</small></a><a class="source-text" href="#furfrou-trims">본문 정리</a></div>
         <a href="assets/arceus.png" target="_blank" rel="noopener"><img class="source-thumbnail" src="assets/source-thumbnails/arceus.webp" width="68" height="52" alt="" loading="lazy" decoding="async"><span>아르세우스 공략표</span><small>6개 조합 · v0.5.19</small></a>
       </div>
-      <p class="muted footnote">공략 및 시뮬레이션 자료 제작: @destryyy (1차 12/8 · 갱신본 12/19~28) · <a href="https://discord.com/channels/1558172928649207899/1572678629161443501">포케캐치 디스코드 자료 채널</a></p>
+      <p class="muted footnote">공략 및 시뮬레이션 자료 제작: @destryyy (1차 12/8 · 갱신본 12/19~28) · 배틀타워 폼 가이드: InsomniacPillow (12/29) · <a href="https://discord.com/channels/1558172928649207899/1572678629161443501">포케캐치 디스코드 자료 채널</a></p>
     </section>
 
     </section>
@@ -2325,24 +2542,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.4.116</span>
+        <span class="version-badge" title="최신 버전">v0.4.117</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.116</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.4.117</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.116</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.4.117</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.4.116</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.4.117</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -2366,7 +2583,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.116</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.4.117</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -2427,6 +2644,10 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
       <details open>
+        <summary>v0.4.117 · 게임 v0.6.353·배틀타워 폼 가이드</summary>
+        <p>게임 v0.6.353 패치 카드 2건과 InsomniacPillow의 배틀타워 폼 인포그래픽 카드를 추가하고, 교환 데이터의 빌드 표기를 v0.6.353으로 맞췄습니다.</p>
+      </details>
+      <details>
         <summary>v0.4.116 · 엘리트 전투 진단</summary>
         <p>팀 비교 결과에서 능력치·보정·첫 번째 모의 전투 타격 기록을 진단 데이터로 복사합니다. 전투 공식은 변경하지 않습니다.</p>
       </details>
