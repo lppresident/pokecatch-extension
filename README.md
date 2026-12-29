@@ -42,6 +42,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 - 게임 변경: X 브라우저 저장 경고·Discord 이어하기 안내·X에서 Google 로그인 불가 안내, 버그 신고 Discord 채널 링크 변경, 트레이너 카드 남는 면 접기·가로 모드 초상 미리보기, 친구 우정 게이지 공식(`D/다음×100`), 교환 위시리스트 배지에서 오늘 교환을 마친 희귀도 이로치 제외, 지하통로 타입 축소를 `:lang(ja)`로 한정, PC 팀 선택 타일 최대 72→66.
 - 공략 게시판: `#guide-patch-06353`·`#guide-patch-06352` 카드를 `#guide-update-notes` 맨 위에 추가(패치 카드 19건), `#guide-patch-notes` 143건·v0.6.353 기준 갱신(v0.6.35·v0.6.342는 한 줄 요약으로 이동), InsomniacPillow `BATTLE TOWER FORMS GUIDE`를 인포그래픽 카드 `#guide-battle-tower-forms`로 한국어화(`assets/guide-1229/battle-tower-forms.webp`), `#sources`에 출처 카드 추가.
 - 교환 데이터 `shiny-trade-data.js`(Safari 사본 2곳 포함) 빌드 표기만 `v0.6.353 (build fcec65bbe0)`으로 갱신. 회귀 테스트 `tests/v06353-guide-patch.test.cjs` 추가, 전체 통과. 자세한 대조표: [docs/v06353-bundle-diff.md](docs/v06353-bundle-diff.md)
+- 같은 v0.4.117 후속 수정(사이트 전용, 확장 바이너리 동일): `guide-board.css` 중첩 그리드 가드(`min-width:0`/`max-width:100%`, `.gb-table` 내부 스크롤)로 모바일 업데이트 카드 가로 넘침 차단, `#guide-battle-tower-forms`를 `#guide-update-notes` 바로 아래 공략 카드 1번으로 이동, 로토무 5폼(`assets/pokemon-icons/rotom-*.png`)·게노세크트 드라이브 4종(`genesect-*.png`) 폼 스프라이트를 `pokemon-icon-data.js`의 `sprites` 맵으로 연결.
 
 ## 게임 v0.6.351 반영 — 제작자 한마디 창·교환 수요별 정리·친구 3시간 새로고침 (공략 카드) (v0.4.109)
 - 게임 v0.6.351(빌드 `ab134b0fa7`, `app.a01ad7ce1a.js`) 번들 대조: 데이터 스냅샷(POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·FORMS·STATUS)이 v0.6.35와 같고, `CONFIG`도 `DEV_WORD.ALL_BEFORE = Date.UTC(2026, 11, 29)` 한 항목만 추가됐습니다 → **확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음**, 18타입 TOP 5 변동 없음.

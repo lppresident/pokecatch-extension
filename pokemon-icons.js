@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const {forms, named} = globalThis.pokemonIconData;
+  const {forms, named, sprites} = globalThis.pokemonIconData;
   function icon(value, shiny = false) {
     if (shiny && Number.isSafeInteger(value) && value > 0) {
       const image = document.createElement("img");
@@ -23,6 +23,14 @@
       return image;
     }
     const key = typeof value === "string" ? value.trim() : value;
+    if (typeof key === "string" && sprites?.[key]) {
+      const image = document.createElement("img");
+      image.alt = "";
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.src = sprites[key];
+      return image;
+    }
     const name = typeof key === "string" ? key.replace(/^✦\s*/, "").replace(/\s*\(.+\)$/, "") : "";
     const index = typeof key === "number" ? forms[key] ?? (key <= 1025 ? key : null) : named[key] ?? named[name];
     if (!Number.isInteger(index) || index < 1 || index >= 1644) return null;

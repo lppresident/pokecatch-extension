@@ -11,12 +11,16 @@
 .gb-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 18px 0 12px; }
 .gb-filters button { min-height: 42px; padding: 6px 14px; border: 1px solid var(--gb-line); border-radius: 9px; background: var(--gb-bg); color: var(--gb-muted); font-size: .9rem; }
 .gb-filters button:hover, .gb-filters button[aria-pressed="true"] { background: #352d26; border-color: #937449; color: var(--gb-gold); }
+/* v0.4.117 모바일 가로 넘침 방지: 중첩 그리드 항목이 내부 코드·URL·표의 최소 폭을 밀지 못하게 막는다. */
+.gb-posts, .gb-post, .gb-body, .gb-update-list, .gb-update-list > .gb-post, .gb-update-list > .gb-post > .gb-body, .gb-summary, .gb-patch-grid, .gb-patch-grid > div, .gb-patch-section, .gb-patch-list { min-width: 0; max-width: 100%; }
 .gb-posts { display: grid; gap: 8px; }
 .gb-post { --gb-accent: #b0deff; --gb-tint: #263751; background: var(--gb-panel); border: 1px solid var(--gb-line); border-radius: 12px; scroll-margin-top: 16px; }
 .gb-post[data-guide-category="ranking"] { --gb-accent: var(--gb-gold); --gb-tint: #40342a; }
 .gb-post[data-guide-category="underground"] { --gb-accent: #c5b8ff; --gb-tint: #352b56; }
 .gb-post[data-guide-category="training"] { --gb-accent: #f5bde5; --gb-tint: #422d4a; }
 .gb-post > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 13px; align-items: center; list-style: none; padding: 13px 16px; }
+.gb-post > summary > *, .gb-body > * { min-width: 0; }
+.gb-summary > strong, .gb-sub { overflow-wrap: anywhere; }
 /* v0.4.83 — 카드 링크 복사·공유 버튼 */
 .gb-share { justify-self: end; min-height: 30px; padding: 3px 9px; border: 1px solid var(--gb-line); border-radius: 8px; background: var(--gb-bg); color: var(--gb-muted); font-size: .78rem; font-weight: 650; line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .gb-share:hover { border-color: #937449; color: var(--gb-gold); }
@@ -50,7 +54,7 @@
 .gb-floor-grid > div { display: grid; gap: 4px; padding: 12px; border: 1px solid #514575; border-radius: 10px; background: linear-gradient(150deg, #382f52, #1d273d); font-size: .875rem; }
 .gb-floor-grid strong { color: #e1d7ff; font-size: 1.15rem; }
 .gb-floor-grid small { font-size: inherit; }
-.gb-table { overflow-x: auto; border: 1px solid var(--gb-line); border-radius: 9px; background: var(--gb-bg); }
+.gb-table { min-width: 0; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--gb-line); border-radius: 9px; background: var(--gb-bg); }
 .gb-table caption { padding: 9px 13px; text-align: left; color: var(--gb-ink); font-weight: 720; }
 .gb-table td, .gb-table th { padding: 7px 9px; white-space: nowrap; font-size: .875rem; }
 .gb-loot { display: block; padding: 4px 6px; border: 1px solid transparent; border-radius: 5px; background: linear-gradient(90deg,#2e3e66 var(--loot),#20293f var(--loot)); }
@@ -127,7 +131,8 @@
 .gb-patch-section + .gb-patch-section { margin-top: 2px; }
 .gb-patch-section > h4, .gb-patch-section > h5 { margin: 0; color: var(--gb-accent); font-size: .95rem; font-weight: 760; line-height: 1.4; }
 .gb-patch-list { display: grid; gap: 5px; margin: 0; padding-left: 1.15em; color: var(--gb-ink); font-size: .93rem; line-height: 1.62; overflow-wrap: anywhere; }
-.gb-patch-list code, .gb-body code { overflow-wrap: anywhere; word-break: break-word; }
+.gb-patch-list code, .gb-body code, .gb-body a, .gb-source a { overflow-wrap: anywhere; word-break: break-word; }
+.gb-body img { max-width: 100%; }
 .gb-patch-list > li::marker { color: var(--gb-accent); }
 .gb-patch-list ul { display: grid; gap: 3px; margin: 4px 0 0; padding-left: 1.1em; color: var(--gb-muted); font-size: .9rem; line-height: 1.55; }
 .gb-patch-list ul li::marker { color: #8492b0; }
