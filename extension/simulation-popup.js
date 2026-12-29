@@ -932,19 +932,20 @@ function miningTime(ms) {
 function renderExpeditionLoot(parent, forecasts) {
   if (!forecasts?.length) return;
   const withMining = forecasts.some(({miningMs}) => Number.isFinite(miningMs));
-  const grades = ["uncommon", "rare", "legendary"];
-  const maxima = grades.map(grade => Math.max(...forecasts.map(row => Number(row[grade].toFixed(2)))));
+  const grades = ["uncommon", "rare", "legendary", "mega"];
+  const maxima = grades.map(grade => Math.max(...forecasts.map(row => Number((row[grade] ?? 0).toFixed(2)))));
   const region = document.createElement("div");
   region.className = "sim-table";
   const table = document.createElement("table");
   table.setAttribute("aria-label", withMining ? "출발층별 평균 원석과 예상 채굴 시간" : "출발층별 평균 원석 획득량");
   const header = table.createTHead().insertRow();
-  const labels = ["출발", "조금 드묾", "드묾", "전설"];
+  const labels = ["출발", "조금 드묾", "드묾", "전설", "지존"];
   if (withMining) labels.push("예상 채굴");
   for (const label of labels) {
     const column = document.createElement("th");
     column.scope = "col";
     column.textContent = label;
+    if (label === "지존") column.title = "지존의 원석";
     header.append(column);
   }
   const body = table.createTBody();
@@ -956,7 +957,7 @@ function renderExpeditionLoot(parent, forecasts) {
     row.append(start);
     for (const [index, grade] of grades.entries()) {
       const cell = row.insertCell();
-      const value = forecast[grade];
+      const value = Number(forecast[grade] ?? 0);
       cell.textContent = expeditionLootCount(value);
       if (maxima[index] > 0 && Number(value.toFixed(2)) === maxima[index]) {
         cell.className = "exp-loot-max " + grade;

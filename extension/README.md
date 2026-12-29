@@ -2,7 +2,8 @@
 - `roster.js`: `currentExpedition` 스냅샷(갱도별 테마·탐험 중 여부·UID 순서·전투 정보·스냅샷 키) 추가. 탐험 중 개체는 이 스냅샷에만 넣고 추천 후보로 유출하지 않습니다.
 - `simulation-worker.js`: `expedition-current` 요청, 공유 `measureExpeditionCurrentTeam`, 순서 검증(24 탐색 시드·두 100회 구간·1.0층 기준) 추가.
 - `simulation-popup.js`·`popup.html`·`popup.css`·`popup.js`: [현재 편성] [팀 추천] 탭, 현재 편성 카드(3열·상세 펼침), 모든 추천 모드 공통 카드, “현재 → 추천” 비교, 진행률·실패 행 재시도, 이전 요청 취소.
-- Safari 유저스크립트 내장 사본·CSS·마크업 동기화, Chrome ZIP 재빌드, `tests/v04118-underground-current.test.cjs` 추가.
+- 지존의 원석 기댓값 추가 (요청사항): 원석 기댓값 표에 지존 열 추가 — 150층 미만 0 · 150~199층 0.1 · 200층 이상 0.3, 게임 `Mega.open()` 필터 반영, 대여 전리품 보너스는 원석에 미적용(`expedition-loot.js`).
+- Safari 유저스크립트 내장 사본·CSS·마크업 동기화, Chrome ZIP 재빌드, `tests/v04118-underground-current.test.cjs`·`tests/v04118-supreme-geode-loot.test.cjs` 추가.
 
 ## 포케캐치 가이드 v0.4.117 · 게임 v0.6.353 반영·배틀타워 폼 가이드
 

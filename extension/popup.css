@@ -711,3 +711,8 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 @media (min-width: 700px) {
   #sim-results .exp-card { --exp-sprite-scale: 1.1; }
 }
+.exp-loot-max.mega { color: #c85bd6; background: linear-gradient(90deg, #a8e6ff, #d6b8ff, #ffb0d8, #ffe2b0); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+@media (max-width: 359px) {
+  .exp-card-detail .sim-table table { font-size: .72rem; }
+  .exp-card-detail .sim-table th, .exp-card-detail .sim-table td { padding: 3px 2px; }
+}
