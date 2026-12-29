@@ -5588,6 +5588,198 @@ function daycarePensionTick(state, elapsedMs, {region = "kanto"} = {}) {
 
 /* ---------------- 가족 단위 배치 최적화 ---------------- */
 
+// game-data.js의 특수 폼 이름. 게임 데이터 전체를 로드하지 않는 오버레이에서도 사용한다.
+const DAYCARE_FORM_NAMES = Object.freeze({
+  17201: "피츄 (Troizépi)",
+  20101: "안농 B",
+  20102: "안농 C",
+  20103: "안농 D",
+  20104: "안농 E",
+  20105: "안농 F",
+  20106: "안농 G",
+  20107: "안농 H",
+  20108: "안농 I",
+  20109: "안농 J",
+  20110: "안농 K",
+  20111: "안농 L",
+  20112: "안농 M",
+  20113: "안농 N",
+  20114: "안농 O",
+  20115: "안농 P",
+  20116: "안농 Q",
+  20117: "안농 R",
+  20118: "안농 S",
+  20119: "안농 T",
+  20120: "안농 U",
+  20121: "안농 V",
+  20122: "안농 W",
+  20123: "안농 X",
+  20124: "안농 Y",
+  20125: "안농 Z",
+  20126: "안농 !",
+  20127: "안농 ?",
+  35101: "캐스퐁 (태양의 모습)",
+  35102: "캐스퐁 (빗방울의 모습)",
+  35103: "캐스퐁 (설운의 모습)",
+  38601: "테오키스 (어택폼)",
+  38602: "테오키스 (디펜스폼)",
+  38603: "테오키스 (스피드폼)",
+  41201: "도롱충이 (모래땅도롱)",
+  41202: "도롱충이 (슈레도롱)",
+  41301: "도롱마담 (모래땅도롱)",
+  41302: "도롱마담 (슈레도롱)",
+  42101: "체리꼬 (포지폼)",
+  42201: "깝질무 (동쪽바다의 모습)",
+  42301: "트리토돈 (동쪽바다의 모습)",
+  47901: "로토무 (히트폼)",
+  47902: "로토무 (워시폼)",
+  47903: "로토무 (프로스트폼)",
+  47904: "로토무 (스핀폼)",
+  47905: "로토무 (커트폼)",
+  48701: "기라티나 (오리진폼)",
+  49201: "쉐이미 (스카이폼)",
+  49301: "아르세우스 (불꽃)",
+  49302: "아르세우스 (물)",
+  49303: "아르세우스 (풀)",
+  49304: "아르세우스 (전기)",
+  49305: "아르세우스 (얼음)",
+  49306: "아르세우스 (격투)",
+  49307: "아르세우스 (독)",
+  49308: "아르세우스 (땅)",
+  49309: "아르세우스 (비행)",
+  49310: "아르세우스 (에스퍼)",
+  49311: "아르세우스 (벌레)",
+  49312: "아르세우스 (바위)",
+  49313: "아르세우스 (고스트)",
+  49314: "아르세우스 (드래곤)",
+  49315: "아르세우스 (악)",
+  49316: "아르세우스 (강철)",
+  49317: "아르세우스 (페어리)",
+  52101: "켄호로우 (암컷의 모습)",
+  55001: "배쓰나이 (청색근의 모습)",
+  55501: "불비달마 (달마모드)",
+  58501: "사철록 (여름의 모습)",
+  58502: "사철록 (가을의 모습)",
+  58503: "사철록 (겨울의 모습)",
+  58601: "바라철록 (여름의 모습)",
+  58602: "바라철록 (가을의 모습)",
+  58603: "바라철록 (겨울의 모습)",
+  59201: "탱그릴 (암컷의 모습)",
+  59301: "탱탱겔 (암컷의 모습)",
+  64101: "토네로스 (영물폼)",
+  64201: "볼트로스 (영물폼)",
+  64501: "랜드로스 (영물폼)",
+  64601: "블랙큐레무",
+  64602: "화이트큐레무",
+  64801: "메로엣타 (스텝폼)",
+  64901: "게노세크트 (아쿠아카세트)",
+  64902: "게노세크트 (번개카세트)",
+  64903: "게노세크트 (블레이즈카세트)",
+  64904: "게노세크트 (프리즈카세트)",
+  66601: "비비용 (군도의 모양)",
+  66602: "비비용 (대륙의 모양)",
+  66603: "비비용 (우아한 모양)",
+  66604: "비비용 (팬시한 모양)",
+  66605: "비비용 (정원의 모양)",
+  66606: "비비용 (황야의 모양)",
+  66607: "비비용 (빙설의 모양)",
+  66608: "비비용 (정글의 모양)",
+  66609: "비비용 (마린의 모양)",
+  66610: "비비용 (모던한 모양)",
+  66611: "비비용 (스콜의 모양)",
+  66612: "비비용 (오션의 모양)",
+  66613: "비비용 (볼의 모양)",
+  66614: "비비용 (설국의 모양)",
+  66615: "비비용 (대하의 모양)",
+  66616: "비비용 (사진의 모양)",
+  66617: "비비용 (사바나의 모양)",
+  66618: "비비용 (태양의 모양)",
+  66619: "비비용 (설원의 모양)",
+  66801: "화염레오 (암컷의 모습)",
+  66901: "플라베베 (노란 꽃)",
+  66902: "플라베베 (오렌지색 꽃)",
+  66903: "플라베베 (파란 꽃)",
+  66904: "플라베베 (하얀 꽃)",
+  67001: "플라엣테 (노란 꽃)",
+  67002: "플라엣테 (오렌지색 꽃)",
+  67003: "플라엣테 (파란 꽃)",
+  67004: "플라엣테 (하얀 꽃)",
+  67101: "플라제스 (노란 꽃)",
+  67102: "플라제스 (오렌지색 꽃)",
+  67103: "플라제스 (파란 꽃)",
+  67104: "플라제스 (하얀 꽃)",
+  67601: "트리미앙 (하트컷)",
+  67602: "트리미앙 (스타컷)",
+  67603: "트리미앙 (다이아컷)",
+  67604: "트리미앙 (레이디컷)",
+  67605: "트리미앙 (마담컷)",
+  67606: "트리미앙 (젠틀컷)",
+  67607: "트리미앙 (퀸컷)",
+  67608: "트리미앙 (가부키컷)",
+  67609: "트리미앙 (킹덤컷)",
+  67801: "냐오닉스 (암컷의 모습)",
+  68101: "킬가르도 (블레이드폼)",
+  70031: "메가이상해꽃",
+  70061: "메가리자몽X",
+  70062: "메가리자몽Y",
+  70091: "메가거북왕",
+  70151: "메가독침붕",
+  70181: "메가피죤투",
+  70651: "메가후딘",
+  70801: "메가야도란",
+  70941: "메가팬텀",
+  71001: "호바귀 (작은 사이즈)",
+  71002: "호바귀 (큰 사이즈)",
+  71003: "호바귀 (특대 사이즈)",
+  71101: "펌킨인 (작은 사이즈)",
+  71102: "펌킨인 (큰 사이즈)",
+  71103: "펌킨인 (특대 사이즈)",
+  71151: "메가캥카",
+  71271: "메가쁘사이저",
+  71301: "메가갸라도스",
+  71421: "메가프테라",
+  71501: "메가뮤츠X",
+  71502: "메가뮤츠Y",
+  71811: "메가전룡",
+  72001: "굴레를 벗어난 후파",
+  72081: "메가강철톤",
+  72121: "메가핫삼",
+  72141: "메가헤라크로스",
+  72291: "메가헬가",
+  72481: "메가마기라스",
+  72541: "메가나무킹",
+  72571: "메가번치코",
+  72601: "메가대짱이",
+  72821: "메가가디안",
+  73021: "메가깜까미",
+  73031: "메가입치트",
+  73061: "메가보스로라",
+  73081: "메가요가램",
+  73101: "메가썬더볼트",
+  73191: "메가샤크니아",
+  73231: "메가폭타",
+  73341: "메가파비코리",
+  73541: "메가다크펫",
+  73591: "메가앱솔",
+  73621: "메가얼음귀신",
+  73731: "메가보만다",
+  73761: "메가메타그로스",
+  73801: "메가라티아스",
+  73811: "메가라티오스",
+  73821: "원시가이오가",
+  73831: "원시그란돈",
+  73841: "메가레쿠쟈",
+  74281: "메가이어롭",
+  74451: "메가한카리아스",
+  74481: "메가루카리오",
+  74601: "메가눈설왕",
+  74751: "메가엘레이드",
+  75311: "메가다부니",
+  77191: "메가디안시",
+  90025: "피카츄",
+  90225: "일러스트레이터 피카츄",
+});
+
 let daycareNameCache = null;
 function daycareNameTable() {
   if (daycareNameCache) return daycareNameCache;
@@ -5606,7 +5798,7 @@ function daycareNameTable() {
 function daycareDisplayName(id) {
   if (typeof gameData !== "undefined" && gameData?.dex?.[id]?.name) return gameData.dex[id].name;
   const names = daycareNameTable();
-  return names[id] ?? ("도감 #" + id);
+  return DAYCARE_FORM_NAMES[id] ?? names[id] ?? names[daycareBaseId(id)] ?? ("도감 #" + id);
 }
 
 // snapshot → 가족별 배치 최적화·파트너 효율 결과.
@@ -23846,13 +24038,11 @@ function renderDaycareXp(snapshot, options = {}) {
   buddyCard.append(daycareXpEl(doc, "h3", {text: "파트너(버디) — 전투 K.O. 마일스톤"}));
   if (buddy.uid && buddy.id) {
     buddyCard.append(daycareXpLine(doc, `${buddy.shiny ? "✦ " : ""}${buddy.name} Lv.${buddy.level} · ${daycareXpPlaceNames[buddy.place] ?? buddy.place} · 등급 ${buddy.tierName} (KO 목표 ${buddy.goal}마리) · 진행 ${buddy.ko}/${buddy.goal} · 남은 ${buddy.remaining}마리`, "daycare-plan-line"));
-    buddyCard.append(daycareXpLine(doc, `마일스톤 1회 = ${daycareXpFormatXp(buddy.milestoneXp)} XP (3·B(L) = 일반 입소 1자리 5분 정산 1회분과 같은 양 · 이로치·랭크·지역 보정 없음)`));
     if (buddy.active) {
       if (buddy.inTeam && adventureXp) {
         buddyCard.append(daycareXpLine(doc, `모험 시간당 XP ${daycareXpFormatXp(adventureXp)} · 입력값`));
       }
-      buddyCard.append(daycareXpLine(doc, `가족사탕 ${daycareXpFormatXp(buddy.familyXpH)} XP/h`));
-      if (buddy.pcWaiting) buddyCard.append(daycareXpLine(doc, "코드상 기준 · 실측 미확인: PC 대기 파트너의 KO 마일스톤 지급"));
+      if (buddy.familyXpH > 0) buddyCard.append(daycareXpLine(doc, `가족사탕 ${daycareXpFormatXp(buddy.familyXpH)} XP/h`));
     } else {
       buddyCard.append(daycareXpLine(doc, `파트너 효과 꺼짐 — ${buddy.notes[0] ?? "PC·모험팀에 있을 때만 동작"} (퇴소 권고 아님)`));
     }
@@ -23864,17 +24054,19 @@ function renderDaycareXp(snapshot, options = {}) {
   // 4) 사탕
   const candy = analysis.candy;
   const candyCard = daycareXpEl(doc, "article", {class: "daycare-card", id: "daycare-xp-candy"});
-  candyCard.append(daycareXpEl(doc, "h3", {text: "사탕 환산·보유"}));
+  candyCard.append(daycareXpEl(doc, "h3", {text: "보유 사탕"}));
   candyCard.append(daycareXpLine(doc, `보유: 특대(BIG) ${candy.stock.big}개 · XL ${candy.stock.xl}개 · 이상한사탕 ${candy.stock.rare}개 · M ${candy.stock.m}개 · S ${candy.stock.s}개`, "daycare-plan-line"));
-  candyCard.append(daycareXpLine(doc, `1개당 ${regionName} 기준: BIG ${daycareXpFormatXp(candy.bigXp)} XP (${daycareXpNumberFormat.format(candy.bigPrice)}₽) · XL ${daycareXpFormatXp(candy.xlXp)} XP (${daycareXpNumberFormat.format(candy.xlPrice)}₽) · M ${daycareXpFormatXp(candy.mXp)} · S ${daycareXpFormatXp(candy.sXp)}`));
-  candyCard.append(daycareXpLine(doc, "게임의 이상한사탕은 XP 고정량이 아니라 정확히 1레벨업이에요. 확장의 '4,050,000 XP 기준'은 5×BIG 휴리스틱(게임 수치 아님)이라 여기서는 대상 레벨의 요구량(Gt)으로 계산해요."));
   host.append(candyCard);
 
   // 5) 근거 · 미확인
   const notes = daycareXpEl(doc, "details", {class: "daycare-notes", id: "daycare-xp-notes"});
-  notes.append(daycareXpEl(doc, "summary", {text: "근거 · 코드상 기준 / 실측 미확인"}));
+  notes.append(daycareXpEl(doc, "summary", {text: "계산 상세"}));
   const noteList = daycareXpEl(doc, "ul");
   for (const text of [
+    `1개당 ${regionName} 기준: BIG ${daycareXpFormatXp(candy.bigXp)} XP (${daycareXpNumberFormat.format(candy.bigPrice)}₽) · XL ${daycareXpFormatXp(candy.xlXp)} XP (${daycareXpNumberFormat.format(candy.xlPrice)}₽) · M ${daycareXpFormatXp(candy.mXp)} · S ${daycareXpFormatXp(candy.sXp)}`,
+    "이상한사탕 1개로 1레벨이 올라요.",
+    ...(buddy.uid && buddy.id ? [`파트너 마일스톤 1회당 ${daycareXpFormatXp(buddy.milestoneXp)} XP`] : []),
+    ...(buddy.active && buddy.pcWaiting ? ["PC 대기 파트너의 KO 마일스톤 지급은 코드상 기준이며 실측 전이에요."] : []),
     "지급 공식: 입소 슬롯 1개가 5분마다 정산 1회 → 같은 가족·상한 미달 수신자 N명에게 round(3·B(수신자 L)·z/N) XP. z는 입소 개체가 이로치일 때 10 (이벤트 횟수는 그대로, 받는 개체가 이로치여도 ×10 없음).",
     "PC→키우미집 이동은 수신 인원 N을 바꾸지 않아요 (이미 수신 풀 PC+모험팀+키우미집+지하통로에 포함). 입소로 달라지는 건 생산자가 되는 것과 팀·사탕 사용에서 빠지는 것.",
     "새 입소와 교체는 이로치만 추천해요. 기존 입소 개체는 현재 경험치 계산에 반영해요.",

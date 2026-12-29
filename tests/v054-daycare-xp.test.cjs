@@ -49,6 +49,17 @@ function analyze(save, options = {}) {
   return run(`daycareAnalyze(daycareSnapshotFromSave(__save, 1000), __options)`);
 }
 
+test("오버레이에서 전체 게임 데이터 없이도 특수 폼 이름을 표시한다", () => {
+  const source = vm.createContext({});
+  vm.runInContext(read("extension/game-data.js"), source);
+  const forms = vm.runInContext("Object.entries(gameData.dex).filter(([id]) => Number(id) > 1025)", source);
+  assert.ok(forms.length > 0);
+  assert.equal(run("typeof gameData"), "undefined");
+  for (const [id, {name}] of forms) assert.equal(run(`daycareDisplayName(${id})`), name, id);
+  assert.equal(run("daycareDisplayName(25)"), "피카츄");
+  assert.equal(run("daycareDisplayName(999999)"), "도감 #999999");
+});
+
 /* ---------------- 1. 정정 1: 24칸 표 재현 (오차 0.00h) ---------------- */
 const USER_TABLE = {
   0: {levels: [5, 50, 60, 70], ticks: [92, 77, 70, 61], hours: [7.67, 6.42, 5.83, 5.08]},
@@ -583,10 +594,16 @@ test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실�
   assert.equal(vm.runInContext('parseDaycareAdventureXp("")', panel), null);
   assert.ok(text.includes("파트너(버디)"));
   assert.ok(text.includes("KO 목표 5마리"));
-  assert.ok(text.includes("사탕 환산"));
-  assert.ok(text.includes("1개당 칼로스 기준: BIG 810,000 XP"));
-  assert.ok(text.includes("코드상 기준 · 실측 미확인"));
-  assert.ok(text.includes("PC 대기 파트너의 KO 마일스톤"));
+  const candy = doc.getElementById("daycare-xp-candy").textContent;
+  const buddy = doc.getElementById("daycare-xp-buddy").textContent;
+  const details = doc.getElementById("daycare-xp-notes");
+  assert.match(candy, /보유 사탕.*특대/);
+  assert.doesNotMatch(candy, /칼로스 기준/);
+  assert.doesNotMatch(buddy, /마일스톤 1회당|PC 대기 파트너의 KO|가족사탕 0 XP/);
+  assert.equal(details.hasAttribute("open"), false);
+  assert.match(details.textContent, /1개당 칼로스 기준: BIG 810,000 XP/);
+  assert.match(details.textContent, /파트너 마일스톤 1회당/);
+  assert.match(details.textContent, /PC 대기 파트너의 KO 마일스톤/);
   assert.ok(text.includes("읽기 전용"));
   assert.ok(text.includes("새 입소와 교체는 이로치만 추천해요"));
   // 6탭 구조 유지: 패널은 기존 panel-meter 안에만 있고 새 탭을 만들지 않는다
