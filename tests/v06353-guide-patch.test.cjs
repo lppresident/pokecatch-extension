@@ -92,10 +92,13 @@ test("#guide-patch-notes records 143 entries at v0.6.353 with the latest three d
   assert.ok(notes.includes("게임 v0.6.353 변경 기록"));
 });
 
-test("#guide-battle-tower-forms infographic card sits right above #guide-battle-tower with Korean gv-* visuals", () => {
+test("#guide-battle-tower-forms infographic card sits at the top right below #guide-update-notes with Korean gv-* visuals", () => {
+  const updateAt = index.indexOf('id="guide-update-notes"');
+  const undergroundAt = index.indexOf('id="guide-underground-top10"');
   const towerAt = index.indexOf('id="guide-battle-tower"');
   const formsAt = index.indexOf('id="guide-battle-tower-forms"');
   assert.ok(formsAt > 0 && formsAt < towerAt, "forms card must precede the battle tower card");
+  assert.ok(updateAt < formsAt && formsAt < undergroundAt, "forms card must be the first guide card right after #guide-update-notes");
   const block = cardBlock("guide-battle-tower-forms");
   assert.ok(block.startsWith('<details class="gb-post" id="guide-battle-tower-forms" data-guide-category="tower"'));
   const summary = block.slice(0, block.indexOf("</summary>") + 10);
@@ -134,8 +137,22 @@ test("#guide-battle-tower-forms infographic card sits right above #guide-battle-
   const keys = [...block.matchAll(/data-guide-pokemon="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(keys.length, 46);
   for (const key of new Set(keys)) {
-    assert.ok(iconData.named[key], "unresolved sprite key: " + key);
+    assert.ok(iconData.named[key] || iconData.sprites?.[key], "unresolved sprite key: " + key);
+    if (iconData.sprites?.[key]) assert.ok(fs.existsSync(path.join(root, iconData.sprites[key])), "missing sprite asset: " + iconData.sprites[key]);
   }
+  // 로토무 6폼과 게노세크트 드라이브 4종은 각각 다른 폼 스프라이트를 쓴다(기본형 중복 금지).
+  const chipKeys = [...block.matchAll(/<li class="gv-chip"><span class="gv-mon" data-guide-pokemon="([^"]+)"[\s\S]*?<strong>([^<]+)<\/strong>/g)].map((m) => [m[1], m[2]]);
+  assert.equal(chipKeys.length, 46);
+  for (const [form, sprite] of [["테오키스", 386], ["게노세크트", 649], ["기라티나", 487], ["토네로스", 641], ["볼트로스", 642], ["랜드로스", 645], ["쉐이미", 492], ["메로엣타", 648], ["로토무", 479], ["큐레무", 646], ["후파", 720]]) {
+    assert.equal(iconData.named[form], sprite, "base form sprite changed: " + form);
+  }
+  const resolve = (key) => iconData.sprites?.[key] || iconData.named[key];
+  const rotomKeys = chipKeys.filter(([k]) => k.startsWith("로토무")).map(([k]) => k);
+  assert.deepEqual(rotomKeys, ["로토무", "로토무 (rotom-heat)", "로토무 (rotom-wash)", "로토무 (rotom-frost)", "로토무 (rotom-fan)", "로토무 (rotom-mow)"]);
+  assert.equal(new Set(rotomKeys.map(resolve)).size, 6);
+  const genesectKeys = chipKeys.filter(([k]) => k.startsWith("게노세크트")).map(([k]) => k);
+  assert.equal(new Set(genesectKeys.map(resolve)).size, 5);
+  assert.ok(genesectKeys.includes("게노세크트 (genesect-douse)") && genesectKeys.includes("게노세크트 (genesect-chill)"));
   // CSS helpers already exist in the guide board stylesheet
   assert.ok(boardCss.includes(".gv-banner") && boardCss.includes(".gv-kpis") && boardCss.includes(".gv-zone-grid") && boardCss.includes(".gv-warn") && boardCss.includes(".gv-notes"));
 });

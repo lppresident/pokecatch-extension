@@ -16,9 +16,9 @@ const PATCH_IDS = [
   "guide-patch-market", "guide-patch-mega", "guide-patch-activities",
 ];
 const GUIDE_IDS = [
-  "guide-underground-top10", "guide-legendary-rank", "guide-mega-top20", "guide-rare-uncommon",
+  "guide-battle-tower-forms", "guide-underground-top10", "guide-legendary-rank", "guide-mega-top20", "guide-rare-uncommon",
   "guide-underground-teams", "guide-mega-raids", "guide-arceus-boss", "guide-candy-rankup",
-  "guide-type-top5", "guide-battle-tower-forms", "guide-battle-tower", "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
+  "guide-type-top5", "guide-battle-tower", "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
 ];
 
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
@@ -147,12 +147,15 @@ test("#guide-update-notes keeps all 19 patch cards as direct children of .gb-upd
   assert.equal(list.children.filter((c) => !["details", "p"].includes(c.tag)).length, 0);
 });
 
-test(".gb-posts holds the update-notes fold and all 14 guide cards directly", () => {
+test(".gb-posts holds the update-notes fold and all 14 guide cards directly, newest first", () => {
   let posts = null;
   walk(doc, (n) => { if (hasClass(n, "gb-posts")) posts = n; });
   assert.ok(posts, ".gb-posts missing");
   const ids = posts.children.filter((c) => c.tag === "details").map((c) => c.attrs.id);
   assert.deepEqual(ids, ["guide-update-notes", ...GUIDE_IDS]);
+  // 12/29 배틀타워 폼 가이드가 공략 카드 중 1번(최상단)이어야 한다.
+  assert.equal(ids[1], "guide-battle-tower-forms");
+  assert.equal(ids[2], "guide-underground-top10");
 });
 
 test("every gb-post card stays nested inside .gb-posts or the update-notes list", () => {
