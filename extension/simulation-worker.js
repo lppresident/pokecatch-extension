@@ -1594,8 +1594,11 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     : [1, 1];
   const [shinyHp, shinyPower] = elite && screen.chroma
     ? shinyEliteKnobs[screen.target] ?? shinyEliteKnobs[eliteBase] ?? [1, 1] : [1, 1];
+  // v0.6.354: a.CONFIG.ELITE.CHROMA.STAT — chroma elite static encounters carry sb = 15
+  // (previously the default 10% shiny bonus), so the shiny elite/chroma-Mega boss stat boost is 15%.
   const boss = fighter({id: screen.target, profile: {...target, types: foeTypes}, level: cap, rank: tier ?? 0,
-    shiny: regional || Boolean(screen.chroma || timedRaid && screen.megaShiny), shinyBonus: .1}, false, tier);
+    shiny: regional || Boolean(screen.chroma || timedRaid && screen.megaShiny),
+    shinyBonus: screen.chroma ? 0.15 : .1}, false, tier);
   let battleOptions;
   if (elite) {
     boss.hp = Math.floor(boss.stats.hp * raidLevelHp(cap) * 4.5 * 6 * hpFactor * shinyHp);

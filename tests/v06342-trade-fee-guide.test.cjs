@@ -15,8 +15,8 @@ const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari
 const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 test("v0.6.342 keeps the v0.6.34/v0.6.341 trade constants and updates only the build label", () => {
-  assert.equal(data.build, "fcec65bbe0");
-  assert.ok(dataSrc.includes("PokéCatch v0.6.353 (build fcec65bbe0)"));
+  assert.equal(data.build, "94ea9c5723");
+  assert.ok(dataSrc.includes("PokéCatch v0.6.354 (build 94ea9c5723)"));
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyNew)), [[0, 0.15]]);
   assert.equal(data.shinyMore, 3);
   assert.equal(data.shinyOffers, 3);
@@ -25,12 +25,12 @@ test("v0.6.342 keeps the v0.6.34/v0.6.341 trade constants and updates only the b
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyDemand)), [0.45, 0.8, 2.5]);
 });
 
-test("Safari userscript carries the v0.6.353 build in both data copies and version 0.5.4", () => {
-  assert.equal(safari.split('build: "fcec65bbe0"').length - 1, 2);
-  assert.equal(safari.split("PokéCatch v0.6.353 (build fcec65bbe0)").length - 1, 2);
+test("Safari userscript carries the v0.6.354 build in both data copies and version 0.5.5", () => {
+  assert.equal(safari.split('build: "94ea9c5723"').length - 1, 2);
+  assert.equal(safari.split("PokéCatch v0.6.354 (build 94ea9c5723)").length - 1, 2);
   assert.ok(!safari.includes('build: "2211e63b0a"'));
-  assert.match(safari, /^\/\/ @version\s+0\.5\.4$/m);
-  assert.ok(safari.includes('version: "0.5.4", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.match(safari, /^\/\/ @version\s+0\.5\.5$/m);
+  assert.ok(safari.includes('version: "0.5.5", site: "https://lppresident.github.io/pokecatch-extension"'));
 });
 
 test("patch card #guide-patch-06342 uses the mobile summary box and section bullets", () => {
@@ -51,14 +51,14 @@ test("patch card #guide-patch-06342 uses the mobile summary box and section bull
   assert.ok(card.includes("app.9cd34683c1.js"));
 });
 
-test("#guide-patch-notes records 143 entries at v0.6.353 with the latest three details", () => {
+test("#guide-patch-notes records 143 entries at v0.6.354 with the latest three details", () => {
   const start = index.indexOf('id="guide-patch-notes"');
   const end = index.indexOf("</details>", start);
   const notes = index.slice(start, end);
-  assert.ok(notes.includes("인게임 변경 기록 143건 · v0.6.353(12/28) 기준"));
-  assert.ok(notes.includes("143건 · 2026-10-10 ~ 2026-12-28"));
-  assert.ok(notes.includes("최근 3개 버전(v0.6.353 / v0.6.352 / v0.6.351)"));
-  for (const h of ["v0.6.353 · ", "v0.6.352 · ", "v0.6.351 · "]) {
+  assert.ok(notes.includes("인게임 변경 기록 144건 · v0.6.354(12/29) 기준"));
+  assert.ok(notes.includes("144건 · 2026-10-10 ~ 2026-12-29"));
+  assert.ok(notes.includes("최근 3개 버전(v0.6.354 / v0.6.353 / v0.6.352)"));
+  for (const h of ["v0.6.354 · ", "v0.6.353 · ", "v0.6.352 · "]) {
     assert.ok(notes.includes("<h4>" + h), "missing detail: " + h);
   }
   assert.ok(!notes.includes("<h4>v0.6.341 · "));
@@ -75,6 +75,6 @@ test("v0.6.342 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("9cd34683c1bceb74f19f53de068e52e0629d502dc4a2f80499b1b9dacac8727b"));
   assert.ok(doc.includes("89eb0ac82c"));
   assert.ok(doc.includes("139건"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.4");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.4");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.5");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.5");
 });

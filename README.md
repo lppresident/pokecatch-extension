@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.4 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.5 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,15 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 게임 v0.6.354 반영 — 보스의 분노 수정·엘리트 전설·메가 공격력 조정 (v0.5.5)
+- 게임 v0.6.354(빌드 `94ea9c5723`, `app.a1d85fb417.js`)·v0.6.353 번들 대조: POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·FORMS·STATUS는 **직전과 동일**, `CONFIG`에는 `ELITE.CHROMA.STAT: 0.15` 1건 추가.
+- **보스의 분노**: 기절한 포켓몬까지 세던 출전 팀 수(`brought`) 기준을 없애고, 매 타격마다 `TEAM_SIZE / max(1, min(TEAM_SIZE, 생존 아군 수))`만큼 오르도록 `elite-battle.js`를 변경했습니다(6마리 생존 +1, 1마리 생존 +6).
+- **전투 배율**: `simulationData.knobs` 60종 공격력 배율(HP 그대로), `shinyEliteKnobs` 71종 전체(칼로스 716~721·72001 7종 추가), `timedMegaRaids` 4종(메가야도란 0.60→0.56 · 메가피죤투 0.896→0.82 · 메가파비코리 0.82→0.755 · 메가루카리오 0.42→0.40)을 v0.6.354 번들 값으로 갱신했습니다.
+- **색이 다른 엘리트 보스 보정**: `S.chroma` 정적 조우에 `sb = ELITE.CHROMA.STAT × 100 = 15`(%)가 적용되도록 `simulation-worker.js` 보스 생성의 `shinyBonus`를 0.15로 올렸습니다(기본 10% → 15%).
+- 공식 변경 기록 **144건**(`notes/ko.json` 20 + `notes/ko-old.json` 124, 2026-10-10 ~ 2026-12-29): 챕터 날씨 48시간 이후 표시·낮·밤 필터, 지하통로 결과 동굴 배경, 무지개배지 색, 로그인 거부 안내, 복귀 포획 배너·색이 다른 전설 실제 색, 친구 대여 종료, 트레이너 카드 색이 다른 종 수, 모바일·태블릿 탭 잘림.
+- 공략 게시판: `#guide-patch-06354` 카드를 `#guide-update-notes` 맨 위에 추가(패치 카드 20건), `#guide-patch-06354`·`#guide-patch-06353`·`#guide-patch-06352` 최신 3개 상세, v0.6.351은 한 줄 요약으로 이동, `#guide-patch-06354`는 핵심 요약 박스+카테고리별 불릿으로 정리.
+- 교환 데이터 `shiny-trade-data.js`(Safari 사본 2곳 포함) 빌드 표기만 `v0.6.354 (build 94ea9c5723)`으로 갱신. 회귀 테스트 `tests/v06354-guide-patch.test.cjs` 추가, 기존 고정시드·골든 4건 갱신. 자세한 대조표: [docs/v06354-bundle-diff.md](docs/v06354-bundle-diff.md)
 
 ## 전체 UI·시뮬레이터 정리 — 6탭·보스 분석·가상 편성 통합·지하통로 컴팩트화 (v0.5.0)
 - 헤더를 **포케캐치 가이드 [사이트 ↗] [⚙] [접기]**로 단순화하고 **6개 동등 최상위 탭([현재 화면][보스 분석][내 도감][교환][전설 기록][재화 실측])**으로 재구성했습니다. 보스 분석은 독립 상태(`simSettings.bossAnalysis`)로 종류·대상·상대 단계를 어느 탭에서나 보존합니다.
