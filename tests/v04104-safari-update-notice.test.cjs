@@ -330,7 +330,7 @@ test("Safari compact controls override coarse-pointer heights without shrinking 
 
 test("Safari redesign preserves all live input IDs and groups settings and diagnostics", () => {
   const {markup, css} = safariMount();
-  for (const id of ["boss-kind", "fixed-boss-query", "fixed-boss-group", "fixed-boss", "fixed-boss-count", "fixed-stage", "boss-league-region", "boss-league-tier", "exp-objective", "exp-keep-bays", "exp-exclude-settings", "exp-exclude-list", "sim-eligibility", "sim-depth-note", "simulate"]) {
+  for (const id of ["boss-kind", "fixed-boss-query", "boss-picker-results", "fixed-boss", "fixed-boss-count", "fixed-stage", "boss-league-region", "boss-league-tier", "exp-objective", "exp-keep-bays", "exp-exclude-settings", "exp-exclude-list", "sim-eligibility", "sim-depth-note", "simulate"]) {
     assert.equal(markup.split('id="' + id + '"').length, 2, id);
   }
   assert.ok(!markup.includes('id="exp-advanced"'));

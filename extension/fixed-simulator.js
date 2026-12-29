@@ -92,15 +92,63 @@ function updateBossAnalysis(patch) {
   renderBossAnalysis();
 }
 let bossBossQuery = "";
-let bossBossGroup = "";
+let bossPickerOpen = false;
 function bossFilteredOptions(kind) {
   const bosses = fixedBossList().filter(boss => bossKindCapable(boss, kind));
   const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g, "").replaceAll("져", "저");
   const phrase = normalize(bossBossQuery);
   return bosses.filter(boss => {
     const names = [boss.label, ...(gameData.dex[boss.id].aliases ?? [])];
-    return (!bossBossGroup || bossBossGroup === boss.group) && names.some(name => normalize(name).includes(phrase));
-  });
+    return names.some(name => normalize(name).includes(phrase));
+  }).sort((a, b) => Number(normalize(b.label).startsWith(phrase)) - Number(normalize(a.label).startsWith(phrase))
+    || a.label.localeCompare(b.label, "ko"));
+}
+function setBossPickerOpen(open) {
+  bossPickerOpen = open;
+  bossBossQuery = "";
+  renderBossAnalysis();
+}
+function chooseBoss(id) {
+  bossPickerOpen = false;
+  bossBossQuery = "";
+  updateBossAnalysis({target: Number(id) || null, stage: 5});
+  void applyBossAnalysis();
+}
+function renderBossPicker(matching, current) {
+  const picker = document.getElementById("boss-picker-results");
+  const query = document.getElementById("fixed-boss-query");
+  const toggle = document.getElementById("boss-picker-toggle");
+  if (!picker || !query) return;
+  const text = bossPickerOpen ? bossBossQuery : current?.label ?? "";
+  if (query.value !== text) query.value = text;
+  query.setAttribute("aria-expanded", String(bossPickerOpen));
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", String(bossPickerOpen));
+    toggle.textContent = bossPickerOpen ? "닫기" : "⌄";
+  }
+  picker.hidden = !bossPickerOpen;
+  picker.replaceChildren();
+  if (!bossPickerOpen) return;
+  if (!matching.length) {
+    const message = document.createElement("p");
+    message.className = "detail";
+    message.textContent = "검색 결과가 없어요.";
+    picker.append(message);
+  }
+  for (const boss of matching) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = boss.label;
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(boss.id === current?.id));
+    button.addEventListener("click", () => chooseBoss(boss.id));
+    button.addEventListener("keydown", event => {
+      if (event.key === "Escape") { event.preventDefault(); setBossPickerOpen(false); }
+      if (event.key === "ArrowDown") { event.preventDefault(); button.nextElementSibling?.focus(); }
+      if (event.key === "ArrowUp") { event.preventDefault(); button.previousElementSibling?.focus(); }
+    });
+    picker.append(button);
+  }
 }
 function renderBossAnalysis() {
   const root = document.getElementById("fixed-simulator");
@@ -124,43 +172,21 @@ function renderBossAnalysis() {
   }
   const select = document.getElementById("fixed-boss");
   const query = document.getElementById("fixed-boss-query");
-  const category = document.getElementById("fixed-boss-group");
   const count = document.getElementById("fixed-boss-count");
   if (!select) return;
-  if (query && query.value !== bossBossQuery) query.value = bossBossQuery;
-  const bosses = fixedBossList().filter(boss => bossKindCapable(boss, state.kind));
-  const categories = [...new Set(bosses.map(boss => boss.group))];
-  if (category) {
-    const previous = bossBossGroup;
-    category.replaceChildren();
-    const all = document.createElement("option");
-    all.value = ""; all.textContent = "전체";
-    category.append(all);
-    for (const label of categories) {
-      const option = document.createElement("option");
-      option.value = label; option.textContent = label;
-      category.append(option);
-    }
-    category.value = categories.includes(previous) ? previous : "";
-    if (!categories.includes(previous)) bossBossGroup = "";
-  }
   const matching = bossFilteredOptions(state.kind);
   const option = (value, label) => Object.assign(document.createElement("option"), {value, textContent: label});
-  const current = fixedBossInfo(state.target);
+  const selected = fixedBossInfo(state.target);
+  const current = selected && bossKindCapable(selected, state.kind) ? selected : null;
   select.replaceChildren(option("", "상대 보스 선택"));
-  if (current && bossKindCapable(current, state.kind) && !matching.includes(current)) {
-    select.append(option(current.id, current.label + " · 선택 중"));
+  if (current && !matching.includes(current)) select.append(option(current.id, current.label));
+  for (const boss of matching) select.append(option(boss.id, boss.label));
+  select.value = current ? String(current.id) : "";
+  if (count) {
+    count.textContent = matching.length + "종";
+    count.hidden = !bossPickerOpen;
   }
-  for (const label of categories) {
-    const entries = matching.filter(boss => boss.group === label);
-    if (!entries.length) continue;
-    const group = document.createElement("optgroup");
-    group.label = label;
-    for (const boss of entries) group.append(option(boss.id, boss.label));
-    select.append(group);
-  }
-  select.value = current && bossKindCapable(current, state.kind) ? String(current.id) : "";
-  if (count) count.textContent = matching.length ? matching.length + "종" : "검색 결과 없음";
+  renderBossPicker(matching, current);
   const stageSelect = document.getElementById("fixed-stage");
   const stageRow = document.getElementById("fixed-stage-row");
   const stageOptions = bossStageOptions(current, state.kind);
@@ -196,15 +222,28 @@ function bindFixedSimulator() {
   renderBossAnalysis();
   const kind = document.getElementById("boss-kind");
   if (!kind) return;
-  kind.addEventListener("change", () => { updateBossAnalysis({kind: kind.value}); void applyBossAnalysis(); });
+  kind.addEventListener("change", () => {
+    bossPickerOpen = false; bossBossQuery = "";
+    updateBossAnalysis({kind: kind.value}); void applyBossAnalysis();
+  });
   const query = document.getElementById("fixed-boss-query");
-  const category = document.getElementById("fixed-boss-group");
-  query?.addEventListener("input", () => { bossBossQuery = query.value; renderBossAnalysis(); });
-  category?.addEventListener("change", () => { bossBossGroup = category.value; renderBossAnalysis(); });
+  query?.addEventListener("focus", () => { if (!bossPickerOpen) setBossPickerOpen(true); });
+  query?.addEventListener("click", () => { if (!bossPickerOpen) setBossPickerOpen(true); });
+  query?.addEventListener("input", () => { bossPickerOpen = true; bossBossQuery = query.value; renderBossAnalysis(); });
+  query?.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); setBossPickerOpen(false); }
+    if (event.key === "ArrowDown" && bossPickerOpen) {
+      event.preventDefault(); document.getElementById("boss-picker-results")?.querySelector("button")?.focus();
+    }
+    if (event.key === "Enter" && bossPickerOpen) {
+      const first = bossFilteredOptions(simSettings.bossAnalysis.kind)[0];
+      if (first) { event.preventDefault(); chooseBoss(first.id); }
+    }
+  });
+  document.getElementById("boss-picker-toggle")?.addEventListener("click", () => setBossPickerOpen(!bossPickerOpen));
   const select = document.getElementById("fixed-boss");
   select?.addEventListener("change", () => {
-    updateBossAnalysis({target: Number(select.value) || null, stage: 5});
-    void applyBossAnalysis();
+    chooseBoss(select.value);
   });
   document.getElementById("fixed-stage")?.addEventListener("change", ({target}) => {
     updateBossAnalysis({stage: Number(target.value) || 5});

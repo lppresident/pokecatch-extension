@@ -770,3 +770,47 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
   .exp-card-detail .sim-table table { font-size: .72rem; }
   .exp-card-detail .sim-table th, .exp-card-detail .sim-table td { padding: 3px 2px; }
 }
+
+/* Direct searchable boss picker, compact dex filters, and a single trade action. */
+#boss-picker { min-width: 0; }
+.boss-search-line { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: stretch; gap: 3px; min-width: 0; }
+#boss-picker-toggle { min-width: 27px; min-height: 30px; padding: 2px 5px; font-size: 11px; }
+#boss-picker-results { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3px; max-height: 176px; overflow-y: auto; overflow-x: hidden; padding: 4px; margin-top: 3px; border: 1px solid var(--line); border-radius: 6px; }
+#boss-picker-results > button { min-width: 0; min-height: 28px; padding: 3px 5px; font-size: 12px; text-align: left; overflow-wrap: anywhere; }
+#boss-picker-results > button[aria-selected="true"] { color: var(--amber); border-color: var(--amber); }
+#boss-picker-results > p { grid-column: 1/-1; }
+#fixed-boss-count { font-size: 11px; color: var(--muted); }
+#dex-list > .dex-modes { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 3px; }
+#dex-list > .dex-modes > button { min-height: 27px; font-size: 11px; padding: 3px 1px; }
+#dex-list > #dex-tier { grid-column: 1/-1; min-height: 0; padding: 0; }
+#dex-tier-status { display: block; font-size: 10px; margin-bottom: 2px; }
+.dex-tier-chips { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px; }
+.dex-tier-chips > button { min-width: 0; min-height: 25px; padding: 2px 1px; font-size: 10px; white-space: nowrap; }
+.dex-tier-chips > button[aria-pressed="true"] { color: var(--amber); background: #233047; border-color: var(--amber); }
+#dex-results, #dex-results .dex-region-grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px; padding: 1px 0 3px; }
+#dex-results li.dex-card { min-height: 70px; gap: 1px; padding: 3px 1px; border-radius: 6px; }
+#dex-results .dex-card-icons { height: 39px; }
+#dex-results .dex-card-icons > .pokemon-icon { transform: scale(1.15); }
+#dex-results .dex-card-icons > .pokemon-icon-shiny { width: 44px; height: 39px; }
+#dex-results .dex-card-number { font-size: 8px; }
+#dex-results .dex-card-label { font-size: 10px; line-height: 1.15; }
+#dex-results .dex-card-details, #dex-results .dex-evolution-replacement { font-size: 9px; line-height: 1.2; }
+#dex-results li.dex-region-section { margin-bottom: 6px; }
+@media (max-width: 339px) {
+  #dex-results, #dex-results .dex-region-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  #dex-list > .dex-modes > button { font-size: 10px; }
+  .dex-tier-chips > button { font-size: 9px; }
+}
+#shiny-trade { padding: 6px; border: 0; background: transparent; }
+#shiny-trade-title { font-size: 14px; }
+#shiny-trade > .dex-modes { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }
+#shiny-trade > .dex-modes > button { min-height: 29px; padding: 4px; font-size: 12px; }
+#shiny-trade > .dex-modes > button[aria-pressed="true"] { color: var(--amber); background: #233047; border-color: var(--amber); }
+.shiny-trade-filters { grid-template-columns: minmax(0,1fr); gap: 5px; }
+.shiny-trade-filters label, #shiny-trade-level > label { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 5px; font-size: 11px; }
+#calculate-shiny-trade, #shiny-trade-level-mark { width: 100%; margin: 5px 0 0; min-height: 30px; padding: 4px 6px; font-size: 12px; font-weight: 700; }
+#calculate-shiny-trade { background: var(--amber); color: var(--bg); border-color: var(--amber); }
+#calculate-shiny-trade:disabled { opacity: .55; }
+#shiny-trade .detail { margin: 4px 0; font-size: 11px; line-height: 1.4; }
+#shiny-trade-result > .shiny-trade-option, #shiny-trade-level-routes > details { margin: 5px 0; padding: 6px; border-radius: 6px; }
+#shiny-trade-result button, #shiny-trade-level-routes button { min-height: 27px; padding: 3px 6px; font-size: 11px; }

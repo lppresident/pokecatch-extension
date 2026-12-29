@@ -1,4 +1,4 @@
-// v0.4.115: inline "현재 레벨 · 100회 · 계산 시작" bar removed from the in-game calculator.
+// v0.4.108: inline "현재 레벨 · 100회 · 계산 시작" bar removed from the in-game calculator.
 //
 // Root cause: the game refreshes #map-root / #event-root / #tower-root with t.UI.morph, a
 // positional morph that pairs existing child nodes with the template children by index
@@ -75,7 +75,7 @@ test("Safari userscript embeds the Chrome calculator core byte-for-byte", () => 
   const chromeCore = coreBlock(calcSrc);
   const safariCore = coreBlock(safariSrc);
   assert.equal(safariCore, chromeCore, "Safari pkcInGameCalculator core differs from extension/in-game-calculator.js");
-  assert.ok(chromeCore.includes("function pkcInGameCalculator({doc, readScreen}) {"));
+  assert.ok(chromeCore.includes('function pkcInGameCalculator({doc, readScreen, rewardAssetUrl = () => ""}) {'));
   assert.ok(chromeCore.includes("dataset.pkcCalcSummary"), "summary details must remain");
   assert.ok(chromeCore.includes("data-pkc-calc-summary"), "summary marker must remain");
   assert.ok(chromeCore.includes("function overviewOwned()"), "overview ownership guard must exist");
@@ -296,7 +296,9 @@ function makeEngine(kind, doc) {
   };
   const sandbox = {
     document: doc,
-    chrome,
+    chrome: kind === "safari" ? {} : chrome,
+    assets: {"assets/expedition-rewards/geode-common.png": "data:image/png;base64,AAAA"},
+    farmMeterItemNames: {},
     console,
     readGameRoster: () => state.screen,
     timedMegaRaids: {},
@@ -309,6 +311,7 @@ function makeEngine(kind, doc) {
   sandbox.globalThis = sandbox;
   const context = vm.createContext(sandbox);
   vm.runInContext(hintsSrc, context);
+  vm.runInContext(fs.readFileSync(path.join(root, "extension/expedition-reward-display.js"), "utf8"), context);
   vm.runInContext("globalThis.__displayKey = screen => recommendationDisplayKey(screen);", context);
   let receive;
   if (kind === "chrome") {
@@ -631,4 +634,33 @@ test("overview integrity guard: a compact template whose <details> lands on the 
     assert.ok(overviews[0].querySelector("summary").textContent.includes("갸라도스"));
     assert.ok(!doc.querySelector(".ttl.ev-ttl .ttl-t"));
   }
+});
+
+
+for (const kind of ["chrome", "safari"]) test(kind + " expedition bag total/remaining controls stay mounted", () => {
+  const doc = createDocument('<div id="screen-underground" class="active"><div><div><img src="assets/pokemon/1.png"><img src="assets/pokemon/2.png"><img src="assets/pokemon/3.png"></div><div><span>가방</span><span id="native-reward"><img src="assets/items/foo.png">1</span></div></div></div>');
+  const engine = makeEngine(kind, doc);
+  engine.setScreen({mode:"expedition", runs:[{bay:0, start:Date.now()-30000, end:Date.now()+60000,
+    team:[{id:1},{id:2},{id:3}], rewards:[{kind:"geode",key:0,count:5}],
+    remainingRewards:[{kind:"geode",key:0,count:2},{kind:"geode",key:1,count:1}]}]});
+  engine.tick();
+  const controls = doc.querySelector("[data-pkc-bag-controls]");
+  assert.ok(controls);
+  const buttons = controls.querySelectorAll("button");
+  assert.equal(buttons.length,3);
+  buttons[1].click();
+  assert.equal(doc.querySelector("[data-pkc-bag-controls]"),controls);
+  assert.equal(buttons[1].getAttribute("aria-pressed"),"true");
+  const preview = doc.querySelector("[data-pkc-bag-preview]");
+  assert.ok(preview);
+  assert.equal(preview.querySelector("small").textContent,"5");
+  assert.ok(preview.querySelector("img").src.includes(kind === "safari" ? "data:image" : "geode-common.png"));
+  buttons[2].click();
+  assert.deepEqual([...preview.querySelectorAll("small")].map(node => node.textContent),["1","2"]);
+  if (kind === "safari") assert.match(preview.textContent,/조금 드묾 원석/);
+  engine.tick();
+  assert.equal(doc.querySelector("[data-pkc-bag-controls]"),controls);
+  buttons[0].click();
+  assert.equal(doc.querySelector("[data-pkc-bag-preview]"),null);
+  assert.equal(doc.getElementById("native-reward").hasAttribute("data-pkc-bag-native-hidden"),false);
 });

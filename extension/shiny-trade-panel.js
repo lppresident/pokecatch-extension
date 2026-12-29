@@ -10,6 +10,7 @@ const shinyTradePanel = (() => {
   const display = get("display");
   const localMap = get("local");
   const includeRanked = get("include-ranked");
+  const rankedOptions = includeRanked.closest("label");
   const levelMapOptions = localMap.closest("label");
   const levelMapNote = levelMapOptions.nextElementSibling;
   const objective = get("objective");
@@ -79,6 +80,7 @@ const shinyTradePanel = (() => {
     const enabled = level ? showLevelMarks : showMarks;
     display.hidden = level;
     levelMapOptions.hidden = !level;
+    if (rankedOptions) rankedOptions.hidden = level;
     if (levelMapNote) levelMapNote.hidden = !level;
     display.setAttribute("aria-pressed", String(!level && enabled));
     display.textContent = showMarks ? "교환 화면 강조 켜짐" : "교환 화면 강조 꺼짐";
@@ -104,6 +106,7 @@ const shinyTradePanel = (() => {
     levelPanel.hidden = !level;
     display.hidden = level;
     levelMapOptions.hidden = !level;
+    if (rankedOptions) rankedOptions.hidden = level;
     if (levelMapNote) levelMapNote.hidden = !level;
   }
   syncGoalControls();

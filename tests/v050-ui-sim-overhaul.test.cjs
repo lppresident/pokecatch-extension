@@ -189,7 +189,7 @@ test("popup.html: 헤더·6개 동등 탭·보스 분석 패널 분리·제거�
   const bossStart = html.indexOf('id="panel-boss"');
   const bossEnd = html.indexOf('id="panel-legends"');
   const bossPanel = html.slice(bossStart, bossEnd);
-  for (const id of ["fixed-simulator", "boss-kind", "fixed-boss-query", "fixed-boss-group", "fixed-boss", "fixed-stage", "boss-league-region", "boss-league-tier", "boss-sim-host"]) {
+  for (const id of ["fixed-simulator", "boss-kind", "fixed-boss-query", "boss-picker-results", "fixed-boss", "fixed-stage", "boss-league-region", "boss-league-tier", "boss-sim-host"]) {
     assert.ok(bossPanel.includes(`id="${id}"`), "boss panel missing " + id);
   }
   assert.equal((html.match(/id="fixed-simulator"/g) ?? []).length, 1);

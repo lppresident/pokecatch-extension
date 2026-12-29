@@ -13,7 +13,7 @@
 // legendary / elite details and team pickers. This calculator now mounts only the
 // recommendation summary (details[data-pkc-calc-summary]) and verifies that the node is
 // still its own before reading, moving or removing it.
-function pkcInGameCalculator({doc, readScreen}) {
+function pkcInGameCalculator({doc, readScreen, rewardAssetUrl = () => ""}) {
   const number = new Intl.NumberFormat("ko-KR");
   const style = doc.createElement("style");
   style.textContent = `
@@ -211,9 +211,13 @@ function pkcInGameCalculator({doc, readScreen}) {
       const icon = doc.createElement("img");
       const quantity = doc.createElement("small");
       quantity.textContent = number.format(reward.count);
+      let url = "";
       if (reward.iconKey && /^[a-z0-9-]+$/.test(reward.iconKey)) {
+        try { url = rewardAssetUrl("assets/expedition-rewards/" + reward.iconKey + ".png"); } catch {}
+      }
+      if (typeof url === "string" && url) {
         icon.alt = reward.name;
-        icon.src = chrome.runtime.getURL("assets/expedition-rewards/" + reward.iconKey + ".png");
+        icon.src = url;
         icon.addEventListener("error", () => icon.replaceWith(reward.name), {once: true});
         item.append(icon, quantity);
       } else item.append(reward.kind === "money" ? "₽" : reward.name, quantity);
@@ -378,6 +382,7 @@ function pkcInGameCalculator({doc, readScreen}) {
     doc: document,
     readScreen: ({preview, openedRaidRegion, leagueStarts}) => readGameRoster({}, [], null, timedMegaRaids, null, preview,
       openedRaidRegion, leagueStarts, {}, false, false, null, preview ? "expedition-preview" : true),
+    rewardAssetUrl: path => chrome.runtime.getURL(path),
   });
   chrome.runtime.onMessage.addListener((message, sender) => {
     if (sender.id !== chrome.runtime.id) return;
