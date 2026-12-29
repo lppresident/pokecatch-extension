@@ -82,11 +82,23 @@ function bossAnalysisOpponentTier(forecast = false) {
   return stage;
 }
 function updateBossAnalysis(patch) {
-  const next = {...simSettings.bossAnalysis, ...patch};
-  if (patch.kind || patch.target !== undefined) {
-    next.stage = normalizeBossStage(next);
-    const info = fixedBossInfo(next.target);
-    if (patch.kind && info && !bossKindCapable(info, next.kind)) next.target = null;
+  const previous = simSettings.bossAnalysis;
+  const next = {...previous, ...patch};
+  const info = fixedBossInfo(next.target);
+  if (patch.kind && info && !bossKindCapable(info, next.kind)) next.target = null;
+  // Explicit choices are remembered per challenge type. A temporary fallback
+  // for an incompatible boss does not replace the user's preferred stage.
+  const preference = next.kind === "capture" ? "captureStage" : "eliteStage";
+  if (next.kind !== "elite-league") {
+    const fallback = next.kind === "capture" ? 6 : 5;
+    const choices = bossStageOptions(fixedBossInfo(next.target), next.kind).map(([key]) => key);
+    if (patch.stage !== undefined && choices.includes(Number(patch.stage))) {
+      next[preference] = Number(patch.stage);
+    }
+    if (patch.kind || patch.target !== undefined || patch.stage !== undefined) {
+      next.stage = next[preference] ?? (previous.kind === next.kind ? previous.stage : fallback);
+      next.stage = normalizeBossStage(next);
+    }
   }
   saveSimSettings({bossAnalysis: next});
   renderBossAnalysis();
@@ -111,7 +123,7 @@ function setBossPickerOpen(open) {
 function chooseBoss(id) {
   bossPickerOpen = false;
   bossBossQuery = "";
-  updateBossAnalysis({target: Number(id) || null, stage: 5});
+  updateBossAnalysis({target: Number(id) || null});
   void applyBossAnalysis();
 }
 function renderBossPicker(matching, current) {

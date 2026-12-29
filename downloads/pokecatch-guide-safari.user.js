@@ -13948,7 +13948,7 @@ const simSettingsDefaults = Object.freeze({
   farmHours: 100,
   includeFriendLend: true,
   collapsed: false,
-  bossAnalysis: Object.freeze({active: false, kind: "elite", target: null, stage: 5, region: "kanto", tier: 5}),
+  bossAnalysis: Object.freeze({active: false, kind: "elite", target: null, stage: 5, eliteStage: 5, captureStage: 6, region: "kanto", tier: 5}),
 });
 const simSettings = loadSimSettings();
 
@@ -13979,6 +13979,12 @@ function simNormalizeBossAnalysis(value, fallback) {
     kind: ["elite", "capture", "elite-league"].includes(value.kind) ? value.kind : base.kind,
     target: Number.isFinite(Number(value.target)) && Number(value.target) > 0 ? Number(value.target) : null,
     stage: Number.isFinite(stage) && stage >= 1 && stage <= 7 ? Math.floor(stage) : base.stage,
+    // Keep last explicitly chosen values separately: temporary unsupported
+    // stages (e.g. a mega without shiny V) must not overwrite preferences.
+    eliteStage: simChoice(value.eliteStage, [1,2,3,4,5,6],
+      value.kind !== "capture" ? simChoice(value.stage, [1,2,3,4,5,6], base.eliteStage) : base.eliteStage),
+    captureStage: simChoice(value.captureStage, [6,7],
+      value.kind === "capture" ? simChoice(value.stage, [6,7], base.captureStage) : base.captureStage),
     region: typeof value.region === "string" && value.region ? value.region : base.region,
     tier: Number.isFinite(tier) && tier >= 1 && tier <= 5 ? Math.floor(tier) : base.tier,
   };
@@ -15655,11 +15661,23 @@ function bossAnalysisOpponentTier(forecast = false) {
   return stage;
 }
 function updateBossAnalysis(patch) {
-  const next = {...simSettings.bossAnalysis, ...patch};
-  if (patch.kind || patch.target !== undefined) {
-    next.stage = normalizeBossStage(next);
-    const info = fixedBossInfo(next.target);
-    if (patch.kind && info && !bossKindCapable(info, next.kind)) next.target = null;
+  const previous = simSettings.bossAnalysis;
+  const next = {...previous, ...patch};
+  const info = fixedBossInfo(next.target);
+  if (patch.kind && info && !bossKindCapable(info, next.kind)) next.target = null;
+  // Explicit choices are remembered per challenge type. A temporary fallback
+  // for an incompatible boss does not replace the user's preferred stage.
+  const preference = next.kind === "capture" ? "captureStage" : "eliteStage";
+  if (next.kind !== "elite-league") {
+    const fallback = next.kind === "capture" ? 6 : 5;
+    const choices = bossStageOptions(fixedBossInfo(next.target), next.kind).map(([key]) => key);
+    if (patch.stage !== undefined && choices.includes(Number(patch.stage))) {
+      next[preference] = Number(patch.stage);
+    }
+    if (patch.kind || patch.target !== undefined || patch.stage !== undefined) {
+      next.stage = next[preference] ?? (previous.kind === next.kind ? previous.stage : fallback);
+      next.stage = normalizeBossStage(next);
+    }
   }
   saveSimSettings({bossAnalysis: next});
   renderBossAnalysis();
@@ -15684,7 +15702,7 @@ function setBossPickerOpen(open) {
 function chooseBoss(id) {
   bossPickerOpen = false;
   bossBossQuery = "";
-  updateBossAnalysis({target: Number(id) || null, stage: 5});
+  updateBossAnalysis({target: Number(id) || null});
   void applyBossAnalysis();
 }
 function renderBossPicker(matching, current) {

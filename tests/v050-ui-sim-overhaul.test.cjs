@@ -101,7 +101,7 @@ test("sim-settings: 기본값(500회·직접 20,000회·100시간·친구 대여
   assert.equal(settings.includeFriendLend, true);
   assert.equal(settings.collapsed, false);
   assert.deepEqual(JSON.parse(JSON.stringify(settings.bossAnalysis)),
-    {active: false, kind: "elite", target: null, stage: 5, region: "kanto", tier: 5});
+    {active: false, kind: "elite", target: null, stage: 5, eliteStage: 5, captureStage: 6, region: "kanto", tier: 5});
   vm.runInContext("saveSimSettings({generalTrials: 300, directTrials: 5000, farmHours: 200, includeFriendLend: false, bossAnalysis: {kind:'capture', target: 73831, stage: 7}})", ctx);
   const saved = JSON.parse(store.store["pokecatch-guide.sim-settings.v2"]);
   assert.equal(saved.schema, 2);
@@ -567,4 +567,33 @@ test("Safari 유저스크립트 v0.5.0: 새 모듈·6탭 마크업·CSS·버전 
   assert.ok(safari.includes("function lineupRestoreOrigin()"));
   assert.ok(safari.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon)) : candidates;"));
   assert.ok(safari.includes("if (kind === \"lineup-exact\" || kind === \"lineup-fill\") {"));
+});
+
+test("보스 도전 단계: 마지막 선택을 저장하고 미지원 단계의 임시 대체는 기억값을 바꾸지 않는다", () => {
+  const store = fakeStore();
+  const zones = {150:{region:"kanto"},151:{region:"kanto"},73831:{region:"hoenn"},493:{region:"sinnoh"}};
+  const dex = {150:{name:"뮤츠"},151:{name:"뮤"},73831:{name:"원시그란돈"},493:{name:"아르세우스"}};
+  const load = () => loadInVm([["sim-settings.js",settingsSrc],["fixed-simulator.js",fixedSrc]], {
+    localStorage:store.localStorage,document:{getElementById:()=>null},
+    eliteData:{zones},gameData:{dex},simulationData:{knobs:{150:{},151:{}}},currentGuideTab:()=>"boss"});
+  let ctx=load();
+  const run = expr => vm.runInContext(expr,ctx);
+  run("chooseBoss(150); updateBossAnalysis({stage:4}); chooseBoss(151)");
+  assert.equal(run("bossAnalysisOpponentTier()"),4);
+  ctx=load();
+  run("chooseBoss(150)");
+  assert.equal(run("bossAnalysisOpponentTier()"),4);
+  run("updateBossAnalysis({stage:6}); chooseBoss(73831)");
+  assert.equal(run("bossAnalysisOpponentTier()"),5);
+  assert.equal(run("simSettings.bossAnalysis.eliteStage"),6);
+  // Capture has its own preference, even if its world boss supports only one stage.
+  run('updateBossAnalysis({kind:"capture"}); updateBossAnalysis({stage:7}); chooseBoss(493); chooseBoss(73831)');
+  assert.equal(run("bossAnalysisOpponentTier()"),7);
+  run('updateBossAnalysis({kind:"elite-league",tier:3}); updateBossAnalysis({kind:"elite"}); chooseBoss(150)');
+  assert.equal(run("bossAnalysisOpponentTier()"),6);
+  assert.equal(run("simSettings.bossAnalysis.tier"),3);
+  ctx=load();
+  run("chooseBoss(151)");
+  assert.equal(run("bossAnalysisOpponentTier()"),6);
+  assert.equal(run("simSettings.bossAnalysis.captureStage"),7);
 });

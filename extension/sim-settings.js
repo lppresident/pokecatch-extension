@@ -23,7 +23,7 @@ const simSettingsDefaults = Object.freeze({
   farmHours: 100,
   includeFriendLend: true,
   collapsed: false,
-  bossAnalysis: Object.freeze({active: false, kind: "elite", target: null, stage: 5, region: "kanto", tier: 5}),
+  bossAnalysis: Object.freeze({active: false, kind: "elite", target: null, stage: 5, eliteStage: 5, captureStage: 6, region: "kanto", tier: 5}),
 });
 const simSettings = loadSimSettings();
 
@@ -54,6 +54,12 @@ function simNormalizeBossAnalysis(value, fallback) {
     kind: ["elite", "capture", "elite-league"].includes(value.kind) ? value.kind : base.kind,
     target: Number.isFinite(Number(value.target)) && Number(value.target) > 0 ? Number(value.target) : null,
     stage: Number.isFinite(stage) && stage >= 1 && stage <= 7 ? Math.floor(stage) : base.stage,
+    // Keep last explicitly chosen values separately: temporary unsupported
+    // stages (e.g. a mega without shiny V) must not overwrite preferences.
+    eliteStage: simChoice(value.eliteStage, [1,2,3,4,5,6],
+      value.kind !== "capture" ? simChoice(value.stage, [1,2,3,4,5,6], base.eliteStage) : base.eliteStage),
+    captureStage: simChoice(value.captureStage, [6,7],
+      value.kind === "capture" ? simChoice(value.stage, [6,7], base.captureStage) : base.captureStage),
     region: typeof value.region === "string" && value.region ? value.region : base.region,
     tier: Number.isFinite(tier) && tier >= 1 && tier <= 5 ? Math.floor(tier) : base.tier,
   };
