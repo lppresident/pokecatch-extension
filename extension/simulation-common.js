@@ -28,3 +28,34 @@ function simulatorTrials(kind, requested) {
   }
   return [100,200,300,400,500].includes(count) ? count : finalSimulationTrials;
 }
+
+// v0.5.0 review #4: one normalized opponent input snapshot shared by team comparison,
+// direct virtual lineup and empty-slot search. `stage` is the explicitly chosen stage
+// (1-5 elite tier, 6 shiny V / shiny Mega capture, 7 normal Mega capture); when it is
+// omitted the stage is derived from the raw screen/threat. The returned
+// modeKind/threat.tier/screen.chroma are exactly what raidBenchmarksTask consumes,
+// including the HP/ATK/DEF/SpA/SpD boss multipliers derived from them.
+function raidOpponentSnapshot({kind = "elite", threat = null, screen = null, stage = null} = {}) {
+  const baseThreat = {...(threat ?? {})};
+  const baseScreen = {...(screen ?? {})};
+  const legendaryMega = Boolean(baseScreen.legendaryMega);
+  const worldBoss = Boolean(baseScreen.worldBoss);
+  let requested = Number(stage);
+  if (!Number.isInteger(requested) || requested < 1 || requested > 7) requested = null;
+  if (requested === null) {
+    const rawTier = Number(baseThreat.tier);
+    requested = worldBoss ? 7
+      : kind === "capture" && legendaryMega ? (baseScreen.chroma ? 6 : 7)
+      : kind === "elite" ? (baseScreen.chroma ? 6 : rawTier >= 1 && rawTier <= 5 ? rawTier : null)
+      : null;
+  }
+  if (requested === null) return {kind, stage: null, threat: baseThreat, screen: baseScreen};
+  if (worldBoss) return {kind: "capture", stage: 7, threat: baseThreat, screen: {...baseScreen, chroma: null}};
+  if (requested <= 5) return {kind: "elite", stage: requested,
+    threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};
+  if (requested === 6) return {kind: legendaryMega ? "capture" : "elite", stage: 6,
+    threat: {...baseThreat, tier: 5}, screen: {...baseScreen, chroma: baseScreen.chroma || 2}};
+  // Stage 7: normal Mega capture (rank I). The Arceus world boss is handled above.
+  return {kind: legendaryMega ? "capture" : kind, stage: 7,
+    threat: {...baseThreat, tier: legendaryMega ? 1 : baseThreat.tier}, screen: {...baseScreen, chroma: null}};
+}

@@ -106,3 +106,23 @@ function projectionTeamError(members, requireFull = true) {
   }
   return null;
 }
+
+// v0.5.0 review #5: the game syncs a zone/elite/capture team with up to TEAM_SIZE
+// members and lets fewer Pokémon enter (empty slots simply stay empty; the sim's own
+// raidShortTeam already evaluates 5..1 member teams). Direct lineup calculation in
+// those modes accepts 1..6 members including empty slots; modes that require a full
+// six-member team keep the old 6-member rule. Fill-search (auto completion) stays a
+// separate action with its own 1..5 fixed-member requirement.
+function projectionTeamMinSize(context = null) {
+  const mode = context?.mode;
+  if (mode === "elite") return 1;
+  if (mode === "capture" && context?.legendaryMega) return 1;
+  return 6;
+}
+function projectionLineupError(members, context = null) {
+  const list = Array.isArray(members) ? members.filter(Boolean) : [];
+  const min = projectionTeamMinSize(context);
+  if (list.length > 6) return "최대 6마리까지 편성할 수 있어요.";
+  if (list.length < min) return min >= 6 ? "포켓몬 6마리를 선택해 주세요." : "포켓몬을 1마리 이상 선택해 주세요.";
+  return projectionTeamError(list, false);
+}

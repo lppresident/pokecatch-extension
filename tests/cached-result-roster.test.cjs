@@ -189,11 +189,12 @@ test("expedition snapshot: cached entry keeps result and roster together and res
 
 test("extension and Safari panel carry the same roster-pinned callbacks", () => {
   for (const source of [popupSrc, safari]) {
-    assert.ok(source.includes("function renderWithCalculationRoster(kind,result,roster) {"));
+    assert.ok(source.includes("function renderWithCalculationRoster(kind,result,roster,lineupSnapshot = null) {"));
     assert.ok(source.includes("const resultRoster = candidates;\n  lastSimulationView = {kind, result, roster: resultRoster};"));
     assert.ok(source.includes("rankSaveEntry(\"엘리트 리그 \"+tier,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),"));
     assert.ok(source.includes("rankButton(\"추천 엔트리 저장\",()=>rankSaveEntry(title,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),{tier:stage, mode: kind, context: lineupContext}))"));
-    assert.ok(source.includes("openLineupEditor({source, team: members, roster: candidates, context, label: label || context.label});"));
+    assert.ok(source.includes("openLineupEditor({source, team: members, roster, context, label: label || context.label, legacyNote: notes.join(\" \")});"),
+      "result cards import the calculation-time capture roster/context, not live candidates");
     assert.ok(!source.includes("id=>candidates.find(mon=>mon.rosterIndex===id)"), "no live-roster lookup remains in render callbacks");
   }
 });

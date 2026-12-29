@@ -9352,6 +9352,37 @@ function simulatorTrials(kind, requested) {
   return [100,200,300,400,500].includes(count) ? count : finalSimulationTrials;
 }
 
+// v0.5.0 review #4: one normalized opponent input snapshot shared by team comparison,
+// direct virtual lineup and empty-slot search. `stage` is the explicitly chosen stage
+// (1-5 elite tier, 6 shiny V / shiny Mega capture, 7 normal Mega capture); when it is
+// omitted the stage is derived from the raw screen/threat. The returned
+// modeKind/threat.tier/screen.chroma are exactly what raidBenchmarksTask consumes,
+// including the HP/ATK/DEF/SpA/SpD boss multipliers derived from them.
+function raidOpponentSnapshot({kind = "elite", threat = null, screen = null, stage = null} = {}) {
+  const baseThreat = {...(threat ?? {})};
+  const baseScreen = {...(screen ?? {})};
+  const legendaryMega = Boolean(baseScreen.legendaryMega);
+  const worldBoss = Boolean(baseScreen.worldBoss);
+  let requested = Number(stage);
+  if (!Number.isInteger(requested) || requested < 1 || requested > 7) requested = null;
+  if (requested === null) {
+    const rawTier = Number(baseThreat.tier);
+    requested = worldBoss ? 7
+      : kind === "capture" && legendaryMega ? (baseScreen.chroma ? 6 : 7)
+      : kind === "elite" ? (baseScreen.chroma ? 6 : rawTier >= 1 && rawTier <= 5 ? rawTier : null)
+      : null;
+  }
+  if (requested === null) return {kind, stage: null, threat: baseThreat, screen: baseScreen};
+  if (worldBoss) return {kind: "capture", stage: 7, threat: baseThreat, screen: {...baseScreen, chroma: null}};
+  if (requested <= 5) return {kind: "elite", stage: requested,
+    threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};
+  if (requested === 6) return {kind: legendaryMega ? "capture" : "elite", stage: 6,
+    threat: {...baseThreat, tier: 5}, screen: {...baseScreen, chroma: baseScreen.chroma || 2}};
+  // Stage 7: normal Mega capture (rank I). The Arceus world boss is handled above.
+  return {kind: legendaryMega ? "capture" : kind, stage: 7,
+    threat: {...baseThreat, tier: legendaryMega ? 1 : baseThreat.tier}, screen: {...baseScreen, chroma: null}};
+}
+
 "use strict";
 
 // v0.5.0: actual-roster auto recommendation policy (design §4.1).
@@ -9521,6 +9552,26 @@ function projectionTeamError(members, requireFull = true) {
     }
   }
   return null;
+}
+
+// v0.5.0 review #5: the game syncs a zone/elite/capture team with up to TEAM_SIZE
+// members and lets fewer Pokémon enter (empty slots simply stay empty; the sim's own
+// raidShortTeam already evaluates 5..1 member teams). Direct lineup calculation in
+// those modes accepts 1..6 members including empty slots; modes that require a full
+// six-member team keep the old 6-member rule. Fill-search (auto completion) stays a
+// separate action with its own 1..5 fixed-member requirement.
+function projectionTeamMinSize(context = null) {
+  const mode = context?.mode;
+  if (mode === "elite") return 1;
+  if (mode === "capture" && context?.legendaryMega) return 1;
+  return 6;
+}
+function projectionLineupError(members, context = null) {
+  const list = Array.isArray(members) ? members.filter(Boolean) : [];
+  const min = projectionTeamMinSize(context);
+  if (list.length > 6) return "최대 6마리까지 편성할 수 있어요.";
+  if (list.length < min) return min >= 6 ? "포켓몬 6마리를 선택해 주세요." : "포켓몬을 1마리 이상 선택해 주세요.";
+  return projectionTeamError(list, false);
 }
 
 "use strict";
@@ -11904,7 +11955,9 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   run.task = (team, count, report) => battle.task(unitsFor(team), count, report);
 
   if (screen.exactProjection) {
-    const error = projectionTeamError(candidates);
+    // v0.5.0 review #5: mode-aware team validation (elite / legendary Mega capture
+    // allow 1..6 members with empty slots; full-six modes keep the 6-member rule).
+    const error = projectionLineupError(candidates, {mode: kind, legendaryMega: Boolean(screen.legendaryMega)});
     if (error) throw new Error(error);
     const report = searchProgress(["전투 계산"], progressContext.index, progressContext.total, progressContext.label);
     report(0, 0, trials);
@@ -12286,19 +12339,28 @@ function* simulationTask({data}) {
     }
     if (kind === "lineup-exact" || kind === "lineup-fill") {
       const modeKind = data.modeKind === "capture" ? "capture" : "elite";
-      const screen = {...data.screen, currentTeam: [], formCandidates: [], megaInventory: null,
+      // v0.5.0 review #4: the worker applies the same normalized opponent snapshot
+      // (modeKind/threat.tier/screen.chroma) as team comparison, so a manually chosen
+      // stage cannot be lost on the way to the direct lineup or fill search.
+      const opponent = raidOpponentSnapshot({kind: modeKind, threat: data.threat, screen: data.screen,
+        stage: data.opponentTier ?? null});
+      const screen = {...opponent.screen, currentTeam: [], formCandidates: [], megaInventory: null,
         fullDexProjection: false, projectionAlternatives: false, diagnosticCapture: false,
         exactProjection: kind === "lineup-exact", fillProjection: kind === "lineup-fill",
         fillMons: kind === "lineup-fill" ? (data.fillMons ?? []) : undefined};
-      const outcome = yield* raidBenchmarksTask(modeKind, candidates, data.threat, screen, false, undefined, deep,
+      if (kind === "lineup-exact") {
+        const validation = projectionLineupError(candidates, {mode: opponent.kind, legendaryMega: Boolean(screen.legendaryMega)});
+        if (validation) throw new Error(validation);
+      }
+      const outcome = yield* raidBenchmarksTask(opponent.kind, candidates, opponent.threat, screen, false, undefined, deep,
         {label: kind === "lineup-exact" ? "가상 편성" : "빈 자리 조합", index: 0, total: 1});
       if (kind === "lineup-exact") {
-        self.postMessage({result: {kind: "lineup-exact", source: "lineup", modeKind,
-          scenario: {stage: data.opponentTier ?? null, label: "가상 편성", best: outcome.best},
+        self.postMessage({result: {kind: "lineup-exact", source: "lineup", modeKind: opponent.kind,
+          scenario: {stage: opponent.stage ?? null, label: "가상 편성", best: outcome.best},
           members: candidates.map(lineupMemberSummary), trials}});
       } else {
         const members = [...candidates, ...(data.fillMons ?? [])].map(lineupMemberSummary);
-        self.postMessage({result: {scenarios: [{stage: data.opponentTier ?? null, label: "빈 자리 조합",
+        self.postMessage({result: {scenarios: [{stage: opponent.stage ?? null, label: "빈 자리 조합",
           combos: outcome.combos, compared: outcome.compared}], compared: outcome.compared,
           verifyTrials: outcome.verifyTrials, members, trials: Math.min(trials, rankFiveFillVerifyCap)}});
       }
@@ -12306,18 +12368,17 @@ function* simulationTask({data}) {
     }
     if (kind === "elite-rank-five" || kind === "elite-rank-five-all") {
       const all = kind === "elite-rank-five-all";
-      // Owned V keeps the real level (only the rank is projected to V); the full-dex
+      // Owned V keeps the real level (only the rank is projected to V) and lent copies
+      // keep their actual rank / owner shiny bonus (v0.5.0 review #3); the full-dex
       // V search is an explicit virtual Lv.100/rank V assumption.
-      const projected = candidates.map(mon => ({...mon, rank: 5, ...(all ? {level: 100} : {})}));
-      const requestedStage = Number(data.opponentTier);
-      const tier = eliteTierNames[requestedStage] ? requestedStage : (data.threat?.tier ?? 5);
-      const chroma = requestedStage === 6 ? (data.screen?.chroma || 2) : null;
-      const threat = {...data.threat, tier};
-      const screen = {...data.screen, chroma, currentTeam: [], formCandidates: [], megaInventory: null,
+      const projected = candidates.map(mon => ({...mon, rank: !all && mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));
+      const opponent = raidOpponentSnapshot({kind: "elite", threat: data.threat, screen: data.screen,
+        stage: data.opponentTier ?? null});
+      const screen = {...opponent.screen, currentTeam: [], formCandidates: [], megaInventory: null,
         fullDexProjection: all, exactProjection: false, projectionAlternatives: true};
-      const outcome = yield* raidBenchmarksTask("elite", projected, threat, screen, false, undefined, deep,
+      const outcome = yield* raidBenchmarksTask(opponent.kind, projected, opponent.threat, screen, false, undefined, deep,
         {label: all ? "전체 도감 V" : "내 보유 V", index: 0, total: 1});
-      self.postMessage({result: {scenarios: [{stage: requestedStage || tier,
+      self.postMessage({result: {scenarios: [{stage: opponent.stage ?? opponent.threat.tier ?? 5,
         label: all ? "전체 도감 V" : "내 보유 V", best: outcome.best, alternatives: outcome.alternatives}],
         source: all ? "all" : "owned", members: projected.map(lineupMemberSummary), count: projected.length, trials}});
       return;
@@ -13699,6 +13760,37 @@ function simulatorTrials(kind, requested) {
   return [100,200,300,400,500].includes(count) ? count : finalSimulationTrials;
 }
 
+// v0.5.0 review #4: one normalized opponent input snapshot shared by team comparison,
+// direct virtual lineup and empty-slot search. `stage` is the explicitly chosen stage
+// (1-5 elite tier, 6 shiny V / shiny Mega capture, 7 normal Mega capture); when it is
+// omitted the stage is derived from the raw screen/threat. The returned
+// modeKind/threat.tier/screen.chroma are exactly what raidBenchmarksTask consumes,
+// including the HP/ATK/DEF/SpA/SpD boss multipliers derived from them.
+function raidOpponentSnapshot({kind = "elite", threat = null, screen = null, stage = null} = {}) {
+  const baseThreat = {...(threat ?? {})};
+  const baseScreen = {...(screen ?? {})};
+  const legendaryMega = Boolean(baseScreen.legendaryMega);
+  const worldBoss = Boolean(baseScreen.worldBoss);
+  let requested = Number(stage);
+  if (!Number.isInteger(requested) || requested < 1 || requested > 7) requested = null;
+  if (requested === null) {
+    const rawTier = Number(baseThreat.tier);
+    requested = worldBoss ? 7
+      : kind === "capture" && legendaryMega ? (baseScreen.chroma ? 6 : 7)
+      : kind === "elite" ? (baseScreen.chroma ? 6 : rawTier >= 1 && rawTier <= 5 ? rawTier : null)
+      : null;
+  }
+  if (requested === null) return {kind, stage: null, threat: baseThreat, screen: baseScreen};
+  if (worldBoss) return {kind: "capture", stage: 7, threat: baseThreat, screen: {...baseScreen, chroma: null}};
+  if (requested <= 5) return {kind: "elite", stage: requested,
+    threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};
+  if (requested === 6) return {kind: legendaryMega ? "capture" : "elite", stage: 6,
+    threat: {...baseThreat, tier: 5}, screen: {...baseScreen, chroma: baseScreen.chroma || 2}};
+  // Stage 7: normal Mega capture (rank I). The Arceus world boss is handled above.
+  return {kind: legendaryMega ? "capture" : kind, stage: 7,
+    threat: {...baseThreat, tier: legendaryMega ? 1 : baseThreat.tier}, screen: {...baseScreen, chroma: null}};
+}
+
 "use strict";
 
 // v0.5.0: actual-roster auto recommendation policy (design §4.1).
@@ -13986,6 +14078,26 @@ function projectionTeamError(members, requireFull = true) {
   return null;
 }
 
+// v0.5.0 review #5: the game syncs a zone/elite/capture team with up to TEAM_SIZE
+// members and lets fewer Pokémon enter (empty slots simply stay empty; the sim's own
+// raidShortTeam already evaluates 5..1 member teams). Direct lineup calculation in
+// those modes accepts 1..6 members including empty slots; modes that require a full
+// six-member team keep the old 6-member rule. Fill-search (auto completion) stays a
+// separate action with its own 1..5 fixed-member requirement.
+function projectionTeamMinSize(context = null) {
+  const mode = context?.mode;
+  if (mode === "elite") return 1;
+  if (mode === "capture" && context?.legendaryMega) return 1;
+  return 6;
+}
+function projectionLineupError(members, context = null) {
+  const list = Array.isArray(members) ? members.filter(Boolean) : [];
+  const min = projectionTeamMinSize(context);
+  if (list.length > 6) return "최대 6마리까지 편성할 수 있어요.";
+  if (list.length < min) return min >= 6 ? "포켓몬 6마리를 선택해 주세요." : "포켓몬을 1마리 이상 선택해 주세요.";
+  return projectionTeamError(list, false);
+}
+
 "use strict";
 
 // v0.5.0: unified virtual lineup editor (design §4.3) — one editor opened from any
@@ -14054,10 +14166,22 @@ const lineupState = {
   draftAtSearch: null,
   requestId: 0,
   busy: null,              // null | "fill" | "exact" | "search"
+  worker: null,            // the worker of the in-flight fill/exact/search request
   lastCalc: null,
   lastCalcSignature: null,
   legacyNote: "",
 };
+
+// v0.5.0 review #6: cancelling a calculation must stop the running worker now,
+// not merely invalidate its request id so it keeps burning CPU until the next message.
+function lineupStopWorker() {
+  const worker = lineupState.worker;
+  lineupState.worker = null;
+  if (worker) { try { worker.terminate(); } catch {} }
+  lineupState.requestId++;
+  lineupState.busy = null;
+  lineupState.draftAtSearch = null;
+}
 
 function lineupIsSupported(context = currentLineupContext()) {
   if (!context) return false;
@@ -14072,16 +14196,25 @@ function currentLineupContext() {
   if (typeof observedThreat === "undefined" || !observedThreat?.target) return null;
   const targetId = Number(screen.target) || Number(Object.keys(gameData.dex).find(id => gameData.dex[id] === observedThreat.target));
   const opponentTier = typeof chosenOpponentTier === "function" ? chosenOpponentTier(false) ?? null : null;
-  const stage = opponentTier ?? (typeof raidOpponentStage === "function" ? raidOpponentStage(screen, mode) : null);
+  const requestedStage = opponentTier ?? (typeof raidOpponentStage === "function" ? raidOpponentStage(screen, mode) : null);
+  // v0.5.0 review #4: use the same normalized opponent snapshot as team comparison
+  // (manual stage / boss-analysis stage / shiny V), never the raw threat.tier.
+  const opponent = typeof raidOpponentSnapshot === "function"
+    ? raidOpponentSnapshot({kind: mode === "capture" ? "capture" : "elite", threat: observedThreat, screen, stage: requestedStage})
+    : {kind: mode, stage: requestedStage, threat: observedThreat, screen};
+  const stage = opponent.stage ?? (typeof raidOpponentStage === "function" ? raidOpponentStage(opponent.screen, opponent.kind) : null);
+  const contextMode = opponent.kind;
+  const legendaryMega = Boolean(opponent.screen.legendaryMega);
+  const stageLabel = stage ? raidOpponentLabel(stage, legendaryMega) : "";
   return {
-    mode, target: targetId, zone: screen.zone ?? targetId, level: screen.level,
-    size: screen.size, legendaryMega: Boolean(screen.legendaryMega), worldBoss: Boolean(screen.worldBoss),
-    chroma: screen.chroma ?? null, night: screen.night, region: screen.region,
+    mode: contextMode, target: targetId, zone: screen.zone ?? targetId, level: screen.level,
+    size: screen.size, legendaryMega, worldBoss: Boolean(opponent.screen.worldBoss),
+    chroma: opponent.screen.chroma ?? null, night: opponent.screen.night, region: screen.region,
     opponentTier, opponentStage: stage,
-    stageLabel: stage ? raidOpponentLabel(stage, Boolean(screen.legendaryMega)) : "",
+    stageLabel,
     bossName: observedThreat.target.name,
-    label: [simulationModeTitle(mode), observedThreat.target.name, stage ? raidOpponentLabel(stage, Boolean(screen.legendaryMega)) : ""].filter(Boolean).join(" · "),
-    screen: {...screen}, threat: observedThreat,
+    label: [simulationModeTitle(contextMode, opponent.screen), observedThreat.target.name, stageLabel].filter(Boolean).join(" · "),
+    screen: {...opponent.screen}, threat: {...opponent.threat},
     trials: simSettings.directTrials,
     liveTeam: mode === "elite" || mode === "capture" ? gameLineupTeam() : [],
   };
@@ -14219,10 +14352,10 @@ function lineupAddExclusion(slot) {
 function lineupDraftChanged() {
   lineupState.fillResult = null;
   lineupState.fillLookup = null;
-  // A stale result must never be applied after the draft changed.
-  if (lineupState.busy === "fill" && lineupState.draftAtSearch && lineupState.draftAtSearch !== lineupDraftSignature()) {
-    lineupState.requestId++;
-    lineupState.busy = null;
+  // A stale result must never be applied after the draft changed, and the worker
+  // for the old draft is stopped immediately.
+  if (lineupState.busy && lineupState.draftAtSearch && lineupState.draftAtSearch !== lineupDraftSignature()) {
+    lineupStopWorker();
   }
   renderLineupEditor();
   if (typeof resetSimulation === "function" && !lineupEditorOpenState.open) resetSimulation();
@@ -14271,8 +14404,7 @@ function openLineupEditor({source = "blank", team = [], roster = candidates, con
   lineupState.fillResult = null;
   lineupState.fillLookup = null;
   lineupState.draftAtSearch = null;
-  lineupState.requestId++;
-  lineupState.busy = null;
+  lineupStopWorker();
   lineupState.lastCalc = null;
   lineupState.lastCalcSignature = null;
   lineupState.legacyNote = legacyNote ?? "";
@@ -14314,7 +14446,7 @@ function lineupRestoreOrigin() {
   if (!origin || typeof renderWithCalculationRoster !== "function") return false;
   const parent = rankNode("sim-results");
   if (parent) { parent.replaceChildren(); delete parent.dataset.raidOutput; }
-  renderWithCalculationRoster(origin.kind, origin.result, origin.roster);
+  renderWithCalculationRoster(origin.kind, origin.result, origin.roster, origin.lineupSnapshot ?? null);
   const status = rankNode("sim-status");
   if (status) status.textContent = (status.textContent ? status.textContent + " · " : "") + "원본 결과로 돌아왔어요";
   return true;
@@ -14323,8 +14455,7 @@ function lineupClose({restore = true} = {}) {
   if (!lineupState.open) return;
   lineupState.open = false;
   lineupEditorOpenState.open = false;
-  lineupState.requestId++;
-  lineupState.busy = null;
+  lineupStopWorker();
   const panel = rankNode("lineup-editor");
   if (panel) panel.hidden = true;
   // The original result stays restorable from the lineup result card even after
@@ -14694,9 +14825,15 @@ function renderLineupEditor() {
     fillButton.disabled = !fillable || Boolean(lineupState.busy);
     fillButton.textContent = `빈 자리 조합 탐색 · ${lineupMaxSlots - members.length}자리`;
   }
+  // v0.5.0 review #5: direct calculation allows the actual mode's minimum (elite /
+  // legendary Mega capture: 1..6 members, empty slots allowed). Fill-search above stays
+  // a separate action for 1..5 fixed members.
+  const lineupError = missingCount ? null : (typeof projectionLineupError === "function"
+    ? projectionLineupError(members, lineupState.context)
+    : (members.length !== lineupMaxSlots ? "포켓몬 6마리를 선택해 주세요." : pairError));
   const calculate = rankNode("lineup-calculate");
   if (calculate) {
-    calculate.disabled = members.length !== lineupMaxSlots || Boolean(pairError) || missingCount > 0 || Boolean(lineupState.busy);
+    calculate.disabled = lineupState.busy === "exact" ? false : (Boolean(lineupError) || Boolean(lineupState.busy));
     calculate.textContent = lineupState.busy === "exact" ? "계산 취소" : "이 편성으로 계산";
   }
   const allV = rankNode("lineup-all-v");
@@ -14798,25 +14935,37 @@ function lineupRestoreOriginal() {
   renderLineupEditor();
   if (lineupState.origin && typeof renderWithCalculationRoster === "function") {
     const origin = lineupState.origin;
-    renderWithCalculationRoster(origin.kind, origin.result, origin.roster);
+    renderWithCalculationRoster(origin.kind, origin.result, origin.roster, origin.lineupSnapshot ?? null);
   }
 }
 
+function lineupBattleEligibility(mode) {
+  // v0.5.0 review #2/#3: roster.js `elite` / `captureEligible` are the real
+  // "can fight in this mode right now" flags (daycare/underground/trade/adventure/
+  // candy away states excluded). `eliteProjection` is only the whole-roster V
+  // assumption and must not be used as an eligibility filter here.
+  return mode === "capture" ? "captureEligible" : "elite";
+}
+function lineupOwnedCandidates(context, {includeFriendLend = simSettings.includeFriendLend, fixed = []} = {}) {
+  const eligibility = lineupBattleEligibility(context?.mode);
+  return (candidates ?? []).filter(mon => mon && mon[eligibility] === true &&
+    (!mon.lent || includeFriendLend) && simRecommendEligible(mon) &&
+    fixed.every(other => !other || projectionTeamError([other, mon], false) === null));
+}
 function lineupFillPool(fixedEffective, source) {
   const usedKeys = new Set(fixedEffective.map(mon => lineupMemberKey(mon)).filter(Boolean));
   const usedUids = new Set(fixedEffective.map(mon => mon.guideUid ?? ("r:" + mon.rosterIndex)).filter(Boolean));
+  // Owned-V projects only own members to rank V; lent copies keep their actual rank,
+  // owner shiny bonus and stats (v0.5.0 review #3).
   const entry = mon => ({
-    mon: source === "all" ? mon : {...mon, rank: source === "ownedV" ? 5 : mon.rank},
+    mon: source === "all" ? mon : {...mon, rank: source === "ownedV" && !mon.lent ? 5 : mon.rank},
     key: lineupMemberKey(mon),
   });
   let raw;
   if (source === "all") {
     raw = projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex});
   } else {
-    const includeFriend = simSettings.includeFriendLend;
-    const pool = (candidates ?? []).filter(mon => mon.eliteProjection !== false && mon.eliteProjection &&
-      (!mon.lent || includeFriend) && simRecommendEligible(mon));
-    raw = pool;
+    raw = lineupOwnedCandidates(lineupState.context, {includeFriendLend: simSettings.includeFriendLend, fixed: fixedEffective});
   }
   const out = [];
   for (const mon of raw) {
@@ -14872,19 +15021,31 @@ async function lineupRunFillSearch() {
     renderLineupEditor();
     return;
   }
+  lineupState.worker = worker;
   const lookup = new Map(payload.pool.map(({mon}) => [mon.rosterIndex, mon]));
+  // The context already carries the normalized opponent snapshot (modeKind/threat/
+  // screen.chroma) built by currentLineupContext(), the same one team comparison uses.
   const screen = {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null,
     exactProjection: false, fullDexProjection: source === "all", projectionAlternatives: false, chroma: context.screen.chroma ?? null};
-  const threat = {...context.threat, tier: context.opponentTier && context.opponentTier <= 5 ? context.opponentTier : context.threat.tier};
+  const threat = {...context.threat};
   const finish = () => { if (lineupState.busy === "fill") lineupState.busy = null; };
+  const release = () => {
+    finish();
+    if (lineupState.worker === worker) lineupState.worker = null;
+    if (lineupState.draftAtSearch === signature) lineupState.draftAtSearch = null;
+    try { worker.terminate(); } catch {}
+  };
   worker.onmessage = ({data}) => {
-    if (requestId !== lineupState.requestId || lineupState.busy !== "fill") { try { worker.terminate(); } catch {} return; }
+    if (requestId !== lineupState.requestId || lineupState.busy !== "fill" || lineupState.worker !== worker) {
+      if (lineupState.worker === worker) lineupState.worker = null;
+      try { worker.terminate(); } catch {}
+      return;
+    }
     if (data.searchProgress) {
       if (status) { status.dataset.ownMessage = "1"; status.textContent = `빈 자리 조합 탐색 · ${data.searchProgress.stage ?? ""}`; }
       return;
     }
-    finish();
-    try { worker.terminate(); } catch {}
+    release();
     if (data.error || !data.result) {
       if (status) { status.dataset.ownMessage = "1"; status.textContent = data.message ?? "빈 자리 조합 탐색을 마치지 못했어요."; }
       renderLineupEditor();
@@ -14902,19 +15063,17 @@ async function lineupRunFillSearch() {
     renderLineupEditor();
   };
   worker.onerror = () => {
-    if (requestId !== lineupState.requestId) return;
-    finish();
-    try { worker.terminate(); } catch {}
+    if (requestId !== lineupState.requestId || lineupState.worker !== worker) return;
+    release();
     if (status) { status.dataset.ownMessage = "1"; status.textContent = "빈 자리 조합 탐색을 마치지 못했어요. 다시 시도해 주세요."; }
     renderLineupEditor();
   };
   try {
     worker.postMessage({kind: "lineup-fill", requestId, modeKind: context.mode, threat, screen,
       candidates: payload.fixedMons, fillMons: payload.pool.map(({mon}) => mon),
-      opponentTier: context.opponentStage ?? 5, trials: simSettings.directTrials, deep: true});
+      opponentTier: context.opponentStage ?? null, trials: simSettings.directTrials, deep: true});
   } catch {
-    finish();
-    try { worker.terminate(); } catch {}
+    release();
     if (status) status.textContent = "빈 자리 조합 탐색을 시작하지 못했어요.";
     renderLineupEditor();
   }
@@ -14946,18 +15105,25 @@ function lineupApplyCombo(combo, result) {
 
 function lineupExactPayload() {
   const members = lineupEffectiveMembers();
-  if (members.length !== lineupMaxSlots || projectionTeamError(members, false)) return null;
   const context = lineupState.context;
+  if (!context) return null;
+  // v0.5.0 review #5: mode-aware validation (elite / legendary Mega capture allow
+  // 1..6 members with empty slots; full-six modes keep the old rule).
+  const error = typeof projectionLineupError === "function"
+    ? projectionLineupError(members, context)
+    : (members.length !== lineupMaxSlots ? "포켓몬 6마리를 선택해 주세요." : projectionTeamError(members, false));
+  if (error) return null;
   const screen = {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null,
-    diagnosticCapture: false, exactProjection: true, fullDexProjection: false, projectionAlternatives: false};
-  const tier = context.threat.tier;
-  const threat = {...context.threat, tier};
-  return {members, screen, threat, modeKind: context.mode};
+    diagnosticCapture: false, exactProjection: true, fullDexProjection: false, projectionAlternatives: false,
+    chroma: context.screen.chroma ?? null};
+  const threat = {...context.threat};
+  return {members, screen, threat, modeKind: context.mode, opponentTier: context.opponentStage ?? null};
 }
 function lineupStartCalculation() {
   if (lineupState.busy === "exact") {
-    lineupState.requestId++;
-    lineupState.busy = null;
+    const status = rankNode("lineup-status");
+    lineupStopWorker();
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = "가상 편성 계산을 취소했어요."; }
     renderLineupEditor();
     return;
   }
@@ -14968,28 +15134,40 @@ function lineupStartCalculation() {
   const signature = lineupDraftSignature();
   const requestId = ++lineupState.requestId;
   lineupState.busy = "exact";
+  lineupState.draftAtSearch = signature;
   lineupState.lastCalcSignature = signature;
   const status = rankNode("lineup-status");
-  if (status) { status.dataset.ownMessage = "1"; status.textContent = `가상 편성 ${Number(simSettings.directTrials).toLocaleString("ko-KR")}회 검증 중…`; }
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = `가상 편성 ${payload.members.length}마리 · ${Number(simSettings.directTrials).toLocaleString("ko-KR")}회 검증 중…`; }
   renderLineupEditor();
   let worker;
   try { worker = createSimulationWorker(); } catch {
     lineupState.busy = null;
+    lineupState.draftAtSearch = null;
     if (status) status.textContent = "계산을 시작하지 못했어요.";
     renderLineupEditor();
     return;
   }
+  lineupState.worker = worker;
   const snapshotTeam = payload.members.map(mon => ({...mon}));
   const finish = () => { if (lineupState.busy === "exact") lineupState.busy = null; };
+  const release = () => {
+    finish();
+    if (lineupState.worker === worker) lineupState.worker = null;
+    if (lineupState.draftAtSearch === signature) lineupState.draftAtSearch = null;
+    try { worker.terminate(); } catch {}
+  };
   worker.onmessage = ({data}) => {
-    if (requestId !== lineupState.requestId || lineupState.busy !== "exact") { try { worker.terminate(); } catch {} return; }
+    if (requestId !== lineupState.requestId || lineupState.busy !== "exact" || lineupState.worker !== worker) {
+      if (lineupState.worker === worker) lineupState.worker = null;
+      try { worker.terminate(); } catch {}
+      return;
+    }
     if (data.searchProgress) {
       const p = data.searchProgress;
       if (status) { status.dataset.ownMessage = "1"; status.textContent = `직접 편성 ${Number(p.done ?? 0).toLocaleString("ko-KR")}/${Number(p.total ?? 0).toLocaleString("ko-KR")} · ${p.stage ?? ""}`; }
       return;
     }
-    finish();
-    try { worker.terminate(); } catch {}
+    release();
     if (data.error || !data.result) {
       if (status) { status.dataset.ownMessage = "1"; status.textContent = data.message ?? "가상 편성 계산을 마치지 못했어요."; }
       renderLineupEditor();
@@ -15005,14 +15183,13 @@ function lineupStartCalculation() {
     lineupClose({restore: false});
   };
   worker.onerror = () => {
-    if (requestId !== lineupState.requestId) return;
-    finish();
-    try { worker.terminate(); } catch {}
+    if (requestId !== lineupState.requestId || lineupState.worker !== worker) return;
+    release();
     if (status) { status.dataset.ownMessage = "1"; status.textContent = "가상 편성 계산을 마치지 못했어요. 다시 시도해 주세요."; }
     renderLineupEditor();
   };
   worker.postMessage({kind: "lineup-exact", requestId, modeKind: payload.modeKind, candidates: snapshotTeam,
-    threat: payload.threat, screen: payload.screen, opponentTier: context.opponentStage ?? 5,
+    threat: payload.threat, screen: payload.screen, opponentTier: payload.opponentTier ?? null,
     trials: simSettings.directTrials, deep: true});
 }
 
@@ -15021,11 +15198,11 @@ function lineupStartSearch(source) {
   if (lineupState.busy) return;
   const context = lineupState.context;
   if (!lineupIsSupported(context)) return;
-  const includeFriend = simSettings.includeFriendLend;
   const owned = source === "ownedV";
+  // Owned-V search uses the same battle-eligibility flags as fill search; lent copies
+  // are allowed only when friend lending is on and keep their actual rank/bonuses.
   const pool = owned
-    ? (candidates ?? []).filter(mon => mon.eliteProjection && (!mon.lent || includeFriend) && simRecommendEligible(mon))
-      .map(mon => ({...mon, rank: 5}))
+    ? lineupOwnedCandidates(context).map(mon => mon.lent ? mon : ({...mon, rank: 5}))
     : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex});
   if (!pool.length) {
     const status = rankNode("lineup-status");
@@ -15033,22 +15210,34 @@ function lineupStartSearch(source) {
     return;
   }
   const requestId = ++lineupState.requestId;
+  const signature = lineupDraftSignature();
   lineupState.busy = "search";
+  lineupState.draftAtSearch = signature;
   lineupState.searchSource = owned ? "ownedV" : "all";
   const status = rankNode("lineup-status");
   if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "내 보유 전체 V로 팀 탐색 중…" : "전체 도감 V로 팀 탐색 중…"; }
   renderLineupEditor();
   let worker;
-  try { worker = createSimulationWorker(); } catch { lineupState.busy = null; renderLineupEditor(); return; }
+  try { worker = createSimulationWorker(); } catch { lineupState.busy = null; lineupState.draftAtSearch = null; renderLineupEditor(); return; }
+  lineupState.worker = worker;
   const finish = () => { if (lineupState.busy === "search") lineupState.busy = null; };
+  const release = () => {
+    finish();
+    if (lineupState.worker === worker) lineupState.worker = null;
+    if (lineupState.draftAtSearch === signature) lineupState.draftAtSearch = null;
+    try { worker.terminate(); } catch {}
+  };
   worker.onmessage = ({data}) => {
-    if (requestId !== lineupState.requestId || lineupState.busy !== "search") { try { worker.terminate(); } catch {} return; }
+    if (requestId !== lineupState.requestId || lineupState.busy !== "search" || lineupState.worker !== worker) {
+      if (lineupState.worker === worker) lineupState.worker = null;
+      try { worker.terminate(); } catch {}
+      return;
+    }
     if (data.searchProgress) {
       if (status) { status.dataset.ownMessage = "1"; status.textContent = `${owned ? "내 보유 V" : "전체 도감 V"} 탐색 · ${data.searchProgress.stage ?? ""}`; }
       return;
     }
-    finish();
-    try { worker.terminate(); } catch {}
+    release();
     if (data.error || !data.result) {
       if (status) { status.dataset.ownMessage = "1"; status.textContent = data.message ?? "팀 탐색을 마치지 못했어요."; }
       renderLineupEditor();
@@ -15078,15 +15267,14 @@ function lineupStartSearch(source) {
     renderLineupEditor();
   };
   worker.onerror = () => {
-    if (requestId !== lineupState.requestId) return;
-    finish();
-    try { worker.terminate(); } catch {}
+    if (requestId !== lineupState.requestId || lineupState.worker !== worker) return;
+    release();
     if (status) { status.dataset.ownMessage = "1"; status.textContent = "팀 탐색을 마치지 못했어요. 다시 시도해 주세요."; }
     renderLineupEditor();
   };
   worker.postMessage({kind: owned ? "elite-rank-five" : "elite-rank-five-all", requestId,
     candidates: pool, threat: context.threat, screen: {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null},
-    opponentTier: context.opponentStage ?? 5, trials: simSettings.generalTrials, deep: true});
+    opponentTier: context.opponentStage ?? null, trials: simSettings.generalTrials, deep: true});
 }
 
 function lineupOpenBlank() {
@@ -15510,6 +15698,10 @@ let simulationRequestId = 0;
 let expeditionAutoArmed = false;
 let frozenExpedition = null;
 let lastSimulationView = null;
+// v0.5.0 review #1: immutable calculation-time snapshot handed to renderSimulation
+// (roster clone + normalized opponent context) and the card capture currently shown.
+let simulationLineupSnapshot = null;
+let activeLineupCapture = null;
 const simulationViewPreference = "pokecatch-guide.simulation-view";
 const expeditionViewPreference = "pokecatch-guide.expedition-view";
 let expeditionView = null;
@@ -15917,19 +16109,34 @@ function restoreExpeditionSnapshot() {
   if (mode !== "expedition" || showingGrowth() || !snapshot || snapshot.tabId !== gameTab?.id ||
       snapshot.key !== simulationResultKey(undefined, undefined, {frozen:true})) return false;
   const liveRoster = candidates;
+  const hasSnapshot = typeof simulationLineupSnapshot !== "undefined";
+  const previousSnapshot = hasSnapshot ? simulationLineupSnapshot : null;
   try {
     candidates = snapshot.roster;
+    if (hasSnapshot) simulationLineupSnapshot = snapshot.lineupSnapshot ?? null;
     renderSimulation(snapshot.kind, snapshot.result);
     $("#sim-status").textContent += " · 계산 시점 고정";
     expeditionAutoArmed = true;
-  } finally { candidates = liveRoster; }
+  } finally {
+    candidates = liveRoster;
+    if (hasSnapshot) simulationLineupSnapshot = previousSnapshot;
+  }
   return true;
 }
 
-function renderWithCalculationRoster(kind,result,roster) {
+function renderWithCalculationRoster(kind,result,roster,lineupSnapshot = null) {
   const liveRoster=candidates;
-  try { candidates=roster; renderSimulation(kind,result); }
-  finally { candidates=liveRoster; }
+  const hasSnapshot = typeof simulationLineupSnapshot !== "undefined";
+  const previousSnapshot = hasSnapshot ? simulationLineupSnapshot : null;
+  try {
+    candidates=roster;
+    if (hasSnapshot) simulationLineupSnapshot = lineupSnapshot;
+    renderSimulation(kind,result);
+  }
+  finally {
+    candidates=liveRoster;
+    if (hasSnapshot) simulationLineupSnapshot = previousSnapshot;
+  }
 }
 
 function resetSimulation() {
@@ -15987,10 +16194,13 @@ function simulationInputs(growth = false) {
   }
   if (mode === "elite" || mode === "capture") {
     const opponentTier = chosenOpponentTier(false);
-    const manualTier = !(typeof bossAnalysisActive === "function" && bossAnalysisActive()) && opponentTier;
-    const threat = manualTier ? {...observedThreat, tier: opponentTier === 7 ? 1 : Math.min(opponentTier, 5)} : observedThreat;
-    const {zone, size} = game.screen;
-    const level = Number(game.screen.level);
+    // v0.5.0 review #4: the manual stage (or boss analysis selection) becomes one
+    // normalized opponent snapshot shared with the virtual lineup editor/search.
+    const opponent = raidOpponentSnapshot({kind: mode === "capture" ? "capture" : "elite",
+      threat: observedThreat, screen: game.screen, stage: opponentTier ?? null});
+    const threat = opponent.threat;
+    const {zone, size} = opponent.screen;
+    const level = Number(opponent.screen.level);
     if (mode === "elite" && !(threat?.target && threat.tier >= 1 && threat.tier <= 5)) {
       $("#sim-status").textContent = "게임 지도에서 엘리트 I~V 보스 상세 화면을 열거나 보스 분석 탭에서 보스를 선택해 주세요.";
       return null;
@@ -16017,12 +16227,12 @@ function simulationInputs(growth = false) {
     const pooled = new Set(pool.map(mon => mon.rosterIndex));
     const megaBases = new Set(Object.values(shinyDexData.megaBase));
     const formCandidates = candidates.filter(mon =>
-      (mode === "elite" ? mon.elite : mon.captureEligible) && megaBases.has(mon.id) && !pooled.has(mon.rosterIndex) &&
+      (opponent.kind === "elite" ? mon.elite : mon.captureEligible) && megaBases.has(mon.id) && !pooled.has(mon.rosterIndex) &&
       simRecommendEligible(mon) && (simSettings.includeFriendLend || !mon.lent));
-    return {kind: selectedRaidKind() ?? mode, candidates: pool, threat, opponentTier, currentTeam: readableTeam,
-      screen: {target, zone, level, size, night: game.screen.night, diagnosticCapture: mode === "elite",
-      encounter: game.screen.encounter, worldBoss: game.screen.worldBoss, chroma: manualTier ? (opponentTier === 6 ? (game.screen.chroma || 2) : null) : game.screen.chroma,
-      legendaryMega: game.screen.legendaryMega,
+    return {kind: opponent.kind, candidates: pool, threat, opponentTier: opponent.stage, currentTeam: readableTeam,
+      screen: {target, zone, level, size, night: opponent.screen.night, diagnosticCapture: mode === "elite",
+      encounter: opponent.screen.encounter, worldBoss: opponent.screen.worldBoss, chroma: opponent.screen.chroma,
+      legendaryMega: opponent.screen.legendaryMega,
       restrictCandidates: hasSimulationRestrictions(),
       raidAllies: game.screen.raidAllies, raidWeather: game.screen.raidWeather,
       battleWeather: game.screen.battleWeather, battleWeatherKey: game.screen.battleWeatherKey,
@@ -17542,22 +17752,69 @@ function renderExpeditionThemeAudit(result) {
   simulationLine(parent, "같은 남은 탐험 횟수에서 비교했어요. 후속 테마와 도달층은 추정치예요.");
 }
 
-// v0.5.0: open the unified virtual lineup editor from a card's own team snapshot.
-function openLineupEditorFromTeam(team, {source = "recommended", label = ""} = {}) {
-  const context = typeof currentLineupContext === "function" ? currentLineupContext() : null;
-  if (!context || typeof openLineupEditor !== "function" || !lineupIsSupported(context)) {
+// v0.5.0 review #1: a result card imports its calculation-time snapshot (immutable
+// roster clone, slot order, opponent stage/threat/screen), never the live candidates or
+// the current screen context at click time. If the live state differs, the editor says so.
+function lineupCaptureChangeNotes(capture, members) {
+  const notes = [];
+  const context = capture?.context ?? {};
+  const liveContext = typeof currentLineupContext === "function" ? currentLineupContext() : null;
+  if (liveContext) {
+    const differences = [];
+    if (Number(liveContext.target ?? 0) !== Number(context.target ?? 0)) differences.push("대상");
+    if ((liveContext.mode ?? "") !== (context.mode ?? "")) differences.push("모드");
+    if ((liveContext.opponentStage ?? null) !== (context.opponentStage ?? null)) differences.push("상대 단계");
+    if (differences.length) notes.push(`계산 당시 상대(${context.stageLabel || context.label || "기록된 조건"}) 기준으로 불러왔어요. 현재 화면은 ${differences.join("·")}가 달라요.`);
+  } else if (typeof currentLineupContext === "function") {
+    notes.push("계산 당시 기준으로 불러왔어요. 현재 화면에서는 같은 대상을 찾을 수 없어요.");
+  }
+  const liveCandidates = typeof candidates !== "undefined" && Array.isArray(candidates) ? candidates : null;
+  const captureRoster = Array.isArray(capture?.roster) ? capture.roster : [];
+  if (liveCandidates) {
+    let changed = 0;
+    for (const member of members) {
+      const mon = captureRoster.find(entry => entry?.rosterIndex === member?.id);
+      if (!mon) { changed++; continue; }
+      const live = liveCandidates.find(entry => entry && (mon.guideUid != null ? entry.guideUid === mon.guideUid : entry.rosterIndex === mon.rosterIndex && entry.id === mon.id));
+      const expectedLevel = Number(member.level ?? mon.level);
+      if (!live || live.id !== mon.id || Number(live.level) !== expectedLevel || Number(live.rank) !== Number(mon.rank) ||
+          Boolean(live.shiny) !== Boolean(mon.shiny) || Boolean(live.lent) !== Boolean(mon.lent)) changed++;
+    }
+    if (changed) notes.push(`계산 당시 스냅샷으로 불러왔어요. 계산 이후 정보가 바뀌거나 사라진 자리 ${changed}개가 있어요.`);
+  }
+  return notes;
+}
+function openLineupEditorFromTeam(team, {source = "recommended", label = "", capture = null} = {}) {
+  const members = (team ?? []).filter(Boolean).slice(0, 6)
+    .map(member => typeof member === "number" ? {id: member} : {...member});
+  const snapshot = capture && capture.context ? capture
+    : (typeof activeLineupCapture !== "undefined" && activeLineupCapture?.context ? activeLineupCapture : null);
+  if (!snapshot) {
+    // No calculation snapshot (legacy caller): fall back to the live context and say so.
+    const liveContext = typeof currentLineupContext === "function" ? currentLineupContext() : null;
+    if (!liveContext || typeof openLineupEditor !== "function" || !lineupIsSupported(liveContext)) {
+      if (typeof message === "function") message(typeof lineupSupportNote === "string" ? lineupSupportNote : "이 모드는 가상 편성을 지원하지 않아요.");
+      return;
+    }
+    openLineupEditor({source, team: members, roster: candidates, context: liveContext, label: label || liveContext.label,
+      legacyNote: "계산 당시 스냅샷이 없어 현재 목록 기준으로 불러왔어요. 현재 상태와 다를 수 있어요."});
+    return;
+  }
+  const roster = Array.isArray(snapshot.roster) ? snapshot.roster : [];
+  const context = {...snapshot.context, screen: {...(snapshot.context.screen ?? {})}, threat: {...(snapshot.context.threat ?? {})}};
+  if (typeof openLineupEditor !== "function" || !lineupIsSupported(context)) {
     if (typeof message === "function") message(typeof lineupSupportNote === "string" ? lineupSupportNote : "이 모드는 가상 편성을 지원하지 않아요.");
     return;
   }
-  const members = (team ?? []).filter(Boolean).slice(0, 6)
-    .map(member => typeof member === "number" ? {id: member} : {...member});
-  openLineupEditor({source, team: members, roster: candidates, context, label: label || context.label});
+  const notes = lineupCaptureChangeNotes(snapshot, members);
+  openLineupEditor({source, team: members, roster, context, label: label || context.label, legacyNote: notes.join(" ")});
 }
 function lineupEditAction(team, source, label) {
   if (!canProjectRankFive() || !team?.length) return null;
   const row = document.createElement("div");
   row.className = "rank-result-actions";
-  row.append(rankButton("가상 편성에서 편집", () => openLineupEditorFromTeam(team, {source, label}), "lineup-edit-button"));
+  row.append(rankButton("가상 편성에서 편집", () => openLineupEditorFromTeam(team, {source, label,
+    capture: typeof activeLineupCapture !== "undefined" ? activeLineupCapture : null}), "lineup-edit-button"));
   return row;
 }
 
@@ -17600,7 +17857,8 @@ function renderLineupCalculation(payload) {
     }));
     card.append(actions);
   }
-  lastSimulationView = {kind: "lineup-exact", result, roster: candidates, context, members};
+  lastSimulationView = {kind: "lineup-exact", result, roster: candidates, context, members, lineupSnapshot: null};
+  if (typeof activeLineupCapture !== "undefined") activeLineupCapture = null;
   renderSavedRaid();
 }
 
@@ -17610,6 +17868,13 @@ function renderSimulation(kind, result) {
   // same roster even after a poll replaced the live `candidates` order or list.
   const resultRoster = candidates;
   lastSimulationView = {kind, result, roster: resultRoster};
+  // v0.5.0 review #1: pin the calculation-time lineup snapshot for every card button.
+  const pendingCapture = typeof simulationLineupSnapshot !== "undefined" && simulationLineupSnapshot ? simulationLineupSnapshot : null;
+  const resultContext = pendingCapture?.context ?? (typeof currentLineupContext === "function" ? currentLineupContext() : null);
+  const lineupCapture = pendingCapture ?? buildLineupCaptureSnapshot(kind, result, resultRoster, resultContext);
+  lastSimulationView.context = resultContext;
+  lastSimulationView.lineupSnapshot = lineupCapture;
+  if (typeof activeLineupCapture !== "undefined") activeLineupCapture = lineupCapture;
   if (kind === "expedition-daily" || kind === "expedition-raid") return renderDailyExpedition(result);
   if (kind === "expedition-themes") return renderThemeExpedition(result);
   if (kind === "expedition-peaks") return renderThemeExpedition(result);
@@ -17675,33 +17940,34 @@ function renderSimulation(kind, result) {
   if (kind === "elite" || kind === "capture") {
     const parent = $("#sim-results");
     parent.dataset.raidOutput = "true";
-    const boss = observedThreat?.target?.name;
+    const cardScreen = resultContext?.screen ?? game.screen;
+    const boss = resultContext?.bossName ?? observedThreat?.target?.name;
     const best = result.shortTeam?.better ?? result.best ?? result.current;
-    const stage = result.opponentStage ?? chosenOpponentTier(false) ?? raidOpponentStage(game.screen, kind);
-    const opponent = stage ? "상대 " + raidOpponentLabel(stage, game.screen.legendaryMega) : "";
+    const stage = result.opponentStage ?? resultContext?.opponentStage ?? chosenOpponentTier(false) ?? raidOpponentStage(cardScreen, kind);
+    const opponent = stage ? "상대 " + raidOpponentLabel(stage, cardScreen.legendaryMega) : "";
     // Preserve the simulated mode as well as stage, including Mega capture vs elite.
-    const recommendationScreen = raidResultScreen({...game.screen, chroma:result.chroma ?? game.screen.chroma}, stage, kind);
+    const recommendationScreen = raidResultScreen({...cardScreen, chroma:result.chroma ?? cardScreen.chroma}, stage, kind);
     const title = [simulationModeTitle(kind, recommendationScreen), boss, opponent].filter(Boolean).join(" · ");
     showCompactRecommendation(title, [{
-      metric: best ? `예상 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${hasOfflineBossTiming(kind, game.screen, stage) ? offlineBossTimeLabel(best) : ""}${usingLevel100() ? " · Lv.100 가정" : ""}` : "",
+      metric: best ? `예상 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${hasOfflineBossTiming(kind, cardScreen, stage) ? offlineBossTimeLabel(best) : ""}${usingLevel100() ? " · Lv.100 가정" : ""}` : "",
       members: compactRosterMembers(best?.team),
     }], {screen:recommendationScreen});
     $("#sim-status").textContent = [opponent,
       `후보 ${result.rows.length}마리 · 개체당 ${result.searchTrials ?? result.best?.trials ?? selectedSimulationTrials()}회 · 승률순`].filter(Boolean).join(" · ");
-    renderRaidOutput(kind, result, parent, game.screen.usesAdventureTeam, (node, member) =>
+    renderRaidOutput(kind, result, parent, cardScreen.usesAdventureTeam, (node, member) =>
       member.formFrom ? globalThis.pokemonIcons.label(node, member.speciesId, simulationMember(member),
         resultRoster.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)));
     if(best) {
       const action=document.createElement("div");action.className="rank-result-actions";
-      const lineupContext = typeof currentLineupContext === "function" ? currentLineupContext() : null;
+      const lineupContext = resultContext ?? (typeof currentLineupContext === "function" ? currentLineupContext() : null);
       action.append(rankButton("추천 엔트리 저장",()=>rankSaveEntry(title,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),{tier:stage, mode: kind, context: lineupContext})));
-      if (lineupEditAction(best.team, "recommended", title)) action.append(rankButton("가상 편성에서 편집", () => openLineupEditorFromTeam(best.team, {source: "recommended", label: title}), "lineup-edit-button"));
+      if (lineupEditAction(best.team, "recommended", title)) action.append(rankButton("가상 편성에서 편집", () => openLineupEditorFromTeam(best.team, {source: "recommended", label: title, capture: lineupCapture}), "lineup-edit-button"));
       parent.append(action);
     }
-    if (game.screen.worldBoss) {
+    if (cardScreen.worldBoss) {
       const card = simulationCard("아르세우스 포획 확률", parent);
       simulationLine(card, "보스 격파 후 볼당 1% · 열매와 포획 게이지 보정 없이 계산");
-      if (game.screen.throws) simulationLine(card, `이번 에디션 시도 ${game.screen.throws}회`);
+      if (cardScreen.throws) simulationLine(card, `이번 에디션 시도 ${cardScreen.throws}회`);
       for (const throws of [10, 50, 100]) {
         simulationLine(card, `${throws}번 던졌을 때 누적 ${((1 - .99 ** throws) * 100).toFixed(1)}%`);
       }
@@ -17799,6 +18065,65 @@ function renderSimulation(kind, result) {
   }
 }
 
+function setSimulationLineupCapture(capture) {
+  activeLineupCapture = capture ?? null;
+}
+// v0.5.0 review #1: immutable calculation-time capture helpers. The cloned roster is
+// frozen so later polling, reordering, deletion or stat changes cannot alter which
+// Pokémon (UID/form/level/rank/shiny/lent) or opponent a result card imports.
+function cloneLineupRoster(roster) {
+  const copy = (Array.isArray(roster) ? roster : []).filter(Boolean).map(mon => ({
+    ...mon,
+    bannedMoves: Array.isArray(mon.bannedMoves) ? [...mon.bannedMoves] : mon.bannedMoves,
+    taste: mon.taste ? {h: mon.taste.h, up: {...(mon.taste.up ?? {})}} : mon.taste,
+  }));
+  for (const mon of copy) {
+    if (Array.isArray(mon.bannedMoves)) Object.freeze(mon.bannedMoves);
+    if (mon.taste && typeof mon.taste === "object") {
+      if (mon.taste.up) Object.freeze(mon.taste.up);
+      Object.freeze(mon.taste);
+    }
+    Object.freeze(mon);
+  }
+  return Object.freeze(copy);
+}
+function buildLineupCaptureSnapshot(kind, result, roster, context) {
+  return {
+    kind, result: result ?? null, roster: cloneLineupRoster(roster),
+    context: context ? {...context, screen: {...(context.screen ?? {})}, threat: {...(context.threat ?? {})}} : null,
+    stage: result?.opponentStage ?? context?.opponentStage ?? null,
+  };
+}
+function lineupContextFromSimulationInputs(kind, inputs) {
+  const screen = inputs?.screen ?? {};
+  const threat = inputs?.threat ?? {};
+  const legendaryMega = Boolean(screen.legendaryMega);
+  const stage = inputs?.opponentTier ?? (typeof raidOpponentStage === "function" ? raidOpponentStage({...screen, tier: threat.tier}, kind) : null);
+  const bossName = threat.target?.name ?? "";
+  const stageLabel = stage && typeof raidOpponentLabel === "function" ? raidOpponentLabel(stage, legendaryMega) : "";
+  const target = Number(screen.target);
+  const modeTitle = typeof simulationModeTitle === "function" ? simulationModeTitle(kind, screen) : "";
+  return {
+    mode: kind, target, zone: screen.zone ?? target, level: screen.level, size: screen.size,
+    legendaryMega, worldBoss: Boolean(screen.worldBoss), chroma: screen.chroma ?? null,
+    night: screen.night, region: screen.region,
+    opponentTier: inputs?.opponentTier ?? null, opponentStage: stage ?? null,
+    stageLabel, bossName,
+    label: [modeTitle, bossName, stageLabel].filter(Boolean).join(" · "),
+    screen: {...screen}, threat: {...threat},
+    trials: simSettings.directTrials,
+    liveTeam: inputs?.currentTeam ?? [],
+  };
+}
+function buildSavedRaidLineupSnapshot(run, result) {
+  if (!run?.context || !Array.isArray(run.roster)) return null;
+  const ids = new Set();
+  for (const team of [result?.current?.team, result?.best?.team, result?.shortTeam?.better?.team])
+    for (const member of team ?? []) if (member?.id != null) ids.add(member.id);
+  const roster = cloneLineupRoster(run.roster.filter(mon => ids.has(mon?.rosterIndex)));
+  return {kind: run.kind, roster, context: {...run.context, screen: {...(run.context.screen ?? {})}, threat: {...(run.context.threat ?? {})}}};
+}
+
 function startSimulation(growth = false, farmTask = null, automatic = false) {
   if (simulationWorker) return;
   const request = farmTask ? farmAnalysisRequest(farmTask) : null;
@@ -17822,7 +18147,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   }
   let worker;
   try {
-    worker = safariSimulationWorker(safariSimulation);
+    worker = createSimulationWorker();
   } catch {
     if (farmTask) setFarmWorking(null);
     else resetSimulation();
@@ -17833,16 +18158,20 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   const requestId = ++simulationRequestId;
   if (mode === "expedition" && !farmTask) { expeditionAutoArmed = true; frozenExpedition = null; }
   const calculationRoster = candidates;
+  const calculationCapture = ["elite", "capture"].includes(inputs.kind)
+    ? {kind: inputs.kind, roster: cloneLineupRoster(calculationRoster),
+      context: lineupContextFromSimulationInputs(inputs.kind, inputs)} : null;
   const level100 = false;
   const startedAt = performance.now();
   const raidRun = ["elite", "capture"].includes(inputs.kind) && !game.screen?.fixed ? {
     tabId: gameTab.id,
     origin: new URL(gameTab.url).origin,
-    roster: candidates,
+    roster: calculationRoster,
+    context: calculationCapture?.context ?? null,
     kind: inputs.kind,
     boss: inputs.threat.target.name,
     tier: inputs.kind === "elite" ? inputs.threat.tier : null,
-    stage: raidOpponentStage({...inputs.screen, tier:inputs.threat.tier}, inputs.kind),
+    stage: inputs.opponentTier ?? raidOpponentStage({...inputs.screen, tier:inputs.threat.tier}, inputs.kind),
     legendaryMega: Boolean(inputs.screen.legendaryMega),
     timedMega: Boolean(inputs.screen.timedMega),
     mobileContext: raidResultScreen({...game.screen, chroma:inputs.screen.chroma}, raidOpponentStage({...inputs.screen,tier:inputs.threat.tier}, inputs.kind), inputs.kind),
@@ -17918,18 +18247,25 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       renderFarmTask(farmTask, data.result, request, status);
       return;
     }
-    optimizationResults.set(resultKey, {result:data.result,roster:calculationRoster});
+    // v0.5.0 review #1: keep the calculation-time lineage capture with the cached result.
+    const resultCapture = calculationCapture ? {...calculationCapture, result: data.result} : null;
+    optimizationResults.set(resultKey, {result:data.result,roster:calculationRoster,lineupSnapshot:resultCapture});
     // Context-aware keys may accumulate while the save is changing.
     if (optimizationResults.size > 8) optimizationResults.delete(optimizationResults.keys().next().value);
     if (mode === "expedition" && expeditionSnapshotKey) frozenExpedition = {kind:inputs.kind,key:expeditionSnapshotKey,
-      roster:calculationRoster,result:data.result,tabId:calculationTabId};
+      roster:calculationRoster,result:data.result,tabId:calculationTabId,lineupSnapshot:resultCapture};
     const liveRoster = candidates;
-    try { candidates = calculationRoster; renderSimulation(inputs.kind, data.result); }
+    const previousLineupSnapshot = simulationLineupSnapshot;
+    try {
+      candidates = calculationRoster;
+      simulationLineupSnapshot = resultCapture;
+      renderSimulation(inputs.kind, data.result);
+    }
     catch (error) {
       if (typeof inlineRunToken !== "undefined" && inlineRunToken) return fail();
       throw error;
     }
-    finally { candidates = liveRoster; }
+    finally { candidates = liveRoster; simulationLineupSnapshot = previousLineupSnapshot; }
     if (mode === "expedition") status.textContent += " · 계산 시점 고정";
     if (raidRun) saveRaidResult(raidRun, data.result);
   };
@@ -18569,6 +18905,8 @@ function renderSavedRaid() {
   const show = Boolean(gameTab && savedRaid && raidView && !hasLiveRaid);
   if (show && panel.hidden) panel.open = true;
   panel.hidden = !show;
+  // The saved card keeps its own calculation-time lineup snapshot (v0.5.0 review #1).
+  if (show && typeof setSimulationLineupCapture === "function") setSimulationLineupCapture(savedRaid.lineupSnapshot ?? null);
   if (!show || renderedRaid === savedRaid) return;
 
   const {kind, boss, tier, timedMega, worldBoss, level100, result, usesAdventureTeam, labels} = savedRaid;
@@ -18596,7 +18934,7 @@ function renderSavedRaid() {
 }
 
 function saveRaidResult(run, result) {
-  const {tabId, roster, ...metadata} = run;
+  const {tabId, roster, context, ...metadata} = run;
   const labels = {};
   for (const member of [...result.rows, ...(result.current?.team ?? []), ...(result.best?.team ?? []),
     ...(result.shortTeam?.better?.team ?? []), ...(result.shortTeam?.better?.removed ?? [])]) {
@@ -18609,7 +18947,9 @@ function saveRaidResult(run, result) {
         text: simulationMember(member, roster)};
     }
   }
-  const snapshot = {...metadata, result, labels, megaBonusUsesBaseRegion: true, permanentMega: true};
+  const lineupSnapshot = typeof buildSavedRaidLineupSnapshot === "function" ? buildSavedRaidLineupSnapshot(run, result) : null;
+  const snapshot = {...metadata, result, labels, megaBonusUsesBaseRegion: true, permanentMega: true,
+    ...(lineupSnapshot ? {lineupSnapshot} : {})};
   if (gameTab?.id === tabId) {
     savedRaid = snapshot;
     renderSavedRaid();

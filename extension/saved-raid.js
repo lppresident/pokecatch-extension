@@ -18,6 +18,8 @@ function renderSavedRaid() {
   const show = Boolean(gameTab && savedRaid && raidView && !hasLiveRaid);
   if (show && panel.hidden) panel.open = true;
   panel.hidden = !show;
+  // The saved card keeps its own calculation-time lineup snapshot (v0.5.0 review #1).
+  if (show && typeof setSimulationLineupCapture === "function") setSimulationLineupCapture(savedRaid.lineupSnapshot ?? null);
   if (!show || renderedRaid === savedRaid) return;
 
   const {kind, boss, tier, timedMega, worldBoss, level100, result, usesAdventureTeam, labels} = savedRaid;
@@ -45,7 +47,7 @@ function renderSavedRaid() {
 }
 
 function saveRaidResult(run, result) {
-  const {tabId, roster, ...metadata} = run;
+  const {tabId, roster, context, ...metadata} = run;
   const labels = {};
   for (const member of [...result.rows, ...(result.current?.team ?? []), ...(result.best?.team ?? []),
     ...(result.shortTeam?.better?.team ?? []), ...(result.shortTeam?.better?.removed ?? [])]) {
@@ -58,7 +60,9 @@ function saveRaidResult(run, result) {
         text: simulationMember(member, roster)};
     }
   }
-  const snapshot = {...metadata, result, labels, megaBonusUsesBaseRegion: true, permanentMega: true};
+  const lineupSnapshot = typeof buildSavedRaidLineupSnapshot === "function" ? buildSavedRaidLineupSnapshot(run, result) : null;
+  const snapshot = {...metadata, result, labels, megaBonusUsesBaseRegion: true, permanentMega: true,
+    ...(lineupSnapshot ? {lineupSnapshot} : {})};
   if (gameTab?.id === tabId) {
     savedRaid = snapshot;
     renderSavedRaid();

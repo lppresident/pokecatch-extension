@@ -484,7 +484,7 @@ test("가상 편성 편집기: 빈 자리 탐색·제외·오래된 결과 차�
   assert.ok(simWorker.includes("fillMons: kind === \"lineup-fill\" ? (data.fillMons ?? []) : undefined"));
   assert.ok(simWorker.includes("(screen.fillMons ?? (screen.fillCandidates ?? [])"));
   assert.ok(simWorker.includes('if (kind === "elite-rank-five" || kind === "elite-rank-five-all") {'));
-  assert.ok(simWorker.includes("const projected = candidates.map(mon => ({...mon, rank: 5, ...(all ? {level: 100} : {})}));"));
+  assert.ok(simWorker.includes("const projected = candidates.map(mon => ({...mon, rank: !all && mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));"));
   assert.ok(simWorker.includes("fullDexProjection: all, exactProjection: false, projectionAlternatives: true"));
   assert.ok(simWorker.includes("function lineupMemberSummary(mon)"));
   // 카드에서 편집기 열기: 현재팀/추천팀/부분팀/최종 결과
@@ -494,7 +494,7 @@ test("가상 편성 편집기: 빈 자리 탐색·제외·오래된 결과 차�
   assert.ok(simPopup.includes("function openLineupEditorFromTeam(team"));
   assert.ok(simPopup.includes("function renderLineupCalculation(payload)"));
   assert.ok(html.includes('id="lineup-blank"'));
-  assert.ok(simPopup.includes("openLineupEditor({source, team: members, roster: candidates, context, label: label || context.label});"));
+  assert.ok(simPopup.includes("openLineupEditor({source, team: members, roster, context, label: label || context.label, legacyNote: notes.join(\" \")});"));
   // 엔트리 저장은 v2 스키마로 저장한다.
   assert.ok(rankPanel.includes("schema: 2, key: \"\", target, tier, mode, label, boss, team, summary"));
 });

@@ -66,10 +66,22 @@ const lineupState = {
   draftAtSearch: null,
   requestId: 0,
   busy: null,              // null | "fill" | "exact" | "search"
+  worker: null,            // the worker of the in-flight fill/exact/search request
   lastCalc: null,
   lastCalcSignature: null,
   legacyNote: "",
 };
+
+// v0.5.0 review #6: cancelling a calculation must stop the running worker now,
+// not merely invalidate its request id so it keeps burning CPU until the next message.
+function lineupStopWorker() {
+  const worker = lineupState.worker;
+  lineupState.worker = null;
+  if (worker) { try { worker.terminate(); } catch {} }
+  lineupState.requestId++;
+  lineupState.busy = null;
+  lineupState.draftAtSearch = null;
+}
 
 function lineupIsSupported(context = currentLineupContext()) {
   if (!context) return false;
@@ -84,16 +96,25 @@ function currentLineupContext() {
   if (typeof observedThreat === "undefined" || !observedThreat?.target) return null;
   const targetId = Number(screen.target) || Number(Object.keys(gameData.dex).find(id => gameData.dex[id] === observedThreat.target));
   const opponentTier = typeof chosenOpponentTier === "function" ? chosenOpponentTier(false) ?? null : null;
-  const stage = opponentTier ?? (typeof raidOpponentStage === "function" ? raidOpponentStage(screen, mode) : null);
+  const requestedStage = opponentTier ?? (typeof raidOpponentStage === "function" ? raidOpponentStage(screen, mode) : null);
+  // v0.5.0 review #4: use the same normalized opponent snapshot as team comparison
+  // (manual stage / boss-analysis stage / shiny V), never the raw threat.tier.
+  const opponent = typeof raidOpponentSnapshot === "function"
+    ? raidOpponentSnapshot({kind: mode === "capture" ? "capture" : "elite", threat: observedThreat, screen, stage: requestedStage})
+    : {kind: mode, stage: requestedStage, threat: observedThreat, screen};
+  const stage = opponent.stage ?? (typeof raidOpponentStage === "function" ? raidOpponentStage(opponent.screen, opponent.kind) : null);
+  const contextMode = opponent.kind;
+  const legendaryMega = Boolean(opponent.screen.legendaryMega);
+  const stageLabel = stage ? raidOpponentLabel(stage, legendaryMega) : "";
   return {
-    mode, target: targetId, zone: screen.zone ?? targetId, level: screen.level,
-    size: screen.size, legendaryMega: Boolean(screen.legendaryMega), worldBoss: Boolean(screen.worldBoss),
-    chroma: screen.chroma ?? null, night: screen.night, region: screen.region,
+    mode: contextMode, target: targetId, zone: screen.zone ?? targetId, level: screen.level,
+    size: screen.size, legendaryMega, worldBoss: Boolean(opponent.screen.worldBoss),
+    chroma: opponent.screen.chroma ?? null, night: opponent.screen.night, region: screen.region,
     opponentTier, opponentStage: stage,
-    stageLabel: stage ? raidOpponentLabel(stage, Boolean(screen.legendaryMega)) : "",
+    stageLabel,
     bossName: observedThreat.target.name,
-    label: [simulationModeTitle(mode), observedThreat.target.name, stage ? raidOpponentLabel(stage, Boolean(screen.legendaryMega)) : ""].filter(Boolean).join(" · "),
-    screen: {...screen}, threat: observedThreat,
+    label: [simulationModeTitle(contextMode, opponent.screen), observedThreat.target.name, stageLabel].filter(Boolean).join(" · "),
+    screen: {...opponent.screen}, threat: {...opponent.threat},
     trials: simSettings.directTrials,
     liveTeam: mode === "elite" || mode === "capture" ? gameLineupTeam() : [],
   };
@@ -231,10 +252,10 @@ function lineupAddExclusion(slot) {
 function lineupDraftChanged() {
   lineupState.fillResult = null;
   lineupState.fillLookup = null;
-  // A stale result must never be applied after the draft changed.
-  if (lineupState.busy === "fill" && lineupState.draftAtSearch && lineupState.draftAtSearch !== lineupDraftSignature()) {
-    lineupState.requestId++;
-    lineupState.busy = null;
+  // A stale result must never be applied after the draft changed, and the worker
+  // for the old draft is stopped immediately.
+  if (lineupState.busy && lineupState.draftAtSearch && lineupState.draftAtSearch !== lineupDraftSignature()) {
+    lineupStopWorker();
   }
   renderLineupEditor();
   if (typeof resetSimulation === "function" && !lineupEditorOpenState.open) resetSimulation();
@@ -283,8 +304,7 @@ function openLineupEditor({source = "blank", team = [], roster = candidates, con
   lineupState.fillResult = null;
   lineupState.fillLookup = null;
   lineupState.draftAtSearch = null;
-  lineupState.requestId++;
-  lineupState.busy = null;
+  lineupStopWorker();
   lineupState.lastCalc = null;
   lineupState.lastCalcSignature = null;
   lineupState.legacyNote = legacyNote ?? "";
@@ -326,7 +346,7 @@ function lineupRestoreOrigin() {
   if (!origin || typeof renderWithCalculationRoster !== "function") return false;
   const parent = rankNode("sim-results");
   if (parent) { parent.replaceChildren(); delete parent.dataset.raidOutput; }
-  renderWithCalculationRoster(origin.kind, origin.result, origin.roster);
+  renderWithCalculationRoster(origin.kind, origin.result, origin.roster, origin.lineupSnapshot ?? null);
   const status = rankNode("sim-status");
   if (status) status.textContent = (status.textContent ? status.textContent + " · " : "") + "원본 결과로 돌아왔어요";
   return true;
@@ -335,8 +355,7 @@ function lineupClose({restore = true} = {}) {
   if (!lineupState.open) return;
   lineupState.open = false;
   lineupEditorOpenState.open = false;
-  lineupState.requestId++;
-  lineupState.busy = null;
+  lineupStopWorker();
   const panel = rankNode("lineup-editor");
   if (panel) panel.hidden = true;
   // The original result stays restorable from the lineup result card even after
@@ -706,9 +725,15 @@ function renderLineupEditor() {
     fillButton.disabled = !fillable || Boolean(lineupState.busy);
     fillButton.textContent = `빈 자리 조합 탐색 · ${lineupMaxSlots - members.length}자리`;
   }
+  // v0.5.0 review #5: direct calculation allows the actual mode's minimum (elite /
+  // legendary Mega capture: 1..6 members, empty slots allowed). Fill-search above stays
+  // a separate action for 1..5 fixed members.
+  const lineupError = missingCount ? null : (typeof projectionLineupError === "function"
+    ? projectionLineupError(members, lineupState.context)
+    : (members.length !== lineupMaxSlots ? "포켓몬 6마리를 선택해 주세요." : pairError));
   const calculate = rankNode("lineup-calculate");
   if (calculate) {
-    calculate.disabled = members.length !== lineupMaxSlots || Boolean(pairError) || missingCount > 0 || Boolean(lineupState.busy);
+    calculate.disabled = lineupState.busy === "exact" ? false : (Boolean(lineupError) || Boolean(lineupState.busy));
     calculate.textContent = lineupState.busy === "exact" ? "계산 취소" : "이 편성으로 계산";
   }
   const allV = rankNode("lineup-all-v");
@@ -810,25 +835,37 @@ function lineupRestoreOriginal() {
   renderLineupEditor();
   if (lineupState.origin && typeof renderWithCalculationRoster === "function") {
     const origin = lineupState.origin;
-    renderWithCalculationRoster(origin.kind, origin.result, origin.roster);
+    renderWithCalculationRoster(origin.kind, origin.result, origin.roster, origin.lineupSnapshot ?? null);
   }
 }
 
+function lineupBattleEligibility(mode) {
+  // v0.5.0 review #2/#3: roster.js `elite` / `captureEligible` are the real
+  // "can fight in this mode right now" flags (daycare/underground/trade/adventure/
+  // candy away states excluded). `eliteProjection` is only the whole-roster V
+  // assumption and must not be used as an eligibility filter here.
+  return mode === "capture" ? "captureEligible" : "elite";
+}
+function lineupOwnedCandidates(context, {includeFriendLend = simSettings.includeFriendLend, fixed = []} = {}) {
+  const eligibility = lineupBattleEligibility(context?.mode);
+  return (candidates ?? []).filter(mon => mon && mon[eligibility] === true &&
+    (!mon.lent || includeFriendLend) && simRecommendEligible(mon) &&
+    fixed.every(other => !other || projectionTeamError([other, mon], false) === null));
+}
 function lineupFillPool(fixedEffective, source) {
   const usedKeys = new Set(fixedEffective.map(mon => lineupMemberKey(mon)).filter(Boolean));
   const usedUids = new Set(fixedEffective.map(mon => mon.guideUid ?? ("r:" + mon.rosterIndex)).filter(Boolean));
+  // Owned-V projects only own members to rank V; lent copies keep their actual rank,
+  // owner shiny bonus and stats (v0.5.0 review #3).
   const entry = mon => ({
-    mon: source === "all" ? mon : {...mon, rank: source === "ownedV" ? 5 : mon.rank},
+    mon: source === "all" ? mon : {...mon, rank: source === "ownedV" && !mon.lent ? 5 : mon.rank},
     key: lineupMemberKey(mon),
   });
   let raw;
   if (source === "all") {
     raw = projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex});
   } else {
-    const includeFriend = simSettings.includeFriendLend;
-    const pool = (candidates ?? []).filter(mon => mon.eliteProjection !== false && mon.eliteProjection &&
-      (!mon.lent || includeFriend) && simRecommendEligible(mon));
-    raw = pool;
+    raw = lineupOwnedCandidates(lineupState.context, {includeFriendLend: simSettings.includeFriendLend, fixed: fixedEffective});
   }
   const out = [];
   for (const mon of raw) {
@@ -884,19 +921,31 @@ async function lineupRunFillSearch() {
     renderLineupEditor();
     return;
   }
+  lineupState.worker = worker;
   const lookup = new Map(payload.pool.map(({mon}) => [mon.rosterIndex, mon]));
+  // The context already carries the normalized opponent snapshot (modeKind/threat/
+  // screen.chroma) built by currentLineupContext(), the same one team comparison uses.
   const screen = {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null,
     exactProjection: false, fullDexProjection: source === "all", projectionAlternatives: false, chroma: context.screen.chroma ?? null};
-  const threat = {...context.threat, tier: context.opponentTier && context.opponentTier <= 5 ? context.opponentTier : context.threat.tier};
+  const threat = {...context.threat};
   const finish = () => { if (lineupState.busy === "fill") lineupState.busy = null; };
+  const release = () => {
+    finish();
+    if (lineupState.worker === worker) lineupState.worker = null;
+    if (lineupState.draftAtSearch === signature) lineupState.draftAtSearch = null;
+    try { worker.terminate(); } catch {}
+  };
   worker.onmessage = ({data}) => {
-    if (requestId !== lineupState.requestId || lineupState.busy !== "fill") { try { worker.terminate(); } catch {} return; }
+    if (requestId !== lineupState.requestId || lineupState.busy !== "fill" || lineupState.worker !== worker) {
+      if (lineupState.worker === worker) lineupState.worker = null;
+      try { worker.terminate(); } catch {}
+      return;
+    }
     if (data.searchProgress) {
       if (status) { status.dataset.ownMessage = "1"; status.textContent = `빈 자리 조합 탐색 · ${data.searchProgress.stage ?? ""}`; }
       return;
     }
-    finish();
-    try { worker.terminate(); } catch {}
+    release();
     if (data.error || !data.result) {
       if (status) { status.dataset.ownMessage = "1"; status.textContent = data.message ?? "빈 자리 조합 탐색을 마치지 못했어요."; }
       renderLineupEditor();
@@ -914,19 +963,17 @@ async function lineupRunFillSearch() {
     renderLineupEditor();
   };
   worker.onerror = () => {
-    if (requestId !== lineupState.requestId) return;
-    finish();
-    try { worker.terminate(); } catch {}
+    if (requestId !== lineupState.requestId || lineupState.worker !== worker) return;
+    release();
     if (status) { status.dataset.ownMessage = "1"; status.textContent = "빈 자리 조합 탐색을 마치지 못했어요. 다시 시도해 주세요."; }
     renderLineupEditor();
   };
   try {
     worker.postMessage({kind: "lineup-fill", requestId, modeKind: context.mode, threat, screen,
       candidates: payload.fixedMons, fillMons: payload.pool.map(({mon}) => mon),
-      opponentTier: context.opponentStage ?? 5, trials: simSettings.directTrials, deep: true});
+      opponentTier: context.opponentStage ?? null, trials: simSettings.directTrials, deep: true});
   } catch {
-    finish();
-    try { worker.terminate(); } catch {}
+    release();
     if (status) status.textContent = "빈 자리 조합 탐색을 시작하지 못했어요.";
     renderLineupEditor();
   }
@@ -958,18 +1005,25 @@ function lineupApplyCombo(combo, result) {
 
 function lineupExactPayload() {
   const members = lineupEffectiveMembers();
-  if (members.length !== lineupMaxSlots || projectionTeamError(members, false)) return null;
   const context = lineupState.context;
+  if (!context) return null;
+  // v0.5.0 review #5: mode-aware validation (elite / legendary Mega capture allow
+  // 1..6 members with empty slots; full-six modes keep the old rule).
+  const error = typeof projectionLineupError === "function"
+    ? projectionLineupError(members, context)
+    : (members.length !== lineupMaxSlots ? "포켓몬 6마리를 선택해 주세요." : projectionTeamError(members, false));
+  if (error) return null;
   const screen = {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null,
-    diagnosticCapture: false, exactProjection: true, fullDexProjection: false, projectionAlternatives: false};
-  const tier = context.threat.tier;
-  const threat = {...context.threat, tier};
-  return {members, screen, threat, modeKind: context.mode};
+    diagnosticCapture: false, exactProjection: true, fullDexProjection: false, projectionAlternatives: false,
+    chroma: context.screen.chroma ?? null};
+  const threat = {...context.threat};
+  return {members, screen, threat, modeKind: context.mode, opponentTier: context.opponentStage ?? null};
 }
 function lineupStartCalculation() {
   if (lineupState.busy === "exact") {
-    lineupState.requestId++;
-    lineupState.busy = null;
+    const status = rankNode("lineup-status");
+    lineupStopWorker();
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = "가상 편성 계산을 취소했어요."; }
     renderLineupEditor();
     return;
   }
@@ -980,28 +1034,40 @@ function lineupStartCalculation() {
   const signature = lineupDraftSignature();
   const requestId = ++lineupState.requestId;
   lineupState.busy = "exact";
+  lineupState.draftAtSearch = signature;
   lineupState.lastCalcSignature = signature;
   const status = rankNode("lineup-status");
-  if (status) { status.dataset.ownMessage = "1"; status.textContent = `가상 편성 ${Number(simSettings.directTrials).toLocaleString("ko-KR")}회 검증 중…`; }
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = `가상 편성 ${payload.members.length}마리 · ${Number(simSettings.directTrials).toLocaleString("ko-KR")}회 검증 중…`; }
   renderLineupEditor();
   let worker;
   try { worker = createSimulationWorker(); } catch {
     lineupState.busy = null;
+    lineupState.draftAtSearch = null;
     if (status) status.textContent = "계산을 시작하지 못했어요.";
     renderLineupEditor();
     return;
   }
+  lineupState.worker = worker;
   const snapshotTeam = payload.members.map(mon => ({...mon}));
   const finish = () => { if (lineupState.busy === "exact") lineupState.busy = null; };
+  const release = () => {
+    finish();
+    if (lineupState.worker === worker) lineupState.worker = null;
+    if (lineupState.draftAtSearch === signature) lineupState.draftAtSearch = null;
+    try { worker.terminate(); } catch {}
+  };
   worker.onmessage = ({data}) => {
-    if (requestId !== lineupState.requestId || lineupState.busy !== "exact") { try { worker.terminate(); } catch {} return; }
+    if (requestId !== lineupState.requestId || lineupState.busy !== "exact" || lineupState.worker !== worker) {
+      if (lineupState.worker === worker) lineupState.worker = null;
+      try { worker.terminate(); } catch {}
+      return;
+    }
     if (data.searchProgress) {
       const p = data.searchProgress;
       if (status) { status.dataset.ownMessage = "1"; status.textContent = `직접 편성 ${Number(p.done ?? 0).toLocaleString("ko-KR")}/${Number(p.total ?? 0).toLocaleString("ko-KR")} · ${p.stage ?? ""}`; }
       return;
     }
-    finish();
-    try { worker.terminate(); } catch {}
+    release();
     if (data.error || !data.result) {
       if (status) { status.dataset.ownMessage = "1"; status.textContent = data.message ?? "가상 편성 계산을 마치지 못했어요."; }
       renderLineupEditor();
@@ -1017,14 +1083,13 @@ function lineupStartCalculation() {
     lineupClose({restore: false});
   };
   worker.onerror = () => {
-    if (requestId !== lineupState.requestId) return;
-    finish();
-    try { worker.terminate(); } catch {}
+    if (requestId !== lineupState.requestId || lineupState.worker !== worker) return;
+    release();
     if (status) { status.dataset.ownMessage = "1"; status.textContent = "가상 편성 계산을 마치지 못했어요. 다시 시도해 주세요."; }
     renderLineupEditor();
   };
   worker.postMessage({kind: "lineup-exact", requestId, modeKind: payload.modeKind, candidates: snapshotTeam,
-    threat: payload.threat, screen: payload.screen, opponentTier: context.opponentStage ?? 5,
+    threat: payload.threat, screen: payload.screen, opponentTier: payload.opponentTier ?? null,
     trials: simSettings.directTrials, deep: true});
 }
 
@@ -1033,11 +1098,11 @@ function lineupStartSearch(source) {
   if (lineupState.busy) return;
   const context = lineupState.context;
   if (!lineupIsSupported(context)) return;
-  const includeFriend = simSettings.includeFriendLend;
   const owned = source === "ownedV";
+  // Owned-V search uses the same battle-eligibility flags as fill search; lent copies
+  // are allowed only when friend lending is on and keep their actual rank/bonuses.
   const pool = owned
-    ? (candidates ?? []).filter(mon => mon.eliteProjection && (!mon.lent || includeFriend) && simRecommendEligible(mon))
-      .map(mon => ({...mon, rank: 5}))
+    ? lineupOwnedCandidates(context).map(mon => mon.lent ? mon : ({...mon, rank: 5}))
     : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex});
   if (!pool.length) {
     const status = rankNode("lineup-status");
@@ -1045,22 +1110,34 @@ function lineupStartSearch(source) {
     return;
   }
   const requestId = ++lineupState.requestId;
+  const signature = lineupDraftSignature();
   lineupState.busy = "search";
+  lineupState.draftAtSearch = signature;
   lineupState.searchSource = owned ? "ownedV" : "all";
   const status = rankNode("lineup-status");
   if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "내 보유 전체 V로 팀 탐색 중…" : "전체 도감 V로 팀 탐색 중…"; }
   renderLineupEditor();
   let worker;
-  try { worker = createSimulationWorker(); } catch { lineupState.busy = null; renderLineupEditor(); return; }
+  try { worker = createSimulationWorker(); } catch { lineupState.busy = null; lineupState.draftAtSearch = null; renderLineupEditor(); return; }
+  lineupState.worker = worker;
   const finish = () => { if (lineupState.busy === "search") lineupState.busy = null; };
+  const release = () => {
+    finish();
+    if (lineupState.worker === worker) lineupState.worker = null;
+    if (lineupState.draftAtSearch === signature) lineupState.draftAtSearch = null;
+    try { worker.terminate(); } catch {}
+  };
   worker.onmessage = ({data}) => {
-    if (requestId !== lineupState.requestId || lineupState.busy !== "search") { try { worker.terminate(); } catch {} return; }
+    if (requestId !== lineupState.requestId || lineupState.busy !== "search" || lineupState.worker !== worker) {
+      if (lineupState.worker === worker) lineupState.worker = null;
+      try { worker.terminate(); } catch {}
+      return;
+    }
     if (data.searchProgress) {
       if (status) { status.dataset.ownMessage = "1"; status.textContent = `${owned ? "내 보유 V" : "전체 도감 V"} 탐색 · ${data.searchProgress.stage ?? ""}`; }
       return;
     }
-    finish();
-    try { worker.terminate(); } catch {}
+    release();
     if (data.error || !data.result) {
       if (status) { status.dataset.ownMessage = "1"; status.textContent = data.message ?? "팀 탐색을 마치지 못했어요."; }
       renderLineupEditor();
@@ -1090,15 +1167,14 @@ function lineupStartSearch(source) {
     renderLineupEditor();
   };
   worker.onerror = () => {
-    if (requestId !== lineupState.requestId) return;
-    finish();
-    try { worker.terminate(); } catch {}
+    if (requestId !== lineupState.requestId || lineupState.worker !== worker) return;
+    release();
     if (status) { status.dataset.ownMessage = "1"; status.textContent = "팀 탐색을 마치지 못했어요. 다시 시도해 주세요."; }
     renderLineupEditor();
   };
   worker.postMessage({kind: owned ? "elite-rank-five" : "elite-rank-five-all", requestId,
     candidates: pool, threat: context.threat, screen: {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null},
-    opponentTier: context.opponentStage ?? 5, trials: simSettings.generalTrials, deep: true});
+    opponentTier: context.opponentStage ?? null, trials: simSettings.generalTrials, deep: true});
 }
 
 function lineupOpenBlank() {

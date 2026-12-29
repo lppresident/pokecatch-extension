@@ -1666,7 +1666,9 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   run.task = (team, count, report) => battle.task(unitsFor(team), count, report);
 
   if (screen.exactProjection) {
-    const error = projectionTeamError(candidates);
+    // v0.5.0 review #5: mode-aware team validation (elite / legendary Mega capture
+    // allow 1..6 members with empty slots; full-six modes keep the 6-member rule).
+    const error = projectionLineupError(candidates, {mode: kind, legendaryMega: Boolean(screen.legendaryMega)});
     if (error) throw new Error(error);
     const report = searchProgress(["전투 계산"], progressContext.index, progressContext.total, progressContext.label);
     report(0, 0, trials);
@@ -2048,19 +2050,28 @@ function* simulationTask({data}) {
     }
     if (kind === "lineup-exact" || kind === "lineup-fill") {
       const modeKind = data.modeKind === "capture" ? "capture" : "elite";
-      const screen = {...data.screen, currentTeam: [], formCandidates: [], megaInventory: null,
+      // v0.5.0 review #4: the worker applies the same normalized opponent snapshot
+      // (modeKind/threat.tier/screen.chroma) as team comparison, so a manually chosen
+      // stage cannot be lost on the way to the direct lineup or fill search.
+      const opponent = raidOpponentSnapshot({kind: modeKind, threat: data.threat, screen: data.screen,
+        stage: data.opponentTier ?? null});
+      const screen = {...opponent.screen, currentTeam: [], formCandidates: [], megaInventory: null,
         fullDexProjection: false, projectionAlternatives: false, diagnosticCapture: false,
         exactProjection: kind === "lineup-exact", fillProjection: kind === "lineup-fill",
         fillMons: kind === "lineup-fill" ? (data.fillMons ?? []) : undefined};
-      const outcome = yield* raidBenchmarksTask(modeKind, candidates, data.threat, screen, false, undefined, deep,
+      if (kind === "lineup-exact") {
+        const validation = projectionLineupError(candidates, {mode: opponent.kind, legendaryMega: Boolean(screen.legendaryMega)});
+        if (validation) throw new Error(validation);
+      }
+      const outcome = yield* raidBenchmarksTask(opponent.kind, candidates, opponent.threat, screen, false, undefined, deep,
         {label: kind === "lineup-exact" ? "가상 편성" : "빈 자리 조합", index: 0, total: 1});
       if (kind === "lineup-exact") {
-        self.postMessage({result: {kind: "lineup-exact", source: "lineup", modeKind,
-          scenario: {stage: data.opponentTier ?? null, label: "가상 편성", best: outcome.best},
+        self.postMessage({result: {kind: "lineup-exact", source: "lineup", modeKind: opponent.kind,
+          scenario: {stage: opponent.stage ?? null, label: "가상 편성", best: outcome.best},
           members: candidates.map(lineupMemberSummary), trials}});
       } else {
         const members = [...candidates, ...(data.fillMons ?? [])].map(lineupMemberSummary);
-        self.postMessage({result: {scenarios: [{stage: data.opponentTier ?? null, label: "빈 자리 조합",
+        self.postMessage({result: {scenarios: [{stage: opponent.stage ?? null, label: "빈 자리 조합",
           combos: outcome.combos, compared: outcome.compared}], compared: outcome.compared,
           verifyTrials: outcome.verifyTrials, members, trials: Math.min(trials, rankFiveFillVerifyCap)}});
       }
@@ -2068,18 +2079,17 @@ function* simulationTask({data}) {
     }
     if (kind === "elite-rank-five" || kind === "elite-rank-five-all") {
       const all = kind === "elite-rank-five-all";
-      // Owned V keeps the real level (only the rank is projected to V); the full-dex
+      // Owned V keeps the real level (only the rank is projected to V) and lent copies
+      // keep their actual rank / owner shiny bonus (v0.5.0 review #3); the full-dex
       // V search is an explicit virtual Lv.100/rank V assumption.
-      const projected = candidates.map(mon => ({...mon, rank: 5, ...(all ? {level: 100} : {})}));
-      const requestedStage = Number(data.opponentTier);
-      const tier = eliteTierNames[requestedStage] ? requestedStage : (data.threat?.tier ?? 5);
-      const chroma = requestedStage === 6 ? (data.screen?.chroma || 2) : null;
-      const threat = {...data.threat, tier};
-      const screen = {...data.screen, chroma, currentTeam: [], formCandidates: [], megaInventory: null,
+      const projected = candidates.map(mon => ({...mon, rank: !all && mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));
+      const opponent = raidOpponentSnapshot({kind: "elite", threat: data.threat, screen: data.screen,
+        stage: data.opponentTier ?? null});
+      const screen = {...opponent.screen, currentTeam: [], formCandidates: [], megaInventory: null,
         fullDexProjection: all, exactProjection: false, projectionAlternatives: true};
-      const outcome = yield* raidBenchmarksTask("elite", projected, threat, screen, false, undefined, deep,
+      const outcome = yield* raidBenchmarksTask(opponent.kind, projected, opponent.threat, screen, false, undefined, deep,
         {label: all ? "전체 도감 V" : "내 보유 V", index: 0, total: 1});
-      self.postMessage({result: {scenarios: [{stage: requestedStage || tier,
+      self.postMessage({result: {scenarios: [{stage: opponent.stage ?? opponent.threat.tier ?? 5,
         label: all ? "전체 도감 V" : "내 보유 V", best: outcome.best, alternatives: outcome.alternatives}],
         source: all ? "all" : "owned", members: projected.map(lineupMemberSummary), count: projected.length, trials}});
       return;
