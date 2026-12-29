@@ -939,6 +939,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const expeditionNow = Date.now();
   const expeditionPreview = screen?.mode === "expedition" && slots.length ? {
     count: occupiedBays.size,
+    // Display-only destination floors, independent of reward preview and simulation inputs.
+    currentFloors: [...occupiedBays].flatMap(([bay, slot]) =>
+      !Number.isFinite(slot?.recalled) && Number.isSafeInteger(slot?.res?.floors) && slot.res.floors >= 0
+        ? [{bay, theme: slot.theme, floor: slot.res.floors}] : []),
     runs: revealExpeditions ? [...occupiedBays].flatMap(([bay, slot]) => {
       const result = slot?.res;
       if (!Number.isSafeInteger(result?.floors) || result.floors < 0 || !Number.isFinite(slot.end)) return [];

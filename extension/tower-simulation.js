@@ -43,6 +43,16 @@ function towerFloor(floor, week) {
     [id, enemyLevel, Math.floor(ranks / enemies.length) + Number(i < ranks % enemies.length)])};
 }
 
+function towerEligibleIndices(army, hp, level) {
+  const preferred = [], reserve = [];
+  const margin = towerData.rules.MARGIN;
+  for (let i = 0; i < army.length; i++) {
+    if (hp[i] <= 0 || army[i].mon.level < level - margin) continue;
+    (army[i].mon.level <= level + margin ? preferred : reserve).push(i);
+  }
+  return preferred.concat(reserve).slice(0, 6);
+}
+
 function towerArmy(roster) {
   const ranked = roster.map(mon => {
     const unit = fighter(mon);
@@ -353,10 +363,7 @@ function* towerBenchmarksTask(roster, {week, autoSwitch}, count, report) {
       let active = [];
       for (let round = 0; round < 180 && calm < 8; round++) {
         const foes = enemies.flatMap((_, i) => foeHp[i] > 0 ? [i] : []).slice(0, slots);
-        let allies = [];
-        for (let i = 0; i < army.length && allies.length < 6; i++) {
-          if (hp[i] > 0 && army[i].mon.level >= level - towerData.rules.MARGIN) allies.push(i);
-        }
+        let allies = towerEligibleIndices(army, hp, level);
         if (!foes.length || !allies.length) break;
         for (const i of allies) {
           activeForms[i] = towerChooseForm(army[i].forms, activeForms[i], foes,
@@ -407,7 +414,7 @@ function* towerBenchmarksTask(roster, {week, autoSwitch}, count, report) {
     yield;
   }
   finished.sort((a, b) => a - b);
-  const first = army.filter(({mon}) => mon.level >= towerData.rules.LEVEL_START - towerData.rules.MARGIN).slice(0, 6).map(({mon}) => mon.rosterIndex);
+  const first = towerEligibleIndices(army, army.map(({unit}) => unit.hp), towerData.rules.LEVEL_START).map(i => army[i].mon.rosterIndex);
   const at = p => finished[Math.floor((finished.length - 1) * p)] ?? 0;
   const mean = finished.reduce((sum, floor) => sum + floor, 0) / (finished.length || 1);
   const next = Math.min(towerHorizon, at(.5) + 1);

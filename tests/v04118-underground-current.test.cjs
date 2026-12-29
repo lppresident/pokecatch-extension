@@ -338,7 +338,7 @@ function panelState() {
     this.api = {expeditionCurrentState, expeditionCurrentRow, expeditionTab, setExpeditionView, expeditionRowSignature,
       expeditionCurrentCalcKey, reconcileExpeditionCurrent, cancelExpeditionCurrent, handleExpeditionCurrentMessage,
       expeditionOrderSummary, expeditionOrderLine, expeditionCurrentMeanForTheme, expeditionSlotCurrentMean, hasReadableCurrentLineup,
-      maybeAutoStartExpeditionCurrent, get view() { return expeditionView; }, set worker(value) { expeditionCurrentWorker = value; },
+      get view() { return expeditionView; }, set worker(value) { expeditionCurrentWorker = value; },
       get worker() { return expeditionCurrentWorker; }};
   `, context);
   return {context, api: context.api, calls};
@@ -542,4 +542,39 @@ test("two expedition tabs, folded advanced settings and the shared card CSS are 
   const safariMarkup = JSON.parse(safari.slice(start).match(/markup: ("(?:[^"\\]|\\.)*")/)[1]);
   assert.ok(safariMarkup.includes('data-exp-view="current"') && safariMarkup.includes("지하통로 시뮬레이터 보기"));
   assert.ok(safari.includes(".exp-card-head { display: grid;"));
+});
+
+test("game destination floor is available independently of reward preview, without entering simulation snapshot",()=>{
+  const save=expeditionSave();
+  save.under.slots[0].res={floors:321,loot:[]};
+  const result=readExpeditionSave(save,{reveal:false}).read();
+  assert.equal(result.expeditionPreview.runs,null);
+  assert.equal(result.expeditionPreview.currentFloors[0].floor,321);
+  assert.ok(!JSON.stringify(result.currentExpedition).includes('"floor"'));
+  const ctx=vm.createContext({Number,Array});
+  vm.runInContext(slice("function expeditionActualFloor(", "function expeditionCurrentCard("),ctx);
+  const row=result.currentExpedition.bays[0];
+  assert.equal(ctx.expeditionActualFloor(row,result.expeditionPreview),321);
+  assert.equal(ctx.expeditionActualFloor({...row,busy:false},result.expeditionPreview),null);
+  assert.equal(ctx.expeditionActualFloor({...row,theme:"volcanic"},result.expeditionPreview),null);
+});
+
+test("manual current calculation sends exactly one bay and keeps other completed results",()=>{
+  const {context,api}=panelState();
+  const a=rowFor(0,"dark",["a","b","c"]), b=rowFor(1,"volcanic",["d","e","f"]);
+  setSnapshot(context,[a,b]);
+  api.reconcileExpeditionCurrent();
+  const state=api.expeditionCurrentState;
+  state.rows.set(0,{signature:api.expeditionRowSignature(a),status:"done",row:{mean:222,trials:100}});
+  let payload;
+  context.createSimulationWorker=()=>({postMessage(data){payload=data;},terminate(){}});
+  vm.runInContext(slice("function startExpeditionCurrent(bay)", "function failExpeditionCurrent("),context);
+  assert.equal(context.startExpeditionCurrent(),false,"no implicit all-bay calculation");
+  assert.equal(context.startExpeditionCurrent(1),true);
+  assert.deepEqual(Array.from(payload.bays, row=>row.bay),[1]);
+  assert.equal(state.rows.get(0).row.mean,222);
+  assert.equal(context.startExpeditionCurrent(0),false,"single active worker");
+  api.cancelExpeditionCurrent();
+  assert.equal(state.rows.get(0).row.mean,222);
+  assert.equal(state.rows.has(1),false);
 });

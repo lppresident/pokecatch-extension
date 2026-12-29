@@ -19,7 +19,7 @@ function run(mode, rows, grouped=false, closed=[], useSafariAdapter=false) {
   const list=new Element("ul"),targets=[],calls=[];
   const ctx=vm.createContext({document:{createElement:t=>new Element(t),createDocumentFragment:()=>new Element("fragment")},mode,matches:rows,list,
     labels:["흔함","조금 드묾","드묾","전설","유일","지존"],rarity:{1:0,2:1,3:2},
-    baseOf:id=>id, regionOf:id=>id<=151?"kanto":id<=251?"johto":"hoenn", regionLabels:new Map([["kanto","관동"],["johto","성도"],["hoenn","호연"],["other","기타"]]),closedRegions:new Set(closed), copies:{value:""},gameData:{dex:{4:{name:"파이리"}}},
+    baseOf:id=>id, regionOf:id=>id<=151?"kanto":id<=251?"johto":"hoenn", regionLabels:new Map([["kanto","관동"],["johto","성도"],["hoenn","호연"],["other","기타"]]),closedRegions:new Set(closed), regionalShinyProgress:new Map(), copies:{value:""},gameData:{dex:{4:{name:"파이리"}}},
     searchUrl:"https://example.test/", activateTab:x=>targets.push(x),shinyTradePanel:{setTarget:(...a)=>targets.push(a)},
     pokemonIcons:{icon:(...a)=>{calls.push(a);return new Element("img");}}
   });
@@ -58,10 +58,10 @@ test("Chrome and Safari share grid renderer and CSS, no game VGrid hook remains"
   const embedded=JSON.parse(safari.slice(start).match(/, css: ("(?:[^"\\]|\\.)*"), assets:/)[1]);
   // Platform overrides may sit between shared blocks, but each shared block
   // should still be byte-identical in Chrome and Safari.
-  const markers = ["/* Compact guide dex only:", "/* Direct searchable boss picker,", "/* The trade calculation scope", "/* Collectible cards"];
+  const markers = ["/* Compact guide dex only:", "/* Direct searchable boss picker,", "/* The trade calculation scope", "/* Collectible cards", "/* v0.5.1 compact district bonus"];
   for (let i=0;i<markers.length;i++) {
     const start=css.indexOf(markers[i]);
-    const end=i+1<markers.length?css.indexOf(markers[i+1]):css.length;
+    const end=i+1<markers.length?css.indexOf(markers[i+1]):css.indexOf("/* Chrome desktop:");
     assert.ok(start>=0 && embedded.includes(css.slice(start,end).trim()), markers[i]);
   }
   assert.match(css,/#dex-list > \.dex-modes \{ grid-template-columns: repeat\(5,/);
@@ -134,7 +134,7 @@ test("actual Safari panel document adapter supports full single and grouped resu
 });
 test("render result cache is committed only after cards render successfully",()=>{
   for(const source of [ui,safari]){
-    const start=source.indexOf("    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches]);");
+    const start=source.indexOf("    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches, [...regionalShinyProgress]]);");
     const end=source.indexOf("  function activateTab(exchange)",start);
     const render=source.slice(start,end);
     assert.ok(render.indexOf("renderedSignature = signature;")>render.indexOf("else appendRows();"));
@@ -142,3 +142,23 @@ test("render result cache is committed only after cards render successfully",()=
   }
 });
 
+
+test("active dex cards omit quantity and evolution captions; legacy cards retain details",()=>{
+  for (const mode of ["shiny","breedOwned","evolveOwned","breedMissing","completion"]) {
+    const tile=run(mode,[{id:1,name:"이상해씨",quantity:3,shiny:1,maxLevel:100,missingStages:[4],evolutionSources:[{target:4,count:2}]}]).list.children[0];
+    assert.equal(tile.children[0].children.some(child=>child.className==="dex-evolution-replacement"),false);
+    assert.equal(tile.children.some(child=>child.className==="dex-card-details"),false);
+  }
+});
+test("regional shiny bonus uses historical members, not visible cards, and never guesses unknown registrations",()=>{
+  const context=vm.createContext({gameData:{dex:{}},Map,Set});
+  vm.runInContext(read("extension/shiny-dex-data.js")+ui.slice(ui.indexOf("function dexShinyRegionProgress"),ui.indexOf("function setupDexView"))+
+    '\nthis.p = dexShinyRegionProgress; this.label = dexShinyBonusLabel; this.members=shinyDexData.members;',context);
+  for (const [key,caught,bonus,left] of [["kanto",114,14,3],["johto",60,12,6],["hoenn",88,14,12],["sinnoh",86,18,5]]) {
+    const result=context.p(context.members[key].slice(0,caught)).get(key);
+    assert.equal(result.bonus,bonus); assert.equal(result.left,left);
+    assert.equal(context.label(result),`+${bonus}% · ${left}종 남음`);
+  }
+  assert.equal(context.p(null).size,0);
+  assert.equal(context.label(context.p(context.members.kanto).get("kanto")),"+20% · 최대");
+});

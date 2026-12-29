@@ -8,7 +8,7 @@ const rankEntryLibraryKey = "pokecatch-guide.saved-entries.v1";
 const rankEntryLibraryKeyV2 = "pokecatch-guide.saved-entries.v2";
 const rankCustomStorage = "pokecatch-guide.custom-elite-v";
 const lineupMaxSlots = 6;
-const lineupSupportNote = "이 모드는 가상 편성을 아직 지원하지 않아요. 지원: 엘리트, 전설 메가 레이드(엘리트·포획)";
+const lineupSupportNote = "이 모드는 가상 편성을 아직 지원하지 않아요. 지원: 엘리트, 전설 메가 레이드(엘리트·포획), 아르세우스 포획전";
 
 let rankEntryLibrary = [];
 let rankLegacyDraft = null;
@@ -87,7 +87,7 @@ function lineupStopWorker() {
 function lineupIsSupported(context = currentLineupContext()) {
   if (!context) return false;
   if (context.mode === "elite") return true;
-  return context.mode === "capture" && Boolean(context.legendaryMega);
+  return context.mode === "capture" && Boolean(context.legendaryMega || context.worldBoss);
 }
 function currentLineupContext() {
   if (typeof game === "undefined" || !game?.screen) return null;
@@ -731,7 +731,7 @@ function renderLineupEditor() {
   lineupRenderExclusions();
   const members = lineupEffectiveMembers();
   const missingCount = lineupState.slots.filter(slot => slot?.missing).length;
-  const pairError = members.length ? projectionTeamError(members, false) : null;
+  const pairError = members.length ? projectionTeamError(members, false, context) : null;
   const errorLine = rankNode("lineup-error");
   if (errorLine) errorLine.textContent = pairError ?? (missingCount ? "정보를 불러오지 못한 자리가 있어 계산할 수 없어요." : "");
   const summary = rankNode("lineup-summary");
@@ -879,8 +879,8 @@ function lineupBattleEligibility(mode) {
 function lineupOwnedCandidates(context, {includeFriendLend = simSettings.includeFriendLend, fixed = []} = {}) {
   const eligibility = lineupBattleEligibility(context?.mode);
   return (candidates ?? []).filter(mon => mon && mon[eligibility] === true &&
-    (!mon.lent || includeFriendLend) && simRecommendEligible(mon) &&
-    fixed.every(other => !other || projectionTeamError([other, mon], false) === null));
+    (!mon.lent || (includeFriendLend && !context?.worldBoss)) && simRecommendEligible(mon) &&
+    fixed.every(other => !other || projectionTeamError([other, mon], false, context) === null));
 }
 function lineupFillPool(fixedEffective, source) {
   const usedKeys = new Set(fixedEffective.map(mon => lineupMemberKey(mon)).filter(Boolean));
@@ -925,7 +925,7 @@ function lineupSearchPayload(source) {
 async function lineupRunFillSearch() {
   if (lineupState.busy) return;
   const members = lineupEffectiveMembers();
-  if (members.length < 1 || members.length > 5 || projectionTeamError(members, false)) return;
+  if (members.length < 1 || members.length > 5 || projectionTeamError(members, false, lineupState.context)) return;
   const context = lineupState.context;
   if (!lineupIsSupported(context)) return;
   const source = lineupState.searchSource;
@@ -1041,7 +1041,7 @@ function lineupExactPayload() {
   // 1..6 members with empty slots; full-six modes keep the old rule).
   const error = typeof projectionLineupError === "function"
     ? projectionLineupError(members, context)
-    : (members.length !== lineupMaxSlots ? "포켓몬 6마리를 선택해 주세요." : projectionTeamError(members, false));
+    : (members.length !== lineupMaxSlots ? "포켓몬 6마리를 선택해 주세요." : projectionTeamError(members, false, context));
   if (error) return null;
   const screen = {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null,
     diagnosticCapture: false, exactProjection: true, fullDexProjection: false, projectionAlternatives: false,

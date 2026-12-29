@@ -1,5 +1,19 @@
 "use strict";
 
+function dexShinyRegionProgress(ids) {
+  if (!Array.isArray(ids)) return new Map();
+  const seen = new Set(ids.filter(id => !gameData.dex[id]?.mega).map(id => shinyDexData.formBase[id] ?? id));
+  return new Map(Object.entries(shinyDexData.members ?? {}).filter(([, ids]) => ids.length).map(([key, members]) => {
+    const caught = members.filter(id => seen.has(id)).length;
+    const stage = Math.floor(caught * 10 / members.length);
+    const left = stage < 10 ? Math.ceil((stage + 1) * members.length / 10) - caught : 0;
+    return [key, {bonus: stage * 2, left}];
+  }));
+}
+function dexShinyBonusLabel(progress) {
+  return "+" + progress.bonus + "% · " + (progress.left ? progress.left + "종 남음" : "최대");
+}
+
 function setupDexView(data) {
   const get = (id) => document.getElementById(id);
   const open = get("open-dex-view");
@@ -38,6 +52,7 @@ function setupDexView(data) {
   let sources = {};
   let matches = [];
   let renderedSignature;
+  let regionalShinyProgress = new Map();
   const regionLabels = new Map([["kanto","관동"],["johto","성도"],["hoenn","호연"],["sinnoh","신오"],["unova","하나"],["kalos","칼로스"],["other","기타"]]);
   const closedRegions = new Set();
 
@@ -77,6 +92,7 @@ function setupDexView(data) {
         if (icon) icons.append(icon);
         name.append(icons, number, text);
       }
+      const compactCard = ["shiny", "breedOwned", "evolveOwned", "breedMissing", "completion"].includes(mode);
       const details = document.createElement("small");
       details.className = "dex-card-details";
       const quantity = row.quantity ? row.quantity + "마리" + (row.shiny ? " · ✦ " + row.shiny : "") : "";
@@ -102,14 +118,15 @@ function setupDexView(data) {
         meta.className = "dex-row-meta";
         meta.append(details, badges);
         li.append(name, meta);
-      } else li.append(name, details);
-      if (row.missingStages?.length) {
+      } else if (compactCard) li.append(name);
+      else li.append(name, details);
+      if (!compactCard && row.missingStages?.length) {
         const gap = document.createElement("small");
         gap.className = "dex-evolution-replacement";
         gap.textContent = (mode === "evolveOwned" ? "진화 이로치 미등록 · " : "계열 이로치 미등록 · ") + row.missingStages.map(id => gameData.dex[id]?.name ?? id).join(" · ");
         name.append(gap);
       }
-      if (row.evolutionSources?.length && copies.value !== "shiny") {
+      if (!compactCard && row.evolutionSources?.length && copies.value !== "shiny") {
         const replacement = document.createElement("small");
         replacement.className = "dex-evolution-replacement";
         replacement.textContent = row.evolutionSources.map(({target, count}) =>
@@ -161,7 +178,16 @@ function setupDexView(data) {
       label.textContent = title;
       const total = document.createElement("small");
       total.textContent = rows.length + "종";
-      summary.append(label, total);
+      summary.append(label);
+      const progress = regionalShinyProgress.get(key);
+      if (progress) {
+        const bonus = document.createElement("small");
+        bonus.className = "dex-region-bonus";
+        bonus.textContent = dexShinyBonusLabel(progress);
+        bonus.title = "이로치 도감 능력치 보너스 · 다음 단계까지 남은 종";
+        summary.append(bonus);
+      }
+      summary.append(total);
       const cards = document.createElement("ul");
       cards.className = "dex-region-grid";
       let loaded = false;
@@ -241,7 +267,9 @@ function setupDexView(data) {
     }
     // Full lists can contain hundreds of cards. Do not rebuild identical results
     // on the game's periodic roster refresh (preserve scroll and open sections).
-    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches]);
+    const progress = regionalShinyProgress.get(region.value);
+    if (progress) count.textContent += " · 능력치 " + dexShinyBonusLabel(progress);
+    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches, [...regionalShinyProgress]]);
     if (signature === renderedSignature && (!matches.length || list.childElementCount)) return;
     list.dataset.mode = mode;
     list.dataset.grouped = String(!region.value);
@@ -286,6 +314,7 @@ function setupDexView(data) {
   region.addEventListener("change", render);
   function setData(next) {
     data = next;
+    regionalShinyProgress = dexShinyRegionProgress(data.registeredShinyDex);
     const registered = registerSet(data.registeredDex);
     const shinyOwned = shinyDexOwnedSpecies(data.ownedDex);
     const registeredShiny = Array.isArray(data.registeredShinyDex)

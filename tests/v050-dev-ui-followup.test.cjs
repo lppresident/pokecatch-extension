@@ -26,17 +26,27 @@ test("boss search directly selects one result, independently of region", () => {
   query.value="뮤";
   query.dispatchEvent({type:"input",target:query});
   const rows = [...results.querySelectorAll("button")];
-  assert.deepEqual(rows.map(b=>b.textContent).sort(),["뮤","뮤츠"]);
-  rows.find(b=>b.textContent==="뮤츠").click();
+  assert.deepEqual(rows.map(b=>b.textContent).sort(),["뮤 · 엘리트","뮤츠 · 엘리트"]);
+  rows.find(b=>b.textContent==="뮤츠 · 엘리트").click();
   assert.equal(simSettings.bossAnalysis.target,150);
-  assert.equal(query.value,"뮤츠");
+  assert.equal(query.value,"뮤츠 · 엘리트");
   assert.equal(results.hidden,true);
-  assert.equal(doc.getElementById("fixed-boss").value,"150");
-  const kind = doc.getElementById("boss-kind");
-  kind.value="elite-league";
-  kind.dispatchEvent({type:"change",target:kind});
-  assert.equal(doc.getElementById("boss-target-controls").hidden,true);
+  assert.equal(doc.getElementById("fixed-boss").value,"elite:150");
+  doc.getElementById("boss-picker-toggle").click();
+  query.value="아르세우스";
+  query.dispatchEvent({type:"input",target:query});
+  assert.deepEqual([...results.querySelectorAll("button")].map(b=>b.textContent),["아르세우스 · 포획전"]);
+  results.querySelectorAll("button")[0].click();
+  assert.equal(simSettings.bossAnalysis.kind,"capture");
+  assert.equal(simSettings.bossAnalysis.target,493);
+  doc.getElementById("boss-picker-toggle").click();
+  query.value="리그";
+  query.dispatchEvent({type:"input",target:query});
+  results.querySelectorAll("button")[0].click();
+  assert.equal(doc.getElementById("boss-target-controls").hidden,false);
   assert.equal(doc.getElementById("boss-league-controls").hidden,false);
+  assert.equal(doc.getElementById("fixed-stage-row").hidden,true);
+
 });
 test("Chrome and Safari share the five dex modes, six rarity toggles, and trade gear options",()=>{
   for (const html of [markup,safariMarkup]) {
@@ -124,4 +134,18 @@ test("trade objective scope sends the selected region to the optimizer without r
   assert.equal(request.options.region,"");
   assert.equal(request.options.query,"뮤츠");
   assert.equal(dexRegion.value,"johto");
+});
+
+
+test("native shiny market no longer gets a custom filter or hidden cards",()=>{
+  const card = {classList:{contains:name=>name==="ot-sp"},dataset:{k:"150:1"},
+    getClientRects:()=>[{}],closest:()=>null};
+  let nativeQueries=0;
+  const screen = {querySelectorAll:()=>[card],querySelector:()=>{nativeQueries++;throw Error("must not query wishlist");}};
+  const doc = {hidden:false,querySelector:()=>screen,querySelectorAll:()=>[],
+    defaultView:{getComputedStyle:()=>({visibility:"visible"})}};
+  const ctx=vm.createContext({document:doc});
+  vm.runInContext(read("extension/shiny-market-marks.js")+"\ncreateShinyMarketMarks(document,()=>new Set(),()=>[]).sync();",ctx);
+  assert.equal(nativeQueries,0);
+  assert.ok(!read("extension/shiny-market-marks.js").includes('shiny?"미등록"'));
 });
