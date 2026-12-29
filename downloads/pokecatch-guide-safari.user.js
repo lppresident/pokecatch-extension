@@ -3160,6 +3160,11 @@ function mountSafariGuide({markup, css, assets, version, site, initialize}) {
   } catch (error) {
     console.error("PokéCatch Guide", error);
     content.textContent = "가이드를 열지 못했어요. 게임 페이지를 새로고침해 주세요.";
+    const diagnostic = document.createElement("p");
+    diagnostic.setAttribute("role", "status");
+    diagnostic.textContent = "초기화 오류: " + (error?.name ?? "Error") + " · " +
+      String(error?.message ?? "").slice(0, 140);
+    content.append(diagnostic);
   }
   function setMenu(open) {
     settings.hidden = !open;
@@ -22113,46 +22118,12 @@ bindSupplementalInfo(document, chrome.storage, () => {
 });
 
 const $ = (selector) => document.querySelector(selector);
-const guideSettings = $("#guide-settings");
-const dockParent = location.ancestorOrigins?.[0];
-const docked = new URLSearchParams(location.search).has("dock") &&
-  ["https://pokecatch-online.app", "https://pokecatch-online.netlify.app"].includes(dockParent);
-if (docked) {
-  document.body.dataset.docked = "";
-  window.addEventListener("message", event => {
-    if (event.source !== window.parent || event.origin !== dockParent || event.data?.type !== "pkc-dock-settings") return;
-    guideSettings.open = event.data.open === true;
-    if (guideSettings.open) guideSettings.querySelector(".guide-settings-sheet summary").focus();
-  });
-  guideSettings.addEventListener("toggle", () => {
-    window.parent.postMessage({type: "pkc-dock-settings-state", open: guideSettings.open}, dockParent);
-  });
-}
-document.addEventListener("pointerdown", event => {
-  if (guideSettings.open && !guideSettings.contains(event.target)) guideSettings.open = false;
-});
-document.addEventListener("keydown", event => {
-  if (event.key !== "Escape" || event.defaultPrevented || !guideSettings.open) return;
-  event.preventDefault();
-  guideSettings.open = false;
-  if (!docked) guideSettings.querySelector("summary").focus();
-  else window.parent.postMessage({type: "pkc-dock-settings-focus"}, dockParent);
-});
-
-// v0.5.0: guide header "접기" button (collapses the body, keeps header + tabs).
-const collapseButton = $("#guide-collapse");
-function applyCollapsed() {
-  document.body.toggleAttribute("data-guide-collapsed", Boolean(simSettings.collapsed));
-  if (collapseButton) {
-    collapseButton.setAttribute("aria-expanded", String(!simSettings.collapsed));
-    collapseButton.textContent = simSettings.collapsed ? "펼치기" : "접기";
-  }
-}
-collapseButton?.addEventListener("click", () => {
-  saveSimSettings({collapsed: !simSettings.collapsed});
-  applyCollapsed();
-});
-applyCollapsed();
+// Safari owns settings, Escape handling and collapse in mountSafariGuide's
+// outer shadow panel. Its scoped document intentionally has no body or
+// document.addEventListener, and #guide-settings was removed after moving the
+// settings sections to that panel. Do not run Chrome popup/dock boot logic here.
+// The outer mobile bar already has a working collapse control.
+$("#guide-collapse")?.remove();
 
 let game;
 let candidates;

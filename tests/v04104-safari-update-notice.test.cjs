@@ -254,3 +254,29 @@ test("bindSafariUpdate does nothing when the Safari markup lacks the update node
   const api = loadApi(() => Promise.resolve(jsonResponse({version: "0.5.1"})));
   assert.equal(api.bindSafariUpdate({querySelector: () => null}, SITE, INSTALLED), null);
 });
+
+test("Safari 초기화: 이동된 설정과 shadow DOM 전용 document에서 Chrome popup 부트스트랩을 호출하지 않는다", () => {
+  const documentStart = safari.indexOf("function safariPanelDocument(");
+  const documentEnd = safari.indexOf("// The game page can send", documentStart);
+  const initStart = safari.indexOf("function initialize({content");
+  const bootStart = safari.indexOf("const $ = (selector) => document.querySelector(selector);", initStart);
+  const bootEnd = safari.indexOf("\nlet game;", bootStart);
+  assert.ok(documentStart > 0 && documentEnd > documentStart && bootStart > initStart && bootEnd > bootStart);
+  let removed = false;
+  const collapse = {remove() { removed = true; }};
+  // Actual Safari adapter, mirroring mountSafariGuide after settings have moved.
+  // No fake body, addEventListener or #guide-settings: the previous Chrome
+  // bootstrap threw synchronously on this exact startup path.
+  const gameDocument = {hidden:false, createElement(){}, createDocumentFragment(){}};
+  const content = {querySelector: s => s === "#guide-collapse" ? collapse : null, querySelectorAll: () => []};
+  const settings = {querySelector: () => null, querySelectorAll: () => []};
+  const context = vm.createContext({gameDocument, content, settings, inlineWidgets:{roots:[]}});
+  vm.runInContext(safari.slice(documentStart,documentEnd) +
+    "\nconst document = safariPanelDocument(gameDocument, content, inlineWidgets, settings);\n" +
+    safari.slice(bootStart,bootEnd), context);
+  assert.equal(removed, true, "mobile bar owns collapse, duplicated inner control is removed");
+  assert.match(safari, /초기화 오류: /, "fatal startup should display an actionable error reason");
+  const chromePopup = fs.readFileSync(path.join(root,"extension/popup.js"),"utf8");
+  assert.match(chromePopup, /document\.body\.toggleAttribute\("data-guide-collapsed"/,
+    "Chrome retains its own collapse behavior");
+});
