@@ -814,3 +814,63 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #shiny-trade .detail { margin: 4px 0; font-size: 11px; line-height: 1.4; }
 #shiny-trade-result > .shiny-trade-option, #shiny-trade-level-routes > details { margin: 5px 0; padding: 6px; border-radius: 6px; }
 #shiny-trade-result button, #shiny-trade-level-routes button { min-height: 27px; padding: 3px 6px; font-size: 11px; }
+
+/* The trade calculation scope is part of the objective; dex search is independent. */
+#shiny-trade-query-row, #shiny-trade-level-filter { min-width: 0; margin: 4px 0; }
+#shiny-trade-query-row input, #shiny-trade-level-filter select { width: 100%; min-width: 0; }
+#shiny-trade .shiny-trade-filters > label { grid-template-columns: 68px minmax(0,1fr); }
+
+/* Collectible cards — retain the compact six-column guide grid. */
+#dex-results, #dex-results .dex-region-grid { gap: 4px; }
+#dex-results li.dex-card {
+  min-height: 79px; padding: 3px 2px 4px; border-radius: 9px;
+  gap: 2px; border-color: var(--dex-rarity-border);
+  background:
+    radial-gradient(ellipse at 50% 22%, #ffffff12, transparent 68%),
+    linear-gradient(166deg, var(--dex-rarity-top) 0%, var(--dex-rarity-bottom) 78%);
+  box-shadow: inset 0 1px 0 #ffffff25, inset 0 -2px 0 #00000022, 0 2px 3px #060a143d;
+}
+#dex-results li.dex-card > .dex-card-name, #dex-results .dex-card-link { gap: 2px; }
+#dex-results .dex-card-icons {
+  height: 46px; min-width: 0; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 68%, #becff91a, transparent 67%);
+  border-radius: 7px;
+}
+#dex-results .dex-card-icons > .pokemon-icon {
+  transform: scale(1.28); filter: drop-shadow(0 2px 1px #0006);
+}
+#dex-results .dex-card-icons > .pokemon-icon-shiny {
+  width: 100%; max-width: 54px; height: 46px; object-fit: contain;
+  image-rendering: pixelated; filter: drop-shadow(0 2px 1px #0006);
+}
+#dex-results .dex-card-icons:has(> :nth-child(2)) > .pokemon-icon { transform: scale(.88); }
+#dex-results .dex-card-icons:has(> :nth-child(2)) > .pokemon-icon-shiny { width: 33px; height: 35px; }
+#dex-results .dex-card-number {
+  display: block; font-size: 9px; font-weight: 600; letter-spacing: .15px;
+  color: #d3deef; line-height: 1.1; font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px #111927;
+}
+#dex-results .dex-card-label {
+  color: #f1f5fb; font-size: 10px; font-weight: 650;
+  line-height: 1.15; text-shadow: 0 1px #111927;
+}
+#dex-results .dex-card-details, #dex-results .dex-evolution-replacement { font-size: 9px; line-height: 1.2; color: #d2dbea; }
+#dex-results li.dex-card > button.dex-card-action {
+  padding: 2px 3px; font-size: 10px; color: #e8eefd; border-radius: 9px;
+  text-shadow: 0 1px 2px #151b28;
+}
+#dex-results .dex-region-section summary {
+  --dex-region-accent: #88a9ce;
+  border: 1px solid #36485f; border-left: 3px solid var(--dex-region-accent);
+  border-radius: 6px; background: #212f42; margin: 0 0 5px; padding: 4px 7px;
+  font-size: 12px; min-height: 26px;
+}
+#dex-results [data-region="kanto"] summary { --dex-region-accent: #e08883; }
+#dex-results [data-region="johto"] summary { --dex-region-accent: #d9b86b; }
+#dex-results [data-region="hoenn"] summary { --dex-region-accent: #72bcab; }
+#dex-results [data-region="sinnoh"] summary { --dex-region-accent: #91a6e5; }
+#dex-results [data-region="unova"] summary { --dex-region-accent: #b5b0da; }
+#dex-results [data-region="kalos"] summary { --dex-region-accent: #c996d6; }
+@media (max-width: 339px) {
+  #dex-results, #dex-results .dex-region-grid { gap: 3px; }
+}

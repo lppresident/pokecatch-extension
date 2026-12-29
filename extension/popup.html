@@ -419,6 +419,12 @@
             <a href="https://lppresident.github.io/pokecatch-extension/#shiny-trade-guide" target="_blank" rel="noopener">교환 규칙</a>
           </details>
           <button id="shiny-trade-clear" type="button" hidden>게임 표시 해제</button>
+          <div id="shiny-trade-level-filter" hidden>
+            <select id="shiny-trade-level-region" aria-label="받을 포켓몬의 지방"><option value="">전체 지방</option></select>
+          </div>
+          <div id="shiny-trade-query-row" hidden>
+            <input id="shiny-trade-query" type="search" aria-label="교환할 포켓몬 검색" placeholder="포켓몬 이름 검색">
+          </div>
           <div id="shiny-trade-level" hidden>
             <label>받을 포켓몬 <select id="shiny-trade-level-target"><option value="">전체 후보</option></select></label>
             <button id="shiny-trade-level-mark" type="button" aria-pressed="false" disabled>게임에 표시</button>
@@ -428,7 +434,7 @@
           <div id="shiny-trade-planner">
             <div class="shiny-trade-filters">
               <label>계산 방식 <select id="shiny-trade-objective">
-                <option value="max">최대 도감 채우기</option>
+                <option value="max">전체 도감 채우기</option>
                 <option value="target">특정 포켓몬 등록</option>
               </select></label>
               <label hidden>시작할 이로치 <select id="shiny-trade-start"><option value="">보유몹 전체</option></select></label>

@@ -72,3 +72,56 @@ test("dex rarity chips combine selections and clearing restores all results",()=
   assert.equal(chips[0].getAttribute("aria-pressed"),"true");
   chips[0].click();chips[2].click();assert.match(count.textContent,/3종/);
 });
+
+test("trade objective scope sends the selected region to the optimizer without reading the dex filter",async ()=>{
+  const doc=createDocument(markup);
+  const dexRegion=doc.getElementById("dex-region");
+  for(const select of doc.querySelectorAll("select")){
+    Object.defineProperty(select,"options",{get(){return [...select.children];}});
+    select.value=select.children[0]?.getAttribute("value")??"";
+  }
+  for(const [value,label] of [["kanto","관동"],["johto","성도"]]){
+    const option=doc.createElement("option");
+    option.value=value;option.textContent=label;dexRegion.append(option);
+  }
+  dexRegion.value="johto";
+  doc.getElementById("dex-query").value="도감 전용 검색어";
+  const query=doc.getElementById("shiny-trade-query");
+  query.value="";
+  doc.getElementById("shiny-trade").hidden=false;
+  doc.getElementById("dex-view").hidden=false;
+  const game={shinyTrade:{pool:[],offers:0},ownedDex:[],registeredShinyDex:[]};
+  let request;
+  let guide;
+  class Worker{postMessage(data){request=data;}terminate(){}}
+  const context=vm.createContext({document:doc,game,
+    gameData:{dex:{150:{name:"뮤츠"}}},shinyDexData:{members:{kanto:[1],johto:[2]},formBase:{}},
+    shinyTradeData:{offers:5,noShiny:[],oneOnly:[]},shinyTradeGrades:["흔함","조금 드묾","드묾"],
+    shinyTradeQuota:()=>({left:[5,2,1],caps:[5,2,1],pending:[0,0,0],used:[0,0,0]}),
+    localStorage:{getItem:()=>JSON.stringify({displayVersion:2}),setItem(){}},
+    refreshGame:async()=>true,Worker,publishTradeGuide:value=>{guide=value;}});
+  vm.runInContext(read("extension/shiny-trade-panel.js")+"\nglobalThis.trade=shinyTradePanel;",context);
+  context.trade.update(game);
+  const objective=doc.getElementById("shiny-trade-objective");
+  assert.deepEqual([...objective.options].map(o=>o.textContent),["전체 도감 채우기","관동 지방 채우기","성도 지방 채우기","특정 포켓몬 등록"]);
+  objective.value="max:kanto";objective.dispatchEvent({type:"change",target:objective});
+  assert.equal(doc.getElementById("shiny-trade-query-row").hidden,true);
+  assert.equal(dexRegion.value,"johto");
+  doc.getElementById("calculate-shiny-trade").click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(request.options.objective,"max");
+  assert.equal(request.options.region,"kanto");
+  assert.equal(request.options.query,"");
+  assert.equal(guide.region,"kanto");
+  // Cancel the mock run by selecting a specific target.
+  context.trade.setTarget("shiny",150);
+  assert.equal(objective.value,"target");
+  assert.equal(query.value,"뮤츠");
+  assert.equal(doc.getElementById("shiny-trade-query-row").hidden,false);
+  doc.getElementById("calculate-shiny-trade").click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(request.options.objective,"target");
+  assert.equal(request.options.region,"");
+  assert.equal(request.options.query,"뮤츠");
+  assert.equal(dexRegion.value,"johto");
+});

@@ -153,6 +153,7 @@ function setupDexView(data) {
       if (!rows?.length) continue;
       const section = document.createElement("li");
       section.className = "dex-region-section";
+      section.dataset.region = key;
       const details = document.createElement("details");
       details.open = !closedRegions.has(key);
       const summary = document.createElement("summary");
@@ -258,6 +259,7 @@ function setupDexView(data) {
     open.setAttribute("aria-expanded", String(!exchange));
     tradeTab.setAttribute("aria-expanded", String(exchange));
     get("dex-list").hidden = exchange;
+    query.parentElement.hidden = exchange;
     get("shiny-trade").hidden = !exchange;
     if (exchange) shinyTradePanel.update(data);
     else render();

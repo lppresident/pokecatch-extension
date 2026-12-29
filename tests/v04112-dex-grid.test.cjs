@@ -56,8 +56,15 @@ test("Chrome and Safari share grid renderer and CSS, no game VGrid hook remains"
   assert.equal(block(ui),block(safari));
   const start=safari.lastIndexOf("mountSafariGuide({markup:");
   const embedded=JSON.parse(safari.slice(start).match(/, css: ("(?:[^"\\]|\\.)*"), assets:/)[1]);
-  assert.ok(embedded.includes(css.slice(css.indexOf("/* Compact guide dex only:"))));
-  assert.match(css,/#dex-list > \.dex-modes \{ grid-template-columns: repeat\(3,/);
+  // Platform overrides may sit between shared blocks, but each shared block
+  // should still be byte-identical in Chrome and Safari.
+  const markers = ["/* Compact guide dex only:", "/* Direct searchable boss picker,", "/* The trade calculation scope", "/* Collectible cards"];
+  for (let i=0;i<markers.length;i++) {
+    const start=css.indexOf(markers[i]);
+    const end=i+1<markers.length?css.indexOf(markers[i+1]):css.length;
+    assert.ok(start>=0 && embedded.includes(css.slice(start,end).trim()), markers[i]);
+  }
+  assert.match(css,/#dex-list > \.dex-modes \{ grid-template-columns: repeat\(5,/);
   for(const grade of [0,1,2]) assert.ok(css.includes('data-rarity="'+grade+'"'));
   const manifest=read("extension/manifest.json");
   assert.ok(!manifest.includes("dex-vgrid-main"));
@@ -86,8 +93,8 @@ test("all-region sections show every matching card and defer closed regions",()=
   assert.equal(closed.children[1].children.length,19);
 });
 test("larger existing sprite, image-first card and full-card trade action",()=>{
-  assert.match(css,/height: 50px; width: 100%/);
-  assert.match(css,/transform: scale\(1\.5\)/);
+  assert.match(css,/height: 46px; min-width: 0/);
+  assert.match(css,/transform: scale\(1\.28\)/);
   assert.match(css,/\.dex-card-action \{[\s\S]*?position: absolute; inset: 0/);
   const {list}=run("shiny",[{id:1,name:"이상해씨"}]);
   const tile=list.children[0];
@@ -127,10 +134,11 @@ test("actual Safari panel document adapter supports full single and grouped resu
 });
 test("render result cache is committed only after cards render successfully",()=>{
   for(const source of [ui,safari]){
-    const start=source.indexOf("    const signature = JSON.stringify([mode, region.value, copies.value, matches]);");
+    const start=source.indexOf("    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches]);");
     const end=source.indexOf("  function activateTab(exchange)",start);
     const render=source.slice(start,end);
     assert.ok(render.indexOf("renderedSignature = signature;")>render.indexOf("else appendRows();"));
     assert.ok(render.includes("list.childElementCount"));
   }
 });
+
