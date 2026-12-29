@@ -76,6 +76,28 @@ select { width: 100%; }
   padding: 4px 8px;
 }
 .farm-meter-help p { margin: 4px 0 0; }
+/* v0.5.x: 키우미집 경험치·배치 추천 (재화 실측 탭 안 섹션) */
+#daycare-xp { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; min-width: 0; }
+#daycare-xp > summary { color: var(--blue); font-weight: 700; cursor: pointer; padding: 2px 0; }
+#daycare-xp > .detail { margin: 5px 0 6px; font-size: .82rem; }
+#daycare-xp label[for="daycare-koh"] { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: .82rem; color: var(--muted); margin: 0 0 6px; }
+#daycare-koh { width: 84px; max-width: 40%; padding: 4px 6px; font-size: .86rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); }
+#daycare-xp-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#daycare-xp-status { margin: 0; font-size: .8rem; overflow-wrap: anywhere; }
+.daycare-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.daycare-card h3 { margin: 0 0 5px; font-size: .9rem; color: var(--blue); }
+.daycare-card .detail, .daycare-family .detail { margin: 3px 0; font-size: .82rem; line-height: 1.4; overflow-wrap: anywhere; }
+.daycare-plan-line { color: var(--amber) !important; font-weight: 650; }
+.daycare-family { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; margin-top: 6px; min-width: 0; }
+.daycare-family > summary { cursor: pointer; font-weight: 650; font-size: .85rem; line-height: 1.35; overflow-wrap: anywhere; }
+.daycare-targets { list-style: none; padding: 0; margin: 4px 0; }
+.daycare-targets li { display: flex; flex-direction: column; gap: 1px; padding: 4px 0; border-top: 1px solid var(--line); font-size: .82rem; min-width: 0; }
+.daycare-targets li span { color: var(--muted); overflow-wrap: anywhere; }
+.daycare-targets li strong { color: var(--ink); overflow-wrap: anywhere; }
+.daycare-candidates > summary, .daycare-notes > summary { cursor: pointer; color: var(--blue); font-size: .82rem; padding: 3px 0; }
+.daycare-notes ul { margin: 4px 0 0; padding-left: 16px; color: var(--muted); font-size: .8rem; }
+.daycare-notes li { margin: 2px 0; overflow-wrap: anywhere; }
+@media (max-width: 420px) { #daycare-xp { padding: 8px 9px; } .daycare-card { padding: 7px 8px; } }
 #expedition-preview { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
 #expedition-preview > summary { color: var(--blue); cursor: pointer; }
 #expedition-reward-tabs { margin: 7px 0 5px; }

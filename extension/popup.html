@@ -46,6 +46,8 @@
   <script src="shiny-trade-panel.js" defer></script>
   <script src="farm-meter-items.js" defer></script>
   <script src="team-xp-progress.js" defer></script>
+  <script src="daycare-xp.js" defer></script>
+  <script src="daycare-xp-panel.js" defer></script>
   <script src="farm-meter-data.js" defer></script>
   <script src="farm-meter.js" defer></script>
   <script src="expedition-reward-display.js" defer></script>
@@ -123,6 +125,7 @@
           <details class="supplemental-settings">
             <summary>게임 전체 표시</summary>
             <label><input type="checkbox" data-supplemental="teamXp"> 레벨업 진행률·사탕 추천</label>
+            <label title="게임 키우미집 화면에서 PC 그리드 추천 테두리와 요약을 표시해요. 읽기 전용이라 입소·퇴소를 바꾸지 않아요."><input type="checkbox" data-supplemental="daycareXp"> 키우미집 배치 추천 표시</label>
             <label id="candy-ratio-row"> 이상한사탕 기준
               <select id="candy-ratio" aria-label="이상한사탕 사용 기준 특대 사탕 수">
                 <option value="3">특대 3개</option><option value="4">특대 4개</option><option value="5" selected>특대 5개 (기본)</option>
@@ -472,6 +475,12 @@
           <p class="detail">시작과 종료 사이의 순변화량이에요. 양쪽 팀에 모두 있던 개체의 XP를 비교해요. 골드나 아이템을 쓰면 차감되고, 사탕을 먹여 얻은 XP도 포함돼요. 순수 파밍 수입을 보려면 측정 중 사용을 피하세요.</p>
         </details>
       </section>
+      <details id="daycare-xp" open>
+        <summary>키우미집 경험치·배치 추천</summary>
+        <p class="detail">저장 데이터를 읽어 가족 단위 입소 배치·파트너 효율·사탕 환산을 계산해요. 읽기 전용이라 게임의 입소·퇴소·사탕·파트너를 바꾸지 않아요.</p>
+        <label for="daycare-koh">가정: 시간당 KO 수 <input id="daycare-koh" type="number" min="1" max="5000" step="10" value="300" inputmode="numeric"></label>
+        <div id="daycare-xp-body"></div>
+      </details>
     </section>
     <section id="lineup-editor" class="lineup-editor" role="dialog" aria-labelledby="lineup-editor-title" hidden>
       <div class="lineup-editor-head">

@@ -70,6 +70,13 @@ function message(text) {
   $("#results").append(p);
 }
 
+// v0.5.x: 키우미집 경험치·배치 추천 패널 ('재화 실측' 탭 안 섹션, 새 탭 없음).
+function refreshDaycareXp(options = {}) {
+  if (typeof renderDaycareXpFromGame !== "function") return;
+  if (!$("#daycare-xp-body")) return;
+  renderDaycareXpFromGame(game, options);
+}
+
 function renderLegendHistory() {
   if (!game) return;
   const resultsRoot = $("#results");
@@ -365,6 +372,8 @@ function disconnectGame(statusText) {
   $("#status").textContent = statusText;
   $("#main").hidden = true;
   showGuideView("game");
+  if (typeof resetDaycareXpRender === "function") resetDaycareXpRender();
+  refreshDaycareXp();
   $("#open-dex-view").disabled = true;
   $("#open-trade-view").disabled = true;
   $("#open-legends").disabled = true;
@@ -465,6 +474,7 @@ async function readGame(force) {
       renderAdventureRewards(next.adventureRewards);
       renderEventRules();
       if (activeGuideTab === "legends" && $("main")?.hidden === false) renderLegendHistory();
+      if (activeGuideTab === "meter") refreshDaycareXp();
       return true;
     }
     const previousMode = mode;
@@ -477,6 +487,7 @@ async function readGame(force) {
       next.dailyOffers = next.screen.offersOpen ? next.screen.availableHelpers : changed ? null : game?.dailyOffers;
     }
     game = composeGuideGame(next);
+    if (activeGuideTab === "meter") refreshDaycareXp();
     candidates = game.captured.map((mon, rosterIndex) => ({...mon, rosterIndex, profile: gameData.dex[mon.id]}))
       .filter(({profile}) => profile);
     observedThreat = makeEliteThreat(game.screen);
@@ -535,6 +546,7 @@ async function readGame(force) {
         if (updateDex?.show) updateDex.show(activeGuideTab === "trade");
         if (activeGuideTab === "trade") shinyTradePanel.update(game);
       }
+      if (activeGuideTab === "meter") refreshDaycareXp();
     }
     if (typeof onExpeditionSnapshotChange === "function") onExpeditionSnapshotChange();
     return true;
@@ -631,6 +643,11 @@ function syncGuideContext(tab) {
       if (activeGuideTab === "legends" && game) renderLegendHistory();
     });
   }
+  if (tab === "meter") {
+    void refreshGame(true).then(() => {
+      if (activeGuideTab === "meter") refreshDaycareXp({force: true});
+    });
+  }
 }
 
 onGuideTabChange((tab, previous) => {
@@ -680,6 +697,9 @@ bindSimulationFilters();
 bindExpeditionThemeExclusions();
 bindRankProjectionPanel();
 bindFixedSimulator();
+$("#daycare-koh")?.addEventListener("change", () => {
+  refreshDaycareXp({koPerHour: Math.max(1, Number($("#daycare-koh").value) || 300), force: true});
+});
 
 function reportInlineRun(ok, detail = "") {
   if (inlineRunToken && attachedGameTab !== null) {
