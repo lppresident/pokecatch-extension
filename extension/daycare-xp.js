@@ -510,6 +510,10 @@ function daycareAnalyze(snapshot, options = {}) {
 
   // 즐겨찾기 && 상한 미달 = 육성 대상(목적 함수 대상). 생산 후보는 즐겨찾기 여부와 무관.
   const targets = pool.filter((mon) => mon.fav && !mon.capped);
+  const priorities = new Set(options.priorityFamilies ?? []);
+  // The priority term outweighs the full range of the secondary (all-target) objective.
+  const priorityWeight = 24 * maxH * targets.length + 1;
+  const weight = (family) => priorities.has(family) ? priorityWeight : 1;
   const targetGroups = [];
   for (const group of groups.values()) {
     const groupTargets = group.recipients.filter((mon) => mon.fav);
@@ -564,8 +568,6 @@ function daycareAnalyze(snapshot, options = {}) {
   // ---- 빈 자리 조합(다중 선택 배낭): Σ k_f ≤ freeSlots ----
   const freeSlots = Math.max(0, openSlots - pension.length);
   const addPlanByGroup = new Map();     // key -> k
-  let addGain = 0;
-  let addValue = familyResults.reduce((sum, f) => sum + f.baseValue, 0);
   if (freeSlots > 0 && familyResults.length) {
     // 다중 선택 배낭: choice[i][used] = i번째 가족까지 보고 used칸을 쓸 때 i번째 가족이 고른 수
     let dp = new Array(freeSlots + 1).fill(0);
@@ -575,7 +577,7 @@ function daycareAnalyze(snapshot, options = {}) {
       const pick = new Array(freeSlots + 1).fill(0);
       for (let used = 0; used <= freeSlots; used++) {
         for (let k = 1; k <= freeSlots - used && k < fam.optionsList.length; k++) {
-          const gain = fam.baseValue - fam.optionsList[k].value;
+          const gain = (fam.baseValue - fam.optionsList[k].value) * weight(fam.family);
           if (dp[used] + gain > next[used + k] + 1e-9) {
             next[used + k] = dp[used] + gain;
             pick[used + k] = k;
@@ -587,13 +589,11 @@ function daycareAnalyze(snapshot, options = {}) {
     }
     let bestUsed = 0;
     for (let used = 1; used <= freeSlots; used++) if (dp[used] > dp[bestUsed] + 1e-9) bestUsed = used;
-    addGain = dp[bestUsed];
     let rem = bestUsed;
     for (let i = familyResults.length - 1; i >= 0 && rem > 0; i--) {
       const k = choice[i][rem];
       if (k > 0) { addPlanByGroup.set(familyResults[i].key, k); rem -= k; }
     }
-    addValue = familyResults.reduce((sum, f) => sum + f.baseValue, 0) - addGain;
   }
 
   // ---- 교체 조합: 현재 입소자 1명을 PC 후보로 바꿀 때의 순이득 ----
@@ -623,16 +623,19 @@ function daycareAnalyze(snapshot, options = {}) {
         const sim = simulateFor(fam, fam.recipients, [...remaining, candidate]);
         const value = sumEtaValue(sim, fam.targets);
         const gain = fam.baseValue - value;
-        if (gain > 1e-9) replacements.push({occupant, fam, candidate, gain, sim, value, metamon: lossInfo.metamon, sameFamily: true});
+        const score = gain * weight(fam.family);
+        if (score > 1e-9) replacements.push({occupant, fam, candidate, gain, score, sim, value, metamon: lossInfo.metamon, sameFamily: true});
       } else {
         const addGainFam = fam.baseValue - option1.value;
         const gain = addGainFam - lossInfo.loss;
-        if (gain > 1e-9) replacements.push({occupant, fam, candidate, gain, sim: option1.sim, value: option1.value, metamon: lossInfo.metamon, sameFamily: false,
-          lossFam: familyResults.find((f) => f.key === occupant.groupKey) ?? null});
+        const lossFam = familyResults.find((f) => f.key === occupant.groupKey);
+        const score = addGainFam * weight(fam.family) - lossInfo.loss * weight(lossFam?.family);
+        if (score > 1e-9) replacements.push({occupant, fam, candidate, gain, score, sim: option1.sim, value: option1.value, metamon: lossInfo.metamon, sameFamily: false,
+          lossFam: lossFam ?? null});
       }
     }
   }
-  replacements.sort((a, b) => b.gain - a.gain);
+  replacements.sort((a, b) => b.score - a.score || b.gain - a.gain);
 
   // ---- 계획 확정 ----
   // 가족의 "생산자 없음(∞)" 기준인지, 이 옵션 뒤 완료 예상 시간(h) — UI 문구용
@@ -656,7 +659,7 @@ function daycareAnalyze(snapshot, options = {}) {
     const k = addPlanByGroup.get(fam.key) ?? 0;
     if (k > 0) additions.push({fam, k, added: fam.optionsList[k].added, gain: fam.baseValue - fam.optionsList[k].value});
   }
-  additions.sort((a, b) => b.gain - a.gain);
+  additions.sort((a, b) => weight(b.fam.family) - weight(a.fam.family) || b.gain - a.gain);
   const bestReplacement = replacements[0] ?? null;
   if (bestReplacement) bestReplacement.label = planLabel(bestReplacement.fam,
     {sim: bestReplacement.sim, value: bestReplacement.value}, bestReplacement.gain);
@@ -781,6 +784,7 @@ function daycareAnalyze(snapshot, options = {}) {
       bigCandyPerHour: bigXp > 0 ? xpAfterTotal / bigXp : 0,
       goldPerHour: bigXp > 0 ? xpAfterTotal / bigXp * DAYCARE_XP.expCandies["exp-candy-big"].price : 0,
       baseValue: fam.baseValue, planValue,
+      slotGain: fam.baseValue - (fam.optionsList[1]?.value ?? fam.baseValue),
     };
   });
 
@@ -807,7 +811,7 @@ function daycareAnalyze(snapshot, options = {}) {
         shiny: bestReplacement.occupant.shiny, level: bestReplacement.occupant.level, ditto: bestReplacement.occupant.ditto},
       candidate: {uid: bestReplacement.candidate.uid, id: bestReplacement.candidate.id, name: daycareDisplayName(bestReplacement.candidate.id),
         shiny: bestReplacement.candidate.shiny, level: bestReplacement.candidate.level, place: bestReplacement.candidate.place},
-      familyName: bestReplacement.fam.name,
+      family: bestReplacement.fam.family, familyName: bestReplacement.fam.name,
       lossFamilyName: bestReplacement.lossFam?.name ?? null,
     } : null,
     replacements: replacements.slice(0, 4).map(({gain, metamon, sameFamily, occupant, candidate, fam, sim, value}) => ({

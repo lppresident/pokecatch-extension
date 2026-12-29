@@ -947,3 +947,21 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 .chrome-update-line #check-update[data-update-state="available"] { color: var(--amber); }
 .chrome-update-package { grid-column: 1 / -1; justify-content: flex-start; margin: 0; }
 body[data-docked] .guide-header .brand > .mark, body[data-docked] .guide-header h1 { display: none; }
+
+#daycare-family-picker { display: grid; gap: 5px; }
+#daycare-family-picker h3 { margin: 0; font-size: .88rem; }
+#daycare-family-picker .detail { margin: 0 0 2px; }
+#daycare-family-picker .daycare-family-choice {
+  display: grid; gap: 5px; width: 100%; min-width: 0; padding: 6px; text-align: left;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px;
+}
+#daycare-family-picker .daycare-family-choice[aria-pressed="true"] { border-color: var(--amber); }
+.daycare-family-choice-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+.daycare-family-choice-title > span { color: var(--amber); font-size: .75rem; }
+.daycare-family-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(65px, 100%), 1fr)); gap: 4px; }
+.daycare-family-mon {
+  display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 3px 2px;
+  border: 1px solid var(--line); border-radius: 5px; text-align: center; font-size: .72rem; overflow-wrap: anywhere;
+}
+.daycare-family-mon[data-daycare-favorite="true"] { border-color: var(--amber); }
+.daycare-family-mon small { color: var(--muted); }
