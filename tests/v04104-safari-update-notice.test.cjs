@@ -21,13 +21,13 @@ const HELPERS = (() => {
   return safari.slice(start, end);
 })();
 
-function loadApi(fetchImpl) {
+function loadApi(fetchImpl, extra = {}) {
   const context = vm.createContext({
-    console, Promise, AbortSignal, JSON, String, Number, Math, Error,
+    console, Promise, AbortSignal, JSON, String, Number, Math, Error, ...extra,
   });
   if (fetchImpl) context.fetch = fetchImpl;
   vm.runInContext(
-    HELPERS + "\nthis.api = {compareSafariVersions, safariUpdateStatusText, checkSafariUpdate, bindSafariUpdate, compactSafariHeader};",
+    HELPERS + "\nthis.api = {compareSafariVersions, safariUpdateStatusText, checkSafariUpdate, bindSafariUpdate, compactSafariHeader, bindSafariCompactLayout};",
     context,
   );
   return context.api;
@@ -326,4 +326,50 @@ test("Safari compact controls override coarse-pointer heights without shrinking 
   assert.match(css, /\.pkc-mobile-bar button, \.pkc-mobile-bar #open-site \{\s*min-height: 26px; height: 26px;/);
   assert.match(css, /\.pkc-mobile-content #guide-tabs > button \{\s*min-height: 28px; font-size: 11px;/);
   assert.match(css, /\.pkc-mobile-content \.guide-actions button \{\s*min-height: 30px;/);
+});
+
+test("Safari redesign preserves all live input IDs and groups settings and diagnostics", () => {
+  const {markup, css} = safariMount();
+  for (const id of ["boss-kind", "fixed-boss-query", "fixed-boss-group", "fixed-boss", "fixed-boss-count", "fixed-stage", "boss-league-region", "boss-league-tier", "exp-objective", "exp-keep-bays", "exp-exclude-settings", "exp-exclude-list", "sim-eligibility", "sim-depth-note", "simulate"]) {
+    assert.equal(markup.split('id="' + id + '"').length, 2, id);
+  }
+  assert.ok(!markup.includes('id="exp-advanced"'));
+  assert.ok(!markup.includes('id="exp-exclude-shortcut"'));
+  assert.ok(markup.includes('현재 빈자리 (기본)'));
+  assert.ok(markup.indexOf('id="sim-actions"') < markup.indexOf('id="mobile-calc-details"'));
+  assert.match(css, /#exp-exclude-list \{ grid-template-columns: repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(css, /#exp-exclude-list label:has\(input:checked\)/);
+  assert.match(css, /#boss-target-controls:not\(\[hidden\]\) \{ display: contents; \}/);
+  assert.match(css, /#fixed-boss, #fixed-stage, #fixed-boss-query, #fixed-boss-group, #sim-opponent-tier, #boss-kind, #theme, #dex-query, #dex-region, #dex-copies, #dex-tier\) \{\s*font-size: 13px; min-height: 30px;/);
+});
+
+test("Safari settings move original assignment controls and show candidate info and shortage in collapsed diagnostics", () => {
+  let notify;
+  class MutationObserver {
+    constructor(callback) { notify = callback; }
+    observe() {}
+  }
+  const {bindSafariCompactLayout} = loadApi(null, {MutationObserver});
+  const assignment = fakeElement(), exclusion = fakeElement(), eligibility = fakeElement(), depth = fakeElement(), details = fakeElement(), summary = fakeElement(), theme = fakeElement(), help = fakeElement();
+  let moved;
+  exclusion.closest = selector => selector === "#simulation-context-settings" ? {} : null;
+  exclusion.after = value => { moved = value; };
+  details.toggleAttribute = (key, value) => value ? details.setAttribute(key, "") : details.removeAttribute(key);
+  theme.value = "auto";
+  eligibility.textContent = "출전 후보 93마리 · 자동 추천은 실제 보유 랭크 I 이상";
+  depth.textContent = "검증 500회 적용 · 설정에서 변경";
+  const nodes = {"#exp-assignment-settings": assignment, "#exp-exclude-settings": exclusion, "#sim-eligibility": eligibility, "#sim-depth-note": depth, "#mobile-calc-details": details, "#mobile-calc-summary": summary, "#theme": theme, "#exp-auto-note": help};
+  bindSafariCompactLayout({querySelector: selector => nodes[selector] ?? null});
+  assert.equal(moved, assignment);
+  assert.equal(summary.textContent, "계산 조건 · 후보 93마리 · 500회");
+  assert.equal(help.hidden, false);
+  theme.value = "daily"; theme.listeners.change();
+  assert.equal(help.hidden, true);
+  eligibility.textContent = "출전 후보 1마리 · (2자리 부족)";
+  notify();
+  assert.equal(summary.textContent, "계산 조건 · 후보 1마리 · 500회 · 2자리 부족");
+  assert.equal(details.getAttribute("data-shortage"), "");
+  eligibility.hidden = depth.hidden = true;
+  notify();
+  assert.equal(details.hidden, true);
 });
