@@ -1,3 +1,9 @@
+## 포케캐치 가이드 v0.5.6 · 키우미집 교체 대상 빨간 테두리
+
+- 게임 **키우미집(육성)** 화면(`#screen-pension`)에서 **교체로 빠지는 현재 입소 개체**에 빨간 테두리(`#e5484d`, `data-pkc-daycare="replace"`)를 표시합니다. 기존 금색 테두리(`#e9b94f`, `data-pkc-daycare="recommended"`)는 입소 추천 개체에 그대로 유지됩니다.
+- 입소 추천이 여러 가족일 때도 교체 추천이 있으면 후보(금색)와 교체 대상(빨간색)을 함께 표시하고, 빈 자리가 없어 교체만 추천되는 경우에도 후보와 교체 대상을 함께 표시합니다. 게임 상태는 바꾸지 않는 읽기 전용입니다.
+- Chrome 확장 manifest·ZIP·Safari 유저스크립트(`@version 0.5.6`)·`extension-version.json`·사이트 버전 표기를 v0.5.6으로 동기화했습니다. `tests/v054-daycare-xp.test.cjs`에 교체 테두리 회귀 테스트 3건을 추가·갱신했습니다.
+
 ## 포케캐치 가이드 v0.5.5 · 게임 v0.6.354 반영 — 보스의 분노·엘리트 전설·메가 공격력 조정
 
 - 게임 v0.6.354(빌드 `94ea9c5723`, `app.a1d85fb417.js`) 번들 대조: POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·FORMS·STATUS 동일, `CONFIG.ELITE.CHROMA.STAT: 0.15` 1건 추가. 공식 변경 기록 144건(2026-10-10 ~ 2026-12-29).

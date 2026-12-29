@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.5 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.6 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,9 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 키우미집 교체 대상 빨간 테두리 (v0.5.6)
+- 게임 키우미집 화면에서 교체로 빠지는 현재 입소 개체에 빨간 테두리를 표시합니다(금색 = 입소 추천, 빨간색 = 교체 대상). 읽기 전용이며 게임 상태를 바꾸지 않습니다.
 
 ## 게임 v0.6.354 반영 — 보스의 분노 수정·엘리트 전설·메가 공격력 조정 (v0.5.5)
 - 게임 v0.6.354(빌드 `94ea9c5723`, `app.a1d85fb417.js`)·v0.6.353 번들 대조: POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·FORMS·STATUS는 **직전과 동일**, `CONFIG`에는 `ELITE.CHROMA.STAT: 0.15` 1건 추가.

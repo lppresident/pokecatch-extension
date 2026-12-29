@@ -629,7 +629,7 @@ test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실�
 });
 
 /* ---------------- 10. DOM: 게임 키우미집 화면 오버레이 ---------------- */
-test("UI: 게임 키우미집 화면에서 넣을 후보에만 테두리를 표시한다", () => {
+test("UI: 게임 키우미집 화면에서 넣을 후보는 금색, 교체로 빠질 입소 개체는 빨간 테두리로 표시한다", () => {
   const save = kalosSave({
     open: {slots: 4},
     pension: {mons: [{mon: {uid: "p2", id: 172, level: 20, xp: 0, shiny: false, rank: 1, fav: false, reg: "kalos"}, candy: 0}], open: {slots: 4}},
@@ -658,8 +658,14 @@ test("UI: 게임 키우미집 화면에서 넣을 후보에만 테두리를 표�
   vm.runInContext(read("extension/daycare-xp-in-game.js"), overlay, {filename: "daycare-xp-in-game.js"});
   const stop = vm.runInContext("watchDaycareXpRecommendation(document)", overlay);
   assert.equal(typeof stop, "function");
-  const cells = Object.fromEntries(doc.querySelectorAll("#pen-grid .pc-cell").map(cell => [cell.dataset.uid, cell]));
+  const cells = Object.fromEntries([...doc.querySelectorAll("#pen-grid .pc-cell")]
+    .map(cell => [cell.dataset.uid, cell]));
+  const occupant = doc.querySelector("#pen-res .pen-res[data-uid='p2']");
+  const styleText = doc.head.children.find(node => node.nodeName === "STYLE")?.textContent ?? "";
+  assert.match(styleText, /#pen-grid \.pc-cell\[data-pkc-daycare="recommended"\][\s\S]*#e9b94f/);
+  assert.match(styleText, /#pen-res \.pen-res\[data-pkc-daycare="replace"\][\s\S]*#e5484d/);
   assert.equal(cells.p1.getAttribute("data-pkc-daycare"), "recommended");
+  assert.equal(occupant.getAttribute("data-pkc-daycare"), "replace", "교체로 빠지는 입소 개체에 빨간 테두리");
   assert.equal(cells.f2.getAttribute("data-pkc-daycare"), null, "일반 개체에는 입소 추천 테두리를 표시하지 않는다");
   assert.equal(cells.x99.getAttribute("data-pkc-daycare"), null);
   assert.equal(doc.querySelector("[data-pkc-daycare-summary]"), null);
@@ -669,12 +675,85 @@ test("UI: 게임 키우미집 화면에서 넣을 후보에만 테두리를 표�
   store["gachamon-save-v1"] = JSON.stringify(changed);
   intervalFn();
   assert.equal(cells.p1.getAttribute("data-pkc-daycare"), null, "추천이 바뀌면 같은 DOM에서도 테두리를 지운다");
+  assert.equal(occupant.getAttribute("data-pkc-daycare"), null, "교체 추천이 사라지면 빨간 테두리도 지운다");
   assert.equal(cells.p1.querySelector("[data-pkc-daycare-reason]"), null);
   assert.equal(cells.p1.getAttribute("data-pkc-daycare-title"), null);
   stop();
   assert.equal(cells.p1.getAttribute("data-pkc-daycare"), null, "정리하면 표시가 사라진다");
+  assert.equal(occupant.getAttribute("data-pkc-daycare"), null);
   assert.equal(doc.querySelector("[data-pkc-daycare-summary]"), null);
   assert.equal(doc.querySelectorAll("[data-pkc-daycare-reason]").length, 0);
+});
+
+test("UI: 자리가 꽉 차 교체만 추천될 때도 후보 금색·교체 대상 빨간 테두리를 함께 표시한다", () => {
+  const save = kalosSave({
+    team: [], buddy: {uid: null, ko: 0},
+    pension: {mons: [{mon: {uid: "p2", id: 172, level: 20, xp: 0, shiny: false, rank: 1, fav: false, reg: "kalos"}, candy: 0}], open: {slots: 1}},
+  });
+  const doc = createDocument(`
+    <div id="screen-pension" class="active">
+      <div id="pen-sum"><span class="pen-ditto-status"></span></div>
+      <div id="pen-res"><button class="pen-res" data-uid="p2"><span class="pen-lvl">Nv.20</span></button></div>
+      <div id="pen-grid">
+        <div class="pc-cell" data-uid="p1"><span class="lvl">Nv.100 ✦</span></div>
+        <div class="pc-cell" data-uid="f2"><span class="lvl">Nv.30</span></div>
+      </div>
+    </div>
+  `);
+  const store = {"gachamon-save-v1": JSON.stringify(save)};
+  const overlay = loadDaycare({
+    document: doc,
+    localStorage: {getItem: key => (Object.hasOwn(store, key) ? store[key] : null), setItem: () => { throw new Error("read-only"); }},
+    setInterval: () => 1,
+    clearInterval: () => {},
+  });
+  vm.runInContext(read("extension/daycare-xp-in-game.js"), overlay, {filename: "daycare-xp-in-game.js"});
+  const analysis = vm.runInContext("daycareAnalyze(daycareSnapshotFromSave(JSON.parse(localStorage.getItem('gachamon-save-v1')), 1000), {})", overlay);
+  assert.equal(analysis.additionPlan.length, 0, "빈 자리가 없어 입소 계획은 없다");
+  assert.equal(analysis.replacementPlan.occupant.uid, "p2");
+  assert.equal(analysis.replacementPlan.candidate.uid, "p1");
+  const stop = vm.runInContext("watchDaycareXpRecommendation(document)", overlay);
+  assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='p1']").getAttribute("data-pkc-daycare"), "recommended");
+  assert.equal(doc.querySelector("#pen-res .pen-res[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
+  assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='f2']").getAttribute("data-pkc-daycare"), null);
+  stop();
+});
+
+test("UI: 입소 추천이 여러 가족일 때도 교체 대상이 있으면 함께 표시한다", () => {
+  const save = kalosSave({
+    team: [], buddy: {uid: null, ko: 0},
+    pension: {mons: [{mon: {uid: "p2", id: 172, level: 20, xp: 0, shiny: false, rank: 1, fav: false, reg: "kalos"}, candy: 0}], open: {slots: 3}},
+  });
+  save.mons.push({uid: "t3", id: 1, level: 10, xp: 0, shiny: false, rank: 0, fav: true, reg: "kalos"});
+  save.mons.push({uid: "p3", id: 3, level: 100, xp: 0, shiny: true, rank: 0, fav: false, reg: "kalos"});
+  const doc = createDocument(`
+    <div id="screen-pension" class="active">
+      <div id="pen-sum"><span class="pen-ditto-status"></span></div>
+      <div id="pen-res"><button class="pen-res" data-uid="p2"><span class="pen-lvl">Nv.20</span></button></div>
+      <div id="pen-grid">
+        <div class="pc-cell" data-uid="p1"><span class="lvl">Nv.100 ✦</span></div>
+        <div class="pc-cell" data-uid="p3"><span class="lvl">Nv.100 ✦</span></div>
+        <div class="pc-cell" data-uid="f2"><span class="lvl">Nv.30</span></div>
+      </div>
+    </div>
+  `);
+  const store = {"gachamon-save-v1": JSON.stringify(save)};
+  const overlay = loadDaycare({
+    document: doc,
+    localStorage: {getItem: key => (Object.hasOwn(store, key) ? store[key] : null), setItem: () => { throw new Error("read-only"); }},
+    setInterval: () => 1,
+    clearInterval: () => {},
+  });
+  vm.runInContext(read("extension/daycare-xp-in-game.js"), overlay, {filename: "daycare-xp-in-game.js"});
+  const analysis = vm.runInContext("daycareAnalyze(daycareSnapshotFromSave(JSON.parse(localStorage.getItem('gachamon-save-v1')), 1000), {})", overlay);
+  assert.equal(analysis.additionPlan.length, 2, "두 가족이 빈 자리에 추천된다");
+  assert.equal(analysis.replacementPlan.occupant.uid, "p2");
+  const stop = vm.runInContext("watchDaycareXpRecommendation(document)", overlay);
+  assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='p1']").getAttribute("data-pkc-daycare"), "recommended");
+  assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='p3']").getAttribute("data-pkc-daycare"), "recommended");
+  assert.equal(doc.querySelector("#pen-res .pen-res[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
+  assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='f2']").getAttribute("data-pkc-daycare"), null);
+  stop();
 });
 
 /* ---------------- 11. Chrome ↔ Safari 동기화 ---------------- */
@@ -718,9 +797,9 @@ test("Safari 유저스크립트·팝업·매니페스트가 같은 계산기와 
   assert.deepEqual([...popup.matchAll(/data-guide-tab="([^"]+)"/g)].map(match => match[1]),
     ["current", "boss", "dex", "trade", "legends", "meter"]);
   // Dev 통합 패키지의 버전은 매니페스트·배포 메타데이터·Safari 헤더가 동일하다.
-  assert.equal(manifest.version, "0.5.5");
-  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.5");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.5$/m);
+  assert.equal(manifest.version, "0.5.6");
+  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.6");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.6$/m);
 });
 
 function scanJsonString(text, start) {
