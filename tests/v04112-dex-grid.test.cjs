@@ -15,12 +15,12 @@ class Element {
   setAttribute(k,v) { this.attrs[k]=v; }
   addEventListener(k,v) { this.listeners[k]=v; }
 }
-function run(mode, rows, grouped=false, closed=[], useSafariAdapter=false) {
+function run(mode, rows, grouped=false, closed=[], useSafariAdapter=false, completedProgress=null) {
   const list=new Element("ul"),targets=[],calls=[];
   const ctx=vm.createContext({document:{createElement:t=>new Element(t),createDocumentFragment:()=>new Element("fragment")},mode,matches:rows,list,
     labels:["흔함","조금 드묾","드묾","전설","유일","지존"],rarity:{1:0,2:1,3:2},
-    baseOf:id=>id, regionOf:id=>id<=151?"kanto":id<=251?"johto":"hoenn", regionLabels:new Map([["kanto","관동"],["johto","성도"],["hoenn","호연"],["other","기타"]]),closedRegions:new Set(closed), regionalShinyProgress:new Map(), copies:{value:""},gameData:{dex:{4:{name:"파이리"}}},
-    searchUrl:"https://example.test/", activateTab:x=>targets.push(x),shinyTradePanel:{setTarget:(...a)=>targets.push(a)},
+    baseOf:id=>id, regionOf:id=>id<=151?"kanto":id<=251?"johto":"hoenn", regionLabels:new Map([["kanto","관동"],["johto","성도"],["hoenn","호연"],["other","기타"]]),closedRegions:new Set(closed), regionalShinyProgress:new Map(completedProgress ?? []), copies:{value:""},gameData:{dex:{4:{name:"파이리"}}},
+    openFamily:(id)=>targets.push(["family",id]), searchUrl:"https://example.test/", activateTab:x=>targets.push(x),shinyTradePanel:{setTarget:(...a)=>targets.push(a)},
     pokemonIcons:{icon:(...a)=>{calls.push(a);return new Element("img");}}
   });
   if (useSafariAdapter) {
@@ -28,7 +28,7 @@ function run(mode, rows, grouped=false, closed=[], useSafariAdapter=false) {
     const b=safari.indexOf("// The game page can send",a);
     vm.runInContext(safari.slice(a,b)+"\ndocument = safariPanelDocument(document, {}, {roots:[]}, {});",ctx);
   }
-  vm.runInContext(block(ui)+(grouped?"\nrenderRegionGroups();":"\nappendRows();"),ctx);
+  vm.runInContext(block(ui)+(grouped?"\nrenderRegionGroups("+Boolean(completedProgress)+");":"\nappendRows();"),ctx);
   return {list,targets,calls,ctx};
 }
 test("guide grid keeps sprite, small name/number, rarity and trade action",()=>{
@@ -42,7 +42,7 @@ test("guide grid keeps sprite, small name/number, rarity and trade action",()=>{
   assert.ok(card.title.includes("흔함"));
   assert.ok(calls.every(c=>c[1]===true));
   card.children.at(-1).listeners.click();
-  assert.deepEqual(targets,[true,["shiny",1]]);
+  assert.deepEqual(targets,[["family",1]]);
 });
 test("owned and evolution details remain available in tiles",()=>{
   const {list}=run("owned",[{id:1,name:"이상해씨",quantity:2,shiny:1,maxLevel:100,count:2,level100Count:2,level100Spare:1,evolutionSources:[{target:4,count:1}]}]);
@@ -99,7 +99,7 @@ test("larger existing sprite, image-first card and full-card trade action",()=>{
   const {list}=run("shiny",[{id:1,name:"이상해씨"}]);
   const tile=list.children[0];
   assert.equal(tile.children[0].children[0].className,"dex-card-icons");
-  assert.equal(tile.children.at(-1).attrs["aria-label"],"이상해씨 교환 목표");
+  assert.equal(tile.children.at(-1).attrs["aria-label"],"이상해씨 계열 보기");
 });
 
 
@@ -134,7 +134,7 @@ test("actual Safari panel document adapter supports full single and grouped resu
 });
 test("render result cache is committed only after cards render successfully",()=>{
   for(const source of [ui,safari]){
-    const start=source.indexOf("    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches, [...regionalShinyProgress]]);");
+    const start=source.indexOf("    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches, [...regionalShinyProgress], showCompleted]);");
     const end=source.indexOf("  function activateTab(exchange)",start);
     const render=source.slice(start,end);
     assert.ok(render.indexOf("renderedSignature = signature;")>render.indexOf("else appendRows();"));
@@ -161,4 +161,32 @@ test("regional shiny bonus uses historical members, not visible cards, and never
   }
   assert.equal(context.p(null).size,0);
   assert.equal(context.label(context.p(context.members.kanto).get("kanto")),"+20% · 최대");
+});
+
+test("completed regions are visible as static green rows only when completion display is requested",()=>{
+  const progress=[["johto",{bonus:20,left:0}],["hoenn",{bonus:12,left:3}]];
+  const {list}=run("shiny",[{id:1,name:"이상해씨"}],true,[],false,progress);
+  assert.deepEqual(list.children.map(section=>section.dataset.region),["kanto","johto"]);
+  const done=list.children[1].children[0];
+  assert.equal(done.className,"dex-region-completed");
+  assert.equal(done.children[1].textContent,"+20% · 완료 ✓");
+  assert.equal(done.tag,"div");
+  assert.equal(list.children[1].children.length,1);
+});
+test("family status distinguishes historic shiny, owned, missing, evolution and breeding routes",()=>{
+  const ctx=vm.createContext({gameData:{dex:{43:{name:"뚜벅쵸"},44:{name:"냄새꼬"},45:{name:"라플레시아"},182:{name:"아르코"},150:{name:"뮤츠",legendary:true}}},Map,Set});
+  vm.runInContext(read("extension/shiny-dex-data.js"),ctx);
+  vm.runInContext('globalThis.pokecatchDexFilters = {baseOf:id=>id,familyOf:id=>id===150?150:43,rarity:{43:0,44:1,45:2,182:2,150:3},shinyUnavailable:new Set()}; const shinyTradeData={evolutions:{43:[{to:44}],44:[{to:45},{to:182}]}};',ctx);
+  vm.runInContext(ui.slice(ui.indexOf("function dexFamilyStatus("),ui.indexOf("function setupDexView("))+'\nthis.f=dexFamilyStatus;',ctx);
+  const result=JSON.parse(JSON.stringify(ctx.f({dexEnd:721,registeredDex:[43,45],registeredShinyDex:[43,182],ownedDex:[{id:44,quantity:2,shiny:1}]},45)));
+  assert.deepEqual(result.map(r=>r.id),[43,44,45,182]);
+  assert.equal(result[0].shinyRegistered,true);
+  assert.equal(result[0].shiny,0);
+  assert.equal(result[1].shinyRegistered,true);
+  assert.equal(result[1].normal,1);
+  assert.match(result[2].method,/진화 경로/);
+  assert.equal(result[2].trade,false);
+  assert.equal(result[3].shinyRegistered,true);
+  const none=JSON.parse(JSON.stringify(ctx.f({dexEnd:721,registeredDex:[],registeredShinyDex:[],ownedDex:[]},45)));
+  assert.ok(none.every(row=>row.trade));
 });

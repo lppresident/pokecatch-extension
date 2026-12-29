@@ -879,5 +879,39 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #dex-results .dex-region-section summary .dex-region-bonus { color: #ffd68a; font-size: 10px; white-space: nowrap; flex-shrink: 0; }
 .exp-card-calculate { color: var(--ink); border-color: var(--blue); }
 
+/* v0.5.2: completed districts and family inspection */
+#dex-results .dex-region-completed { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 4px 7px; margin: 0 0 5px; font-size: 12px; border: 1px solid #4a826d; border-left: 3px solid #79d9a6; border-radius: 6px; background: #203d35; color: var(--ink); }
+#dex-results .dex-region-completed strong { margin-right: auto; }
+#dex-results .dex-region-completed .dex-region-bonus { color: #92e9b6; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.dex-family-overlay { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; background: #070b15bf; padding: 12px; }
+.dex-family-dialog { width: min(100%, 440px); min-width: 0; max-height: 75vh; max-height: 75dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px #0008; }
+.dex-family-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-bottom: 1px solid var(--line); }
+.dex-family-header h3 { font-size: .95rem; margin: 0; color: var(--ink); }
+.dex-family-header button { font-size: .78rem; padding: 4px 8px; min-height: 30px; }
+.dex-family-content { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px; }
+.dex-family-progress { color: var(--muted); margin: 0 0 8px; font-size: .82rem; }
+.dex-family-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(85px,100%),1fr)); gap: 6px; padding: 0; margin: 0; list-style: none; }
+.dex-family-card { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); text-align: center; overflow-wrap: anywhere; font-size: 12px; }
+.dex-family-card[data-registered="yes"] { border-color: #4b8974; background: #203d35; }
+.dex-family-card[data-selected="true"] { outline: 1px solid var(--amber); outline-offset: -1px; }
+.dex-family-card > img, .dex-family-card > .pokemon-icon { width: 42px; height: 42px; object-fit: contain; image-rendering: pixelated; }
+.dex-family-card small { color: var(--muted); font-size: 10px; line-height: 1.25; }
+.dex-family-card[data-registered="yes"] .dex-family-shiny { color: #92e9b6; }
+.dex-family-card .dex-family-method { color: var(--blue); }
+.dex-family-card button { font-size: 10px; padding: 4px; margin-top: auto; max-width: 100%; }
+.dex-family-location { display: inline-block; margin-top: 9px; font-size: 11px; color: var(--blue); }
+
 /* Chrome desktop: one scroll container for the entire guide. */
 #dex-results { max-height: none; overflow: visible; }
+
+/* Chrome desktop: keep the installed version and refresh outside settings. */
+.chrome-brand-copy { min-width: 0; }
+.chrome-update-meta { margin: 0; }
+.chrome-update-line { display: flex; flex-wrap: wrap; gap: 2px 5px; align-items: center; line-height: 1.2; }
+.chrome-update-line #update-status { font-size: .73rem; overflow-wrap: anywhere; }
+.chrome-update-line #check-update { min-width: 22px; min-height: 24px; padding: 0 3px; font-size: 1rem; line-height: 1; color: var(--blue); }
+.chrome-update-line .update-history { font-size: .72rem; color: var(--muted); text-decoration: underline; }
+.chrome-update-line #update-status[data-update-state="available"],
+.chrome-update-line #check-update[data-update-state="available"] { color: var(--amber); }
+.chrome-update-package { grid-column: 1 / -1; justify-content: flex-start; margin: 0; }
+body[data-docked] .guide-header .brand > .mark, body[data-docked] .guide-header h1 { display: none; }

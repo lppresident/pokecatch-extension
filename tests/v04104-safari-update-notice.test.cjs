@@ -151,17 +151,17 @@ test("Safari update check turns failed or malformed answers into error without t
 
 test("Safari markup carries the update notice, check button and direct userscript link", () => {
   const mount = safariMount();
-  assert.equal(mount.version, "0.5.1");
+  assert.equal(mount.version, "0.5.2");
   assert.equal(mount.site, SITE);
-  assert.match(safari, /^\/\/ @version\s+0\.5\.1$/m);
+  assert.match(safari, /^\/\/ @version\s+0\.5\.2$/m);
   const downloadUrl = safari.match(/^\/\/ @downloadURL\s+(\S+)$/m);
   assert.ok(downloadUrl, "@downloadURL metadata is missing");
   assert.equal(downloadUrl[1], USERSCRIPT_URL);
-  assert.ok(safari.includes(`version: "0.5.1", site: "https://lppresident.github.io/pokecatch-extension"`));
+  assert.ok(safari.includes(`version: "0.5.2", site: "https://lppresident.github.io/pokecatch-extension"`));
 
   const {markup, css} = mount;
   assert.ok(markup.includes('<div class="update-meta" aria-label="유저스크립트 버전">'));
-  assert.ok(markup.includes(`<span id="update-status" role="status">설치 v0.5.1 · 확인 중…</span>`));
+  assert.ok(markup.includes(`<span id="update-status" role="status">설치 v0.5.2 · 확인 중…</span>`));
   assert.ok(markup.includes('<a class="update-history" href="https://lppresident.github.io/pokecatch-extension/#extension-changelog" target="_blank" rel="noopener">업데이트 기록</a>'));
   assert.ok(markup.includes('<button id="check-update" type="button" aria-label="유저스크립트 버전 다시 확인">확인</button>'));
   assert.ok(markup.includes(`<a id="download-update" href="${USERSCRIPT_URL}" target="_blank" rel="noopener noreferrer" hidden>새 유저스크립트 받기</a>`));
@@ -374,4 +374,32 @@ test("Safari settings move original assignment controls and show candidate info 
   eligibility.hidden = depth.hidden = true;
   notify();
   assert.equal(details.hidden, true);
+});
+
+test("Chrome update actions stay visible with settings closed and indicate a new release", async () => {
+  const html=fs.readFileSync(path.join(root,"extension/popup.html"),"utf8");
+  const header=html.slice(html.indexOf('<header class="guide-header">'),html.indexOf('</header>'));
+  const settings=header.indexOf('id="guide-settings"');
+  assert.ok(settings>0 && header.indexOf('id="check-update"')<settings && header.indexOf('id="update-status"')<settings);
+  assert.ok(header.indexOf('id="download-update"')>header.indexOf('</details>'));
+  assert.equal((html.match(/id="check-update"/g)||[]).length,1);
+  const nodes=Object.fromEntries(["update-status","check-update","download-update","update-instructions"].map(id=>["#"+id,{...fakeElement(),dataset:{}}]));
+  let version="0.5.2";
+  let fail=false;
+  const ctx=vm.createContext({URLSearchParams,AbortSignal,location:{search:""},
+    chrome:{runtime:{getManifest:()=>({version:"0.5.2"})}},document:{querySelector:id=>nodes[id]},
+    fetch:async()=>{if(fail)throw Error("offline");return jsonResponse({version});}});
+  vm.runInContext(fs.readFileSync(path.join(root,"extension/update.js"),"utf8"),ctx);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(nodes["#update-status"].textContent,"v0.5.2 · 최신");
+  assert.equal(nodes["#download-update"].hidden,true);
+  version="0.5.3";
+  await nodes["#check-update"].listeners.click();
+  assert.equal(nodes["#update-status"].dataset.updateState,"available");
+  assert.equal(nodes["#download-update"].hidden,false);
+  assert.match(nodes["#download-update"].href,/\?v=0\.5\.3$/);
+  fail=true;
+  await nodes["#check-update"].listeners.click();
+  assert.equal(nodes["#update-status"].dataset.updateState,"error");
+  assert.equal(nodes["#download-update"].hidden,true);
 });

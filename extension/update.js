@@ -7,6 +7,13 @@
   const download = document.querySelector('#download-update');
   const instructions = document.querySelector('#update-instructions');
 
+  if (!status || !check || !download || !instructions) return;
+  function showState(state, text) {
+    status.textContent = text;
+    status.dataset.updateState = state;
+    check.dataset.updateState = state;
+  }
+
   function compareVersions(left, right) {
     const a = left.split('.').map(Number);
     const b = right.split('.').map(Number);
@@ -21,7 +28,7 @@
     check.disabled = true;
     download.hidden = true;
     instructions.hidden = true;
-    status.textContent = `설치 v${installed} · 확인 중…`;
+    showState("checking", `v${installed} · 확인 중…`);
     try {
       const response = await fetch(`${site}/downloads/extension-version.json`, {
         cache: 'no-store',
@@ -36,17 +43,17 @@
       }
       const comparison = compareVersions(version, installed);
       if (comparison > 0) {
-        status.textContent = `설치 v${installed} · 새 v${version}`;
+        showState("available", `v${installed} · 새 v${version}`);
         download.href = `${site}/downloads/pokecatch-guide-extension.zip?v=${version}`;
         download.hidden = false;
         instructions.hidden = false;
       } else {
-        status.textContent = comparison === 0
-          ? `설치 v${installed} · 최신`
-          : `설치 v${installed} · 배포 v${version}`;
+        showState(comparison === 0 ? "current" : "ahead", comparison === 0
+          ? `v${installed} · 최신`
+          : `v${installed} · 배포 v${version}`);
       }
     } catch {
-      status.textContent = `설치 v${installed} · 확인 실패`;
+      showState("error", `v${installed} · 확인 실패`);
     } finally {
       check.disabled = false;
     }

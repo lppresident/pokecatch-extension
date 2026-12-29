@@ -66,24 +66,22 @@
   <header class="guide-header">
     <div class="brand">
       <img class="mark" src="icons/pokecatch-48.png" width="34" height="34" alt="">
-      <div><p class="eyebrow">POKÉCATCH</p><h1>포케캐치 가이드</h1></div>
+      <div class="chrome-brand-copy">
+        <h1>포케캐치 가이드</h1>
+        <div class="update-meta chrome-update-meta" aria-label="확장 프로그램 버전">
+          <div class="chrome-update-line">
+            <span id="update-status" role="status">버전 확인 중…</span>
+            <button id="check-update" type="button" aria-label="확장 프로그램 버전 다시 확인" title="업데이트 확인">↻</button>
+            <a class="update-history" href="https://lppresident.github.io/pokecatch-extension/#extension-changelog" target="_blank" rel="noopener" title="업데이트 기록">기록</a>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="guide-header-actions">
       <a id="open-site" class="site-link" href="https://lppresident.github.io/pokecatch-extension/" target="_blank" rel="noopener" title="공식 가이드 사이트 — 브리핑·공략·맵·전체 가이드">사이트 ↗</a>
       <details id="guide-settings">
         <summary aria-label="가이드 설정" title="가이드 설정"><span aria-hidden="true">⚙︎</span></summary>
         <div class="guide-settings-sheet">
-          <div class="update-meta" aria-label="확장 프로그램 버전">
-            <span id="update-status" role="status">버전 확인 중…</span>
-            <div class="update-links">
-              <a class="update-history" href="https://lppresident.github.io/pokecatch-extension/#extension-changelog" target="_blank" rel="noopener">업데이트 기록</a>
-              <button id="check-update" type="button" aria-label="확장 프로그램 버전 다시 확인">확인</button>
-            </div>
-            <div class="update-package">
-              <a id="download-update" href="https://lppresident.github.io/pokecatch-extension/downloads/pokecatch-guide-extension.zip" target="_blank" rel="noopener" download hidden>업데이트 ZIP 받기</a>
-              <a id="update-instructions" href="https://lppresident.github.io/pokecatch-extension/#extension-update" target="_blank" rel="noopener" hidden>적용 방법</a>
-            </div>
-          </div>
           <details class="supplemental-settings" id="simulation-settings" open>
             <summary>시뮬레이션</summary>
             <div class="sim-settings-grid">
@@ -158,6 +156,10 @@
         </div>
       </details>
       <button type="button" id="guide-collapse" aria-expanded="true" aria-controls="guide-body" title="본문 접기/펼치기">접기</button>
+    </div>
+    <div class="update-package chrome-update-package">
+      <a id="download-update" href="https://lppresident.github.io/pokecatch-extension/downloads/pokecatch-guide-extension.zip" target="_blank" rel="noopener" download hidden>업데이트 ZIP 받기</a>
+      <a id="update-instructions" href="https://lppresident.github.io/pokecatch-extension/#extension-update" target="_blank" rel="noopener" hidden>적용 방법</a>
     </div>
   </header>
   <nav class="guide-shortcuts" id="guide-tabs" role="tablist" aria-label="포케캐치 가이드 탭">
