@@ -697,8 +697,8 @@ bindSimulationFilters();
 bindExpeditionThemeExclusions();
 bindRankProjectionPanel();
 bindFixedSimulator();
-$("#daycare-koh")?.addEventListener("change", () => {
-  refreshDaycareXp({koPerHour: Math.max(1, Number($("#daycare-koh").value) || 300), force: true});
+$("#daycare-adventure-xp")?.addEventListener("change", () => {
+  refreshDaycareXp({force: true});
 });
 
 function reportInlineRun(ok, detail = "") {
