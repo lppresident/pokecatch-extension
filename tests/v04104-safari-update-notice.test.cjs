@@ -286,15 +286,17 @@ test("Safari 초기화: 이동된 설정과 shadow DOM 전용 document에서 Chr
 test("Safari header moves the original controls and metadata without duplicating the visible header", () => {
   const {compactSafariHeader} = loadApi();
   const actions = {children: [], prepend(...nodes) {this.children.unshift(...nodes);}};
+  const brand = {children: [], append(...nodes) {this.children.push(...nodes);}};
   const settings = {children: [], prepend(...nodes) {this.children.unshift(...nodes);}};
   const site = fakeElement(), check = fakeElement(), meta = fakeElement(), detail = fakeElement();
   const header = {removed: false, remove() {this.removed = true;}};
   const nodes = {"#open-site": site, "#check-update": check, ".update-meta": meta, ".guide-header": header};
-  compactSafariHeader({querySelector: () => actions}, {
+  compactSafariHeader({querySelector: selector => selector === ".pkc-mobile-brand" ? brand : actions}, {
     querySelector: selector => nodes[selector],
     querySelectorAll: () => [detail],
   }, settings);
-  assert.deepEqual(actions.children, [site, check]);
+  assert.deepEqual(actions.children, [site]);
+  assert.deepEqual(brand.children, [check]);
   assert.deepEqual(settings.children, [meta, detail]);
   assert.equal(site.textContent, "↗");
   assert.equal(site.getAttribute("aria-label"), "가이드 사이트 열기");
