@@ -331,13 +331,13 @@ function panelState() {
   `, context);
   vm.runInContext(slice("const expeditionReasonLabels = {", "function expeditionCurrentMember(mon, index) {")
     + "\n" + slice("function expeditionOrderSummary(comparison) {", "function expeditionOrderNames(ids) {")
-    + "\n" + slice("function expeditionCurrentMeanForTheme(themeKey, trials) {", "function expeditionSlotCurrentMean(")
+    + "\n" + slice("function expeditionCurrentMeanForTheme(", "function expeditionCurrentCard(")
     + "\n" + slice("function expeditionOrderLine(comparison, busy = false) {", "function renderExpeditionOrderDetail(")
     + "\n" + slice("function failExpeditionCurrent(message) {", "function renderDailyExpedition(result) {")
     + `
     this.api = {expeditionCurrentState, expeditionCurrentRow, expeditionTab, setExpeditionView, expeditionRowSignature,
       expeditionCurrentCalcKey, reconcileExpeditionCurrent, cancelExpeditionCurrent, handleExpeditionCurrentMessage,
-      expeditionOrderSummary, expeditionOrderLine, expeditionCurrentMeanForTheme, hasReadableCurrentLineup,
+      expeditionOrderSummary, expeditionOrderLine, expeditionCurrentMeanForTheme, expeditionSlotCurrentMean, hasReadableCurrentLineup,
       maybeAutoStartExpeditionCurrent, get view() { return expeditionView; }, set worker(value) { expeditionCurrentWorker = value; },
       get worker() { return expeditionCurrentWorker; }};
   `, context);
@@ -407,9 +407,79 @@ test("stale or mismatched responses are discarded and only changed rows are inva
   setSnapshot(context, [changed, rowFor(1, "volcanic", ["u4", "u5", "u6"])]);
   api.reconcileExpeditionCurrent();
   assert.equal(state.rows.has(0), false, "changed row invalidated");
-  assert.equal(state.rows.has(1), true, "unchanged row keeps its result");
+  assert.equal(state.rows.has(1), false, "cancelled pending row is no longer marked calculating");
   assert.equal(fakeWorker.terminated, true);
   assert.equal(api.worker, null);
+});
+
+test("cancel clears unfinished rows, retains completed rows and rejects late responses", () => {
+  const {context, api} = panelState();
+  const a = rowFor(0, "dark", ["a", "b", "c"]);
+  const b = rowFor(1, "volcanic", ["d", "e", "f"]);
+  setSnapshot(context, [a, b]);
+  api.reconcileExpeditionCurrent();
+  const state = api.expeditionCurrentState;
+  const worker = {terminate() { this.terminated = true; }};
+  api.worker = worker;
+  state.running = true;
+  state.rows.set(0, {signature: api.expeditionRowSignature(a), status: "done", row: {mean: 200, trials: 100}});
+  state.rows.set(1, {signature: api.expeditionRowSignature(b), status: "pending"});
+  api.cancelExpeditionCurrent();
+  assert.equal(worker.terminated, true);
+  assert.equal(state.running, false);
+  assert.equal(state.rows.get(0).row.mean, 200);
+  assert.equal(state.rows.has(1), false);
+  api.handleExpeditionCurrentMessage(worker, {expeditionCurrent: {bay: 1, row: {mean: 999}}});
+  assert.equal(state.rows.has(1), false);
+});
+
+test("a lineup change preserves completed unrelated bays; global rules invalidate every affected bay", () => {
+  const {context, api} = panelState();
+  const a = rowFor(0, "dark", ["a", "b", "c"]);
+  const b = rowFor(1, "volcanic", ["d", "e", "f"]);
+  setSnapshot(context, [a, b]);
+  api.reconcileExpeditionCurrent();
+  const state = api.expeditionCurrentState;
+  for (const row of [a,b]) state.rows.set(row.bay, {signature: api.expeditionRowSignature(row), status:"done", row:{mean: 250, trials:100}});
+  setSnapshot(context, [rowFor(0,"dark",["c","a","b"]),b]);
+  api.reconcileExpeditionCurrent();
+  assert.equal(state.rows.has(0),false);
+  assert.equal(state.rows.get(1).row.mean,250);
+  context.game.autoSwitch = false;
+  api.reconcileExpeditionCurrent();
+  assert.equal(state.rows.has(1),false);
+  state.rows.set(1,{signature:api.expeditionRowSignature(b),status:"done",row:{mean:250,trials:100}});
+  context.game.dexEnd = 721;
+  api.reconcileExpeditionCurrent();
+  assert.equal(state.rows.has(1),false);
+});
+
+test("same-theme bays compare only against the matching bay, never against an arbitrary team", () => {
+  const {context,api} = panelState();
+  const a = rowFor(0,"dark",["a","b","c"]), b = rowFor(1,"dark",["d","e","f"]);
+  setSnapshot(context,[a,b]);
+  api.reconcileExpeditionCurrent();
+  const state=api.expeditionCurrentState;
+  for (const [row,mean] of [[a,100],[b,300]]) state.rows.set(row.bay,{signature:api.expeditionRowSignature(row),status:"done",row:{mean,trials:100}});
+  assert.equal(api.expeditionCurrentMeanForTheme("dark",100,0),100);
+  assert.equal(api.expeditionCurrentMeanForTheme("dark",100,1),300);
+  assert.equal(api.expeditionCurrentMeanForTheme("dark",100),null);
+  assert.equal(api.expeditionCurrentMeanForTheme("dark",100,2),null);
+  state.rows.delete(1);
+  assert.equal(api.expeditionCurrentMeanForTheme("dark",100,1),null);
+  assert.equal(api.expeditionCurrentMeanForTheme("dark",100),null);
+  const currentTeams = [{bay:0,team:[1,2,3],mean:100},{bay:1,team:[4,5,6],mean:300}];
+  assert.equal(api.expeditionSlotCurrentMean({bay:1,currentTeams}),300);
+  assert.equal(api.expeditionSlotCurrentMean({currentTeams}),null);
+  assert.equal(api.expeditionSlotCurrentMean({bay:2,currentTeams}),null);
+});
+
+test("exclude-theme audit does not compare a single current team to the whole-day average", () => {
+  const start=popupSrc.indexOf("function renderExpeditionThemeAudit(");
+  const end=popupSrc.indexOf("\nfunction ",start+1);
+  assert.ok(end>start);
+  const src=popupSrc.slice(start,end);
+  assert.doesNotMatch(src,/expeditionCurrentMeanForTheme|compare:currentMean/);
 });
 
 test("current mean is compared only when the current result used the same settings and theme", () => {

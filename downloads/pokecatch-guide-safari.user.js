@@ -15817,11 +15817,12 @@ function expeditionRowSignature(row) {
     row.members.map((mon) => [mon.guideUid, mon.id, mon.level, mon.rank, Boolean(mon.shiny),
       mon.shinyBonus ?? null, Boolean(mon.shinyBonusEstimated), mon.statMult ?? 1, mon.taste ?? null,
       mon.bannedMoves ?? [], Boolean(mon.lent), mon.lootBonus ?? 0]),
-    usingLevel100(), selectedSimulationTrials()]);
+    game?.dexEnd ?? expeditionSnapshot()?.dexEnd ?? null,
+    game?.autoSwitch !== false, usingLevel100(), selectedSimulationTrials()]);
 }
 function expeditionCurrentCalcKey() {
   const snapshot = expeditionSnapshot();
-  return snapshot ? JSON.stringify([snapshot.key, usingLevel100(), selectedSimulationTrials()]) : null;
+  return snapshot ? JSON.stringify([snapshot.key, game?.dexEnd ?? snapshot.dexEnd ?? null, game?.autoSwitch !== false, usingLevel100(), selectedSimulationTrials()]) : null;
 }
 function expeditionCurrentMemberPayload(mon) {
   return {key: mon.guideUid, uid: mon.guideUid, rosterIndex: mon.rosterIndex ?? null, id: mon.id, level: mon.level,
@@ -15835,6 +15836,11 @@ function cancelExpeditionCurrent() {
     const worker = expeditionCurrentWorker;
     expeditionCurrentWorker = null;
     try { worker.terminate(); } catch {}
+  }
+  // No worker is left to complete pending cards. Keep completed measurements,
+  // but return unfinished rows to the uncalculated state.
+  for (const [bay, stored] of expeditionCurrentState.rows) {
+    if (stored.status === "pending") expeditionCurrentState.rows.delete(bay);
   }
   expeditionCurrentState.running = false;
   expeditionCurrentState.progress = null;
@@ -15870,12 +15876,11 @@ function reconcileExpeditionCurrent() {
     if (!valid.has(bay)) { expeditionCurrentState.rows.delete(bay); expeditionCurrentState.failed.delete(bay); }
   }
   const calcKey = expeditionCurrentCalcKey();
-  if (expeditionCurrentState.calcKey && expeditionCurrentState.calcKey !== calcKey) {
-    if (expeditionCurrentState.running) invalidated = true;
-    for (const [bay, stored] of [...expeditionCurrentState.rows]) {
-      if (stored.status !== "pending") { expeditionCurrentState.rows.delete(bay); expeditionCurrentState.failed.delete(bay); }
-    }
-  }
+  // A snapshot change cancels the in-flight request, but completed rows with
+  // identical individual signatures remain valid. Global battle settings are
+  // included in each row signature so a real rules change invalidates every row.
+  if (expeditionCurrentState.calcKey && expeditionCurrentState.calcKey !== calcKey &&
+      expeditionCurrentState.running) invalidated = true;
   expeditionCurrentState.calcKey = calcKey;
   if (invalidated && expeditionCurrentWorker) cancelExpeditionCurrent();
 }
@@ -16120,23 +16125,28 @@ function expeditionMemberMeta(mon, order) {
   const lent = mon.lent ? ` · 대여${mon.friendName ? "(" + mon.friendName + ")" : ""}${mon.lootBonus ? " 전리품 +" + Math.round(mon.lootBonus * 100) + "%" : ""}` : "";
   return `${order}. ${mon.shiny ? "✦ " : ""}${mon.profile?.name ?? `도감 #${mon.id}`} · Lv.${mon.level} · 랭크 ${rank}${shiny}${lent}`;
 }
-function expeditionCurrentMeanForTheme(themeKey, trials) {
+function expeditionCurrentMeanForTheme(themeKey, trials, bay = null) {
   const snapshot = expeditionSnapshot();
   if (!snapshot || !themeKey || expeditionCurrentState.calcKey !== expeditionCurrentCalcKey()) return null;
-  for (const raw of snapshot.bays) {
-    const row = expeditionCurrentRow(raw);
-    if (!row.complete || row.theme !== themeKey) continue;
-    const stored = expeditionCurrentState.rows.get(row.bay);
-    if (!stored || stored.status !== "done" || !stored.row) continue;
-    if (stored.signature !== expeditionRowSignature(row)) continue;
-    if (Number.isFinite(trials) && stored.row.trials !== trials) continue;
-    return stored.row.mean;
-  }
-  return null;
+  const matching = snapshot.bays.map(expeditionCurrentRow).filter((row) =>
+    row.theme === themeKey && (bay == null || row.bay === bay));
+  // A theme-only result has no unambiguous baseline if more than one bay uses
+  // that theme. Never substitute a different bay, even if its result is ready.
+  if (matching.length !== 1 || !matching[0].complete) return null;
+  const row = matching[0];
+  const stored = expeditionCurrentState.rows.get(row.bay);
+  if (!stored || stored.status !== "done" || !stored.row ||
+      stored.signature !== expeditionRowSignature(row) ||
+      (Number.isFinite(trials) && stored.row.trials !== trials)) return null;
+  return Number.isFinite(stored.row.mean) ? stored.row.mean : null;
 }
 function expeditionSlotCurrentMean(slot) {
-  const current = slot?.currentTeams?.find((team) => !team.reason && Array.isArray(team.team) && team.team.length === 3);
-  return current && Number.isFinite(current.mean) ? current.mean : null;
+  const matching = (slot?.currentTeams ?? []).filter((team) =>
+    slot.bay == null || team.bay === slot.bay);
+  if (matching.length !== 1) return null;
+  const current = matching[0];
+  return !current.reason && Array.isArray(current.team) && current.team.length === 3 &&
+    Number.isFinite(current.mean) ? current.mean : null;
 }
 function expeditionCurrentCard(row, parent) {
   const stored = expeditionCurrentState.rows.get(row.bay);
@@ -16202,7 +16212,9 @@ function updateExpeditionCurrentStatus() {
   const done = complete.filter((row) => state.rows.get(row.bay)?.status === "done").length;
   if (state.running && state.progress) {
     const phase = state.progress.phase === "order" ? "순서 검증" : "현재 편성 계산";
-    status.textContent = `${phase} ${done}/${complete.length} 완료${state.progress.phase === "order" ? " · 기본 결과 먼저 표시" : ""}`;
+    status.textContent = state.progress.phase === "order"
+      ? `${phase} ${state.progress.done}/${state.progress.total} 완료 · 기본 결과 먼저 표시`
+      : `${phase} ${done}/${complete.length} 완료`;
     return;
   }
   if (state.failed.size) {
@@ -16260,7 +16272,9 @@ function startExpeditionCurrent({onlyFailed = false} = {}) {
   if (!snapshot) return false;
   reconcileExpeditionCurrent();
   const rows = snapshot.bays.map(expeditionCurrentRow).filter((row) => row.complete);
-  const targets = onlyFailed ? rows.filter((row) => expeditionCurrentState.failed.has(row.bay)) : rows;
+  const missing = rows.filter((row) => expeditionCurrentState.rows.get(row.bay)?.status !== "done");
+  const targets = onlyFailed ? rows.filter((row) => expeditionCurrentState.failed.has(row.bay))
+    : missing.length ? missing : rows;
   if (!targets.length) {
     if (!rows.length) renderExpeditionCurrent();
     return false;
@@ -16277,8 +16291,7 @@ function startExpeditionCurrent({onlyFailed = false} = {}) {
   expeditionCurrentState.running = true;
   expeditionCurrentState.progress = {phase: "base", done: 0, total: targets.length};
   expeditionCurrentState.calcKey = expeditionCurrentCalcKey();
-  if (!onlyFailed) { expeditionCurrentState.rows.clear(); expeditionCurrentState.failed.clear(); }
-  else for (const row of targets) expeditionCurrentState.failed.delete(row.bay);
+  for (const row of targets) expeditionCurrentState.failed.delete(row.bay);
   for (const row of targets) {
     expeditionCurrentState.rows.set(row.bay, {signature: expeditionRowSignature(row), status: "pending", row: null, order: null, error: null});
   }
@@ -16315,6 +16328,8 @@ function failExpeditionCurrent(message) {
 function handleExpeditionCurrentMessage(worker, data) {
   if (worker !== expeditionCurrentWorker) return;
   if (data.requestId != null && data.requestId !== expeditionCurrentState.requestId) return;
+  reconcileExpeditionCurrent();
+  if (worker !== expeditionCurrentWorker) return;
   const state = expeditionCurrentState;
   if (data.expeditionCurrentProgress) {
     state.progress = {...state.progress, ...data.expeditionCurrentProgress};
@@ -16403,7 +16418,7 @@ function renderDailyExpedition(result) {
   for (const plan of [...now,...waiting,...next]) {
     const scenario=plan.scenarios[0];
     const mean=scenario?.mean ?? plan.mean;
-    const currentMean=expeditionCurrentMeanForTheme(plan.theme, trials);
+    const currentMean=expeditionCurrentMeanForTheme(plan.theme, trials, plan.bay);
     const orderComparison=plan.orderComparison ?? scenario?.orderComparison;
     const lines=[];
     if (objective!=="floors" && plan.bestFrom) lines.push(`${objectiveNames[objective]} 기준 추천 출발 · ${plan.bestFrom}층`);
@@ -16542,11 +16557,9 @@ function renderExpeditionThemeAudit(result) {
       $("#theme").value = "daily";
       setExpeditionThemeExclusions([...excludedThemes, recommendation.theme]);
     });
-    const currentMean = expeditionCurrentMeanForTheme(recommendation.theme, trials);
     expeditionCard(parent, {key:`rec:audit:${trials}:recommend:${recommendation.theme}`, className:"exp-recommend-card",
       title:`제외 추천 · ${themes[recommendation.theme].name}`, stateLabel:"제외 추천", members:null,
       metricText:`${fmt(recommendation.total)}층`,
-      compare:currentMean!=null ? {current:currentMean,recommended:recommendation.average} : null,
       lines:[metrics(recommendation), `합계 ${signed(recommendation.totalDelta)}층 · 현재 ${signed(recommendation.currentDelta)}층 · 후속 ${signed(recommendation.futureDelta)}층`],
       actions:button});
   } else {
@@ -16847,7 +16860,7 @@ function renderSimulation(kind, result) {
     const lines=[];
     if (moves.length) lines.push(moves.join(" · "));
     if (slot.plan.lootBonus > 0) lines.push(`대여 보너스 · 전리품 +${Math.round(slot.plan.lootBonus * 100)}% (팀 내 최대값)`);
-    const compareMean = keepCurrent ? null : (expeditionCurrentMeanForTheme(slot.theme, trials) ?? expeditionSlotCurrentMean(slot));
+    const compareMean = keepCurrent ? null : (expeditionSlotCurrentMean(slot) ?? expeditionCurrentMeanForTheme(slot.theme, trials, slot.bay));
     expeditionCard($("#sim-results"), {key:cardKey, className:"exp-recommend-card", bay:slot.bay, title,
       stateLabel:keepCurrent ? "현재 팀 유지" : assigned.length > 1 ? "갱도 전체 배정" : "추천팀",
       members:slot.plan.team.map(expeditionMemberFromId), metric:slot.plan.mean,
