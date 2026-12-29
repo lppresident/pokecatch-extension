@@ -377,6 +377,20 @@ test("정정 2·5번째 코멘트: Lv.100 생산자를 생산 후보에서 제�
 });
 
 /* ---------------- 6. 가족 단위 배치 최적화 ---------------- */
+test("우선 육성 가족에도 일반 개체를 새 입소나 교체 후보로 쓰지 않는다", () => {
+  const save = kalosSave();
+  save.mons.find(mon => mon.uid === "p1").shiny = false;
+  const result = analyze(save, {priorityFamilies: [172]});
+  assert.equal(result.additionPlan.length, 0, "일반 후보만 있으면 빈 자리를 남긴다");
+  assert.equal(result.families[0].candidatesShiny.length, 0);
+  const other = {uid: "other", id: 133, level: 100, shiny: true, reg: "kalos"};
+  save.pension = {mons: [{mon: other, candy: 0}], open: {slots: 1}};
+  assert.equal(analyze(save, {priorityFamilies: [172]}).replacementPlan, null, "교체도 일반은 제외한다");
+  save.pension = {mons: [{mon: save.mons.find(mon => mon.uid === "p1"), candy: 0}], open: {slots: 2}};
+  const existing = analyze(save);
+  assert.ok(existing.families[0].xpBeforeTotal > 0, "기존 입소 일반 개체의 생산량은 현재 계산에 반영한다");
+});
+
 test("가족 단위 배치 최적화: 빈 자리는 이득이 큰 가족부터 여러 가족에 나눠 배정한다", () => {
   const save = kalosSave({
     team: [], buddy: {uid: null, ko: 0},
@@ -575,7 +589,7 @@ test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실�
   assert.ok(text.includes("코드상 기준 · 실측 미확인"));
   assert.ok(text.includes("PC 대기 파트너의 KO 마일스톤"));
   assert.ok(text.includes("읽기 전용"));
-  assert.ok(text.includes("자동 퇴소를 권하지 않아요"));
+  assert.ok(text.includes("새 입소와 교체는 이로치만 추천해요"));
   // 6탭 구조 유지: 패널은 기존 panel-meter 안에만 있고 새 탭을 만들지 않는다
   assert.equal(doc.querySelectorAll("[data-guide-panel]").length, 0);
   // 저장소·게임 상태 변경 없음 (render는 document만 읽는다)
@@ -587,7 +601,7 @@ test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실�
   assert.equal(card.getAttribute("aria-pressed"), "false");
   card.click();
   assert.equal(doc.getElementById("daycare-family-picker").querySelector("button").getAttribute("aria-pressed"), "true");
-  assert.match(doc.getElementById("daycare-xp-plan").textContent, /우선 육성 계획.*모험팀 유지.*파트너 유지/);
+  assert.match(doc.getElementById("daycare-xp-plan").textContent, /우선 육성 계획.*모험팀에 넣기 · 피카츄 Lv\.30.*파트너 지정 · 피카츄 Lv\.30/);
   doc.getElementById("daycare-family-picker").querySelector("button").click();
   assert.equal(doc.getElementById("daycare-family-picker").querySelector("button").getAttribute("aria-pressed"), "false");
   assert.match(doc.getElementById("daycare-xp-plan").textContent, /효율순 추천 배치/);
@@ -628,7 +642,7 @@ test("UI: 게임 키우미집 화면에서 넣을 후보에만 테두리를 표�
   assert.equal(typeof stop, "function");
   const cells = Object.fromEntries(doc.querySelectorAll("#pen-grid .pc-cell").map(cell => [cell.dataset.uid, cell]));
   assert.equal(cells.p1.getAttribute("data-pkc-daycare"), "recommended");
-  assert.equal(cells.f2.getAttribute("data-pkc-daycare"), "recommended");
+  assert.equal(cells.f2.getAttribute("data-pkc-daycare"), null, "일반 개체에는 입소 추천 테두리를 표시하지 않는다");
   assert.equal(cells.x99.getAttribute("data-pkc-daycare"), null);
   assert.equal(doc.querySelector("[data-pkc-daycare-summary]"), null);
   assert.equal(doc.querySelectorAll("[data-pkc-daycare-reason]").length, 0);

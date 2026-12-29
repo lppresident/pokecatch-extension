@@ -22,6 +22,10 @@ const simSettingsDefaults = Object.freeze({
   directTrials: 20000,
   farmHours: 100,
   includeFriendLend: true,
+  minRecommendRank: 1,
+  noviceCandidates: false,
+  noviceMinLevel: 100,
+  noviceMinIv: 80,
   collapsed: false,
   bossAnalysis: Object.freeze({active: false, kind: "elite", target: null, stage: 5, eliteStage: 5, captureStage: 6, region: "kanto", tier: 5}),
 });
@@ -40,6 +44,18 @@ function simJson(raw) {
 function simChoice(value, choices, fallback) {
   const number = Number(value);
   return choices.includes(number) ? number : fallback;
+}
+function simInteger(value, min, max, fallback) {
+  const number = Number(value);
+  return value != null && value !== "" && Number.isInteger(number) && number >= min && number <= max ? number : fallback;
+}
+function simNormalizeCandidateSettings(settings) {
+  return {
+    minRecommendRank: simInteger(settings.minRecommendRank, 0, 5, simSettingsDefaults.minRecommendRank),
+    noviceCandidates: settings.noviceCandidates === true,
+    noviceMinLevel: simInteger(settings.noviceMinLevel, 1, 100, simSettingsDefaults.noviceMinLevel),
+    noviceMinIv: simInteger(settings.noviceMinIv, 0, 100, simSettingsDefaults.noviceMinIv),
+  };
 }
 function simBoolean(value, fallback) {
   return typeof value === "boolean" ? value : fallback;
@@ -76,6 +92,7 @@ function loadSimSettings() {
   const legacyCollapsed = simStorageGet(simLegacyStorageKeys.collapsed);
   if (stored && typeof stored === "object") {
     base.schema = simSettingsSchema;
+    Object.assign(base, simNormalizeCandidateSettings(stored));
     base.generalTrials = simChoice(stored.generalTrials, simGeneralTrialChoices, simSettingsDefaults.generalTrials);
     base.directTrials = simChoice(stored.directTrials, simDirectTrialChoices, simSettingsDefaults.directTrials);
     base.farmHours = simChoice(stored.farmHours, simFarmHourChoices, simSettingsDefaults.farmHours);
@@ -105,6 +122,7 @@ function loadSimSettings() {
 }
 function saveSimSettings(patch = {}) {
   Object.assign(simSettings, patch);
+  Object.assign(simSettings, simNormalizeCandidateSettings(simSettings));
   simSettings.schema = simSettingsSchema;
   simSettings.bossAnalysis = simNormalizeBossAnalysis(simSettings.bossAnalysis, simSettingsDefaults.bossAnalysis);
   simStorageSet(simSettingsStorageKey, JSON.stringify(simSettings));

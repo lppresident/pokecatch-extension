@@ -167,7 +167,7 @@ function farmAnalysisRequest(task) {
     detail.candidates = recommendPool.filter((mon) => !farmExcluded.has(mon.rosterIndex));
     if (team.some((mon) => farmExcluded.has(mon.rosterIndex) || !simRecommendEligible(mon))) detail.currentTeam = [];
     if (!detail.candidates.length) {
-      status.textContent = "출전 가능한 랭크 I 이상 후보가 없어요. 랭크 0 개체는 자동으로 추가하지 않아요.";
+      status.textContent = "추천 조건을 충족하는 포켓몬이 없어요. " + simCandidateShortageHint();
       return null;
     }
   } else if (task === "substitutes") {

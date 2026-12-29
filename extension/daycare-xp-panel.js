@@ -169,7 +169,7 @@ function renderDaycareXp(snapshot, options = {}) {
   planCard.append(daycareXpEl(doc, "h3", {text: hasPriority ? "우선 육성 계획" : "효율순 추천 배치"}));
   const planLines = daycareXpPlanText(analysis);
   if (planLines.length) for (const line of planLines) planCard.append(daycareXpLine(doc, line, "daycare-plan-line"));
-  else planCard.append(daycareXpLine(doc, analysis.targetsCount ? "현재 배치가 최선 — 바꿀 필요 없어요." : "즐겨찾기(★)한 상한 미달 개체가 없어 배치 최적화를 건너뛰었어요."));
+  else planCard.append(daycareXpLine(doc, analysis.targetsCount ? "추가로 넣거나 교체할 이로치 추천 대상이 없어요." : "즐겨찾기(★)한 상한 미달 개체가 없어 배치 최적화를 건너뛰었어요."));
   if (analysis.additionPlan?.length && analysis.replacementPlan) {
     planCard.append(daycareXpLine(doc, `빈 자리 외 교체안: ${daycareXpMonLabel(analysis.replacementPlan.occupant)} → ${daycareXpMonLabel(analysis.replacementPlan.candidate)} (${analysis.replacementPlan.familyName} 가족)${analysis.replacementPlan.metamon ? " · 메타몽 교체 시 알 생산 중단" : ""}`));
   }
@@ -254,10 +254,9 @@ function renderDaycareXp(snapshot, options = {}) {
         (family.bigCandyPerHour ? ` = BIG ${daycareXpTwoFormat.format(family.bigCandyPerHour)}개(${daycareXpFormatXp(family.goldPerHour)}₽)/h 상당` : "")));
       const candidateParts = [];
       if (family.candidatesShiny.length) candidateParts.push("이로치: " + family.candidatesShiny.map(daycareXpMonLabel).join(", "));
-      if (family.candidatesNormal.length) candidateParts.push("일반: " + family.candidatesNormal.map(daycareXpMonLabel).join(", "));
       if (candidateParts.length) {
         const more = daycareXpEl(doc, "details", {class: "daycare-candidates"});
-        more.append(daycareXpEl(doc, "summary", {text: `생산 후보 ${family.candidatesShiny.length + family.candidatesNormal.length}마리 (Lv.100 포함 · 즐겨찾기 무관)`}));
+        more.append(daycareXpEl(doc, "summary", {text: `생산 후보 ${family.candidatesShiny.length}마리 (이로치 · Lv.100 포함)`}));
         more.append(daycareXpLine(doc, candidateParts.join(" / ")));
         card.append(more);
       }
@@ -303,7 +302,7 @@ function renderDaycareXp(snapshot, options = {}) {
   for (const text of [
     "지급 공식: 입소 슬롯 1개가 5분마다 정산 1회 → 같은 가족·상한 미달 수신자 N명에게 round(3·B(수신자 L)·z/N) XP. z는 입소 개체가 이로치일 때 10 (이벤트 횟수는 그대로, 받는 개체가 이로치여도 ×10 없음).",
     "PC→키우미집 이동은 수신 인원 N을 바꾸지 않아요 (이미 수신 풀 PC+모험팀+키우미집+지하통로에 포함). 입소로 달라지는 건 생산자가 되는 것과 팀·사탕 사용에서 빠지는 것.",
-    "Lv.100(상한) 개체도 생산 후보에서 제외하지 않으며, 상한 생산자는 수신 풀에서 빠져 N을 줄여 유리해요. 자동 퇴소를 권하지 않아요.",
+    "새 입소와 교체는 이로치만 추천해요. 기존 입소 개체는 현재 경험치 계산에 반영해요.",
     "Lv.100 생산·수신은 사용자 실전 관찰(정성 확인)이며, 이로치 ×10 수치까지 독립 실측한 것은 아니에요.",
     "레벨 상한은 확장 teamXpCaps 표, 가족 뿌리·등급은 확장 진화/등급 데이터 기준(지역폼·특수폼 일부 미검증).",
     "모험 예상 시간은 대상 한 마리에 입력한 XP/h가 계속 적용된다는 가정이에요. 전투에서 이미 얻은 XP에 파트너 마일스톤을 다시 더하지 않아요.",

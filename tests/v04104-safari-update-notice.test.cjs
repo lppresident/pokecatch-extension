@@ -360,7 +360,10 @@ test("Safari settings move original assignment controls and show candidate info 
   theme.value = "auto";
   eligibility.textContent = "출전 후보 93마리 · 자동 추천은 실제 보유 랭크 I 이상";
   depth.textContent = "검증 500회 적용 · 설정에서 변경";
-  const nodes = {"#exp-assignment-settings": assignment, "#exp-exclude-settings": exclusion, "#sim-eligibility": eligibility, "#sim-depth-note": depth, "#mobile-calc-details": details, "#mobile-calc-summary": summary, "#theme": theme, "#exp-auto-note": help};
+  const friend = fakeElement();
+  friend.hidden = true;
+  friend.dataset = {enabled: "ON"};
+  const nodes = {"#friend-lend-summary": friend, "#exp-assignment-settings": assignment, "#exp-exclude-settings": exclusion, "#sim-eligibility": eligibility, "#sim-depth-note": depth, "#mobile-calc-details": details, "#mobile-calc-summary": summary, "#theme": theme, "#exp-auto-note": help};
   bindSafariCompactLayout({querySelector: selector => nodes[selector] ?? null});
   assert.equal(moved, assignment);
   assert.equal(summary.textContent, "계산 조건 · 후보 93마리 · 500회");
@@ -374,6 +377,10 @@ test("Safari settings move original assignment controls and show candidate info 
   eligibility.hidden = depth.hidden = true;
   notify();
   assert.equal(details.hidden, true);
+  friend.hidden = false;
+  eligibility.hidden = depth.hidden = false;
+  notify();
+  assert.equal(summary.textContent, "계산 조건 · 후보 1마리 · 500회 · 대여 ON · 2자리 부족");
 });
 
 test("Chrome update actions stay visible with settings closed and indicate a new release", async () => {

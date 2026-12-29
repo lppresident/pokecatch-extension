@@ -1460,7 +1460,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const uid = compressed ? row[0] : row.uid;
       feed([uid, compressed ? row[1] : row.id, compressed ? row[2] : row.level,
         compressed ? state.mz?.r?.[row[4]] : row.reg, extras.rank, extras.shiny,
-        extras.statMult, extras.taste, extras.ban,
+        extras.statMult, extras.taste, extras.ban, extras.ivs,
         Boolean(used[uid]), active.has(uid), candy.has(uid), tradeUids.has(uid), raidActive.has(uid)]);
     }
     // v0.4.118: an exploring team leaves the PC roster, so its ordered team,
@@ -1472,7 +1472,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
           const packed = Array.isArray(mon);
           const extras = packed ? mon[7] ?? {} : mon ?? {};
           return [packed ? mon[0] : mon?.uid, packed ? mon[1] : mon?.id, packed ? mon[2] : mon?.level,
-            extras.rank, extras.shiny, extras.statMult, extras.taste, extras.ban, extras.sb, mon?.lent ?? extras.lent ?? null];
+            extras.rank, extras.shiny, extras.statMult, extras.taste, extras.ban, extras.ivs, extras.sb, mon?.lent ?? extras.lent ?? null];
         })]);
     }
     feed([under.next ?? null,
@@ -1488,9 +1488,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const tradeView = document.querySelector("#screen-trade.active") ? "trade" :
     document.querySelector("#screen-pokedex.active") ? "pokedex" : watchTrade ? "guide" : null;
   const tradeGuide = tradeView || knownContext === null ? readTradeGuide() : null;
-  function averageIvs(extras) {
+  function averageIvs(extras, fallback = .5) {
     const ivs = Object.values(extras.ivs ?? {});
-    return ivs.length && ivs.every(Number.isFinite) ? ivs.reduce((sum, value) => sum + value, 0) / (31 * ivs.length) : .5;
+    return ivs.length && ivs.every(value => Number.isFinite(value) && value >= 0 && value <= 31)
+      ? ivs.reduce((sum, value) => sum + value, 0) / (31 * ivs.length) : fallback;
   }
   function readTradeGuide() {
     // The live bundle does not expose window.Game, so the MAIN-world bridge never answers.
@@ -1782,6 +1783,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       region: region === "kanto2" ? "johto" : region || "kanto",
       ...(screen?.mode === "farm" ? {xp: Math.max(0, Number(compressed ? row[3] : row.xp) || 0)} : {}),
       rank: Math.max(0, Math.min(5, Math.floor(Number(extras.rank) || 0))),
+      ivPercent: averageIvs(extras, NaN) * 100,
       // v0.5.0: distinguish a confirmed rank 0 from an unknown/absent rank.
       rankKnown: extras.rank !== undefined && extras.rank !== null && extras.rank !== "" && Number.isFinite(Number(extras.rank)),
       shiny: Boolean(extras.shiny),

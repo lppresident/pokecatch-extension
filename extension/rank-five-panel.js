@@ -230,6 +230,7 @@ function lineupDraftSignature() {
     } : null),
     excluded: lineupState.excluded.map(row => [row.type, row.key, row.speciesId]).sort(),
     searchSource: lineupState.searchSource, allShiny: lineupState.allShiny, allTaste: lineupState.allTaste,
+    candidateRules: typeof simCandidateRules === "function" ? simCandidateRules() : null,
   });
 }
 function baseShiny(mon) { return Boolean(mon?.shiny); }
@@ -1136,7 +1137,7 @@ function lineupStartSearch(source) {
     : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex});
   if (!pool.length) {
     const status = rankNode("lineup-status");
-    if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "랭크 I 이상 출전 후보가 없어요. 랭크 0 개체는 자동으로 넣지 않아요." : "전체 도감 후보를 만들지 못했어요."; renderLineupEditor(); }
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "추천 조건을 충족하는 포켓몬이 없어요. " + simCandidateShortageHint() : "전체 도감 후보를 만들지 못했어요."; renderLineupEditor(); }
     return;
   }
   const requestId = ++lineupState.requestId;

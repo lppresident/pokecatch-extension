@@ -502,8 +502,8 @@ function daycareAnalyze(snapshot, options = {}) {
   const stock = snapshot.items ?? {s: 0, m: 0, xl: 0, big: 0, rare: 0};
 
   const candidatesOf = (groupKey) => pool
-    .filter((mon) => mon.place === "pc" && !mon.ditto && mon.groupKey === groupKey)
-    .sort((a, b) => Number(b.shiny) - Number(a.shiny) || Number(a.fav) - Number(b.fav) || b.level - a.level || a.uid.localeCompare(b.uid));
+    .filter((mon) => mon.place === "pc" && mon.shiny && !mon.ditto && mon.groupKey === groupKey)
+    .sort((a, b) => Number(b.level === 100) - Number(a.level === 100) || Number(a.fav) - Number(b.fav) || b.level - a.level || a.uid.localeCompare(b.uid));
 
   const etaHours = (tick) => (tick == null ? null : tick * DAYCARE_XP.candyMin / 60);
   const etaValue = (tick) => (tick == null ? maxH * 2 : tick * DAYCARE_XP.candyMin / 60);
@@ -555,7 +555,6 @@ function daycareAnalyze(snapshot, options = {}) {
       N: group.recipients.length,
       currentProducers, candidates,
       candidatesShiny: candidates.filter((mon) => mon.shiny),
-      candidatesNormal: candidates.filter((mon) => !mon.shiny),
       baseSim, baseValue, optionsList,
       baseSumEtaH: baseSim.tickByUid ? group.targets.reduce((sum, t) => {
         const h = etaHours(baseSim.tickByUid[t.uid]); return sum + (h == null ? maxH : h);
@@ -777,7 +776,7 @@ function daycareAnalyze(snapshot, options = {}) {
       targets: targetRows,
       currentProducers: fam.currentProducers.map(named),
       planProducers: planProducers.map(named), added: planAdded.map(named), removed: removed.map(named),
-      candidatesShiny: fam.candidatesShiny.map(named), candidatesNormal: fam.candidatesNormal.map(named),
+      candidatesShiny: fam.candidatesShiny.map(named),
       baseSumEtaH: baseHSum, planSumEtaH: planHSum,
       savedH: baseHSum != null && planHSum != null ? baseHSum - planHSum : null,
       xpBeforeTotal, xpAfterTotal,

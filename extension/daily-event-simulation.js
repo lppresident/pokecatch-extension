@@ -396,6 +396,10 @@ function* dailyRaidBenchmarksTask(entries, current, screen, deep, makeEntry, bos
     units: picks.map((pick) => pick.units[0])} : null;
   const selectedLent = lentEntries.filter((pick) => pick.mons[0].selected).slice(0, raidSlots);
   const initialSupport = [...selected, ...(selectedLent.length ? [lentSupport(selectedLent)] : [])];
+  const eligibleLent = screen.candidateRules
+    ? lentEntries.filter(({mon}) => screen.includeFriendLend && simRecommendEligible(mon, screen.candidateRules))
+    : lentEntries;
+  const baselineEligible = !screen.candidateRules || selectedLent.every(pick => eligibleLent.includes(pick));
   const searchTeam = filteredEventTeam(entries, current, screen.restrictCandidates);
   const ranked = [...new Set([...entries, ...searchTeam])].map((entry) => ({entry, score: score(entry)}))
     .sort((a, b) => b.score - a.score).map(({entry}) => entry);
@@ -440,14 +444,14 @@ function* dailyRaidBenchmarksTask(entries, current, screen, deep, makeEntry, bos
     choiceKeys.add(key);
     choices.push(support);
   }
-  if (!lentEntries.length) {
+  if (!eligibleLent.length) {
     if (!supportPool.length) addChoice([]);
     if (supportPool.length === 1) addChoice(supportPool);
     for (let a = 0; a < supportPool.length; a++) {
       for (let b = a + 1; b < supportPool.length; b++) addChoice([supportPool[a], supportPool[b]]);
     }
   } else {
-    const rankedLent = lentEntries.slice().sort((a, b) => b.score - a.score);
+    const rankedLent = eligibleLent.slice().sort((a, b) => b.score - a.score);
     const maxLent = Math.min(raidSlots, rankedLent.length);
     const conflictsWithTeam = (team, pick) => team.some(({mon}) => !raidTeamCompatible(mon, pick.mon));
     const greedyPicks = (team = []) => {
@@ -552,10 +556,10 @@ function* dailyRaidBenchmarksTask(entries, current, screen, deep, makeEntry, bos
   const baseline = rows.find((row) => row.baseline);
   const targetUnits = Math.max(0, ...choices.map(supportUnits));
   const fullSupport = (row) => Boolean(row) && supportUnits(row.support) === targetUnits;
-  const supportComplete = (row) => fullSupport(row) && (Boolean(lentEntries.length) || supportPool.length >= 2);
-  const recommended = rows.filter((row) => fullSupport(row) && (!row.baseline || searchTeam === current));
-  const best = searchTeam === current && fullSupport(baseline) && (!recommended.length || compare(baseline, recommended[0]) <= 0)
-    ? baseline : recommended[0] ?? (fullSupport(baseline) ? baseline : undefined);
+  const supportComplete = (row) => fullSupport(row) && (Boolean(eligibleLent.length) || supportPool.length >= 2);
+  const recommended = rows.filter((row) => fullSupport(row) && (!row.baseline || searchTeam === current && baselineEligible));
+  const best = searchTeam === current && baselineEligible && fullSupport(baseline) && (!recommended.length || compare(baseline, recommended[0]) <= 0)
+    ? baseline : recommended[0] ?? (!screen.candidateRules && fullSupport(baseline) ? baseline : undefined);
   const summarize = (row) => row && {
     ...row, team: eventMembers(row.team), support: row.support.map(({key, name, bot, lent, mons}) => ({
       key, name, bot, lent: Boolean(lent),
