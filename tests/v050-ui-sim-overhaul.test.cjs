@@ -1,4 +1,4 @@
-// v0.5.3 (PR A): 전체 UI·시뮬레이터 정리 설계서 §1~§10 회귀 테스트.
+// v0.5.4 (PR A): 전체 UI·시뮬레이터 정리 설계서 §1~§10 회귀 테스트.
 // 정책(랭크 I 이상 자동 추천), 설정 v2 마이그레이션, 6탭 구조·보스 분석 독립 상태,
 // 단일 가상 편성 편집기(원본 스냅샷 vs override), 지하통로 원석 표·시간 안내, 제거 경로.
 const {test} = require("node:test");
@@ -546,9 +546,9 @@ test("제거된 비교 화면·Lv.100 가정·후보 필터·육성 비교 경�
 });
 
 /* ---------------- Safari 동기화 ---------------- */
-test("Safari 유저스크립트 v0.5.3: 새 모듈·6탭 마크업·CSS·버전 동기화", () => {
-  assert.ok(safari.includes("// @version      0.5.3"));
-  assert.ok(safari.includes('version: "0.5.3", site: "https://lppresident.github.io/pokecatch-extension"'));
+test("Safari 유저스크립트 v0.5.4: 새 모듈·6탭 마크업·CSS·버전 동기화", () => {
+  assert.ok(safari.includes("// @version      0.5.4"));
+  assert.ok(safari.includes('version: "0.5.4", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes("function safariSimulationWorker(safariSimulation);") || safari.includes("return safariSimulationWorker(safariSimulation);"));
   for (const [name, source] of [["sim-policy.js", policySrc], ["sim-settings.js", settingsSrc], ["simulation-common.js", read("extension/simulation-common.js")],
     ["rank-five-panel.js", rankPanel], ["fixed-simulator.js", fixedSrc], ["guide-navigation.js", navSrc],
