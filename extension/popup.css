@@ -619,7 +619,7 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #dex-results li.dex-region-section {
   display: block; margin: 0 0 10px; padding: 0; min-height: 0; border: 0; background: transparent;
 }
-#dex-results .dex-region-section summary {
+#dex-results .dex-region-section summary, #dex-results .dex-region-section .dex-region-empty {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
   padding: 6px 8px; margin: 0 0 6px; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 13px;
 }
@@ -627,8 +627,8 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #dex-results .dex-region-section summary::-webkit-details-marker { display: none; }
 #dex-results .dex-region-section summary::after { content: "▸"; color: var(--muted); }
 #dex-results .dex-region-section details[open] > summary::after { content: "▾"; }
-#dex-results .dex-region-section summary strong { margin-right: auto; }
-#dex-results .dex-region-section summary small { font-size: 11px; font-variant-numeric: tabular-nums; }
+#dex-results .dex-region-section summary strong, #dex-results .dex-region-section .dex-region-empty strong { margin-right: auto; }
+#dex-results .dex-region-section summary small, #dex-results .dex-region-section .dex-region-empty small { font-size: 11px; font-variant-numeric: tabular-nums; }
 #dex-results li.dex-card, #dex-results li.dex-card.dex-level100-row {
   --dex-rarity-top: #34404f; --dex-rarity-bottom: #222b38; --dex-rarity-border: #657084;
   display: flex; position: relative; flex-direction: column; align-items: center; justify-content: flex-start;
@@ -859,25 +859,27 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
   padding: 2px 3px; font-size: 10px; color: #e8eefd; border-radius: 9px;
   text-shadow: 0 1px 2px #151b28;
 }
-#dex-results .dex-region-section summary {
+#dex-results .dex-region-section summary, #dex-results .dex-region-section .dex-region-empty {
   --dex-region-accent: #88a9ce;
   border: 1px solid #36485f; border-left: 3px solid var(--dex-region-accent);
   border-radius: 6px; background: #212f42; margin: 0 0 5px; padding: 4px 7px;
   font-size: 12px; min-height: 26px;
 }
-#dex-results [data-region="kanto"] summary { --dex-region-accent: #e08883; }
-#dex-results [data-region="johto"] summary { --dex-region-accent: #d9b86b; }
-#dex-results [data-region="hoenn"] summary { --dex-region-accent: #72bcab; }
-#dex-results [data-region="sinnoh"] summary { --dex-region-accent: #91a6e5; }
-#dex-results [data-region="unova"] summary { --dex-region-accent: #b5b0da; }
-#dex-results [data-region="kalos"] summary { --dex-region-accent: #c996d6; }
+#dex-results [data-region="kanto"] summary, #dex-results [data-region="kanto"] .dex-region-empty { --dex-region-accent: #e08883; }
+#dex-results [data-region="johto"] summary, #dex-results [data-region="johto"] .dex-region-empty { --dex-region-accent: #d9b86b; }
+#dex-results [data-region="hoenn"] summary, #dex-results [data-region="hoenn"] .dex-region-empty { --dex-region-accent: #72bcab; }
+#dex-results [data-region="sinnoh"] summary, #dex-results [data-region="sinnoh"] .dex-region-empty { --dex-region-accent: #91a6e5; }
+#dex-results [data-region="unova"] summary, #dex-results [data-region="unova"] .dex-region-empty { --dex-region-accent: #b5b0da; }
+#dex-results [data-region="kalos"] summary, #dex-results [data-region="kalos"] .dex-region-empty { --dex-region-accent: #c996d6; }
 @media (max-width: 339px) {
   #dex-results, #dex-results .dex-region-grid { gap: 3px; }
 }
 
 /* v0.5.1 compact district bonus and per-bay action */
-#dex-results .dex-region-section summary .dex-region-bonus { color: #ffd68a; font-size: 10px; white-space: nowrap; flex-shrink: 0; }
+#dex-results .dex-region-section summary .dex-region-bonus, #dex-results .dex-region-section .dex-region-empty .dex-region-bonus { color: #ffd68a; font-size: 10px; white-space: nowrap; flex-shrink: 0; }
 .exp-card-calculate { color: var(--ink); border-color: var(--blue); }
+
+#dex-results .dex-region-empty { cursor: default; }
 
 /* v0.5.2: completed districts and family inspection */
 #dex-results .dex-region-completed { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 4px 7px; margin: 0 0 5px; font-size: 12px; border: 1px solid #4a826d; border-left: 3px solid #79d9a6; border-radius: 6px; background: #203d35; color: var(--ink); }

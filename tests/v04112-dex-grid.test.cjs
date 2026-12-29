@@ -15,7 +15,7 @@ class Element {
   setAttribute(k,v) { this.attrs[k]=v; }
   addEventListener(k,v) { this.listeners[k]=v; }
 }
-function run(mode, rows, grouped=false, closed=[], useSafariAdapter=false, completedProgress=null) {
+function run(mode, rows, grouped=false, closed=[], useSafariAdapter=false, completedProgress=null, unlocked=["kanto","johto","hoenn"], showProgress=Boolean(completedProgress)) {
   const list=new Element("ul"),targets=[],calls=[];
   const ctx=vm.createContext({document:{createElement:t=>new Element(t),createDocumentFragment:()=>new Element("fragment")},mode,matches:rows,list,
     labels:["흔함","조금 드묾","드묾","전설","유일","지존"],rarity:{1:0,2:1,3:2},
@@ -28,7 +28,7 @@ function run(mode, rows, grouped=false, closed=[], useSafariAdapter=false, compl
     const b=safari.indexOf("// The game page can send",a);
     vm.runInContext(safari.slice(a,b)+"\ndocument = safariPanelDocument(document, {}, {roots:[]}, {});",ctx);
   }
-  vm.runInContext(block(ui)+(grouped?"\nrenderRegionGroups("+Boolean(completedProgress)+");":"\nappendRows();"),ctx);
+  vm.runInContext(ui.slice(ui.indexOf("function dexShinyBonusLabel"),ui.indexOf("// The family"))+block(ui)+(grouped?"\nrenderRegionGroups("+showProgress+", new Set("+JSON.stringify(unlocked)+"));":"\nappendRows();"),ctx);
   return {list,targets,calls,ctx};
 }
 test("guide grid keeps sprite, small name/number, rarity and trade action",()=>{
@@ -134,7 +134,7 @@ test("actual Safari panel document adapter supports full single and grouped resu
 });
 test("render result cache is committed only after cards render successfully",()=>{
   for(const source of [ui,safari]){
-    const start=source.indexOf("    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches, [...regionalShinyProgress], showCompleted]);");
+    const start=source.indexOf("    const signature = JSON.stringify([mode, region.value, copies.value, [...selectedTiers].sort(), matches, [...regionalShinyProgress], showRegionProgress, [...unlockedRegions]]);");
     const end=source.indexOf("  function activateTab(exchange)",start);
     const render=source.slice(start,end);
     assert.ok(render.indexOf("renderedSignature = signature;")>render.indexOf("else appendRows();"));
@@ -163,15 +163,22 @@ test("regional shiny bonus uses historical members, not visible cards, and never
   assert.equal(context.label(context.p(context.members.kanto).get("kanto")),"+20% · 최대");
 });
 
-test("completed regions are visible as static green rows only when completion display is requested",()=>{
+test("empty unlocked regions keep bonus progress without falsely claiming completion",()=>{
   const progress=[["johto",{bonus:20,left:0}],["hoenn",{bonus:12,left:3}]];
   const {list}=run("shiny",[{id:1,name:"이상해씨"}],true,[],false,progress);
-  assert.deepEqual(list.children.map(section=>section.dataset.region),["kanto","johto"]);
+  assert.deepEqual(list.children.map(section=>section.dataset.region),["kanto","johto","hoenn"]);
   const done=list.children[1].children[0];
   assert.equal(done.className,"dex-region-completed");
   assert.equal(done.children[1].textContent,"+20% · 완료 ✓");
   assert.equal(done.tag,"div");
   assert.equal(list.children[1].children.length,1);
+  const filtered=list.children[2].children[0];
+  assert.equal(filtered.className,"dex-region-empty");
+  assert.equal(filtered.children[1].textContent,"+12% · 3종 남음");
+  assert.equal(filtered.children[2].textContent,"0종");
+  assert.equal(filtered.tag,"div");
+  assert.equal(run("shiny",[],true,[],true,progress,["hoenn"]).list.children.length,1);
+  assert.equal(run("shiny",[],true,[],false,progress,["johto","hoenn"],false).list.children.length,0);
 });
 test("family status distinguishes historic shiny, owned, missing, evolution and breeding routes",()=>{
   const ctx=vm.createContext({gameData:{dex:{43:{name:"뚜벅쵸"},44:{name:"냄새꼬"},45:{name:"라플레시아"},182:{name:"아르코"},150:{name:"뮤츠",legendary:true}}},Map,Set});
