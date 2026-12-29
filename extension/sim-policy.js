@@ -26,6 +26,9 @@ function simCandidateRules(settings = typeof simSettings === "undefined" ? {} : 
     noviceCandidates: settings.noviceCandidates === true,
     noviceMinLevel: settings.noviceMinLevel ?? 100,
     noviceMinIv: settings.noviceMinIv ?? 80,
+    // v0.5.6 (issue #76): OFF면 탐색·자동 추천에서 메가·원시폼(profile.mega)과
+    // 보유 개체의 메가진화 후보를 제외한다. 캐시 키(candidateRules)에도 함께 들어간다.
+    includeMega: settings.includeMega !== false,
   };
 }
 

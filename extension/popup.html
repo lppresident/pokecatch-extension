@@ -113,6 +113,7 @@
                 </select>
               </label>
               <label class="sim-settings-switch"><input type="checkbox" role="switch" id="sim-include-friend-lend" checked> 친구 대여 포함</label>
+              <label class="sim-settings-switch" title="끄면 자동 추천·빈 자리 탐색·다른 팀 찾기에서 메가진화·원시폼과 보유 개체의 메가진화 후보를 제외해요. 직접 편성에 고정한 메가 개체와 전체 도감 가상 탐색은 그대로 계산해요."><input type="checkbox" role="switch" id="sim-include-mega" checked> 메가진화 추천 허용</label>
             </div>
             <details>
               <summary>고급</summary>
@@ -123,7 +124,7 @@
               </div>
               <p class="detail">레벨과 개체값을 모두 충족한 내 포켓몬을 자동 추천 후보에 추가해요.</p>
             </details>
-            <p class="detail">최소 랭크는 자동 추천에 적용돼요. 배틀타워·현재 편성·직접 고정 자리·전체 도감 가상 탐색은 기존 방식으로 계산해요.</p>
+            <p class="detail">최소 랭크는 자동 추천에 적용돼요. 배틀타워·현재 편성·직접 고정 자리·전체 도감 가상 탐색은 기존 방식으로 계산해요. 메가진화 추천을 끄면 자동 추천·빈 자리 탐색·다른 팀 찾기에서 메가·원시폼 후보만 빠져요.</p>
             <p id="sim-settings-migration" class="detail" hidden></p>
           </details>
           <details class="supplemental-settings" open>
@@ -504,22 +505,14 @@
       </div>
       <p id="lineup-editor-context" class="detail"></p>
       <details id="lineup-find-menu" class="lineup-find-menu">
-        <summary>다른 팀 찾기 ▾</summary>
+        <summary id="lineup-find-summary">탐색 옵션 · 가정 (전체 도감 V: 이로치·포록) ▾</summary>
         <div class="lineup-find-actions">
-          <button type="button" id="lineup-find-owned">내 보유 전체 V로 탐색</button>
-          <button type="button" id="lineup-find-all">전체 도감 V로 탐색</button>
+          <p id="lineup-find-hint" class="detail">전체 도감 V = 미보유 포함 · 최종진화체만 · Lv.100 / 랭크 V 가정. 이로치 가정·공격형 포록은 전체 도감 V 후보에 적용돼요.</p>
           <div class="rank-five-options">
             <label><input type="checkbox" id="lineup-all-shiny"> 이로치 가정</label>
             <label><input type="checkbox" id="lineup-all-taste"> 공격형 포록</label>
           </div>
           <p id="lineup-all-note" class="detail" hidden>모든 최종진화체·진화 불가 및 메가·원시폼 · Lv.100 / 랭크 V · 5개 능력치 중 공격 또는 특공 1개만 +20%, 반대 능력치 1개만 −20%.</p>
-          <label for="lineup-fill-source" class="lineup-fill-source">후보 가정
-            <select id="lineup-fill-source">
-              <option value="owned">내 보유 · 설정 기준</option>
-              <option value="ownedV">내 보유 V (레벨 유지)</option>
-              <option value="all">전체 도감 V · Lv.100</option>
-            </select>
-          </label>
           <div id="rank-exclusion-panel" hidden>
             <div class="rank-five-custom-head"><p class="detail" id="rank-exclusion-count"></p><button id="rank-exclusion-clear" type="button">제외 초기화</button></div>
             <div id="rank-exclusion-chips"></div>
@@ -533,13 +526,22 @@
       </div>
       <p id="lineup-summary" class="detail"></p>
       <p id="lineup-error" class="detail" role="status"></p>
+      <fieldset id="lineup-pool" class="lineup-pool" role="radiogroup" aria-label="탐색 후보 풀">
+        <legend>탐색 후보 풀</legend>
+        <label><input type="radio" name="lineup-search-pool" id="lineup-pool-owned" value="owned" checked> 내 보유 · 설정 기준</label>
+        <label><input type="radio" name="lineup-search-pool" id="lineup-pool-ownedV" value="ownedV"> 내 보유 V (레벨 유지)</label>
+        <label><input type="radio" name="lineup-search-pool" id="lineup-pool-all" value="all"> 전체 도감 V · Lv.100 (미보유 포함)</label>
+        <p id="lineup-pool-note" class="detail"></p>
+      </fieldset>
       <div class="lineup-actions">
         <button type="button" id="lineup-all-v">전원 V</button>
         <button type="button" id="lineup-restore">원본 복원</button>
         <button type="button" id="lineup-fill-search" hidden>빈 자리 조합 탐색</button>
+        <button type="button" id="lineup-team-search" hidden>이 풀에서 팀 다시 찾기</button>
         <button type="button" id="lineup-calculate" class="lineup-calculate">이 편성으로 계산</button>
       </div>
       <p id="lineup-status" class="detail" role="status"></p>
+      <progress id="lineup-progress" aria-label="가상 편성 탐색 진행률" hidden></progress>
       <div id="lineup-results"></div>
       <details id="rank-entry-library" class="rank-entry-library">
         <summary id="rank-entry-library-title">저장한 엔트리 (0)</summary>

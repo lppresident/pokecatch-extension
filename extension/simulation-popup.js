@@ -137,6 +137,8 @@ function syncSimSettingsUi() {
   if (direct) direct.value = String(simSettings.directTrials);
   if (farm) farm.value = String(simSettings.farmHours);
   if (friend) friend.checked = Boolean(simSettings.includeFriendLend);
+  const mega = $("#sim-include-mega");
+  if (mega) mega.checked = simSettings.includeMega !== false;
   const rank = $("#sim-min-recommend-rank");
   const novice = $("#sim-novice-candidates");
   if (rank) rank.value = String(simSettings.minRecommendRank);
@@ -198,6 +200,14 @@ function bindSimulationFilters() {
     try { localStorage.setItem("pokecatch-guide.exclude-friend-lend", friend.checked ? "false" : "true"); } catch {}
     syncSimSettingsUi();
     if (typeof renderFriendLendSummary === "function") renderFriendLendSummary();
+    if (game) resetSimulation();
+  });
+  // v0.5.6 (issue #76): 메가진화 추천 ON/OFF. 끄면 자동 추천·탐색 후보에서만
+  // 메가·원시폼과 보유 개체의 메가진화 후보를 뺀다(직접 고정한 편성은 그대로 계산).
+  $("#sim-include-mega")?.addEventListener("change", ({target}) => {
+    saveSimSettings({includeMega: target.checked});
+    syncSimSettingsUi();
+    if (typeof lineupState !== "undefined" && lineupState.open && typeof renderLineupEditor === "function") renderLineupEditor();
     if (game) resetSimulation();
   });
 }
@@ -1093,6 +1103,15 @@ function raidComparisonSummary(current, recommended) {
   return parts;
 }
 
+// v0.5.6 (issue #76): Safari 인라인 패널은 chrome.runtime 이 없을 수 있어 manifest 버전이
+// null 로 직렬화됐다. Safari shim 의 runtime.getManifest 또는 전역 버전을 함께 읽는다.
+function simulationExtensionVersion() {
+  let version = null;
+  try { version = chrome?.runtime?.getManifest?.()?.version ?? null; } catch {}
+  if (!version && typeof PKC_EXTENSION_VERSION !== "undefined") version = PKC_EXTENSION_VERSION;
+  return version ? String(version) : null;
+}
+
 function renderRaidDiagnostics(parent, diagnostics) {
   if (!diagnostics) return;
   const detail = document.createElement("details");
@@ -1108,7 +1127,7 @@ function renderRaidDiagnostics(parent, diagnostics) {
   area.rows = 6;
   area.style.width = "100%";
   area.style.boxSizing = "border-box";
-  area.value = JSON.stringify({extensionVersion:chrome.runtime?.getManifest?.()?.version ?? null,...diagnostics},null,2);
+  area.value = JSON.stringify({extensionVersion:simulationExtensionVersion(),...diagnostics},null,2);
   area.hidden = true;
   button.addEventListener("click", async () => {
     try {
@@ -2602,7 +2621,8 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     if (worker === simulationWorker) fail();
   };
   worker.postMessage({...inputs, level100: false, deep: !automatic, quickRefresh: automatic, trials, requestId,
-    rankPolicy: true, candidateRules: simCandidateRules(), includeFriendLend: simSettings.includeFriendLend});
+    rankPolicy: true, candidateRules: simCandidateRules(), includeFriendLend: simSettings.includeFriendLend,
+    includeMega: simSettings.includeMega !== false});
 }
 
 function farmClearTime(seconds) {

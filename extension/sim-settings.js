@@ -22,6 +22,7 @@ const simSettingsDefaults = Object.freeze({
   directTrials: 20000,
   farmHours: 100,
   includeFriendLend: true,
+  includeMega: true,
   minRecommendRank: 1,
   noviceCandidates: false,
   noviceMinLevel: 100,
@@ -97,6 +98,8 @@ function loadSimSettings() {
     base.directTrials = simChoice(stored.directTrials, simDirectTrialChoices, simSettingsDefaults.directTrials);
     base.farmHours = simChoice(stored.farmHours, simFarmHourChoices, simSettingsDefaults.farmHours);
     base.includeFriendLend = simBoolean(stored.includeFriendLend, legacyExclude === "true" ? false : true);
+    // v0.5.6 (issue #76): 메가진화 추천 허용 토글. 없던 저장값은 기본 ON이다.
+    base.includeMega = simBoolean(stored.includeMega, true);
     base.collapsed = simBoolean(stored.collapsed, legacyCollapsed === "true");
     base.bossAnalysis = simNormalizeBossAnalysis(stored.bossAnalysis, simSettingsDefaults.bossAnalysis);
     if (stored.migration && typeof stored.migration === "object") base.migration = stored.migration;
@@ -104,6 +107,7 @@ function loadSimSettings() {
   }
   // First run after v0.4.118 → schema 2. Convert once; old keys stay for rollback.
   base.includeFriendLend = legacyExclude === "true" ? false : true;
+  base.includeMega = true;
   base.collapsed = legacyCollapsed === "true";
   const legacyViewName = legacyView === "growth" ? "team" : legacyView === "rank-five" ? "team" : legacyView === "team" ? "team" : null;
   const draftPreserved = legacyView === "rank-five" || (Array.isArray(legacyCustom) && legacyCustom.some(row => row && row.id));
@@ -122,6 +126,7 @@ function loadSimSettings() {
 }
 function saveSimSettings(patch = {}) {
   Object.assign(simSettings, patch);
+  simSettings.includeMega = simSettings.includeMega !== false;
   Object.assign(simSettings, simNormalizeCandidateSettings(simSettings));
   simSettings.schema = simSettingsSchema;
   simSettings.bossAnalysis = simNormalizeBossAnalysis(simSettings.bossAnalysis, simSettingsDefaults.bossAnalysis);
