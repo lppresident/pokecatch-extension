@@ -852,3 +852,25 @@ test("후속 리뷰: 카드별 독립 스냅샷과 원본 편성 전체 복원 (
   assert.equal(actual.allShiny,false);
   assert.equal(actual.allTaste,false);
 });
+
+test("v0.5.1 tower priority, unranked roster, world boss exact lineup and no lending", () => {
+  const w = workerHarness();
+  const priority = JSON.parse(w.run(`JSON.stringify(towerEligibleIndices(
+    [100, 25, 15, 4, 19, 29, 21, 20].map(level => ({mon:{level}})),
+    [10, 10, 10, 10, 10, 10, 0, 10],20))`));
+  assert.deepEqual(priority,[1,2,4,5,7,0]);
+  const ctx = panelHarness().ctx;
+  assert.equal(vm.runInContext('lineupIsSupported({mode:"capture", worldBoss:true})',ctx),true);
+  const screen = {mode:"capture", worldBoss:true, target:493, zone:493, level:100, size:6,
+    encounter:"zone", region:"sinnoh", currentTeam:[], formCandidates:[], megaInventory:null};
+  const threat = {target:w.dex[493], foeTypes:w.dex[493].types, available:[]};
+  const candidates = [150,151].map((id,i)=>({id,profile:w.dex[id],rosterIndex:i,level:100,rank:5,
+    rankKnown:true,shiny:false,statMult:1,taste:null,bannedMoves:[]}));
+  const run = mons=>w.runTask({kind:"lineup-exact",modeKind:"capture",screen,threat,candidates:mons,opponentTier:7,trials:100});
+  const out = run(candidates);
+  assert.ok(out.result, JSON.stringify(out).slice(0,300));
+  assert.equal(out.result.scenario.best.team.length,2);
+  assert.equal(run([{...candidates[0],lent:true}]).error,true);
+  assert.match(simPopup,/candidates\.filter\(mon => mon\.tower && !mon\.lent\)/);
+  assert.match(simWorker,/towerBenchmarksTask\(candidates\.filter\(mon => !mon\.lent\)/);
+});

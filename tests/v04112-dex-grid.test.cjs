@@ -61,7 +61,7 @@ test("Chrome and Safari share grid renderer and CSS, no game VGrid hook remains"
   const markers = ["/* Compact guide dex only:", "/* Direct searchable boss picker,", "/* The trade calculation scope", "/* Collectible cards", "/* v0.5.1 compact district bonus"];
   for (let i=0;i<markers.length;i++) {
     const start=css.indexOf(markers[i]);
-    const end=i+1<markers.length?css.indexOf(markers[i+1]):css.length;
+    const end=i+1<markers.length?css.indexOf(markers[i+1]):css.indexOf("/* Chrome desktop:");
     assert.ok(start>=0 && embedded.includes(css.slice(start,end).trim()), markers[i]);
   }
   assert.match(css,/#dex-list > \.dex-modes \{ grid-template-columns: repeat\(5,/);

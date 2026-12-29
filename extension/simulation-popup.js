@@ -98,7 +98,7 @@ function usingLevel100() { return false; }
 function canProjectRankFive() {
   // Virtual lineup modes: elite, and legendary Mega capture. Pure check (no context
   // recursion — currentLineupContext itself asks for the opponent tier).
-  return mode === "elite" || (mode === "capture" && Boolean(game?.screen?.legendaryMega));
+  return mode === "elite" || (mode === "capture" && Boolean(game?.screen?.legendaryMega || game?.screen?.worldBoss));
 }
 
 function teamComparisonKind() {
@@ -331,7 +331,7 @@ function clearSimulation() {
   stopSimulation();
   const farm = mode === "farm";
   const tower = mode === "tower";
-  const megaTeam = Boolean(game?.screen?.legendaryMega);
+  const megaTeam = Boolean(game?.screen?.legendaryMega || game?.screen?.worldBoss);
   const expeditionTeamView = mode === "expedition";
   const expeditionCurrentTab = expeditionTeamView && expeditionTab() === "current";
   $("#farm-analysis").hidden = !farm;
@@ -385,17 +385,17 @@ function clearSimulation() {
   if (farm) resetFarmAnalysis();
   else if (optimizationModes.includes(mode)) {
     let stats, pool;
-    if (tower) stats = simRecommendationPool(candidates.filter(mon => mon.tower), {includeFriendLend: simSettings.includeFriendLend});
+    if (tower) stats = {pool: candidates.filter(mon => mon.tower && !mon.lent), rank0: [], unknown: [], friendExcluded: 0};
     else if (dailyEventModes.includes(mode)) stats = simRecommendationPool(candidates.filter(mon => mon.eventEligible), {includeFriendLend: simSettings.includeFriendLend});
     else stats = simRecommendationPool(candidates.filter(mon => mon[simulatorEligibility(mode)]), {includeFriendLend: simSettings.includeFriendLend});
     const priority = stats.pool.filter(isPriorityCandidate);
     const regular = stats.pool.filter(mon => !isPriorityCandidate(mon));
-    pool = priority.concat(regular.slice(0, Math.max(0, maxSimulationCandidates - priority.length)));
+    pool = tower ? stats.pool : priority.concat(regular.slice(0, Math.max(0, maxSimulationCandidates - priority.length)));
     const requiredSlots = {expedition: 3, elite: 6, capture: Number(game?.screen?.size) || 6, "elite-league": 6, "daily-raid": 2, bloc: 10, candy: 6}[mode] ?? 0;
     const shortage = requiredSlots ? simShortageNote(pool.length, requiredSlots, {rank0: stats.rank0.length, unknown: stats.unknown.length}) : "";
     const parts = [
       `${tower ? "전체 보유 대상 · 종별 선별" : "출전 후보"} ${pool.length}마리`,
-      "자동 추천은 실제 보유 랭크 I 이상",
+      tower ? "랭크 무관" : "자동 추천은 실제 보유 랭크 I 이상",
     ];
     if (stats.rank0.length) parts.push(`제외 랭크 0 ${stats.rank0.length}마리`);
     if (stats.unknown.length) parts.push(`제외 랭크 미확인 ${stats.unknown.length}마리`);
@@ -453,9 +453,9 @@ function resetSimulation() {
 
 function simulationInputs(growth = false) {
   if (mode === "tower") {
-    const pool = simRecommendationPool(candidates.filter(mon => mon.tower), {includeFriendLend: simSettings.includeFriendLend}).pool;
+    const pool = candidates.filter(mon => mon.tower && !mon.lent);
     if (!pool.length) {
-      $("#sim-status").textContent = "타워에 출전할 실제 보유 랭크 I 이상 포켓몬을 찾지 못했어요. 랭크 0 개체는 자동으로 추가하지 않아요.";
+      $("#sim-status").textContent = "타워에 출전 가능한 내 포켓몬을 찾지 못했어요.";
       return null;
     }
     return {kind: mode, candidates: pool, screen: {...game.screen, autoSwitch: game.autoSwitch}};

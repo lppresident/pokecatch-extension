@@ -878,3 +878,6 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 /* v0.5.1 compact district bonus and per-bay action */
 #dex-results .dex-region-section summary .dex-region-bonus { color: #ffd68a; font-size: 10px; white-space: nowrap; flex-shrink: 0; }
 .exp-card-calculate { color: var(--ink); border-color: var(--blue); }
+
+/* Chrome desktop: one scroll container for the entire guide. */
+#dex-results { max-height: none; overflow: visible; }

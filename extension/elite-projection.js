@@ -90,9 +90,18 @@ function projectionAllMembers({shiny = false, maxTaste = false, registered} = {}
     taste:maxTaste ? projectionMaxTaste(id) : null}, index, registered));
 }
 
-function projectionTeamError(members, requireFull = true) {
+function projectionTeamError(members, requireFull = true, context = null) {
   if (requireFull && members.length !== 6) return "포켓몬 6마리를 선택해 주세요.";
   if (members.length > 6) return "최대 6마리까지 편성할 수 있어요.";
+  if (context?.worldBoss) {
+    if (members.some(mon => mon.lent)) return "월드보스에는 친구 대여 포켓몬을 사용할 수 없어요.";
+    for (const [index, mon] of members.entries()) {
+      if (members.slice(0, index).some(other =>
+        (mon.rosterIndex != null && mon.rosterIndex === other.rosterIndex) || !expeditionCompatible(mon, other)))
+        return "같은 개체·폼 또는 함께 출전할 수 없는 조합이 있어요.";
+    }
+    return null;
+  }
   for (const [index, mon] of members.entries()) {
     for (const other of members.slice(0, index)) {
       if (mon.profile.legendary && other.profile.legendary) return "전설·환상은 최대 1마리만 출전할 수 있어요.";
@@ -116,7 +125,7 @@ function projectionTeamError(members, requireFull = true) {
 function projectionTeamMinSize(context = null) {
   const mode = context?.mode;
   if (mode === "elite") return 1;
-  if (mode === "capture" && context?.legendaryMega) return 1;
+  if (mode === "capture" && (context?.legendaryMega || context?.worldBoss)) return 1;
   return 6;
 }
 function projectionLineupError(members, context = null) {
@@ -124,5 +133,5 @@ function projectionLineupError(members, context = null) {
   const min = projectionTeamMinSize(context);
   if (list.length > 6) return "최대 6마리까지 편성할 수 있어요.";
   if (list.length < min) return min >= 6 ? "포켓몬 6마리를 선택해 주세요." : "포켓몬을 1마리 이상 선택해 주세요.";
-  return projectionTeamError(list, false);
+  return projectionTeamError(list, false, context);
 }

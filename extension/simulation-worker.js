@@ -1437,17 +1437,17 @@ const rankFiveFillVerifyCap = 500;
 function rankFiveFillBenchmark(options) {
   return pkcDrainTask(rankFiveFillBenchmarkTask(options));
 }
-function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeTypes, threat, elite, compare, run, trials, deep, progress}) {
+function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeTypes, threat, elite, worldBoss = false, compare, run, trials, deep, progress}) {
   const size = 6;
   const emptyCount = emptySlots.length;
   if (emptyCount < 1 || emptyCount > 5 || fixedEntries.length + emptyCount !== size) {
     return {combos: [], compared: 0, fillMembers: []};
   }
   const compatible = (a, b) => a.mon.rosterIndex !== b.mon.rosterIndex && a.mon.id !== b.mon.id &&
-    !projectionTeamError([a.mon, b.mon], false);
+    !projectionTeamError([a.mon, b.mon], false, {worldBoss});
   const fixedLegal = fixedEntries.every((entry, index) => fixedEntries.slice(0, index).every((other) => compatible(entry, other)));
-  if (!fixedLegal) return {combos: [], compared: 0, fillMembers: []};
-  const pool = fillEntries.filter((entry) => fixedEntries.every((fixed) => compatible(entry, fixed)));
+  if (!fixedLegal || (worldBoss && fixedEntries.some(entry => entry.mon.lent))) return {combos: [], compared: 0, fillMembers: []};
+  const pool = fillEntries.filter((entry) => (!worldBoss || !entry.mon.lent) && fixedEntries.every((fixed) => compatible(entry, fixed)));
   if (!pool.length) return {combos: [], compared: 0, fillMembers: []};
 
   const byRoster = (a, b) => a.mon.rosterIndex - b.mon.rosterIndex;
@@ -1668,7 +1668,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   if (screen.exactProjection) {
     // v0.5.0 review #5: mode-aware team validation (elite / legendary Mega capture
     // allow 1..6 members with empty slots; full-six modes keep the 6-member rule).
-    const error = projectionLineupError(candidates, {mode: kind, legendaryMega: Boolean(screen.legendaryMega)});
+    const error = projectionLineupError(candidates, {mode: kind, legendaryMega: Boolean(screen.legendaryMega), worldBoss: Boolean(screen.worldBoss)});
     if (error) throw new Error(error);
     const report = searchProgress(["전투 계산"], progressContext.index, progressContext.total, progressContext.label);
     report(0, 0, trials);
@@ -1712,7 +1712,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     // built explicitly as Lv.100 rank V objects by the panel.
     const fillEntries = (screen.fillMons ?? (screen.fillCandidates ?? []).map((spec, index) => projectionMember(spec, 1000 + index)))
       .map((mon) => mon ? makeEntry(project(mon)) : null).filter(Boolean);
-    return yield* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeTypes, threat, elite,
+    return yield* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeTypes, threat, elite, worldBoss: Boolean(screen.worldBoss),
       compare, run, trials, deep,
       progress: searchProgress(["빈 자리 후보 평가", "빈 자리 조합 탐색", "유력 조합 재검증", "최종 조합 비교"],
         progressContext.index, progressContext.total, progressContext.label)});
@@ -2003,7 +2003,7 @@ function* simulationTask({data}) {
       return;
     }
     if (kind === "tower") {
-      self.postMessage({result: yield* towerBenchmarksTask(autoCandidates, data.screen, trials,
+      self.postMessage({result: yield* towerBenchmarksTask(candidates.filter(mon => !mon.lent), data.screen, trials,
         searchProgress(["전체 보유 포켓몬으로 타워 계산"]))});
       return;
     }
@@ -2060,7 +2060,7 @@ function* simulationTask({data}) {
         exactProjection: kind === "lineup-exact", fillProjection: kind === "lineup-fill",
         fillMons: kind === "lineup-fill" ? (data.fillMons ?? []) : undefined};
       if (kind === "lineup-exact") {
-        const validation = projectionLineupError(candidates, {mode: opponent.kind, legendaryMega: Boolean(screen.legendaryMega)});
+        const validation = projectionLineupError(candidates, {mode: opponent.kind, legendaryMega: Boolean(screen.legendaryMega), worldBoss: Boolean(screen.worldBoss)});
         if (validation) throw new Error(validation);
       }
       const outcome = yield* raidBenchmarksTask(opponent.kind, candidates, opponent.threat, screen, false, undefined, deep,

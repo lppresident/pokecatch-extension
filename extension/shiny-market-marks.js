@@ -56,8 +56,8 @@ function createShinyMarketMarks(doc, read = createShinyMarketDexReader(doc.defau
   const marks = new Map(), hidden = new Set();
   let style, control;
   let mode = "shiny";
-  // Keep each market's choice independent. Both filters start off.
-  const enabled = {shiny: false, normal: false};
+  // Only the normal Lv.100 filter remains. Shiny filtering is native to the game.
+  const enabled = {normal: false};
   function unmark(card,row) {
     row.badge.remove();
     card.removeAttribute("data-pkc-market-dex");
@@ -112,6 +112,7 @@ function createShinyMarketMarks(doc, read = createShinyMarketDexReader(doc.defau
     return null;
   }
   function mountControl(screen) {
+    if (mode === "shiny") { control?.remove(); control = undefined; return; }
     const wish=screen.querySelector(".ot-filters button.ot-wish-b[data-wish]");
     if(!wish){control?.remove();control=undefined;return;}
     if(!control||!control.isConnected||control.parentNode!==wish.parentNode) {
@@ -126,16 +127,13 @@ function createShinyMarketMarks(doc, read = createShinyMarketDexReader(doc.defau
       });
       wish.insertAdjacentElement("afterend",control);
     }
-    const shiny = mode === "shiny";
-    const description = shiny ? "이로치 미등록 종 또는 미등록 진화체가 있는 매물만 표시"
-      : "내가 일반 Lv.100을 보유하지 않은 포켓몬을 받을 수 있는 매물만 표시";
+    const description = "내가 일반 Lv.100을 보유하지 않은 포켓몬을 받을 수 있는 매물만 표시";
     if (control.title !== description) {
       control.title = description;
       control.setAttribute("aria-label", description);
     }
     if (control.dataset.pkcMarketToggle !== mode) control.dataset.pkcMarketToggle = mode;
-    const pressed=String(enabled[mode]),label=(shiny?"미등록":"만렙 미보유")+
-      (shiny && enabled[mode]?" ON":"");
+    const pressed=String(enabled.normal),label="만렙 미보유";
     if(control.getAttribute("aria-pressed")!==pressed)control.setAttribute("aria-pressed",pressed);
     if(control.textContent!==label)control.textContent=label;
     ensureStyle();
@@ -182,27 +180,6 @@ function createShinyMarketMarks(doc, read = createShinyMarketDexReader(doc.defau
     }
   }
 
-  function syncShiny(cards, next, nextHidden) {
-    const registered=read();
-    if(!registered)return;
-    const cache=new Map();
-    const name=id=>shinyOfferSpeciesNames[id]??`도감 #${id}`;
-    for(const card of cards){
-      const id=shinyMarketCardId(card);
-      if (!id) continue;
-      if(!cache.has(id))cache.set(id,shinyMarketCoverage(id,registered));
-      const result=cache.get(id);
-      if(!keep(card, nextHidden, Boolean(result)))continue;
-      const {direct,descendants,max,branching}=result;
-      const kind=direct?"direct":"evolution";
-      const label=(direct?"신규 ":"진화 ")+`+${max}종`;
-      const detail=descendants.length ? descendants.map(name).join(branching?" · ":" → ") : "";
-      const description=(direct?"이로치 미등록":"진화체 미등록")+` · 최대 신규 ${max}종`+
-        (detail?` · ${branching?"진화 후보":"진화 미등록"}: ${detail}`:"");
-      mark(card, kind, label, detail, description, next);
-    }
-  }
-
   function sync() {
     const screen=!doc.hidden&&doc.querySelector("#screen-trade.active");
     if(!screen){clear();return;}
@@ -216,12 +193,11 @@ function createShinyMarketMarks(doc, read = createShinyMarketDexReader(doc.defau
     // Leave the last filter available on an empty search so it can be cleared.
     if (shiny || normal) mode = shiny ? "shiny" : "normal";
     mountControl(screen);
-    if(!enabled[mode]||!control){clearCards();return;}
+    if(mode === "shiny" || !enabled.normal || !control){clearCards();return;}
     const next=new Set(), nextHidden=new Set();
     const filtered = [...kinds].filter(([, kind]) => kind === mode).map(([card]) => card);
     if (filtered.length) {
-      if (mode === "shiny") syncShiny(filtered, next, nextHidden);
-      else syncNormal(filtered, next, nextHidden);
+      syncNormal(filtered, next, nextHidden);
     }
     for(const [card,row] of marks)if(!next.has(card)){unmark(card,row);marks.delete(card);}
     for(const card of hidden)if(!nextHidden.has(card))card.removeAttribute("data-pkc-market-hidden");

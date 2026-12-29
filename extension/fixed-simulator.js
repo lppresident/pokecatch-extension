@@ -105,12 +105,19 @@ function updateBossAnalysis(patch) {
 }
 let bossBossQuery = "";
 let bossPickerOpen = false;
-function bossFilteredOptions(kind) {
-  const bosses = fixedBossList().filter(boss => bossKindCapable(boss, kind));
+function bossChoices() {
+  return [
+    ...fixedBossList().flatMap(boss => ["elite", "capture"].filter(kind => bossKindCapable(boss, kind))
+      .map(kind => ({...boss, kind, key: kind + ":" + boss.id,
+        label: gameData.dex[boss.id].name + (kind === "capture" ? " · 포획전" : " · 엘리트")}))),
+    {id: null, kind: "elite-league", key: "elite-league", label: "엘리트 리그"},
+  ];
+}
+function bossFilteredOptions() {
   const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g, "").replaceAll("져", "저");
   const phrase = normalize(bossBossQuery);
-  return bosses.filter(boss => {
-    const names = [boss.label, ...(gameData.dex[boss.id].aliases ?? [])];
+  return bossChoices().filter(boss => {
+    const names = [boss.label, ...(gameData.dex[boss.id]?.aliases ?? [])];
     return names.some(name => normalize(name).includes(phrase));
   }).sort((a, b) => Number(normalize(b.label).startsWith(phrase)) - Number(normalize(a.label).startsWith(phrase))
     || a.label.localeCompare(b.label, "ko"));
@@ -120,10 +127,10 @@ function setBossPickerOpen(open) {
   bossBossQuery = "";
   renderBossAnalysis();
 }
-function chooseBoss(id) {
+function chooseBoss(id, kind = simSettings.bossAnalysis.kind) {
   bossPickerOpen = false;
   bossBossQuery = "";
-  updateBossAnalysis({target: Number(id) || null});
+  updateBossAnalysis({kind, target: kind === "elite-league" ? null : Number(id) || null});
   void applyBossAnalysis();
 }
 function renderBossPicker(matching, current) {
@@ -152,8 +159,8 @@ function renderBossPicker(matching, current) {
     button.type = "button";
     button.textContent = boss.label;
     button.setAttribute("role", "option");
-    button.setAttribute("aria-selected", String(boss.id === current?.id));
-    button.addEventListener("click", () => chooseBoss(boss.id));
+    button.setAttribute("aria-selected", String(boss.key === current?.key));
+    button.addEventListener("click", () => chooseBoss(boss.id, boss.kind));
     button.addEventListener("keydown", event => {
       if (event.key === "Escape") { event.preventDefault(); setBossPickerOpen(false); }
       if (event.key === "ArrowDown") { event.preventDefault(); button.nextElementSibling?.focus(); }
@@ -171,8 +178,28 @@ function renderBossAnalysis() {
   const league = state.kind === "elite-league";
   const targetControls = document.getElementById("boss-target-controls");
   const leagueControls = document.getElementById("boss-league-controls");
-  if (targetControls) targetControls.hidden = league;
+  if (targetControls) targetControls.hidden = false;
   if (leagueControls) leagueControls.hidden = !league;
+  const select = document.getElementById("fixed-boss");
+  const query = document.getElementById("fixed-boss-query");
+  const count = document.getElementById("fixed-boss-count");
+  if (!select) return;
+  const matching = bossFilteredOptions();
+  const option = (value, label) => Object.assign(document.createElement("option"), {value, textContent: label});
+  const key = league ? "elite-league" : state.kind + ":" + state.target;
+  const current = bossChoices().find(boss => boss.key === key) ?? null;
+  select.replaceChildren(option("", "상대 보스 선택"));
+  if (current && !matching.some(boss => boss.key === key)) select.append(option(key, current.label));
+  for (const boss of matching) select.append(option(boss.key, boss.label));
+  select.value = current ? key : "";
+  if (count) {
+    count.textContent = matching.length + "건";
+    count.hidden = !bossPickerOpen;
+  }
+  renderBossPicker(matching, current);
+  const stageSelect = document.getElementById("fixed-stage");
+  const stageRow = document.getElementById("fixed-stage-row");
+  if (stageRow) stageRow.hidden = league;
   if (league) {
     const region = document.getElementById("boss-league-region");
     const tier = document.getElementById("boss-league-tier");
@@ -182,25 +209,6 @@ function renderBossAnalysis() {
     if (note) note.textContent = "리그 단계를 독립적으로 선택해요. 게임에서 같은 리그·단계의 편성을 열고 있으면 현재 팀도 함께 평가해요.";
     return;
   }
-  const select = document.getElementById("fixed-boss");
-  const query = document.getElementById("fixed-boss-query");
-  const count = document.getElementById("fixed-boss-count");
-  if (!select) return;
-  const matching = bossFilteredOptions(state.kind);
-  const option = (value, label) => Object.assign(document.createElement("option"), {value, textContent: label});
-  const selected = fixedBossInfo(state.target);
-  const current = selected && bossKindCapable(selected, state.kind) ? selected : null;
-  select.replaceChildren(option("", "상대 보스 선택"));
-  if (current && !matching.includes(current)) select.append(option(current.id, current.label));
-  for (const boss of matching) select.append(option(boss.id, boss.label));
-  select.value = current ? String(current.id) : "";
-  if (count) {
-    count.textContent = matching.length + "종";
-    count.hidden = !bossPickerOpen;
-  }
-  renderBossPicker(matching, current);
-  const stageSelect = document.getElementById("fixed-stage");
-  const stageRow = document.getElementById("fixed-stage-row");
   const stageOptions = bossStageOptions(current, state.kind);
   if (stageSelect) {
     const stage = normalizeBossStage(state);
@@ -248,14 +256,15 @@ function bindFixedSimulator() {
       event.preventDefault(); document.getElementById("boss-picker-results")?.querySelector("button")?.focus();
     }
     if (event.key === "Enter" && bossPickerOpen) {
-      const first = bossFilteredOptions(simSettings.bossAnalysis.kind)[0];
-      if (first) { event.preventDefault(); chooseBoss(first.id); }
+      const first = bossFilteredOptions()[0];
+      if (first) { event.preventDefault(); chooseBoss(first.id, first.kind); }
     }
   });
   document.getElementById("boss-picker-toggle")?.addEventListener("click", () => setBossPickerOpen(!bossPickerOpen));
   const select = document.getElementById("fixed-boss");
   select?.addEventListener("change", () => {
-    chooseBoss(select.value);
+    const choice = bossChoices().find(boss => boss.key === select.value);
+    if (choice) chooseBoss(choice.id, choice.kind);
   });
   document.getElementById("fixed-stage")?.addEventListener("change", ({target}) => {
     updateBossAnalysis({stage: Number(target.value) || 5});
