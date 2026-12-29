@@ -488,9 +488,9 @@ test("가상 편성 편집기: 빈 자리 탐색·제외·오래된 결과 차�
   assert.ok(simWorker.includes("fullDexProjection: all, exactProjection: false, projectionAlternatives: true"));
   assert.ok(simWorker.includes("function lineupMemberSummary(mon)"));
   // 카드에서 편집기 열기: 현재팀/추천팀/부분팀/최종 결과
-  assert.ok(simPopup.includes('lineupEditAction(current?.team, "current", "현재팀")'));
-  assert.ok(simPopup.includes('lineupEditAction(best?.team, "recommended", "추천팀")'));
-  assert.ok(simPopup.includes('lineupEditAction(better.team, "short", "부분 추천팀")'));
+  assert.ok(simPopup.includes('lineupEditAction(current?.team, "current", "현재팀", lineupCapture)'));
+  assert.ok(simPopup.includes('lineupEditAction(best?.team, "recommended", "추천팀", lineupCapture)'));
+  assert.ok(simPopup.includes('lineupEditAction(better.team, "short", "부분 추천팀", lineupCapture)'));
   assert.ok(simPopup.includes("function openLineupEditorFromTeam(team"));
   assert.ok(simPopup.includes("function renderLineupCalculation(payload)"));
   assert.ok(html.includes('id="lineup-blank"'));

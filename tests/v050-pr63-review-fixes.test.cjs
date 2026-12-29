@@ -263,7 +263,7 @@ test("리뷰1: 결과 카드 가져오기는 계산 당시 UID/폼/레벨/랭크
   assert.ok(simPopup.includes("optimizationResults.set(resultKey, {result:data.result,roster:calculationRoster,lineupSnapshot:resultCapture});"));
   assert.ok(simPopup.includes("frozenExpedition = {kind:inputs.kind,key:expeditionSnapshotKey,\n      roster:calculationRoster,result:data.result,tabId:calculationTabId,lineupSnapshot:resultCapture};"));
   assert.ok(simPopup.includes("simulationLineupSnapshot = previousLineupSnapshot;"));
-  assert.ok(savedRaid.includes("setSimulationLineupCapture(savedRaid.lineupSnapshot ?? null)"));
+  assert.ok(savedRaid.includes("}, savedRaid.lineupSnapshot ?? null);"));
   assert.ok(savedRaid.includes("buildSavedRaidLineupSnapshot(run, result)"));
   assert.ok(simPopup.includes("function buildSavedRaidLineupSnapshot(run, result)"));
 });
@@ -804,4 +804,51 @@ test("리뷰6: 계산 취소 시 worker를 즉시 terminate하고 새 요청은 
   assert.ok(simPopup.includes("simulationWorker?.terminate();"));
   // 공통 정규화 함수는 시뮬레이션 공통 모듈에 있다(패널·워커 공유).
   assert.ok(commonSrc.includes("function raidOpponentSnapshot("));
+});
+
+test("후속 리뷰: 카드별 독립 스냅샷과 원본 편성 전체 복원 (빈 슬롯·UID 0 포함)", () => {
+  const h = panelHarness();
+  const actual = JSON.parse(h.run(`(() => {
+    const screen = {mode:"elite", target:150, zone:150, tier:5, chroma:null, level:100, size:6,
+      encounter:"zone", region:"kanto", selected:[], selectedCount:0};
+    const context = {mode:"elite", target:150, opponentStage:5, screen, threat:{tier:5,target:gameData.dex[150]}, label:"A"};
+    const mon = (id, rosterIndex, uid) => ({id, rosterIndex, guideUid:uid, profile:gameData.dex[id],
+      level:100, rank:3, shiny:false, rankKnown:true, taste:{h:"atk",up:{def:2}}, bannedMoves:["test"]});
+    const a = [mon(3,0,"a"),mon(6,1,"b"),mon(9,2,"c")];
+    const b = [mon(25,0,"other"),mon(65,1,"other2")];
+    const capA = buildLineupCaptureSnapshot("elite",null,a,context);
+    const capB = buildLineupCaptureSnapshot("elite",null,b,{...context,opponentStage:4,label:"B"});
+    game = {screen}; observedThreat = context.threat; candidates = a;
+    const cardA = lineupEditAction([0,null,{id:1}], "current", "A", capA);
+    const cardB = lineupEditAction([{id:0},{id:1}], "recommended", "B", capB);
+    candidates = b;
+    cardB.children[0].click();
+    const bUid = lineupState.slots[0]?.base.guideUid;
+    cardA.children[0].click();
+    const snapshot = () => lineupState.slots.map(s => s?.base ? [s.base.guideUid,s.base.rank,s.base.taste?.up?.def,s.base.bannedMoves?.join(","),s.override] : null);
+    const initial = snapshot();
+    lineupState.slots[0].override = {rank:5};
+    lineupState.slots[0].base.taste.up.def=99;
+    lineupState.slots[0].base.bannedMoves.push("changed");
+    lineupState.slots[1] = {base:lineupSnapshotFromRoster(b[0],1),override:null,missing:false};
+    lineupState.slots[2] = null;
+    lineupState.excluded = [{type:"uid",key:"b"}];
+    lineupState.searchSource="all"; lineupState.allShiny=true; lineupState.allTaste=true;
+    lineupRestoreOriginal();
+    const first = snapshot();
+    lineupState.slots[0].base.bannedMoves.push("again");
+    lineupState.slots[0] = null;
+    lineupRestoreOriginal();
+    return JSON.stringify({initial,first,second:snapshot(),bUid,stage:lineupState.context.opponentStage,
+      excluded:lineupState.excluded,searchSource:lineupState.searchSource,allShiny:lineupState.allShiny,allTaste:lineupState.allTaste});
+  })()`));
+  assert.equal(actual.bUid,"other");
+  assert.equal(actual.stage,5);
+  assert.deepEqual(actual.initial,[["a",3,2,"test",null],null,["b",3,2,"test",null],null,null,null]);
+  assert.deepEqual(actual.first,actual.initial);
+  assert.deepEqual(actual.second,actual.initial);
+  assert.deepEqual(actual.excluded,[]);
+  assert.equal(actual.searchSource,"owned");
+  assert.equal(actual.allShiny,false);
+  assert.equal(actual.allTaste,false);
 });

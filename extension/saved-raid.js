@@ -18,8 +18,6 @@ function renderSavedRaid() {
   const show = Boolean(gameTab && savedRaid && raidView && !hasLiveRaid);
   if (show && panel.hidden) panel.open = true;
   panel.hidden = !show;
-  // The saved card keeps its own calculation-time lineup snapshot (v0.5.0 review #1).
-  if (show && typeof setSimulationLineupCapture === "function") setSimulationLineupCapture(savedRaid.lineupSnapshot ?? null);
   if (!show || renderedRaid === savedRaid) return;
 
   const {kind, boss, tier, timedMega, worldBoss, level100, result, usesAdventureTeam, labels} = savedRaid;
@@ -42,7 +40,7 @@ function renderSavedRaid() {
     const label = labels[raidMemberLabelKey(member)];
     return globalThis.pokemonIcons.label(node, label?.id, label?.text ?? "포켓몬",
       label?.shiny ?? label?.text?.startsWith("✦ "));
-  });
+  }, savedRaid.lineupSnapshot ?? null);
   renderedRaid = savedRaid;
 }
 

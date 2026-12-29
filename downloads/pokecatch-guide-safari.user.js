@@ -14156,6 +14156,7 @@ const lineupState = {
   context: null,
   origin: null,
   slots: Array.from({length: lineupMaxSlots}, () => null),
+  originalDraft: null,
   excluded: [],            // {type:"uid"|"species", key, speciesId, label, uid?}
   searchSource: "owned",   // owned | ownedV | all
   allShiny: false,
@@ -14264,6 +14265,27 @@ function lineupVirtualMember(slot, settings) {
   return mon;
 }
 
+// Keep the initial six-slot draft separate from editable slots. Copy mutable
+// fields rather than re-resolving UIDs or forms against a later live roster.
+function cloneLineupSlots(slots) {
+  const cloneTaste = taste => taste ? {...taste, up: {...(taste.up ?? {})}} : taste;
+  return slots.map(slot => slot ? {
+    ...slot,
+    base: slot.base ? {...slot.base,
+      bannedMoves: Array.isArray(slot.base.bannedMoves) ? [...slot.base.bannedMoves] : slot.base.bannedMoves,
+      taste: cloneTaste(slot.base.taste)} : slot.base,
+    override: slot.override ? {...slot.override,
+      ...(Object.hasOwn(slot.override, "taste") ? {taste: cloneTaste(slot.override.taste)} : {})} : slot.override,
+  } : null);
+}
+function rememberLineupOriginal() {
+  lineupState.originalDraft = {
+    slots: cloneLineupSlots(lineupState.slots),
+    excluded: lineupState.excluded.map(row => ({...row})),
+    searchSource: lineupState.searchSource,
+    allShiny: lineupState.allShiny, allTaste: lineupState.allTaste,
+  };
+}
 function lineupSlotBase(slot) { return slot?.base ?? null; }
 function lineupEffectiveMember(slot) {
   if (!slot?.base || slot.missing) return null;
@@ -14374,9 +14396,9 @@ function openLineupEditor({source = "blank", team = [], roster = candidates, con
   const slots = Array.from({length: lineupMaxSlots}, () => null);
   let input = team;
   if (source === "entry" && fromEntry?.team) {
-    input = fromEntry.team.map(row => ({...row}));
-  } else if (Array.isArray(team) && team.length && typeof team[0] === "number") {
-    input = team.slice(0, lineupMaxSlots).map(rosterIndex => ({id: rosterIndex}));
+    input = fromEntry.team.map(row => row ? {...row} : null);
+  } else if (Array.isArray(team)) {
+    input = team.slice(0, lineupMaxSlots).map(member => typeof member === "number" ? {id: member} : member);
   }
   for (let slot = 0; slot < lineupMaxSlots; slot++) {
     const member = input[slot];
@@ -14408,6 +14430,7 @@ function openLineupEditor({source = "blank", team = [], roster = candidates, con
   lineupState.lastCalc = null;
   lineupState.lastCalcSignature = null;
   lineupState.legacyNote = legacyNote ?? "";
+  rememberLineupOriginal();
   const panel = rankNode("lineup-editor");
   if (panel) panel.hidden = false;
   renderLineupEditor();
@@ -14925,10 +14948,17 @@ function lineupAllV() {
 }
 function lineupRestoreOriginal() {
   if (lineupState.busy) return;
-  for (const slot of lineupState.slots) if (slot) slot.override = null;
-  lineupState.excluded = [];
+  const original = lineupState.originalDraft;
+  if (!original) return;
+  lineupState.slots = cloneLineupSlots(original.slots);
+  lineupState.excluded = original.excluded.map(row => ({...row}));
+  lineupState.searchSource = original.searchSource;
+  lineupState.allShiny = original.allShiny;
+  lineupState.allTaste = original.allTaste;
   lineupState.fillResult = null;
   lineupState.fillLookup = null;
+  lineupState.lastCalc = null;
+  lineupState.lastCalcSignature = null;
   lineupClosePicker();
   const status = rankNode("lineup-status");
   if (status) { status.dataset.ownMessage = "1"; status.textContent = "원본 스냅샷으로 되돌렸어요. 원래 추천과 계산 결과는 그대로 보존돼요."; }
@@ -15290,6 +15320,7 @@ function lineupOpenBlank() {
       if (virtual) lineupState.slots[slot] = {base: virtual, override: null, missing: false};
     });
     lineupState.legacyNote = "예전 v0.4.118 가상 편성 초안을 불러왔어요. 최종진화체 가상 개체(Lv.100·랭크·이로치·포록)로 복원했어요.";
+    rememberLineupOriginal();
     renderLineupEditor();
   }
 }
@@ -15701,7 +15732,6 @@ let lastSimulationView = null;
 // v0.5.0 review #1: immutable calculation-time snapshot handed to renderSimulation
 // (roster clone + normalized opponent context) and the card capture currently shown.
 let simulationLineupSnapshot = null;
-let activeLineupCapture = null;
 const simulationViewPreference = "pokecatch-guide.simulation-view";
 const expeditionViewPreference = "pokecatch-guide.expedition-view";
 let expeditionView = null;
@@ -16792,7 +16822,7 @@ function renderRaidDiagnostics(parent, diagnostics) {
   parent.append(detail);
 }
 
-function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) {
+function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember, lineupCapture = null) {
   renderRaidDiagnostics(parent, result.diagnostics);
   const {rows, size, best, compared, current} = result;
   const stage = result.opponentStage ?? chosenOpponentTier(false) ?? raidOpponentStage(game.screen, kind);
@@ -16839,7 +16869,7 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
   const currentCard = renderRaidTeam("내 팀", current, current ?
     `${usesAdventureTeam ? "모험 팀 기준" : "계산 당시 편성"} · ${current.team.length}/${size}마리` :
     "팀 편성 화면을 열고 다시 비교하면 내 팀 결과도 볼 수 있어요.", parent, labelMember, offline);
-  const currentEdit = typeof lineupEditAction === "function" ? lineupEditAction(current?.team, "current", "현재팀") : null;
+  const currentEdit = typeof lineupEditAction === "function" ? lineupEditAction(current?.team, "current", "현재팀", lineupCapture) : null;
   if (currentEdit) currentCard.append(currentEdit);
   renderEstimatedFriendBonus(currentCard, current?.team);
   renderRaidCachedCopies(currentCard, result.currentCopies, labelMember, current, offline, result.currentMultiCopies, compatible);
@@ -16854,11 +16884,11 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
   if (result.keepCurrent) {
     const card = simulationCard("현재 팀 유지", parent);
     simulationLine(card, `비교한 후보 ${compared}개 중 계산 당시 편성이 가장 좋았어요. 승률 ${simulationWinRate(best)}${clearTimeLabel(best, true)}${offline ? offlineBossTimeLabel(best) : ""}`);
-    const keepEdit = typeof lineupEditAction === "function" ? lineupEditAction(best?.team ?? current?.team, "recommended", "추천팀") : null;
+    const keepEdit = typeof lineupEditAction === "function" ? lineupEditAction(best?.team ?? current?.team, "recommended", "추천팀", lineupCapture) : null;
     if (keepEdit) card.append(keepEdit);
   } else {
     const card = renderRaidTeam("추천팀", best, note, parent, labelMember, offline);
-    const bestEdit = typeof lineupEditAction === "function" ? lineupEditAction(best?.team, "recommended", "추천팀") : null;
+    const bestEdit = typeof lineupEditAction === "function" ? lineupEditAction(best?.team, "recommended", "추천팀", lineupCapture) : null;
     if (bestEdit) card.append(bestEdit);
     renderEstimatedFriendBonus(card, best?.team);
     renderRaidCachedCopies(card, result.bestCopies, labelMember, best, offline, result.bestMultiCopies, compatible);
@@ -16868,7 +16898,7 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember) 
     const {better} = result.shortTeam;
     const card = renderRaidTeam(`인원 줄인 추천팀 · ${better.team.length}마리`, better,
       `${better.trials ?? 100}전 전승 유지 · 1배속 평균 ${battleTime(best.clearSeconds - better.clearSeconds)} 단축`, parent, labelMember, offline);
-    const shortEdit = typeof lineupEditAction === "function" ? lineupEditAction(better.team, "short", "부분 추천팀") : null;
+    const shortEdit = typeof lineupEditAction === "function" ? lineupEditAction(better.team, "short", "부분 추천팀", lineupCapture) : null;
     if (shortEdit) card.append(shortEdit);
     for (const member of better.removed) {
       const label = labelMember(document.createElement("p"), member);
@@ -17785,10 +17815,9 @@ function lineupCaptureChangeNotes(capture, members) {
   return notes;
 }
 function openLineupEditorFromTeam(team, {source = "recommended", label = "", capture = null} = {}) {
-  const members = (team ?? []).filter(Boolean).slice(0, 6)
-    .map(member => typeof member === "number" ? {id: member} : {...member});
-  const snapshot = capture && capture.context ? capture
-    : (typeof activeLineupCapture !== "undefined" && activeLineupCapture?.context ? activeLineupCapture : null);
+  const members = (team ?? []).slice(0, 6)
+    .map(member => member == null ? null : typeof member === "number" ? {id: member} : {...member});
+  const snapshot = capture?.context ? capture : null;
   if (!snapshot) {
     // No calculation snapshot (legacy caller): fall back to the live context and say so.
     const liveContext = typeof currentLineupContext === "function" ? currentLineupContext() : null;
@@ -17806,15 +17835,19 @@ function openLineupEditorFromTeam(team, {source = "recommended", label = "", cap
     if (typeof message === "function") message(typeof lineupSupportNote === "string" ? lineupSupportNote : "이 모드는 가상 편성을 지원하지 않아요.");
     return;
   }
-  const notes = lineupCaptureChangeNotes(snapshot, members);
+  const notes = lineupCaptureChangeNotes(snapshot, members.filter(Boolean));
   openLineupEditor({source, team: members, roster, context, label: label || context.label, legacyNote: notes.join(" ")});
 }
-function lineupEditAction(team, source, label) {
-  if (!canProjectRankFive() || !team?.length) return null;
+function lineupEditAction(team, source, label, capture = null) {
+  const supported = capture?.context ? lineupIsSupported(capture.context) : canProjectRankFive();
+  if (!supported || !team?.some(member => member != null)) return null;
   const row = document.createElement("div");
   row.className = "rank-result-actions";
-  row.append(rankButton("가상 편성에서 편집", () => openLineupEditorFromTeam(team, {source, label,
-    capture: typeof activeLineupCapture !== "undefined" ? activeLineupCapture : null}), "lineup-edit-button"));
+  // Bind each card to its own team and calculation snapshot, even when a saved
+  // card is reused or another result is rendered before this button is clicked.
+  const cardTeam = team.slice(0, 6).map(member => member == null ? null :
+    typeof member === "number" ? member : {...member});
+  row.append(rankButton("가상 편성에서 편집", () => openLineupEditorFromTeam(cardTeam, {source, label, capture}), "lineup-edit-button"));
   return row;
 }
 
@@ -17858,7 +17891,6 @@ function renderLineupCalculation(payload) {
     card.append(actions);
   }
   lastSimulationView = {kind: "lineup-exact", result, roster: candidates, context, members, lineupSnapshot: null};
-  if (typeof activeLineupCapture !== "undefined") activeLineupCapture = null;
   renderSavedRaid();
 }
 
@@ -17874,7 +17906,6 @@ function renderSimulation(kind, result) {
   const lineupCapture = pendingCapture ?? buildLineupCaptureSnapshot(kind, result, resultRoster, resultContext);
   lastSimulationView.context = resultContext;
   lastSimulationView.lineupSnapshot = lineupCapture;
-  if (typeof activeLineupCapture !== "undefined") activeLineupCapture = lineupCapture;
   if (kind === "expedition-daily" || kind === "expedition-raid") return renderDailyExpedition(result);
   if (kind === "expedition-themes") return renderThemeExpedition(result);
   if (kind === "expedition-peaks") return renderThemeExpedition(result);
@@ -17956,12 +17987,12 @@ function renderSimulation(kind, result) {
       `후보 ${result.rows.length}마리 · 개체당 ${result.searchTrials ?? result.best?.trials ?? selectedSimulationTrials()}회 · 승률순`].filter(Boolean).join(" · ");
     renderRaidOutput(kind, result, parent, cardScreen.usesAdventureTeam, (node, member) =>
       member.formFrom ? globalThis.pokemonIcons.label(node, member.speciesId, simulationMember(member),
-        resultRoster.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)));
+        resultRoster.find(mon => mon.rosterIndex === member.id)?.shiny) : simulationRosterLabel(node, member.id, simulationMember(member)), lineupCapture);
     if(best) {
       const action=document.createElement("div");action.className="rank-result-actions";
       const lineupContext = resultContext ?? (typeof currentLineupContext === "function" ? currentLineupContext() : null);
       action.append(rankButton("추천 엔트리 저장",()=>rankSaveEntry(title,best,id=>resultRoster.find(mon=>mon.rosterIndex===id),{tier:stage, mode: kind, context: lineupContext})));
-      if (lineupEditAction(best.team, "recommended", title)) action.append(rankButton("가상 편성에서 편집", () => openLineupEditorFromTeam(best.team, {source: "recommended", label: title, capture: lineupCapture}), "lineup-edit-button"));
+      if (lineupEditAction(best.team, "recommended", title, lineupCapture)) action.append(rankButton("가상 편성에서 편집", () => openLineupEditorFromTeam(best.team, {source: "recommended", label: title, capture: lineupCapture}), "lineup-edit-button"));
       parent.append(action);
     }
     if (cardScreen.worldBoss) {
@@ -18065,9 +18096,6 @@ function renderSimulation(kind, result) {
   }
 }
 
-function setSimulationLineupCapture(capture) {
-  activeLineupCapture = capture ?? null;
-}
 // v0.5.0 review #1: immutable calculation-time capture helpers. The cloned roster is
 // frozen so later polling, reordering, deletion or stat changes cannot alter which
 // Pokémon (UID/form/level/rank/shiny/lent) or opponent a result card imports.
@@ -18905,8 +18933,6 @@ function renderSavedRaid() {
   const show = Boolean(gameTab && savedRaid && raidView && !hasLiveRaid);
   if (show && panel.hidden) panel.open = true;
   panel.hidden = !show;
-  // The saved card keeps its own calculation-time lineup snapshot (v0.5.0 review #1).
-  if (show && typeof setSimulationLineupCapture === "function") setSimulationLineupCapture(savedRaid.lineupSnapshot ?? null);
   if (!show || renderedRaid === savedRaid) return;
 
   const {kind, boss, tier, timedMega, worldBoss, level100, result, usesAdventureTeam, labels} = savedRaid;
@@ -18929,7 +18955,7 @@ function renderSavedRaid() {
     const label = labels[raidMemberLabelKey(member)];
     return globalThis.pokemonIcons.label(node, label?.id, label?.text ?? "포켓몬",
       label?.shiny ?? label?.text?.startsWith("✦ "));
-  });
+  }, savedRaid.lineupSnapshot ?? null);
   renderedRaid = savedRaid;
 }
 

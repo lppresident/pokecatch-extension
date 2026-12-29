@@ -56,6 +56,7 @@ const lineupState = {
   context: null,
   origin: null,
   slots: Array.from({length: lineupMaxSlots}, () => null),
+  originalDraft: null,
   excluded: [],            // {type:"uid"|"species", key, speciesId, label, uid?}
   searchSource: "owned",   // owned | ownedV | all
   allShiny: false,
@@ -164,6 +165,27 @@ function lineupVirtualMember(slot, settings) {
   return mon;
 }
 
+// Keep the initial six-slot draft separate from editable slots. Copy mutable
+// fields rather than re-resolving UIDs or forms against a later live roster.
+function cloneLineupSlots(slots) {
+  const cloneTaste = taste => taste ? {...taste, up: {...(taste.up ?? {})}} : taste;
+  return slots.map(slot => slot ? {
+    ...slot,
+    base: slot.base ? {...slot.base,
+      bannedMoves: Array.isArray(slot.base.bannedMoves) ? [...slot.base.bannedMoves] : slot.base.bannedMoves,
+      taste: cloneTaste(slot.base.taste)} : slot.base,
+    override: slot.override ? {...slot.override,
+      ...(Object.hasOwn(slot.override, "taste") ? {taste: cloneTaste(slot.override.taste)} : {})} : slot.override,
+  } : null);
+}
+function rememberLineupOriginal() {
+  lineupState.originalDraft = {
+    slots: cloneLineupSlots(lineupState.slots),
+    excluded: lineupState.excluded.map(row => ({...row})),
+    searchSource: lineupState.searchSource,
+    allShiny: lineupState.allShiny, allTaste: lineupState.allTaste,
+  };
+}
 function lineupSlotBase(slot) { return slot?.base ?? null; }
 function lineupEffectiveMember(slot) {
   if (!slot?.base || slot.missing) return null;
@@ -274,9 +296,9 @@ function openLineupEditor({source = "blank", team = [], roster = candidates, con
   const slots = Array.from({length: lineupMaxSlots}, () => null);
   let input = team;
   if (source === "entry" && fromEntry?.team) {
-    input = fromEntry.team.map(row => ({...row}));
-  } else if (Array.isArray(team) && team.length && typeof team[0] === "number") {
-    input = team.slice(0, lineupMaxSlots).map(rosterIndex => ({id: rosterIndex}));
+    input = fromEntry.team.map(row => row ? {...row} : null);
+  } else if (Array.isArray(team)) {
+    input = team.slice(0, lineupMaxSlots).map(member => typeof member === "number" ? {id: member} : member);
   }
   for (let slot = 0; slot < lineupMaxSlots; slot++) {
     const member = input[slot];
@@ -308,6 +330,7 @@ function openLineupEditor({source = "blank", team = [], roster = candidates, con
   lineupState.lastCalc = null;
   lineupState.lastCalcSignature = null;
   lineupState.legacyNote = legacyNote ?? "";
+  rememberLineupOriginal();
   const panel = rankNode("lineup-editor");
   if (panel) panel.hidden = false;
   renderLineupEditor();
@@ -825,10 +848,17 @@ function lineupAllV() {
 }
 function lineupRestoreOriginal() {
   if (lineupState.busy) return;
-  for (const slot of lineupState.slots) if (slot) slot.override = null;
-  lineupState.excluded = [];
+  const original = lineupState.originalDraft;
+  if (!original) return;
+  lineupState.slots = cloneLineupSlots(original.slots);
+  lineupState.excluded = original.excluded.map(row => ({...row}));
+  lineupState.searchSource = original.searchSource;
+  lineupState.allShiny = original.allShiny;
+  lineupState.allTaste = original.allTaste;
   lineupState.fillResult = null;
   lineupState.fillLookup = null;
+  lineupState.lastCalc = null;
+  lineupState.lastCalcSignature = null;
   lineupClosePicker();
   const status = rankNode("lineup-status");
   if (status) { status.dataset.ownMessage = "1"; status.textContent = "원본 스냅샷으로 되돌렸어요. 원래 추천과 계산 결과는 그대로 보존돼요."; }
@@ -1190,6 +1220,7 @@ function lineupOpenBlank() {
       if (virtual) lineupState.slots[slot] = {base: virtual, override: null, missing: false};
     });
     lineupState.legacyNote = "예전 v0.4.118 가상 편성 초안을 불러왔어요. 최종진화체 가상 개체(Lv.100·랭크·이로치·포록)로 복원했어요.";
+    rememberLineupOriginal();
     renderLineupEditor();
   }
 }
