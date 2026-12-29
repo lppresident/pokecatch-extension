@@ -338,7 +338,7 @@ function clearSimulation() {
   $("#farm-analysis-progress").hidden = true;
   $("#farm-compare-progress").hidden = true;
   $("#farm-substitute-progress").hidden = true;
-  $("#simulate").hidden = farm;
+  $("#simulate").hidden = farm || expeditionCurrentTab;
   const expeditionTabs = $("#exp-view-tabs");
   if (expeditionTabs) {
     expeditionTabs.hidden = !expeditionTeamView;
@@ -1280,14 +1280,6 @@ function setExpeditionView(next) {
   if (expeditionCurrentWorker) cancelExpeditionCurrent();
   if (next === "recommend" && mode === "expedition") frozenExpedition = null;
   clearSimulation();
-  if (next === "current") maybeAutoStartExpeditionCurrent();
-}
-function maybeAutoStartExpeditionCurrent() {
-  if (mode !== "expedition" || showingGrowth() || rankFiveForecast() || expeditionTab() !== "current") return false;
-  if (expeditionCurrentState.autoStarted || expeditionCurrentWorker) return false;
-  if (!hasReadableCurrentLineup()) return false;
-  expeditionCurrentState.autoStarted = true;
-  return startExpeditionCurrent();
 }
 function expeditionRowSignature(row) {
   return JSON.stringify([row.bay, row.busy, row.theme, row.reason ?? null,
@@ -1476,7 +1468,8 @@ function expeditionCard(parent, spec) {
     floor.textContent = spec.metricLabel ?? "계산 불가";
     floor.classList.add("exp-card-floor-none");
   }
-  metricBox.append(floor);
+  if (!spec.hideMetric) metricBox.append(floor);
+  if (spec.calculate) metricBox.append(spec.calculate);
   let detailBox = null, toggle = null, detailId = null;
   if (typeof spec.detail === "function") {
     detailId = "exp-card-detail-" + String(spec.key ?? String(expeditionCardOpen.size + 1)).replace(/[^\w-]/g, "-");
@@ -1625,6 +1618,11 @@ function expeditionSlotCurrentMean(slot) {
   return !current.reason && Array.isArray(current.team) && current.team.length === 3 &&
     Number.isFinite(current.mean) ? current.mean : null;
 }
+function expeditionActualFloor(row, preview) {
+  if (!row.busy || !Array.isArray(preview?.currentFloors)) return null;
+  const actual = preview.currentFloors.find(run => run.bay === row.bay && run.theme === row.theme);
+  return Number.isSafeInteger(actual?.floor) && actual.floor >= 0 ? actual.floor : null;
+}
 function expeditionCurrentCard(row, parent) {
   const stored = expeditionCurrentState.rows.get(row.bay);
   let stateLabel = row.busy ? "탐험 중" : "출발 가능", stateTone = row.busy ? "is-exploring" : "is-ready";
@@ -1661,17 +1659,30 @@ function expeditionCurrentCard(row, parent) {
     if (row.busy) simulationLine(box, "탐험 중인 팀은 지금 능력치와 현재 순서로 1층부터 다시 계산한 값이에요. 실제 남은 탐험 결과가 아니며 편성이나 탐험을 바꾸지 않아요.");
     else if (!row.complete) simulationLine(box, row.reason === "no-theme" ? "게임에서 테마가 정해지면 계산할 수 있어요." : "게임에서 이 자리에 3마리를 저장하면 계산할 수 있어요.");
   };
+  const actual = expeditionActualFloor(row, game?.expeditionPreview);
+  const compareLine = (row.busy ? "예정 " + (actual === null ? "미확인" : actual + "층") + " · " : "") +
+    "예측 " + (Number.isFinite(metric) ? metric.toFixed(1) + "층" : metricLabel);
+  const calculate = document.createElement("button");
+  calculate.type = "button";
+  calculate.className = "exp-card-toggle exp-card-calculate";
+  const active = expeditionCurrentState.activeBay === row.bay && Boolean(expeditionCurrentWorker);
+  calculate.textContent = active ? "취소" : stored?.status === "done" ? "재계산" : "계산";
+  calculate.disabled = !row.complete || (Boolean(expeditionCurrentWorker) && !active);
+  calculate.addEventListener("click", () => {
+    if (active) { cancelExpeditionCurrent(); renderExpeditionCurrent(); }
+    else void simulateExpeditionBay(row.bay);
+  });
   return expeditionCard(parent, {
     key: `current:${row.bay}`, className: "exp-current-card", bay: row.bay,
     title: expeditionThemeName(row.theme),
-    stateLabel, stateTone, members, metric, metricLabel, orderLine, detail,
+    stateLabel, stateTone, members, metric, metricLabel, hideMetric: true, compareLine, calculate, orderLine, detail,
   });
 }
 function updateExpeditionCurrentButton() {
   const button = $("#simulate");
   if (!button) return;
   if (mode === "expedition" && !showingGrowth() && !rankFiveForecast() && expeditionTab() === "current") {
-    button.textContent = expeditionCurrentWorker ? "계산 취소" : hasCurrentResults() ? "다시 계산" : "전체 계산";
+    button.hidden = true;
   } else button.textContent = simulationButtonLabel(mode);
 }
 function updateExpeditionCurrentStatus() {
@@ -1691,7 +1702,7 @@ function updateExpeditionCurrentStatus() {
     const phase = state.progress.phase === "order" ? "순서 검증" : "현재 편성 계산";
     status.textContent = state.progress.phase === "order"
       ? `${phase} ${state.progress.done}/${state.progress.total} 완료 · 기본 결과 먼저 표시`
-      : `${phase} ${done}/${complete.length} 완료`;
+      : `${phase} · ${state.activeBay + 1}번 편성`;
     return;
   }
   if (state.failed.size) {
@@ -1702,8 +1713,8 @@ function updateExpeditionCurrentStatus() {
     status.textContent = `편성별 1층 출발 재시뮬레이션 · ${selectedSimulationTrials()}회 · 현재 순서 기준`;
     return;
   }
-  if (done) { status.textContent = "일부 편성만 계산됐어요. 다시 계산할 수 있어요."; return; }
-  status.textContent = "전체 계산을 누르면 편성별 평균 도달층을 계산해요.";
+  if (done) { status.textContent = "각 카드에서 계산하거나 다시 계산할 수 있어요."; return; }
+  status.textContent = "각 카드의 계산 버튼으로 원하는 편성을 계산하세요.";
 }
 function renderExpeditionCurrent() {
   const parent = $("#sim-results");
@@ -1723,40 +1734,25 @@ function renderExpeditionCurrent() {
   summary.className = "exp-current-summary detail";
   summary.textContent = `현재 능력치 · 1층부터 · ${usingLevel100() ? "Lv.100 가정" : "현재 레벨"} · ${selectedSimulationTrials()}회`;
   parent.append(summary);
-  if (expeditionCurrentState.failed.size) {
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.id = "exp-current-retry";
-    retry.className = "exp-current-retry";
-    retry.textContent = `실패한 편성만 다시 계산 (${expeditionCurrentState.failed.size})`;
-    retry.addEventListener("click", () => startExpeditionCurrent({onlyFailed: true}));
-    parent.append(retry);
-  }
   const list = document.createElement("div");
   list.className = "exp-card-list";
   for (const row of rows) expeditionCurrentCard(row, list);
   parent.append(list);
   const note = document.createElement("p");
   note.className = "detail exp-current-note";
-  note.textContent = "평균 도달층은 현재 능력치와 현재 순서로 1층부터 다시 계산한 재시뮬레이션 값이에요. 탐험 중인 팀도 같은 기준으로 비교하며, 편성 수정·탐험 중단·게임 저장 변경은 하지 않아요.";
+  note.textContent = "예정은 게임에 저장된 도달층, 예측은 현재 능력치·순서로 1층부터 다시 계산한 평균이에요.";
   parent.append(note);
   updateExpeditionCurrentStatus();
   if (scroller) scroller.scrollTop = scrollTop;
 }
-function startExpeditionCurrent({onlyFailed = false} = {}) {
+function startExpeditionCurrent(bay) {
   if (mode !== "expedition" || showingGrowth() || rankFiveForecast() || expeditionTab() !== "current") return false;
   const snapshot = expeditionSnapshot();
   if (!snapshot) return false;
   reconcileExpeditionCurrent();
-  const rows = snapshot.bays.map(expeditionCurrentRow).filter((row) => row.complete);
-  const missing = rows.filter((row) => expeditionCurrentState.rows.get(row.bay)?.status !== "done");
-  const targets = onlyFailed ? rows.filter((row) => expeditionCurrentState.failed.has(row.bay))
-    : missing.length ? missing : rows;
-  if (!targets.length) {
-    if (!rows.length) renderExpeditionCurrent();
-    return false;
-  }
-  if (expeditionCurrentWorker) cancelExpeditionCurrent();
+  if (!Number.isInteger(bay) || expeditionCurrentWorker) return false;
+  const targets = snapshot.bays.map(expeditionCurrentRow).filter(row => row.complete && row.bay === bay);
+  if (!targets.length) return false;
   let worker;
   try { worker = createSimulationWorker(); } catch {
     $("#sim-status").textContent = "시뮬레이션을 시작하지 못했어요.";
@@ -1765,6 +1761,7 @@ function startExpeditionCurrent({onlyFailed = false} = {}) {
   const requestId = ++expeditionCurrentState.requestId;
   const trials = selectedSimulationTrials();
   expeditionCurrentWorker = worker;
+  expeditionCurrentState.activeBay = bay;
   expeditionCurrentState.running = true;
   expeditionCurrentState.progress = {phase: "base", done: 0, total: targets.length};
   expeditionCurrentState.calcKey = expeditionCurrentCalcKey();

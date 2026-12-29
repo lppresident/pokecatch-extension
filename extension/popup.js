@@ -312,7 +312,6 @@ function render() {
   if (activeGuideTab !== "legends") $("#results").replaceChildren();
   resetSimulation();
   if (expedition) restoreExpeditionSnapshot();
-  if (expedition && typeof maybeAutoStartExpeditionCurrent === "function") maybeAutoStartExpeditionCurrent();
   renderExpeditionPreview(expedition ? game.expeditionPreview : null);
   renderAdventureRewards(game.adventureRewards);
   renderEventRules();
@@ -448,7 +447,9 @@ async function readGame(force) {
     syncFarmMeter(tab);
     megaRotation.render(next.megaRotation);
     if (next.unchanged) {
+      const floorChanged = JSON.stringify(game.expeditionPreview?.currentFloors) !== JSON.stringify(next.expeditionPreview?.currentFloors);
       game.expeditionPreview = next.expeditionPreview;
+      if (floorChanged && mode === "expedition" && expeditionTab() === "current") renderExpeditionCurrent();
       Object.assign(game, {expeditionUsed: next.expeditionUsed, usedCount: next.usedCount, remaining: next.remaining});
       renderExpeditionStatus();
       game.adventureRewards = next.adventureRewards;
@@ -557,24 +558,19 @@ async function refreshGame(force = false) {
   }
 }
 
-async function simulateFromGame(growth = false) {
-  if (mode === "expedition" && typeof expeditionTab === "function" && expeditionTab() === "current" &&
-      !showingGrowth() && !rankFiveForecast()) {
-    if (expeditionCurrentWorker) {
-      cancelExpeditionCurrent();
-      renderExpeditionCurrent();
-      return;
-    }
-    if (manualSimulationRequest) return;
-    manualSimulationRequest = true;
-    try {
-      if (await refreshGame(true) && mode === "expedition" && expeditionTab() === "current" &&
-          !showingGrowth() && !rankFiveForecast() && !expeditionCurrentWorker) startExpeditionCurrent();
-    } finally {
-      manualSimulationRequest = false;
-    }
-    return;
+async function simulateExpeditionBay(bay) {
+  if (mode !== "expedition" || expeditionTab() !== "current" || expeditionCurrentWorker || manualSimulationRequest) return;
+  manualSimulationRequest = true;
+  try {
+    if (await refreshGame(true) && mode === "expedition" && expeditionTab() === "current" &&
+        !expeditionCurrentWorker) startExpeditionCurrent(bay);
+  } finally {
+    manualSimulationRequest = false;
   }
+}
+
+async function simulateFromGame(growth = false) {
+  if (mode === "expedition" && expeditionTab() === "current") return;
   if (simulationWorker) {
     if (mode === "expedition") expeditionAutoArmed = false;
     return clearSimulation();
