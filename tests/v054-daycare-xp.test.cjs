@@ -380,12 +380,12 @@ test("정정 2·5번째 코멘트: Lv.100 생산자를 생산 후보에서 제�
 test("우선 육성 가족에도 일반 개체를 새 입소나 교체 후보로 쓰지 않는다", () => {
   const save = kalosSave();
   save.mons.find(mon => mon.uid === "p1").shiny = false;
-  const result = analyze(save, {priorityFamilies: [172]});
+  const result = analyze(save, {priorityUids: ["t1"]});
   assert.equal(result.additionPlan.length, 0, "일반 후보만 있으면 빈 자리를 남긴다");
   assert.equal(result.families[0].candidatesShiny.length, 0);
   const other = {uid: "other", id: 133, level: 100, shiny: true, reg: "kalos"};
   save.pension = {mons: [{mon: other, candy: 0}], open: {slots: 1}};
-  assert.equal(analyze(save, {priorityFamilies: [172]}).replacementPlan, null, "교체도 일반은 제외한다");
+  assert.equal(analyze(save, {priorityUids: ["t1"]}).replacementPlan, null, "교체도 일반은 제외한다");
   save.pension = {mons: [{mon: save.mons.find(mon => mon.uid === "p1"), candy: 0}], open: {slots: 2}};
   const existing = analyze(save);
   assert.ok(existing.families[0].xpBeforeTotal > 0, "기존 입소 일반 개체의 생산량은 현재 계산에 반영한다");
@@ -420,9 +420,9 @@ test("가족 단위 배치 최적화: 빈 자리는 이득이 큰 가족부터 �
   const chosen = analysis.families.find(f => f.key === plan.key);
   const other = analysis.families.find(f => f.key !== plan.key);
   assert.equal(plan.key, faster.key, "생산자 배치 후 완료 시간이 더 짧아지는 가족을 고른다");
-  const prioritized = analyze(save, {priorityFamilies: [other.family]});
+  const prioritized = analyze(save, {priorityUids: [other.targets[0].uid]});
   assert.equal(prioritized.additionPlan[0].key, other.key, "효율순과 달라도 우선 가족에 유일한 입소 자리를 준다");
-  assert.equal(analyze(save, {priorityFamilies: []}).additionPlan[0].key, faster.key);
+  assert.equal(analyze(save, {priorityUids: []}).additionPlan[0].key, faster.key);
 
   assert.equal(chosen.planSumEtaH, faster.planSumEtaH);
   assert.equal(other.planSumEtaH, null, "자리를 못 받은 가족은 생산자 없음(∞)");
@@ -593,17 +593,19 @@ test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실�
   // 6탭 구조 유지: 패널은 기존 panel-meter 안에만 있고 새 탭을 만들지 않는다
   assert.equal(doc.querySelectorAll("[data-guide-panel]").length, 0);
   // 저장소·게임 상태 변경 없음 (render는 document만 읽는다)
-  const picker = doc.getElementById("daycare-family-picker");
-  const card = picker.querySelector("button");
-  assert.equal(picker.querySelectorAll("button").length, 1, "즐겨찾기가 없는 계열은 표시하지 않는다");
-  assert.equal(card.querySelectorAll(".daycare-family-mon").length, 4, "미즐겨찾기와 Lv.100 개체도 가족에 포함한다");
-  assert.match(card.textContent, /라이츄✦ Lv\.100/);
-  assert.equal(card.getAttribute("aria-pressed"), "false");
-  card.click();
-  assert.equal(doc.getElementById("daycare-family-picker").querySelector("button").getAttribute("aria-pressed"), "true");
-  assert.match(doc.getElementById("daycare-xp-plan").textContent, /우선 육성 계획.*모험팀에 넣기 · 피카츄 Lv\.30.*파트너 지정 · 피카츄 Lv\.30/);
-  doc.getElementById("daycare-family-picker").querySelector("button").click();
-  assert.equal(doc.getElementById("daycare-family-picker").querySelector("button").getAttribute("aria-pressed"), "false");
+  const picker = doc.getElementById("daycare-target-picker");
+  const target = uid => doc.getElementById("daycare-target-picker").querySelector(`[data-daycare-uid="${uid}"]`);
+  assert.equal(picker.querySelectorAll(".daycare-target-tile").length, 2, "Lv.100 미만 즐겨찾기만 개체 카드로 보여준다");
+  assert.equal(doc.getElementById("daycare-shiny-filter"), null);
+  assert.match(target("t1").textContent, /No\.025.*피카츄.*Lv\.50/);
+  assert.equal(target("p1"), null, "Lv.100 이로치 생산자는 목록 밖에서도 추천 계획에 포함된다");
+  assert.equal(target("t1").getAttribute("aria-pressed"), "false");
+  target("t1").click();
+  assert.equal(target("t1").getAttribute("aria-pressed"), "true");
+  assert.equal(target("f2").getAttribute("aria-pressed"), "false", "같은 가족의 다른 개체는 선택하지 않는다");
+  assert.match(doc.getElementById("daycare-xp-plan").textContent, /우선 육성 계획.*모험팀 유지 · 피카츄 Lv\.50.*파트너 유지 · 피카츄 Lv\.50/);
+  target("t1").click();
+  assert.equal(target("t1").getAttribute("aria-pressed"), "false");
   assert.match(doc.getElementById("daycare-xp-plan").textContent, /효율순 추천 배치/);
   // 스냅샷이 없으면 안내 문구
   assert.equal(vm.runInContext(`renderDaycareXp(null, {document})`, panel), null);

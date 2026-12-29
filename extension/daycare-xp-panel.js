@@ -60,68 +60,60 @@ function parseDaycareAdventureXp(value) {
   return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
 }
 
-const daycarePriorityFamilies = new Set();
+const daycarePriorityUids = new Set();
 
-function daycareFavoriteFamilies(snapshot, analysis) {
-  const families = new Map();
-  for (const mon of snapshot.mons) {
-    if (!mon.fav || mon.level >= 100) continue;
-    const family = daycareFamilyRoot(mon.id);
-    if (!families.has(family)) families.set(family, {family, members: [], gain: 0});
+function daycareFavoriteTargets(snapshot, analysis) {
+  const scores = new Map();
+  for (const family of analysis.families) {
+    for (const mon of family.targets) {
+      const saved = mon.afterH == null ? 0 : (mon.beforeH ?? analysis.maxH * 2) - mon.afterH;
+      scores.set(mon.uid, {saved, slotGain: family.slotGain});
+    }
   }
-  for (const mon of snapshot.mons) {
-    families.get(daycareFamilyRoot(mon.id))?.members.push(mon);
-  }
-  for (const result of analysis?.families ?? []) {
-    const group = families.get(result.family);
-    if (group) group.gain = Math.max(group.gain, result.slotGain ?? 0, result.baseValue - result.planValue);
-  }
-  for (const group of families.values()) {
-    group.members.sort((a, b) => Number(b.fav && b.level < 100) - Number(a.fav && a.level < 100)
-      || a.id - b.id || b.level - a.level || a.uid.localeCompare(b.uid));
-  }
-  return [...families.values()].sort((a, b) => Number(daycarePriorityFamilies.has(b.family)) - Number(daycarePriorityFamilies.has(a.family))
-    || b.gain - a.gain || a.family - b.family);
+  return snapshot.mons.filter(mon => mon.fav && mon.level < 100).sort((a, b) =>
+    Number(daycarePriorityUids.has(b.uid)) - Number(daycarePriorityUids.has(a.uid))
+    || (scores.get(b.uid)?.saved ?? 0) - (scores.get(a.uid)?.saved ?? 0)
+    || (scores.get(b.uid)?.slotGain ?? 0) - (scores.get(a.uid)?.slotGain ?? 0)
+    || b.level - a.level || a.id - b.id || a.uid.localeCompare(b.uid));
 }
 
-function renderDaycareFamilyPicker(doc, groups, onToggle) {
-  const section = daycareXpEl(doc, "section", {id: "daycare-family-picker"});
-  section.append(daycareXpEl(doc, "h3", {text: "즐겨찾기 육성 가족"}));
-  if (!groups.length) {
+function renderDaycareTargetPicker(doc, targets, onToggle) {
+  const section = daycareXpEl(doc, "section", {id: "daycare-target-picker"});
+  const header = daycareXpEl(doc, "div", {class: "daycare-picker-header"});
+  header.append(daycareXpEl(doc, "h3", {text: "즐겨찾기 육성 대상"}));
+  section.append(header);
+  if (!targets.length) {
     section.append(daycareXpLine(doc, "Lv.100 미만인 즐겨찾기 포켓몬이 없어요."));
     return section;
   }
-  section.append(daycareXpLine(doc, "가족을 누르면 우선 육성으로 지정돼요. 선택이 없으면 키우미집 배치 효율순으로 표시해요."));
-  for (const {family, members} of groups) {
-    const active = daycarePriorityFamilies.has(family);
-    const button = daycareXpEl(doc, "button", {class: "daycare-family-choice", type: "button",
-      "aria-pressed": String(active), "data-daycare-family": family});
-    const title = daycareXpEl(doc, "span", {class: "daycare-family-choice-title"});
-    title.append(daycareXpEl(doc, "strong", {text: daycareDisplayName(family) + " 가족"}));
-    if (active) title.append(daycareXpEl(doc, "span", {text: "우선 육성"}));
-    button.append(title);
-    const grid = daycareXpEl(doc, "span", {class: "daycare-family-members"});
-    for (const mon of members) {
-      const tile = daycareXpEl(doc, "span", {class: "daycare-family-mon", "data-daycare-favorite": String(mon.fav && mon.level < 100)});
-      const icon = globalThis.pokemonIcons?.icon(mon.id, mon.shiny);
-      if (icon) tile.append(icon);
-      tile.append(daycareXpEl(doc, "strong", {text: (mon.fav ? "★ " : "") + daycareDisplayName(mon.id)}));
-      tile.append(daycareXpEl(doc, "small", {text: (mon.shiny ? "✦ " : "") + "Lv." + mon.level}));
-      grid.append(tile);
-    }
-    button.append(grid);
-    button.addEventListener("click", () => onToggle(family));
-    section.append(button);
+  const selectedCount = targets.filter(mon => daycarePriorityUids.has(mon.uid)).length;
+  section.append(daycareXpLine(doc, selectedCount ? `우선 육성 ${selectedCount}마리 · 다시 누르면 해제` : "개체를 눌러 우선 육성으로 지정하세요."));
+  const list = daycareXpEl(doc, "div", {class: "daycare-target-grid"});
+  for (const mon of targets) {
+    const name = daycareDisplayName(mon.id);
+    const rarity = globalThis.pokecatchDexFilters?.rarity?.[mon.id] ?? daycareTier(mon.id);
+    const tile = daycareXpEl(doc, "button", {class: "daycare-target-tile dex-card", type: "button",
+      "aria-pressed": String(daycarePriorityUids.has(mon.uid)), "data-daycare-uid": mon.uid, "data-rarity": rarity});
+    const body = daycareXpEl(doc, "span", {class: "dex-card-name"});
+    const icons = daycareXpEl(doc, "span", {class: "dex-card-icons"});
+    const icon = globalThis.pokemonIcons?.icon(mon.id, mon.shiny);
+    if (icon) icons.append(icon);
+    body.append(icons,
+      daycareXpEl(doc, "small", {class: "dex-card-number", text: "No." + String(daycareBaseId(mon.id)).padStart(3, "0")}),
+      daycareXpEl(doc, "strong", {class: "dex-card-label", text: (mon.shiny ? "✦ " : "") + name}));
+    tile.append(body, daycareXpEl(doc, "small", {class: "dex-card-details", text: `Lv.${mon.level} · ${daycareXpPlaceNames[mon.place] ?? mon.place}`}));
+    tile.addEventListener("click", () => onToggle(mon.uid));
+    list.append(tile);
   }
+  section.append(list);
   return section;
 }
 
 function daycarePriorityAdventureTarget(analysis) {
   const assigned = new Set(analysis.families.flatMap(family => family.planProducers.map(mon => mon.uid)));
   return analysis.families
-    .filter(family => daycarePriorityFamilies.has(family.family))
     .flatMap(family => family.targets)
-    .filter(mon => (mon.place === "pc" || mon.place === "team") && !assigned.has(mon.uid))
+    .filter(mon => daycarePriorityUids.has(mon.uid) && (mon.place === "pc" || mon.place === "team") && !assigned.has(mon.uid))
     .sort((a, b) => (b.afterH ?? Infinity) - (a.afterH ?? Infinity)
       || Number(b.place === "team") - Number(a.place === "team") || b.level - a.level)[0] ?? null;
 }
@@ -133,11 +125,11 @@ function renderDaycareXp(snapshot, options = {}) {
   const xpInput = doc.getElementById("daycare-adventure-xp");
   const xpText = xpInput?.value?.trim() ?? "";
   const adventureXp = parseDaycareAdventureXp(xpText);
-  const visibleFamilies = new Set((snapshot?.mons ?? []).filter(mon => mon.fav && mon.level < 100).map(mon => daycareFamilyRoot(mon.id)));
-  if (snapshot) for (const family of daycarePriorityFamilies) {
-    if (!visibleFamilies.has(family)) daycarePriorityFamilies.delete(family);
+  const favorites = new Set((snapshot?.mons ?? []).filter(mon => mon.fav && mon.level < 100).map(mon => mon.uid));
+  if (snapshot) for (const uid of daycarePriorityUids) {
+    if (!favorites.has(uid)) daycarePriorityUids.delete(uid);
   }
-  const analysis = daycareAnalyze(snapshot, {candyRatio: options.candyRatio ?? 5, priorityFamilies: daycarePriorityFamilies});
+  const analysis = daycareAnalyze(snapshot, {candyRatio: options.candyRatio ?? 5, priorityUids: daycarePriorityUids});
   host.replaceChildren();
   xpInput?.setAttribute("aria-invalid", String(Boolean(xpText && !adventureXp)));
   if (xpText && !adventureXp) {
@@ -153,19 +145,19 @@ function renderDaycareXp(snapshot, options = {}) {
     ` (빈 자리 ${analysis.freeSlots}) · 즐겨찾기 육성 대상 ${analysis.targetsCount}마리 · 가족 ${analysis.families.length}개` +
     (analysis.link ? ` · 링크 모드(${daycareXpRegionNames[analysis.link.from] ?? analysis.link.from ?? "?"}→${daycareXpRegionNames[analysis.link.to] ?? analysis.link.to} 분리)` : "");
   host.append(head);
-  const groups = daycareFavoriteFamilies(snapshot, analysis);
-  host.append(renderDaycareFamilyPicker(doc, groups, (family) => {
-    if (daycarePriorityFamilies.has(family)) daycarePriorityFamilies.delete(family);
-    else daycarePriorityFamilies.add(family);
-    renderDaycareXp(snapshot, {...options, focusedFamily: family});
+  const targets = daycareFavoriteTargets(snapshot, analysis);
+  host.append(renderDaycareTargetPicker(doc, targets, (uid) => {
+    if (daycarePriorityUids.has(uid)) daycarePriorityUids.delete(uid);
+    else daycarePriorityUids.add(uid);
+    renderDaycareXp(snapshot, {...options, focusedUid: uid});
   }));
-  if (options.focusedFamily != null) {
-    host.querySelector(`[data-daycare-family="${options.focusedFamily}"]`)?.focus?.({preventScroll: true});
+  if (options.focusedUid != null) {
+    [...host.querySelectorAll("[data-daycare-uid]")].find(node => node.dataset.daycareUid === options.focusedUid)?.focus?.({preventScroll: true});
   }
 
   // 1) 추천 배치
   const planCard = daycareXpEl(doc, "article", {class: "daycare-card", id: "daycare-xp-plan"});
-  const hasPriority = daycarePriorityFamilies.size > 0;
+  const hasPriority = daycarePriorityUids.size > 0;
   planCard.append(daycareXpEl(doc, "h3", {text: hasPriority ? "우선 육성 계획" : "효율순 추천 배치"}));
   const planLines = daycareXpPlanText(analysis);
   if (planLines.length) for (const line of planLines) planCard.append(daycareXpLine(doc, line, "daycare-plan-line"));
@@ -184,8 +176,8 @@ function renderDaycareXp(snapshot, options = {}) {
       planCard.append(daycareXpLine(doc, target.place === "team" ? `모험팀 유지 · ${name}` : `모험팀에 넣기 · ${name}`, "daycare-plan-line"));
       planCard.append(daycareXpLine(doc, analysis.buddy.uid === target.uid ? `파트너 유지 · ${name}` : `파트너 지정 · ${name}`));
     }
-    if (!analysis.families.some(family => daycarePriorityFamilies.has(family.family))) {
-      planCard.append(daycareXpLine(doc, "선택한 가족은 현재 레벨 상한에 도달했어요. 진행도를 올린 뒤 다시 계산할 수 있어요."));
+    if (!analysis.families.some(family => family.targets.some(mon => daycarePriorityUids.has(mon.uid)))) {
+      planCard.append(daycareXpLine(doc, "선택한 개체는 현재 레벨 상한에 도달했어요. 진행도를 올린 뒤 다시 계산할 수 있어요."));
     }
   }
   planCard.append(daycareXpLine(doc, "읽기 전용 — 입소·퇴소·교체·사탕·파트너·모험팀을 자동으로 바꾸지 않아요."));
@@ -193,9 +185,10 @@ function renderDaycareXp(snapshot, options = {}) {
 
   // 2) 가족별 카드
   if (analysis.families.length) {
+    const details = daycareXpEl(doc, "details", {class: "daycare-notes"});
+    details.append(daycareXpEl(doc, "summary", {text: "육성 계산 상세"}));
     const wrap = daycareXpEl(doc, "div", {id: "daycare-xp-families"});
-    const groupOrder = new Map(groups.map((group, index) => [group.family, index]));
-    for (const family of [...analysis.families].sort((a, b) => groupOrder.get(a.family) - groupOrder.get(b.family))) {
+    for (const family of analysis.families) {
       const afterHours = family.targets.map(target => target.afterH);
       const allHaveEta = afterHours.length > 0 && afterHours.every(Number.isFinite);
       const completion = allHaveEta
@@ -262,7 +255,8 @@ function renderDaycareXp(snapshot, options = {}) {
       }
       wrap.append(card);
     }
-    host.append(wrap);
+    details.append(wrap);
+    host.append(details);
   }
 
   // 3) 파트너(버디)
