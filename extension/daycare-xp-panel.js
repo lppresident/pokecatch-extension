@@ -262,13 +262,11 @@ function renderDaycareXp(snapshot, options = {}) {
   buddyCard.append(daycareXpEl(doc, "h3", {text: "파트너(버디) — 전투 K.O. 마일스톤"}));
   if (buddy.uid && buddy.id) {
     buddyCard.append(daycareXpLine(doc, `${buddy.shiny ? "✦ " : ""}${buddy.name} Lv.${buddy.level} · ${daycareXpPlaceNames[buddy.place] ?? buddy.place} · 등급 ${buddy.tierName} (KO 목표 ${buddy.goal}마리) · 진행 ${buddy.ko}/${buddy.goal} · 남은 ${buddy.remaining}마리`, "daycare-plan-line"));
-    buddyCard.append(daycareXpLine(doc, `마일스톤 1회 = ${daycareXpFormatXp(buddy.milestoneXp)} XP (3·B(L) = 일반 입소 1자리 5분 정산 1회분과 같은 양 · 이로치·랭크·지역 보정 없음)`));
     if (buddy.active) {
       if (buddy.inTeam && adventureXp) {
         buddyCard.append(daycareXpLine(doc, `모험 시간당 XP ${daycareXpFormatXp(adventureXp)} · 입력값`));
       }
-      buddyCard.append(daycareXpLine(doc, `가족사탕 ${daycareXpFormatXp(buddy.familyXpH)} XP/h`));
-      if (buddy.pcWaiting) buddyCard.append(daycareXpLine(doc, "코드상 기준 · 실측 미확인: PC 대기 파트너의 KO 마일스톤 지급"));
+      if (buddy.familyXpH > 0) buddyCard.append(daycareXpLine(doc, `가족사탕 ${daycareXpFormatXp(buddy.familyXpH)} XP/h`));
     } else {
       buddyCard.append(daycareXpLine(doc, `파트너 효과 꺼짐 — ${buddy.notes[0] ?? "PC·모험팀에 있을 때만 동작"} (퇴소 권고 아님)`));
     }
@@ -280,17 +278,19 @@ function renderDaycareXp(snapshot, options = {}) {
   // 4) 사탕
   const candy = analysis.candy;
   const candyCard = daycareXpEl(doc, "article", {class: "daycare-card", id: "daycare-xp-candy"});
-  candyCard.append(daycareXpEl(doc, "h3", {text: "사탕 환산·보유"}));
+  candyCard.append(daycareXpEl(doc, "h3", {text: "보유 사탕"}));
   candyCard.append(daycareXpLine(doc, `보유: 특대(BIG) ${candy.stock.big}개 · XL ${candy.stock.xl}개 · 이상한사탕 ${candy.stock.rare}개 · M ${candy.stock.m}개 · S ${candy.stock.s}개`, "daycare-plan-line"));
-  candyCard.append(daycareXpLine(doc, `1개당 ${regionName} 기준: BIG ${daycareXpFormatXp(candy.bigXp)} XP (${daycareXpNumberFormat.format(candy.bigPrice)}₽) · XL ${daycareXpFormatXp(candy.xlXp)} XP (${daycareXpNumberFormat.format(candy.xlPrice)}₽) · M ${daycareXpFormatXp(candy.mXp)} · S ${daycareXpFormatXp(candy.sXp)}`));
-  candyCard.append(daycareXpLine(doc, "게임의 이상한사탕은 XP 고정량이 아니라 정확히 1레벨업이에요. 확장의 '4,050,000 XP 기준'은 5×BIG 휴리스틱(게임 수치 아님)이라 여기서는 대상 레벨의 요구량(Gt)으로 계산해요."));
   host.append(candyCard);
 
   // 5) 근거 · 미확인
   const notes = daycareXpEl(doc, "details", {class: "daycare-notes", id: "daycare-xp-notes"});
-  notes.append(daycareXpEl(doc, "summary", {text: "근거 · 코드상 기준 / 실측 미확인"}));
+  notes.append(daycareXpEl(doc, "summary", {text: "계산 상세"}));
   const noteList = daycareXpEl(doc, "ul");
   for (const text of [
+    `1개당 ${regionName} 기준: BIG ${daycareXpFormatXp(candy.bigXp)} XP (${daycareXpNumberFormat.format(candy.bigPrice)}₽) · XL ${daycareXpFormatXp(candy.xlXp)} XP (${daycareXpNumberFormat.format(candy.xlPrice)}₽) · M ${daycareXpFormatXp(candy.mXp)} · S ${daycareXpFormatXp(candy.sXp)}`,
+    "이상한사탕 1개로 1레벨이 올라요.",
+    ...(buddy.uid && buddy.id ? [`파트너 마일스톤 1회당 ${daycareXpFormatXp(buddy.milestoneXp)} XP`] : []),
+    ...(buddy.active && buddy.pcWaiting ? ["PC 대기 파트너의 KO 마일스톤 지급은 코드상 기준이며 실측 전이에요."] : []),
     "지급 공식: 입소 슬롯 1개가 5분마다 정산 1회 → 같은 가족·상한 미달 수신자 N명에게 round(3·B(수신자 L)·z/N) XP. z는 입소 개체가 이로치일 때 10 (이벤트 횟수는 그대로, 받는 개체가 이로치여도 ×10 없음).",
     "PC→키우미집 이동은 수신 인원 N을 바꾸지 않아요 (이미 수신 풀 PC+모험팀+키우미집+지하통로에 포함). 입소로 달라지는 건 생산자가 되는 것과 팀·사탕 사용에서 빠지는 것.",
     "새 입소와 교체는 이로치만 추천해요. 기존 입소 개체는 현재 경험치 계산에 반영해요.",
