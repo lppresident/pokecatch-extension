@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.116 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.117 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,13 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 게임 v0.6.353 반영·배틀타워 폼 가이드 (v0.4.117)
+- 게임 v0.6.353(빌드 `fcec65bbe0`, `app.a8d6877e98.js`)·v0.6.352 번들 대조: 데이터 스냅샷 9종(POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·CONFIG·FORMS·STATUS)이 v0.6.351과 **완전 동일**(deep diff 0건), CSS 클래스 집합도 동일(2,752개) → **확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음**, 18타입 TOP 5 변동 없음.
+- 공식 변경 기록 143건(`notes/ko.json` 20 + `notes/ko-old.json` 123, 2026-10-10 ~ 2026-12-28) — 직전 141건에서 2건 추가(`v0.6.353`, `v0.6.352`).
+- 게임 변경: X 브라우저 저장 경고·Discord 이어하기 안내·X에서 Google 로그인 불가 안내, 버그 신고 Discord 채널 링크 변경, 트레이너 카드 남는 면 접기·가로 모드 초상 미리보기, 친구 우정 게이지 공식(`D/다음×100`), 교환 위시리스트 배지에서 오늘 교환을 마친 희귀도 이로치 제외, 지하통로 타입 축소를 `:lang(ja)`로 한정, PC 팀 선택 타일 최대 72→66.
+- 공략 게시판: `#guide-patch-06353`·`#guide-patch-06352` 카드를 `#guide-update-notes` 맨 위에 추가(패치 카드 19건), `#guide-patch-notes` 143건·v0.6.353 기준 갱신(v0.6.35·v0.6.342는 한 줄 요약으로 이동), InsomniacPillow `BATTLE TOWER FORMS GUIDE`를 인포그래픽 카드 `#guide-battle-tower-forms`로 한국어화(`assets/guide-1229/battle-tower-forms.webp`), `#sources`에 출처 카드 추가.
+- 교환 데이터 `shiny-trade-data.js`(Safari 사본 2곳 포함) 빌드 표기만 `v0.6.353 (build fcec65bbe0)`으로 갱신. 회귀 테스트 `tests/v06353-guide-patch.test.cjs` 추가, 전체 통과. 자세한 대조표: [docs/v06353-bundle-diff.md](docs/v06353-bundle-diff.md)
 
 ## 게임 v0.6.351 반영 — 제작자 한마디 창·교환 수요별 정리·친구 3시간 새로고침 (공략 카드) (v0.4.109)
 - 게임 v0.6.351(빌드 `ab134b0fa7`, `app.a01ad7ce1a.js`) 번들 대조: 데이터 스냅샷(POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·FORMS·STATUS)이 v0.6.35와 같고, `CONFIG`도 `DEV_WORD.ALL_BEFORE = Date.UTC(2026, 11, 29)` 한 항목만 추가됐습니다 → **확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음**, 18타입 TOP 5 변동 없음.

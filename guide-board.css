@@ -62,7 +62,7 @@
 .gb-candy-list b { color: var(--gb-gold); margin-left: 5px; }
 .gb-candy-track { position: relative; height: 13px; border-radius: 4px; background: linear-gradient(90deg,#a37831 var(--range-start), #745f87 var(--range-start) var(--range-end), #4586d0 var(--range-end)); }
 .gb-candy-track i { position: absolute; inset: -3px auto -3px var(--balance); width: 3px; border-radius: 2px; background: #ffe1a0; }
-.gb-patch-grid > div { display: grid; align-content: start; gap: 7px; }
+.gb-patch-grid > div { display: grid; align-content: start; gap: 7px; min-width: 0; }
 .gb-thread { padding: 6px 0 6px 13px; border-left: 3px solid var(--gb-line); font-size: .92rem; }
 .gb-thread time { margin-right: 7px; color: var(--gb-accent); }
 .gb-thread strong { color: var(--gb-ink); }
@@ -126,7 +126,8 @@
 .gb-patch-section { display: grid; gap: 6px; }
 .gb-patch-section + .gb-patch-section { margin-top: 2px; }
 .gb-patch-section > h4, .gb-patch-section > h5 { margin: 0; color: var(--gb-accent); font-size: .95rem; font-weight: 760; line-height: 1.4; }
-.gb-patch-list { display: grid; gap: 5px; margin: 0; padding-left: 1.15em; color: var(--gb-ink); font-size: .93rem; line-height: 1.62; }
+.gb-patch-list { display: grid; gap: 5px; margin: 0; padding-left: 1.15em; color: var(--gb-ink); font-size: .93rem; line-height: 1.62; overflow-wrap: anywhere; }
+.gb-patch-list code, .gb-body code { overflow-wrap: anywhere; word-break: break-word; }
 .gb-patch-list > li::marker { color: var(--gb-accent); }
 .gb-patch-list ul { display: grid; gap: 3px; margin: 4px 0 0; padding-left: 1.1em; color: var(--gb-muted); font-size: .9rem; line-height: 1.55; }
 .gb-patch-list ul li::marker { color: #8492b0; }
