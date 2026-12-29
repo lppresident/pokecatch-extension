@@ -508,12 +508,10 @@ function daycareAnalyze(snapshot, options = {}) {
   const etaHours = (tick) => (tick == null ? null : tick * DAYCARE_XP.candyMin / 60);
   const etaValue = (tick) => (tick == null ? maxH * 2 : tick * DAYCARE_XP.candyMin / 60);
 
-  // 즐겨찾기 && 상한 미달 = 육성 대상(목적 함수 대상). 생산 후보는 즐겨찾기 여부와 무관.
+  // Keep all favorite targets in the plan, and score selected individuals first.
   const targets = pool.filter((mon) => mon.fav && !mon.capped);
-  const priorities = new Set(options.priorityFamilies ?? []);
-  // The priority term outweighs the full range of the secondary (all-target) objective.
+  const priorities = new Set(options.priorityUids ?? []);
   const priorityWeight = 24 * maxH * targets.length + 1;
-  const weight = (family) => priorities.has(family) ? priorityWeight : 1;
   const targetGroups = [];
   for (const group of groups.values()) {
     const groupTargets = group.recipients.filter((mon) => mon.fav);
@@ -533,6 +531,8 @@ function daycareAnalyze(snapshot, options = {}) {
     daycareSimulateGroup(recipients, producers.map((p) => ({uid: p.uid, z: p.shiny ? DAYCARE_XP.shinyCandyMult : 1})), regionKey, maxTicks);
 
   const sumEtaValue = (sim, targetsInGroup) => targetsInGroup.reduce((sum, t) => sum + etaValue(sim.tickByUid[t.uid]), 0);
+  const scoreEta = (sim, targetsInGroup) => targetsInGroup.reduce((sum, t) =>
+    sum + etaValue(sim.tickByUid[t.uid]) * (priorities.has(t.uid) ? priorityWeight : 1), 0);
 
   const familyResults = [];
   for (const group of targetGroups) {
@@ -540,13 +540,14 @@ function daycareAnalyze(snapshot, options = {}) {
     const currentProducers = currentProducersByGroup.get(group.key) ?? [];
     const baseSim = simulateFor(group, recipients, currentProducers);
     const baseValue = sumEtaValue(baseSim, group.targets);
+    const baseScore = scoreEta(baseSim, group.targets);
     const candidates = candidatesOf(group.key);
     const limit = Math.min(openSlots, candidates.length);
-    const optionsList = [{k: 0, added: [], sim: baseSim, value: baseValue}];
+    const optionsList = [{k: 0, added: [], sim: baseSim, value: baseValue, score: baseScore}];
     for (let k = 1; k <= limit; k++) {
       const added = candidates.slice(0, k);
       const sim = simulateFor(group, recipients, [...currentProducers, ...added]);
-      optionsList.push({k, added, sim, value: sumEtaValue(sim, group.targets)});
+      optionsList.push({k, added, sim, value: sumEtaValue(sim, group.targets), score: scoreEta(sim, group.targets)});
     }
     familyResults.push({
       key: group.key, family: group.family, side: group.side,
@@ -555,7 +556,7 @@ function daycareAnalyze(snapshot, options = {}) {
       N: group.recipients.length,
       currentProducers, candidates,
       candidatesShiny: candidates.filter((mon) => mon.shiny),
-      baseSim, baseValue, optionsList,
+      baseSim, baseValue, baseScore, optionsList,
       baseSumEtaH: baseSim.tickByUid ? group.targets.reduce((sum, t) => {
         const h = etaHours(baseSim.tickByUid[t.uid]); return sum + (h == null ? maxH : h);
       }, 0) : 0,
@@ -576,7 +577,7 @@ function daycareAnalyze(snapshot, options = {}) {
       const pick = new Array(freeSlots + 1).fill(0);
       for (let used = 0; used <= freeSlots; used++) {
         for (let k = 1; k <= freeSlots - used && k < fam.optionsList.length; k++) {
-          const gain = (fam.baseValue - fam.optionsList[k].value) * weight(fam.family);
+          const gain = fam.baseScore - fam.optionsList[k].score;
           if (dp[used] + gain > next[used + k] + 1e-9) {
             next[used + k] = dp[used] + gain;
             pick[used + k] = k;
@@ -605,7 +606,7 @@ function daycareAnalyze(snapshot, options = {}) {
     const remaining = current.filter((p) => p.uid !== occupant.uid);
     const sim = simulateFor(fam, fam.recipients, remaining);
     const value = sumEtaValue(sim, fam.targets);
-    occupantLoss.set(occupant.uid, {loss: Math.max(0, value - fam.baseValue), valueWithout: value, simWithout: sim, metamon: false});
+    occupantLoss.set(occupant.uid, {loss: Math.max(0, value - fam.baseValue), scoreLoss: scoreEta(sim, fam.targets) - fam.baseScore, valueWithout: value, simWithout: sim, metamon: false});
   }
   const replacements = [];
   for (const occupant of pension) {
@@ -622,13 +623,13 @@ function daycareAnalyze(snapshot, options = {}) {
         const sim = simulateFor(fam, fam.recipients, [...remaining, candidate]);
         const value = sumEtaValue(sim, fam.targets);
         const gain = fam.baseValue - value;
-        const score = gain * weight(fam.family);
+        const score = fam.baseScore - scoreEta(sim, fam.targets);
         if (score > 1e-9) replacements.push({occupant, fam, candidate, gain, score, sim, value, metamon: lossInfo.metamon, sameFamily: true});
       } else {
         const addGainFam = fam.baseValue - option1.value;
         const gain = addGainFam - lossInfo.loss;
         const lossFam = familyResults.find((f) => f.key === occupant.groupKey);
-        const score = addGainFam * weight(fam.family) - lossInfo.loss * weight(lossFam?.family);
+        const score = fam.baseScore - option1.score - (lossInfo.scoreLoss ?? 0);
         if (score > 1e-9) replacements.push({occupant, fam, candidate, gain, score, sim: option1.sim, value: option1.value, metamon: lossInfo.metamon, sameFamily: false,
           lossFam: lossFam ?? null});
       }
@@ -658,7 +659,7 @@ function daycareAnalyze(snapshot, options = {}) {
     const k = addPlanByGroup.get(fam.key) ?? 0;
     if (k > 0) additions.push({fam, k, added: fam.optionsList[k].added, gain: fam.baseValue - fam.optionsList[k].value});
   }
-  additions.sort((a, b) => weight(b.fam.family) - weight(a.fam.family) || b.gain - a.gain);
+  additions.sort((a, b) => (b.fam.baseScore - b.fam.optionsList[b.k].score) - (a.fam.baseScore - a.fam.optionsList[a.k].score));
   const bestReplacement = replacements[0] ?? null;
   if (bestReplacement) bestReplacement.label = planLabel(bestReplacement.fam,
     {sim: bestReplacement.sim, value: bestReplacement.value}, bestReplacement.gain);
