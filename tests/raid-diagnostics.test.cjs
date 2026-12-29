@@ -53,5 +53,6 @@ test("Chrome and Safari expose the diagnostic copy surface",()=>{
   const excerpt=ui.slice(ui.indexOf("function renderRaidDiagnostics("),ui.indexOf("function renderRaidOutput("));
   assert.ok(safari.includes(excerpt));
   assert.match(ui,/renderRaidDiagnostics\(parent, result\.diagnostics\)/);
-  assert.match(safari,/diagnosticCapture: !growth && !projection && mode === "elite"/);
+  assert.match(ui,/diagnosticCapture: mode === "elite"/);
+  assert.match(safari,/diagnosticCapture: mode === "elite"/);
 });

@@ -142,12 +142,18 @@ function renderTable(forecasts) {
     ${renderSrc}
     const parent = el("div");
     renderExpeditionLoot(parent, FORECASTS);
+    const readTable = region => {
+      const table = region.children[0];
+      const head = table.children[0].children[0].children.map(c => ({text: c.textContent, title: c.title ?? null}));
+      const rows = table.children[1].children.map(r => r.children.map(c => ({
+        text: c.textContent, className: c.className ?? "", title: c.title ?? ""})));
+      return {aria: table.attrs["aria-label"], head, rows};
+    };
     const region = parent.children[0];
-    const table = region.children[0];
-    const head = table.children[0].children[0].children.map(c => ({text: c.textContent, title: c.title ?? null}));
-    const rows = table.children[1].children.map(r => r.children.map(c => ({
-      text: c.textContent, className: c.className ?? "", title: c.title ?? ""})));
-    globalThis.__rendered = {aria: table.attrs["aria-label"], head, rows, lines, regionClass: region.className};
+    const detail = parent.children[1];
+    const detailRegion = detail.children[1];
+    globalThis.__rendered = {...readTable(region), lines, regionClass: region.className,
+      detailTag: detail.tagName, detailSummary: detail.children[0].textContent, detail: readTable(detailRegion)};
   `;
   const context = vm.createContext({
     console,
@@ -176,48 +182,64 @@ function renderTable(forecasts) {
   return plain(context.__rendered);
 }
 
-test("원석 표 헤더: 출발 | 조금 드묾 | 드묾 | 전설 | 지존 (+ 예상 채굴) — 최고값 강조와 소수점 표시", () => {
+test("원석 표 헤더: 기본 요약은 조금 드묾을 숨긴 출발 | 드묾 | 전설 | 지존 (+ 예상 채굴), 전체 상세는 조금 드묾 포함 — 최고값 강조와 소수점 표시", () => {
   const withMining = renderTable([
     {from: 1, uncommon: 4.05, rare: 3.43, legendary: 1.8, mega: 0.13, miningMs: 45000},
     {from: 150, uncommon: 2.32, rare: 2.81, legendary: 1.99, mega: 0.17, miningMs: 15000},
     {from: 100, uncommon: 3.1, rare: 3, legendary: 1.5, mega: 0.004, miningMs: 30000},
   ]);
   assert.equal(withMining.aria, "출발층별 평균 원석과 예상 채굴 시간");
-  assert.deepEqual(withMining.head.map(c => c.text), ["출발", "조금 드묾", "드묾", "전설", "지존", "예상 채굴"]);
-  assert.equal(withMining.head[4].title, "지존의 원석");
+  assert.deepEqual(withMining.head.map(c => c.text), ["출발", "드묾", "전설", "지존", "예상 채굴"]);
+  assert.equal(withMining.head[3].title, "지존의 원석");
   assert.deepEqual(withMining.rows.map(r => r.map(c => c.text)), [
+    ["1층", "3.43개", "1.8개", "0.13개", "45초"],
+    ["150층", "2.81개", "1.99개", "0.17개", "15초"],
+    ["100층", "3개", "1.5개", "0.01개 미만", "30초"],
+  ]);
+  // 최고 기댓값 강조: 지존은 150층 행(0.17)만, 전설은 150층 행(1.99)만
+  assert.equal(withMining.rows[1][3].className, "exp-loot-max mega");
+  assert.equal(withMining.rows[1][3].title, "이 원석의 최고 기댓값");
+  assert.equal(withMining.rows[0][3].className, "");
+  assert.equal(withMining.rows[1][2].className, "exp-loot-max legendary");
+  assert.equal(withMining.rows[1][2].title, "이 원석의 최고 기댓값");
+  assert.equal(withMining.rows[2][3].className, "");
+  assert.equal(withMining.lines.length, 1);
+  assert.match(withMining.lines[0], /예상 채굴/);
+  assert.match(withMining.lines[0], /검증 전/);
+  // 접힌 전체 원석 상세에는 조금 드묾을 포함한 모든 등급이 그대로 보인다.
+  assert.equal(withMining.detailTag, "DETAILS");
+  assert.match(withMining.detailSummary, /전체 원석 상세/);
+  assert.deepEqual(withMining.detail.head.map(c => c.text), ["출발", "조금 드묾", "드묾", "전설", "지존", "예상 채굴"]);
+  assert.equal(withMining.detail.head[4].title, "지존의 원석");
+  assert.deepEqual(withMining.detail.rows.map(r => r.map(c => c.text)), [
     ["1층", "4.05개", "3.43개", "1.8개", "0.13개", "45초"],
     ["150층", "2.32개", "2.81개", "1.99개", "0.17개", "15초"],
     ["100층", "3.1개", "3개", "1.5개", "0.01개 미만", "30초"],
   ]);
-  // 최고 기댓값 강조: 지존은 150층 행(0.17)만, 전설은 150층 행(1.99)만
-  assert.equal(withMining.rows[1][4].className, "exp-loot-max mega");
-  assert.equal(withMining.rows[1][4].title, "이 원석의 최고 기댓값");
-  assert.equal(withMining.rows[0][4].className, "");
-  assert.equal(withMining.rows[1][3].className, "exp-loot-max legendary");
-  assert.equal(withMining.rows[1][3].title, "이 원석의 최고 기댓값");
-  assert.equal(withMining.rows[2][4].className, "");
-  assert.equal(withMining.lines.length, 1);
-  assert.match(withMining.lines[0], /예상 채굴/);
+  assert.equal(withMining.detail.rows[1][4].className, "exp-loot-max mega");
+  assert.equal(withMining.detail.rows[1][3].className, "exp-loot-max legendary");
 });
 
-test("원석 표: 예상 채굴이 없으면 5열, 지존이 전부 0이면 강조하지 않는다", () => {
+test("원석 표: 예상 채굴이 없으면 기본 4열(조금 드묾 숨김), 상세는 5열, 지존이 전부 0이면 강조하지 않는다", () => {
   const table = renderTable([
     {from: 1, uncommon: 2, rare: 1, legendary: .3, mega: 0},
     {from: 150, uncommon: 1.5, rare: .9, legendary: .2, mega: 0},
   ]);
   assert.equal(table.aria, "출발층별 평균 원석 획득량");
-  assert.deepEqual(table.head.map(c => c.text), ["출발", "조금 드묾", "드묾", "전설", "지존"]);
-  assert.deepEqual(table.rows.map(r => r[4].text), ["0개", "0개"]);
-  assert.deepEqual(table.rows.map(r => r[4].className), ["", ""]);
+  assert.deepEqual(table.head.map(c => c.text), ["출발", "드묾", "전설", "지존"]);
+  assert.deepEqual(table.rows.map(r => r[3].text), ["0개", "0개"]);
+  assert.deepEqual(table.rows.map(r => r[3].className), ["", ""]);
+  assert.deepEqual(table.detail.head.map(c => c.text), ["출발", "조금 드묾", "드묾", "전설", "지존"]);
+  assert.deepEqual(table.detail.rows.map(r => r[0].text), ["1층", "150층"]);
+  assert.deepEqual(table.detail.rows.map(r => r[1].text), ["2개", "1.5개"]);
   assert.equal(table.lines.length, 0);
   // 지존만 값이 있는 경우: 지존 열만 강조된다
   const onlyMega = renderTable([{from: 150, uncommon: 0, rare: 0, legendary: 0, mega: .02}]);
-  assert.equal(onlyMega.rows[0][4].className, "exp-loot-max mega");
-  assert.deepEqual(onlyMega.rows[0].slice(1, 4).map(c => c.className), ["", "", ""]);
+  assert.equal(onlyMega.rows[0][3].className, "exp-loot-max mega");
+  assert.deepEqual(onlyMega.rows[0].slice(1, 4).map(c => c.className), ["", "", "exp-loot-max mega"]);
   // 예전 계산 결과처럼 mega 키가 없어도 0으로 표시하고 예외가 나지 않는다
   const legacy = renderTable([{from: 1, uncommon: 1, rare: 1, legendary: 1}]);
-  assert.equal(legacy.rows[0][4].text, "0개");
+  assert.equal(legacy.rows[0][3].text, "0개");
 });
 
 test("스타일·Safari 사본 동기화: 지존 최고값 강조 CSS 와 내장 엔진·UI", () => {
@@ -226,6 +248,8 @@ test("스타일·Safari 사본 동기화: 지존 최고값 강조 CSS 와 내장
   const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
   const engine = lootSrc.replace('"use strict";\n\n', "").trim();
   assert.ok(safari.includes(engine), "Safari 내장 expedition-loot 엔진이 일치하지 않습니다");
-  assert.ok(safari.includes(`const labels = ["출발", "조금 드묾", "드묾", "전설", "지존"]`), "Safari 내장 UI 라벨 누락");
+  assert.ok(safari.includes(`전체 원석 상세 (조금 드묾 포함)`), "Safari 내장 UI 라벨 누락");
+  assert.ok(safari.includes(`{uncommon: "조금 드묾", rare: "드묾", legendary: "전설", mega: "지존"}`), "Safari 내장 등급 라벨 누락");
+  assert.ok(safari.includes(popupSrc.slice(popupSrc.indexOf("function renderExpeditionLoot("), popupSrc.indexOf("function renderExpeditionOrderComparison("))), "Safari 내장 renderExpeditionLoot 불일치");
   assert.ok(safari.includes(`.exp-loot-max.mega { color: #c85bd6;`), "Safari 내장 CSS 누락");
 });

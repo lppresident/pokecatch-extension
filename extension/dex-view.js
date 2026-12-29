@@ -128,6 +128,7 @@ function setupDexView(data) {
         action.title = row.name + " 교환 목표";
         action.setAttribute("aria-label", row.name + " 교환 목표");
         action.addEventListener("click", () => {
+          if (typeof setGuideTab === "function") setGuideTab("trade");
           activateTab(true);
           shinyTradePanel.setTarget(mode === "shiny" ? "shiny" : "level", row.id);
         });
@@ -256,8 +257,8 @@ function setupDexView(data) {
     renderedSignature = signature;
   }
 
+  // v0.5.0: 내 도감 / 교환 are equal top-level tabs controlled by guide-navigation.js.
   function activateTab(exchange) {
-    showGuideView(exchange ? "trade" : "dex");
     panel.hidden = false;
     panel.setAttribute("aria-label", exchange ? "교환" : "내 도감");
     open.setAttribute("aria-expanded", String(!exchange));
@@ -270,16 +271,6 @@ function setupDexView(data) {
   sendButton.addEventListener("click", () => { mode = "send"; render(); });
   level100Button.addEventListener("click", () => { mode = "level100"; render(); });
   receiveButton.addEventListener("click", () => { mode = "receive"; render(); });
-  for (const [button, exchange] of [[open, false], [tradeTab, true]]) {
-    button.addEventListener("click", () => {
-      if (button.getAttribute("aria-expanded") === "true") {
-        showGuideView("game");
-        return;
-      }
-      activateTab(exchange);
-      void refreshGame(true);
-    });
-  }
   ownedButton.addEventListener("click", () => { mode = "owned"; render(); });
   missingButton.addEventListener("click", () => { mode = "normal"; render(); });
   shinyButton.addEventListener("click", () => { mode = "shiny"; render(); });
@@ -354,6 +345,7 @@ function setupDexView(data) {
     if (!panel.hidden) render();
   }
   setData(data);
+  setData.show = activateTab;
   return setData;
 
 }

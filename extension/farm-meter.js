@@ -198,6 +198,7 @@ const farmMeter = (() => {
     root.hidden = tabId === null || !expanded;
     shortcut.disabled = tabId === null;
     shortcut.setAttribute("aria-expanded", String(!root.hidden));
+    shortcut.setAttribute("aria-selected", String(!root.hidden));
     shortcut.toggleAttribute("data-running", Boolean(start));
     indicator.hidden = !start;
     toggle.disabled = !loaded || busy;
@@ -273,12 +274,12 @@ const farmMeter = (() => {
     }
   }
 
-  shortcut.addEventListener("click", () => {
-    if (tabId === null) return;
-    expanded = !expanded;
-    showGuideView(expanded ? "meter" : "game");
+  // v0.5.0: 재화 실측 is a top-level tab; guide-navigation.js opens/closes it.
+  function open() {
+    if (tabId === null || expanded) { render(); return; }
+    expanded = true;
     render();
-  });
+  }
   toggle.addEventListener("click", () => {
     const start = state.start;
     void perform(async (id, saved) => {
@@ -321,6 +322,7 @@ const farmMeter = (() => {
   setInterval(renderTimer, 1000);
   return {
     sync,
+    open,
     close() {
       if (!expanded) return;
       expanded = false;
@@ -331,6 +333,10 @@ const farmMeter = (() => {
 
 function syncFarmMeter(tab) {
   farmMeter.sync(tab);
+}
+
+function openFarmMeter() {
+  farmMeter.open();
 }
 
 function closeFarmMeter() {

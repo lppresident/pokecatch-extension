@@ -1,23 +1,28 @@
 "use strict";
 
-let rankProjectionSource = "owned";
-const rankProjectionExcluded = new Set();
-// Auto-fill candidates left out of the next empty-slot search (the fixed slots stay).
-const rankFillExcluded = new Set();
-let rankPickerSlot = null;
-const rankCustomEmpty = () => ({id:null, rank:5, shiny:false, taste:null});
+// v0.5.0: unified virtual lineup editor (design §4.3) — one editor opened from any
+// recommendation/current/partial/alternative/saved-entry card. The exact original
+// snapshot is kept apart from the user's virtual overrides, so changing only the
+// rank never recalculates the friend's shiny bonus or other preserved fields.
+const rankEntryLibraryKey = "pokecatch-guide.saved-entries.v1";
+const rankEntryLibraryKeyV2 = "pokecatch-guide.saved-entries.v2";
 const rankCustomStorage = "pokecatch-guide.custom-elite-v";
-let rankCustom = Array.from({length:6}, rankCustomEmpty);
+const lineupMaxSlots = 6;
+const lineupSupportNote = "이 모드는 가상 편성을 아직 지원하지 않아요. 지원: 엘리트, 전설 메가 레이드(엘리트·포획)";
+
+let rankEntryLibrary = [];
+let rankLegacyDraft = null;
+const lineupEditorOpenState = {open: false};
 
 function rankNode(id) { return document.getElementById(id); }
-function shinyOnlyFilterEnabled() { return typeof simulationFilters !== "undefined" && Boolean(simulationFilters.shinyOnly); }
-function rankButton(text, onClick) {
+function rankButton(text, onClick, className = "") {
   const button = document.createElement("button");
   button.type = "button"; button.textContent = text;
+  if (className) button.className = className;
   button.addEventListener("click", onClick);
   return button;
 }
-function rankSelect(options, value, label, onChange) {
+function rankSelect(options, value, label, onChange, disabled = false) {
   const select = document.createElement("select");
   select.setAttribute("aria-label", label);
   for (const [key, text] of options) {
@@ -25,344 +30,1266 @@ function rankSelect(options, value, label, onChange) {
     option.value = key; option.textContent = text; select.append(option);
   }
   select.value = String(value ?? "");
+  select.disabled = disabled;
   select.addEventListener("change", () => onChange(select.value));
   return select;
 }
-function rankLoadCustom() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(rankCustomStorage));
-    if (Array.isArray(saved) && saved.length === 6) rankCustom = saved.map(row => {
-      const mon = projectionMember(row ?? {}, 0, null);
-      return mon ? {id:mon.id, rank:mon.rank, shiny:mon.shiny, taste:mon.taste} : rankCustomEmpty();
-    });
-  } catch {}
-}
-function rankSaveCustom() {
-  try { localStorage.setItem(rankCustomStorage, JSON.stringify(rankCustom)); } catch {}
-}
-function rankCustomMembers() {
-  return rankCustom.map((row, index) => projectionMember(row, index, game?.registeredShinyDex)).filter(Boolean);
-}
-function rankProjectionMembers() {
-  if (rankProjectionSource === "all") {
-    const shinyOnly = shinyOnlyFilterEnabled();
-    return projectionAllMembers({shiny:shinyOnly || rankNode("rank-all-shiny").checked,
-      maxTaste:rankNode("rank-all-taste").checked, registered:game?.registeredShinyDex})
-      .filter(mon=>!rankProjectionExcluded.has(mon.id) && (!shinyOnly || mon.shiny));
-  }
-  if (rankProjectionSource === "custom") return rankCustomMembers();
-  return rankFiveCandidatePool(candidates).pool;
-}
-function rankProjectionKind() {
-  return rankProjectionSource === "all" ? "elite-rank-five-all"
-    : rankProjectionSource === "custom" ? "elite-rank-five-custom" : "elite-rank-five";
-}
-function rankCustomSummary() {
-  const members = rankCustomMembers();
-  rankNode("rank-custom-count").textContent = `고정 ${members.length}/6 · 남은 자리 ${6 - members.length} · 전설 ${members.filter(mon => mon.profile.legendary).length}/1 · 메가 ${members.filter(mon => mon.profile.mega).length}/1 · Lv.100`;
-  rankNode("rank-custom-error").textContent = projectionTeamError(members, false) ?? "";
-  renderRankFillExclusions();
-}
-function renderRankFillExclusions() {
-  const panel = rankNode("rank-fill-exclusion-panel");
-  if (!panel) return;
-  panel.hidden = !rankFillExcluded.size;
-  rankNode("rank-fill-exclusion-count").textContent = `빈 자리 탐색 제외 ${rankFillExcluded.size}종 · 다시 탐색 시 적용`;
-  const root = rankNode("rank-fill-exclusion-chips");
-  root.replaceChildren();
-  for (const id of rankFillExcluded) {
-    root.append(rankButton((gameData.dex[id]?.name ?? id) + " ×", () => {
-      rankFillExcluded.delete(id);
-      renderRankFillExclusions();
-      resetSimulation();
-    }));
-  }
-}
-function rankFillCandidates(fixed) {
-  const used = new Set(fixed.map(mon => mon.id));
-  const shinyOnly = shinyOnlyFilterEnabled();
-  return projectionDex(true).filter(({id}) => !used.has(id) && !rankFillExcluded.has(id) && (!shinyOnly || projectionCanShiny(id)))
-    .map(({id}) => ({id, rank:5, shiny:shinyOnly, taste:null}));
-}
-function rankCustomChanged() {
-  rankSaveCustom(); rankCustomSummary();
-  resetSimulation();
-}
-function rankTasteSummary(id, value, raw=false) {
-  const taste = raw ? value : projectionNormalizeTaste(id,value);
+function rankTasteSummary(id, value, raw = false) {
+  const taste = raw ? value : projectionNormalizeTaste(id, value);
   if (!taste) return "포록 없음";
-  const effects=[];
-  for(const key of projectionTasteStats){
-    const count=Math.max(0,Math.min(25,Number(taste.up?.[key])||0))/25;
-    if(count>0){
-      const pct=20*(0.6*(1-(1-count)**2)+0.4*count);
+  const effects = [];
+  for (const key of projectionTasteStats) {
+    const count = Math.max(0, Math.min(25, Number(taste.up?.[key]) || 0)) / 25;
+    if (count > 0) {
+      const pct = 20 * (0.6 * (1 - (1 - count) ** 2) + 0.4 * count);
       effects.push(`${projectionTasteLabels[key]} +${+pct.toFixed(2)}%`);
     }
   }
-  if(projectionTasteStats.includes(taste.h))effects.push(`${projectionTasteLabels[taste.h]} −20%`);
-  return effects.join(" · ")||"포록 없음";
+  if (projectionTasteStats.includes(taste.h)) effects.push(`${projectionTasteLabels[taste.h]} −20%`);
+  return effects.join(" · ") || "포록 없음";
 }
-function rankRenderSlots() {
-  const root = rankNode("rank-custom-rows");
-  const picker = rankNode("rank-custom-picker");
-  if (root.contains(picker)) {
-    rankClosePicker();
-    rankNode("rank-five-custom-settings").append(picker);
+
+/* ---------- unified lineup state ---------- */
+const lineupState = {
+  open: false,
+  source: "blank",
+  context: null,
+  origin: null,
+  slots: Array.from({length: lineupMaxSlots}, () => null),
+  excluded: [],            // {type:"uid"|"species", key, speciesId, label, uid?}
+  searchSource: "owned",   // owned | ownedV | all
+  allShiny: false,
+  allTaste: false,
+  pickerSlot: null,
+  fillResult: null,
+  fillLookup: null,
+  draftAtSearch: null,
+  requestId: 0,
+  busy: null,              // null | "fill" | "exact" | "search"
+  lastCalc: null,
+  lastCalcSignature: null,
+  legacyNote: "",
+};
+
+function lineupIsSupported(context = currentLineupContext()) {
+  if (!context) return false;
+  if (context.mode === "elite") return true;
+  return context.mode === "capture" && Boolean(context.legendaryMega);
+}
+function currentLineupContext() {
+  if (typeof game === "undefined" || !game?.screen) return null;
+  const screen = game.screen;
+  const mode = screen.mode;
+  if (mode !== "elite" && mode !== "capture") return null;
+  if (typeof observedThreat === "undefined" || !observedThreat?.target) return null;
+  const targetId = Number(screen.target) || Number(Object.keys(gameData.dex).find(id => gameData.dex[id] === observedThreat.target));
+  const opponentTier = typeof chosenOpponentTier === "function" ? chosenOpponentTier(false) ?? null : null;
+  const stage = opponentTier ?? (typeof raidOpponentStage === "function" ? raidOpponentStage(screen, mode) : null);
+  return {
+    mode, target: targetId, zone: screen.zone ?? targetId, level: screen.level,
+    size: screen.size, legendaryMega: Boolean(screen.legendaryMega), worldBoss: Boolean(screen.worldBoss),
+    chroma: screen.chroma ?? null, night: screen.night, region: screen.region,
+    opponentTier, opponentStage: stage,
+    stageLabel: stage ? raidOpponentLabel(stage, Boolean(screen.legendaryMega)) : "",
+    bossName: observedThreat.target.name,
+    label: [simulationModeTitle(mode), observedThreat.target.name, stage ? raidOpponentLabel(stage, Boolean(screen.legendaryMega)) : ""].filter(Boolean).join(" · "),
+    screen: {...screen}, threat: observedThreat,
+    trials: simSettings.directTrials,
+    liveTeam: mode === "elite" || mode === "capture" ? gameLineupTeam() : [],
+  };
+}
+function gameLineupTeam() {
+  // The exact current/saved team for this boss, as roster indices (only when the
+  // game shows this boss). For an independent boss analysis the roster reader
+  // already gives the saved zone team, so this stays the same team.
+  const screen = game?.screen;
+  if (!screen || !Array.isArray(screen.selected) || !screen.selected.length) return [];
+  if (screen.selectedCount != null && screen.selectedCount !== screen.selected.length) return [];
+  return screen.selected.slice(0, lineupMaxSlots).map(rosterIndex => ({id: rosterIndex}));
+}
+
+function lineupSnapshotFromRoster(mon, slot) {
+  if (!mon) return null;
+  const formId = mon.speciesId ?? mon.id;
+  const profile = gameData.dex[formId] ?? mon.profile;
+  const snapshot = {
+    ...mon,
+    id: formId,
+    profile,
+    slot,
+    rosterIndex: mon.rosterIndex,
+    bannedMoves: Array.isArray(mon.bannedMoves) ? [...mon.bannedMoves] : [],
+    taste: mon.taste ? {h: mon.taste.h, up: {...(mon.taste.up ?? {})}} : null,
+  };
+  return snapshot;
+}
+function lineupSnapshotFromMember(member, roster, slot) {
+  if (!member || member.missing) return null;
+  const mon = roster.find(entry => entry.rosterIndex === member.id);
+  if (!mon) return {missing: true, slot, id: member.speciesId ?? member.id ?? null, rosterIndex: member.id,
+    label: `자리 ${slot + 1} · 개체 정보를 찾지 못했어요`};
+  const formId = member.speciesId ?? mon.id;
+  const profile = gameData.dex[formId] ?? mon.profile;
+  return lineupSnapshotFromRoster({...mon, id: formId, profile, level: member.level ?? mon.level,
+    speciesId: member.speciesId, formFrom: member.formFrom}, slot);
+}
+function lineupVirtualMember(slot, settings) {
+  const mon = projectionMember({...settings, level: undefined}, 2000 + slot, game?.registeredShinyDex);
+  if (!mon) return null;
+  mon.level = Math.max(1, Math.min(100, Number(settings.level) || 100));
+  mon.rosterIndex = -(2001 + slot);
+  mon.virtual = true;
+  mon.slot = slot;
+  return mon;
+}
+
+function lineupSlotBase(slot) { return slot?.base ?? null; }
+function lineupEffectiveMember(slot) {
+  if (!slot?.base || slot.missing) return null;
+  const base = slot.base;
+  if (!slot.override) return base;
+  const next = {...base};
+  if (slot.override.rank != null && !base.lent) {
+    next.rank = Math.max(0, Math.min(5, Math.floor(Number(slot.override.rank))));
+    next.rankKnown = true;
   }
-  const opened = new Set([...root.querySelectorAll("details[open]")].map(node => node.dataset.slot));
-  root.replaceChildren();
-  rankCustom.forEach((row, index) => {
-    const profile = gameData.dex[row.id];
-    const slot = document.createElement("div");
-    slot.className = "rank-slot";
-    const top = document.createElement("div");
-    top.className = "rank-slot-top";
-    const choose = rankButton(row.id ? profile.name : (index + 1) + "번 포켓몬 선택", () => rankOpenPicker(index));
-    choose.className = "rank-slot-name";
-    choose.setAttribute("aria-label", `${index + 1}번 ${profile?.name ?? "포켓몬 선택"}`);
-    if (profile) {
-      choose.replaceChildren();
-      globalThis.pokemonIcons.label(choose, row.id, profile.name, row.shiny);
+  if (slot.override.level != null) next.level = Math.max(1, Math.min(100, Math.floor(Number(slot.override.level))));
+  if (slot.override.shiny != null && projectionCanShiny(next.id)) {
+    next.shiny = Boolean(slot.override.shiny);
+    if (next.shiny) {
+      if (next.shinyBonus == null) {
+        next.shinyBonus = next.lent ? 0.1 : projectionShinyBonus(next.id, game?.registeredShinyDex);
+        next.shinyBonusEstimated = next.lent ? true : undefined;
+      }
+    } else {
+      next.shinyBonus = undefined;
+      next.shinyBonusEstimated = undefined;
     }
-    const remove = rankButton("×", () => { rankCustom[index] = rankCustomEmpty(); rankRenderSlots(); rankCustomChanged(); });
-    remove.className = "rank-slot-remove";
-    remove.setAttribute("aria-label", (index + 1) + "번 포켓몬 제거");
-    remove.hidden = !profile;
-    top.append(choose, remove);
-    slot.append(top);
-    if (profile) {
-      const basics = document.createElement("div");
-      basics.className = "rank-slot-basics";
-      const rank = rankSelect([["0","랭크 0"], ["1","랭크 I"], ["2","랭크 II"], ["3","랭크 III"], ["4","랭크 IV"], ["5","랭크 V"]],
-        row.rank, (index+1)+"번 랭크", value => { row.rank = +value; rankCustomChanged(); });
-      const shiny = document.createElement("label");
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox"; checkbox.checked = row.shiny; checkbox.disabled = !projectionCanShiny(row.id);
-      checkbox.addEventListener("change", () => { row.shiny = checkbox.checked; rankRenderSlots(); rankCustomChanged(); });
-      shiny.append(checkbox, " 이로치");
-      basics.append(rank, shiny);
-      slot.append(basics);
-      const taste = document.createElement("details");
-      taste.dataset.slot = String(index); taste.open = opened.has(String(index));
-      const summary = document.createElement("summary");
-      summary.textContent = rankTasteSummary(row.id,row.taste);
-      taste.append(summary);
-      const values = projectionNormalizeTaste(row.id,row.taste);
-      const selectedUp = values && projectionTasteStats.find(key=>values.up[key]>0);
-      const grid = document.createElement("div"); grid.className = "rank-taste-grid";
-      const up = rankSelect([["","포록 없음"], ...projectionTasteStats.map(key=>[key,projectionTasteLabels[key]+" +20%"])],
-        selectedUp, (index+1)+"번 상승 능력치", value=>{
-          row.taste = projectionSelectedTaste(row.id,value,values?.h);
-          rankRenderSlots(); rankCustomChanged();
+  }
+  if (slot.override.taste !== undefined) next.taste = slot.override.taste;
+  return next;
+}
+function lineupEffectiveMembers() {
+  return lineupState.slots.map(lineupEffectiveMember).filter(Boolean);
+}
+function lineupIsVirtualRank(slot) {
+  if (!slot?.base || slot.missing || slot.base.lent) return false;
+  return slot.override?.rank != null && Number(slot.override.rank) === 5 && Number(slot.base.rank) !== 5;
+}
+function lineupDraftSignature() {
+  return JSON.stringify({
+    context: lineupState.context ? [lineupState.context.mode, lineupState.context.target, lineupState.context.opponentStage,
+      lineupState.context.legendaryMega, lineupState.context.chroma] : null,
+    slots: lineupState.slots.map(slot => slot?.base ? {
+      key: lineupSlotKey(slot), missing: Boolean(slot.missing), virtual: Boolean(slot.base.virtual),
+      override: slot.override ?? null, baseRank: slot.base.rank, baseLevel: slot.base.level,
+      baseShiny: baseShiny(slot.base), baseId: slot.base.id,
+    } : null),
+    excluded: lineupState.excluded.map(row => [row.type, row.key, row.speciesId]).sort(),
+    searchSource: lineupState.searchSource, allShiny: lineupState.allShiny, allTaste: lineupState.allTaste,
+  });
+}
+function baseShiny(mon) { return Boolean(mon?.shiny); }
+function lineupSlotKey(slot) {
+  const base = slot?.base;
+  if (!base) return "";
+  return base.guideUid ?? (base.virtual ? "v:" + base.id : "r:" + base.rosterIndex + ":" + base.id);
+}
+function lineupSpeciesKey(mon) {
+  return typeof teamSpeciesKey === "function" ? teamSpeciesKey(mon) : String(projectionBase(mon.id));
+}
+function lineupExcludedMatch(mon, extraKey = null) {
+  if (!mon) return false;
+  const uid = extraKey ?? mon.guideUid ?? (mon.virtual ? null : "r:" + mon.rosterIndex);
+  const species = lineupSpeciesKey(mon);
+  return lineupState.excluded.some(row => {
+    if (row.type === "species") return row.speciesId === species || row.speciesId === String(projectionBase(mon.id));
+    if (row.type === "uid") return uid != null && row.key === uid;
+    return false;
+  });
+}
+function lineupMemberKey(mon) {
+  if (!mon) return null;
+  if (mon.virtual) return "v:" + mon.id;
+  return mon.guideUid ?? "r:" + mon.rosterIndex;
+}
+function lineupAddExclusion(slot) {
+  const base = slot?.base;
+  if (!base || slot.missing) return;
+  if (base.virtual) {
+    const species = lineupSpeciesKey(base);
+    if (!lineupState.excluded.some(row => row.type === "species" && row.speciesId === species))
+      lineupState.excluded.push({type: "species", key: "species:" + species, speciesId: species, label: base.profile?.name ?? String(base.id)});
+  } else {
+    const key = lineupMemberKey(base);
+    if (!lineupState.excluded.some(row => row.type === "uid" && row.key === key))
+      lineupState.excluded.push({type: "uid", key, speciesId: lineupSpeciesKey(base),
+        label: (base.profile?.name ?? String(base.id)) + (base.lent ? " · 대여" : ""), uid: key});
+  }
+  lineupState.fillResult = null;
+}
+function lineupDraftChanged() {
+  lineupState.fillResult = null;
+  lineupState.fillLookup = null;
+  // A stale result must never be applied after the draft changed.
+  if (lineupState.busy === "fill" && lineupState.draftAtSearch && lineupState.draftAtSearch !== lineupDraftSignature()) {
+    lineupState.requestId++;
+    lineupState.busy = null;
+  }
+  renderLineupEditor();
+  if (typeof resetSimulation === "function" && !lineupEditorOpenState.open) resetSimulation();
+}
+
+/* ---------- opening the editor ---------- */
+function openLineupEditor({source = "blank", team = [], roster = candidates, context = currentLineupContext(),
+    label = "", legacyNote = "", fromEntry = null} = {}) {
+  if (!lineupIsSupported(context)) {
+    if (typeof message === "function") message(lineupSupportNote);
+    return false;
+  }
+  const previousOrigin = lineupState.open ? lineupState.origin : null;
+  const origin = previousOrigin ?? (typeof lastSimulationView !== "undefined" && lastSimulationView
+    ? {...lastSimulationView} : null);
+  const slots = Array.from({length: lineupMaxSlots}, () => null);
+  let input = team;
+  if (source === "entry" && fromEntry?.team) {
+    input = fromEntry.team.map(row => ({...row}));
+  } else if (Array.isArray(team) && team.length && typeof team[0] === "number") {
+    input = team.slice(0, lineupMaxSlots).map(rosterIndex => ({id: rosterIndex}));
+  }
+  for (let slot = 0; slot < lineupMaxSlots; slot++) {
+    const member = input[slot];
+    if (!member) continue;
+    if (fromEntry) {
+      // Saved entries store snapshots directly (no live roster index required).
+      const snap = lineupSnapshotFromEntryMember(member, slot);
+      if (snap) slots[slot] = {base: snap, override: null, missing: Boolean(snap.missing)};
+    } else if (typeof member === "object") {
+      const snap = lineupSnapshotFromMember(member, roster, slot);
+      if (snap) slots[slot] = {base: snap, override: null, missing: Boolean(snap.missing)};
+    }
+  }
+  lineupState.open = true;
+  lineupEditorOpenState.open = true;
+  lineupState.source = source;
+  lineupState.context = {...context, label: label || context.label};
+  lineupState.origin = origin;
+  lineupState.slots = slots;
+  lineupState.excluded = fromEntry?.excluded ? fromEntry.excluded.map(row => ({...row})) : [];
+  lineupState.searchSource = "owned";
+  lineupState.allShiny = false;
+  lineupState.allTaste = false;
+  lineupState.pickerSlot = null;
+  lineupState.fillResult = null;
+  lineupState.fillLookup = null;
+  lineupState.draftAtSearch = null;
+  lineupState.requestId++;
+  lineupState.busy = null;
+  lineupState.lastCalc = null;
+  lineupState.lastCalcSignature = null;
+  lineupState.legacyNote = legacyNote ?? "";
+  const panel = rankNode("lineup-editor");
+  if (panel) panel.hidden = false;
+  renderLineupEditor();
+  if (panel) panel.scrollIntoView?.({block: "start"});
+  return true;
+}
+function lineupSnapshotFromEntryMember(member, slot) {
+  if (!member) return null;
+  if (member.missing) return {missing: true, slot, id: member.id ?? null, label: member.label ?? "개체 정보 없음"};
+  const profile = gameData.dex[member.id];
+  if (!profile) return {missing: true, slot, id: member.id ?? null, label: "개체 정보를 찾지 못했어요"};
+  const shiny = Boolean(member.shiny) && projectionCanShiny(member.id);
+  const base = {
+    ...(member.virtual ? {} : {}),
+    id: member.id, profile, slot,
+    guideUid: member.uid ?? member.guideUid, rosterIndex: member.rosterIndex ?? -(3000 + slot),
+    level: Math.max(1, Math.min(100, Number(member.level) || 100)),
+    rank: Math.max(0, Math.min(5, Number(member.rank) || 0)), rankKnown: member.rankKnown !== false,
+    shiny, shinyBonus: shiny ? (member.shinyBonus != null ? member.shinyBonus : (member.lent ? .1 : projectionShinyBonus(member.id, game?.registeredShinyDex))) : undefined,
+    shinyBonusEstimated: Boolean(member.shinyBonusEstimated) && shiny,
+    statMult: Number.isFinite(member.statMult) && member.statMult > 0 ? member.statMult : 1,
+    taste: member.taste ? {h: member.taste.h, up: {...(member.taste.up ?? {})}} : null,
+    bannedMoves: Array.isArray(member.bannedMoves) ? [...member.bannedMoves] : [],
+    lent: Boolean(member.lent), lentFrom: member.lentFrom, friendName: member.friendName,
+    lootBonus: member.lootBonus ?? 0, virtual: Boolean(member.virtual),
+  };
+  if (member.legacyV1) {
+    // v1 saved entries kept level/rank/shiny/taste only; don't invent bonuses or bans.
+    base.legacyV1 = true;
+  }
+  return base;
+}
+
+function lineupRestoreOrigin() {
+  const origin = lineupState.origin;
+  if (!origin || typeof renderWithCalculationRoster !== "function") return false;
+  const parent = rankNode("sim-results");
+  if (parent) { parent.replaceChildren(); delete parent.dataset.raidOutput; }
+  renderWithCalculationRoster(origin.kind, origin.result, origin.roster);
+  const status = rankNode("sim-status");
+  if (status) status.textContent = (status.textContent ? status.textContent + " · " : "") + "원본 결과로 돌아왔어요";
+  return true;
+}
+function lineupClose({restore = true} = {}) {
+  if (!lineupState.open) return;
+  lineupState.open = false;
+  lineupEditorOpenState.open = false;
+  lineupState.requestId++;
+  lineupState.busy = null;
+  const panel = rankNode("lineup-editor");
+  if (panel) panel.hidden = true;
+  // The original result stays restorable from the lineup result card even after
+  // the editor closes; only a new editor session replaces origin.
+  if (restore) lineupRestoreOrigin();
+}
+
+/* ---------- editor rendering ---------- */
+function lineupMemberTitle(mon) {
+  if (!mon) return "";
+  const name = mon.profile?.name ?? gameData.dex[mon.id]?.name ?? `도감 #${mon.id}`;
+  return `${mon.shiny ? "✦ " : ""}${name}${mon.lent ? " · 대여" + (mon.friendName ? `(${mon.friendName})` : "") : ""}`;
+}
+function lineupSlotMetaText(mon, slot) {
+  const parts = [];
+  if (slot.base?.missing) parts.push("개체 정보를 불러오지 못했어요. 이 자리는 계산할 수 없어요.");
+  if (mon) {
+    parts.push(`Lv.${mon.level}`);
+    if (mon.lent) parts.push("대여 · 실제 스펙 유지");
+    else parts.push(simRankLabel(mon));
+    if (mon.shiny) parts.push("이로치" + (mon.shinyBonus != null ? ` +${Math.round(mon.shinyBonus * 100)}%${mon.shinyBonusEstimated ? "(추정)" : ""}` : ""));
+    if (mon.taste) parts.push("포록 " + rankTasteSummary(mon.id, mon.taste, true));
+    if (mon.statMult && mon.statMult !== 1) parts.push(`능력치 ×${mon.statMult}`);
+    if (mon.bannedMoves?.length) parts.push(`금지기 ${mon.bannedMoves.length}`);
+    if (mon.virtual) parts.push("가상 개체");
+  }
+  return parts.join(" · ");
+}
+function lineupTagNodes(slot, mon) {
+  const tags = [];
+  const add = (text, cls) => {
+    const span = document.createElement("span");
+    span.className = cls; span.textContent = text; tags.push(span);
+  };
+  if (slot.base && !slot.missing) {
+    if (slot.base.virtual) add("전체 도감 가상", "is-virtual");
+    else add("원본 스냅샷", "is-origin");
+    if (slot.override?.rank != null && !slot.base.lent) {
+      const from = simRankLabel(slot.base);
+      const to = simRankLabel({rank: slot.override.rank, rankKnown: true});
+      add(`${from} → ${to} (가상)`, "is-virtual");
+    }
+    if (slot.override?.level != null) add(`Lv.${slot.base.level} → ${slot.override.level} (가상)`, "is-virtual");
+    if (slot.override?.shiny != null) add("이로치 가정 변경", "is-virtual");
+    if (slot.base.lent) add("대여 소유자 보너스 유지", "is-origin");
+    if (slot.base.legacyV1) add("v1 저장 · 일부 필드 복원 불가", "is-missing");
+  }
+  if (slot.missing) add("누락 정보 · 계산 불가", "is-missing");
+  return tags;
+}
+function lineupRankOptions() {
+  return [["0", "랭크 0"], ["1", "랭크 I"], ["2", "랭크 II"], ["3", "랭크 III"], ["4", "랭크 IV"], ["5", "랭크 V"]];
+}
+function lineupRenderSlots() {
+  const root = rankNode("lineup-slots");
+  if (!root) return;
+  root.replaceChildren();
+  lineupState.slots.forEach((slot, index) => {
+    const box = document.createElement("div");
+    box.className = "lineup-slot" + (!slot?.base ? " is-empty" : slot.base.virtual ? " is-virtual" : "");
+    box.dataset.lineupSlot = String(index);
+    const mon = lineupEffectiveMember(slot);
+    if (!slot?.base || slot.missing) {
+      const head = document.createElement("div");
+      head.className = "lineup-slot-head";
+      const pick = rankButton(slot?.missing ? "다른 개체 선택" : `${index + 1}번 포켓몬 선택`,
+        () => lineupOpenPicker(index), "lineup-slot-name");
+      pick.dataset.lineupPick = String(index);
+      head.append(pick);
+      box.append(head);
+      if (slot?.missing) {
+        const tags = document.createElement("div");
+        tags.className = "lineup-slot-tags";
+        for (const node of lineupTagNodes(slot, null)) tags.append(node);
+        box.append(tags);
+        const note = document.createElement("p");
+        note.className = "detail";
+        note.textContent = slot.base.label ?? "개체 정보를 찾지 못했어요.";
+        box.append(note);
+      }
+      root.append(box);
+      return;
+    }
+    const head = document.createElement("div");
+    head.className = "lineup-slot-head";
+    const choose = rankButton(lineupMemberTitle(mon) || `${index + 1}번`, () => lineupOpenPicker(index), "lineup-slot-name");
+    choose.dataset.lineupPick = String(index);
+    if (mon) {
+      choose.replaceChildren();
+      globalThis.pokemonIcons?.label?.(choose, mon.id, lineupMemberTitle(mon), Boolean(mon.shiny));
+    }
+    const menu = document.createElement("details");
+    menu.className = "lineup-slot-menu";
+    const summary = document.createElement("summary");
+    summary.textContent = "⋯";
+    summary.setAttribute("aria-label", `${index + 1}번 자리 메뉴`);
+    const body = document.createElement("div");
+    body.className = "lineup-slot-menu-body";
+    body.append(
+      rankButton("자리 비우기", () => { lineupState.slots[index] = null; lineupClosePicker(); lineupDraftChanged(); }),
+      rankButton("제외하고 대체 추천", () => {
+        lineupAddExclusion(slot);
+        lineupState.slots[index] = null;
+        lineupClosePicker();
+        lineupDraftChanged();
+      }));
+    menu.append(summary, body);
+    menu.addEventListener("toggle", () => {
+      if (!menu.open) return;
+      for (const other of root.querySelectorAll(".lineup-slot-menu[open]")) if (other !== menu) other.open = false;
+    });
+    head.append(choose, menu);
+    box.append(head);
+    const tags = document.createElement("div");
+    tags.className = "lineup-slot-tags";
+    for (const node of lineupTagNodes(slot, mon)) tags.append(node);
+    box.append(tags);
+    // Individual rank edit right on the card (lent copies keep their actual rank).
+    const rank = rankSelect(lineupRankOptions(), mon.lent ? slot.base.rank : mon.rank,
+      `${index + 1}번 ${lineupMemberTitle(mon)} 랭크`, value => {
+        const next = Number(value);
+        const override = {...(slot.override ?? {})};
+        if (slot.base.lent) return;
+        if (next === Number(slot.base.rank)) delete override.rank; else override.rank = next;
+        slot.override = Object.keys(override).length ? override : null;
+        lineupDraftChanged();
+      }, Boolean(slot.base.lent));
+    if (slot.base.lent) rank.title = "대여 개체는 실제 랭크와 소유자 보너스를 유지해요";
+    box.append(rank);
+    // Everything else lives in the folded detail.
+    const detail = document.createElement("details");
+    const detailSummary = document.createElement("summary");
+    detailSummary.textContent = "스펙 상세";
+    const detailBody = document.createElement("div");
+    detailBody.className = "lineup-slot-detail";
+    const meta = document.createElement("p");
+    meta.className = "detail";
+    meta.textContent = lineupSlotMetaText(mon, slot);
+    detailBody.append(meta);
+    if (!slot.base.lent) {
+      const levelLabel = document.createElement("label");
+      levelLabel.textContent = "레벨 ";
+      const levelInput = document.createElement("input");
+      levelInput.type = "number"; levelInput.min = "1"; levelInput.max = "100"; levelInput.inputMode = "numeric";
+      levelInput.value = String(mon.level);
+      levelInput.setAttribute("aria-label", `${index + 1}번 레벨`);
+      levelInput.addEventListener("change", () => {
+        const value = Math.max(1, Math.min(100, Math.floor(Number(levelInput.value) || slot.base.level)));
+        const override = {...(slot.override ?? {})};
+        if (value === Number(slot.base.level)) delete override.level; else override.level = value;
+        slot.override = Object.keys(override).length ? override : null;
+        lineupDraftChanged();
+      });
+      levelLabel.append(levelInput);
+      detailBody.append(levelLabel);
+      const shinyLabel = document.createElement("label");
+      const shinyBox = document.createElement("input");
+      shinyBox.type = "checkbox"; shinyBox.checked = Boolean(mon.shiny);
+      shinyBox.disabled = !projectionCanShiny(slot.base.id);
+      shinyBox.addEventListener("change", () => {
+        const override = {...(slot.override ?? {})};
+        if (shinyBox.checked === Boolean(slot.base.shiny)) delete override.shiny; else override.shiny = shinyBox.checked;
+        slot.override = Object.keys(override).length ? override : null;
+        lineupDraftChanged();
+      });
+      shinyLabel.append(shinyBox, " 이로치 가정");
+      detailBody.append(shinyLabel);
+      const values = projectionNormalizeTaste(slot.base.id, mon.taste);
+      const selectedUp = values && projectionTasteStats.find(key => values.up[key] > 0);
+      const tasteGrid = document.createElement("div");
+      tasteGrid.className = "rank-taste-grid";
+      const up = rankSelect([["", "포록 없음"], ...projectionTasteStats.map(key => [key, projectionTasteLabels[key] + " +20%"])],
+        selectedUp ?? "", `${index + 1}번 상승 능력치`, value => {
+          const nextTaste = value ? projectionSelectedTaste(slot.base.id, value, values?.h) : null;
+          const override = {...(slot.override ?? {})};
+          const baseTaste = projectionNormalizeTaste(slot.base.id, slot.base.taste);
+          if (JSON.stringify(nextTaste) === JSON.stringify(baseTaste)) delete override.taste; else override.taste = nextTaste;
+          slot.override = Object.keys(override).length ? override : null;
+          lineupDraftChanged();
         });
-      const down = rankSelect([["","감소 능력치"], ...projectionTasteStats.filter(key=>key!==selectedUp).map(key=>[key,projectionTasteLabels[key]+" −20%"])],
-        values?.h, (index+1)+"번 감소 능력치", value=>{
-          row.taste = projectionSelectedTaste(row.id,selectedUp || projectionDefaultUp(row.id),value);
-          rankRenderSlots(); rankCustomChanged();
+      const down = rankSelect([["", "감소 능력치"], ...projectionTasteStats.filter(key => key !== selectedUp)
+        .map(key => [key, projectionTasteLabels[key] + " −20%"])], values?.h ?? "", `${index + 1}번 감소 능력치`, value => {
+          const nextTaste = projectionSelectedTaste(slot.base.id, selectedUp || projectionDefaultUp(slot.base.id), value);
+          const override = {...(slot.override ?? {})};
+          const baseTaste = projectionNormalizeTaste(slot.base.id, slot.base.taste);
+          if (JSON.stringify(nextTaste) === JSON.stringify(baseTaste)) delete override.taste; else override.taste = nextTaste;
+          slot.override = Object.keys(override).length ? override : null;
+          lineupDraftChanged();
         });
       down.disabled = !selectedUp;
-      grid.append(up,down); taste.append(grid);
-      const actions = document.createElement("div"); actions.className = "rank-taste-actions";
-      actions.append(rankButton("공격형 기본", () => {
-        row.taste = projectionMaxTaste(row.id);
-        rankRenderSlots(); rankCustomChanged();
-      }), rankButton("초기화", () => {row.taste=null; rankRenderSlots(); rankCustomChanged();}));
-      taste.append(actions); slot.append(taste);
+      tasteGrid.append(up, down);
+      detailBody.append(tasteGrid);
+    } else {
+      const note = document.createElement("p");
+      note.className = "detail";
+      note.textContent = "대여 개체는 실제 랭크·소유자 이로치 보너스·스펙을 그대로 유지해요.";
+      detailBody.append(note);
     }
-    root.append(slot);
+    detail.append(detailSummary, detailBody);
+    box.append(detail);
+    root.append(box);
   });
-  rankCustomSummary();
 }
-function rankClosePicker() {
-  rankPickerSlot = null;
-  rankNode("rank-custom-picker").hidden = true;
+function lineupRenderExclusions() {
+  const panel = rankNode("lineup-exclusions");
+  if (!panel) return;
+  const rows = lineupState.excluded;
+  panel.hidden = !rows.length;
+  const count = rankNode("rank-fill-exclusion-count");
+  if (count) count.textContent = `후보 제외 ${rows.length}개 · 이 편집 세션에만 적용 · 다시 탐색 시 반영`;
+  const root = rankNode("rank-fill-exclusion-chips");
+  if (!root) return;
+  root.replaceChildren();
+  for (const row of rows) {
+    const details = document.createElement("details");
+    details.className = "lineup-exclusion-chip";
+    const summary = document.createElement("summary");
+    summary.textContent = row.label + " ×";
+    summary.setAttribute("aria-label", `${row.label} 제외 해제`);
+    summary.addEventListener("click", event => {
+      // Clicking the chip removes the exclusion; opening the detail toggles species scope.
+      if (!event.shiftKey && !details.open) {
+        event.preventDefault();
+        lineupState.excluded = lineupState.excluded.filter(item => item !== row);
+        lineupDraftChanged();
+      }
+    });
+    const body = document.createElement("div");
+    if (row.type === "uid") {
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.addEventListener("change", () => {
+        if (box.checked) {
+          row.type = "species"; row.key = "species:" + row.speciesId;
+          row.label = (gameData.dex[row.speciesId]?.name ?? row.label) + " (종·폼)";
+        }
+        lineupDraftChanged();
+      });
+      label.append(box, " 같은 종·폼 전체 제외");
+      body.append(label);
+    }
+    body.append(rankButton("제외 해제", () => {
+      lineupState.excluded = lineupState.excluded.filter(item => item !== row);
+      lineupDraftChanged();
+    }));
+    details.append(summary, body);
+    root.append(details);
+  }
 }
-function rankOpenPicker(index) {
-  rankPickerSlot = index;
+function lineupRenderFillResult() {
+  const root = rankNode("lineup-results");
+  if (!root) return;
+  root.replaceChildren();
+  const result = lineupState.fillResult;
+  if (!result) return;
+  const currentSignature = lineupDraftSignature();
+  const stale = result.signature !== currentSignature;
+  if (stale) {
+    const p = document.createElement("p");
+    p.className = "detail lineup-stale";
+    p.textContent = "편성이 바뀌어 이전 빈 자리 탐색 결과는 적용할 수 없어요. 다시 탐색해 주세요.";
+    root.append(p);
+    return;
+  }
+  const stage = result.scenarios?.[0];
+  if (!stage) return;
+  const combos = stage.combos ?? [];
+  if (!combos.length) {
+    const p = document.createElement("p");
+    p.className = "detail";
+    p.textContent = "조건에 맞는 빈 자리 조합을 찾지 못했어요. 제외 목록을 해제하거나 후보 가정을 바꿔 보세요. 랭크 0 개체는 자동으로 채우지 않아요.";
+    root.append(p);
+    return;
+  }
+  const sample = result.members ?? [];
+  const labelFor = member => {
+    const mon = sample.find(row => row.rosterIndex === member.id);
+    return mon?.name ?? (gameData.dex[member.speciesId ?? member.id]?.name ?? `도감 #${member.speciesId ?? member.id}`);
+  };
+  const renderCombo = (combo, index) => {
+    const card = document.createElement("article");
+    card.className = "lineup-combo";
+    const h = document.createElement("h3");
+    h.textContent = `${index + 1}순위 추천 조합`;
+    card.append(h);
+    const lineup = document.createElement("p");
+    lineup.textContent = combo.team.map(member => labelFor(member) + (member.formFrom ? " (폼)" : "")).join(" → ");
+    card.append(lineup);
+    const metric = document.createElement("p");
+    metric.textContent = `승률 ${simulationWinRate(combo)}${clearTimeLabel(combo, true)} · 평균 보스 HP ${Math.round(combo.damage * 100)}% 피해 · ${Number(combo.trials).toLocaleString("ko-KR")}회`;
+    card.append(metric);
+    card.append(rankButton("이 조합 적용", () => lineupApplyCombo(combo, result), "lineup-apply"));
+    return card;
+  };
+  root.append(renderCombo(combos[0], 0));
+  if (combos.length > 1) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = `상위 조합 대안 ${combos.length - 1}개`;
+    details.append(summary);
+    combos.slice(1).forEach((combo, index) => details.append(renderCombo(combo, index + 1)));
+    root.append(details);
+  }
+  const note = document.createElement("p");
+  note.className = "detail";
+  note.textContent = `휴리스틱 탐색 · 비교 조합 ${Number(result.compared ?? 0).toLocaleString("ko-KR")}개 · 최종 후보 검증 ${Number(stage.trials ?? result.verifyTrials ?? 0).toLocaleString("ko-KR")}회 — 완전 최적을 보장하지 않아요. 검증 횟수는 설정의 직접 편성 검증값을 따릅니다.`;
+  root.append(note);
+}
+function lineupRenderFindMenu() {
+  const menu = rankNode("lineup-find-menu");
+  if (menu) {
+    const allNote = rankNode("lineup-all-note");
+    if (allNote) allNote.hidden = !(rankNode("lineup-all-taste")?.checked);
+  }
+  const sourceSelect = rankNode("lineup-fill-source");
+  if (sourceSelect) sourceSelect.value = lineupState.searchSource;
+}
+function renderLineupEditor() {
+  if (!lineupState.open) return;
+  const context = lineupState.context;
+  const title = rankNode("lineup-editor-title");
+  if (title) title.textContent = "가상 편성" + (context?.label ? " · " + context.label : "");
+  const contextLine = rankNode("lineup-editor-context");
+  if (contextLine) {
+    const parts = [];
+    if (context) {
+      parts.push(context.label || "분석 대상");
+      if (context.opponentStage) {
+        const opponent = raidOpponentLabel(context.opponentStage, context.legendaryMega) || "";
+        if (opponent && !(context.label || "").includes(opponent)) parts.push("상대 " + opponent);
+      }
+      parts.push(`직접 검증 ${Number(simSettings.directTrials).toLocaleString("ko-KR")}회`);
+    }
+    parts.push("Lv.100 강제 없음 · 원본 스냅샷과 가상 변경 분리");
+    contextLine.textContent = parts.filter(Boolean).join(" · ");
+  }
+  const findMenu = rankNode("lineup-find-menu");
+  if (findMenu) {
+    findMenu.hidden = !lineupIsSupported(context);
+    const ownedBtn = rankNode("lineup-find-owned");
+    const allBtn = rankNode("lineup-find-all");
+    const unavailable = lineupState.busy || !lineupEffectiveMembers().length;
+    if (ownedBtn) ownedBtn.disabled = Boolean(unavailable);
+    if (allBtn) allBtn.disabled = Boolean(unavailable);
+    if (ownedBtn) ownedBtn.textContent = "내 보유 전체 V로 탐색" + (lineupState.searchSource === "all" ? "" : "");
+    if (allBtn) allBtn.textContent = "전체 도감 V로 탐색";
+  }
+  lineupRenderSlots();
+  lineupRenderExclusions();
+  const members = lineupEffectiveMembers();
+  const missingCount = lineupState.slots.filter(slot => slot?.missing).length;
+  const pairError = members.length ? projectionTeamError(members, false) : null;
+  const errorLine = rankNode("lineup-error");
+  if (errorLine) errorLine.textContent = pairError ?? (missingCount ? "정보를 불러오지 못한 자리가 있어 계산할 수 없어요." : "");
+  const summary = rankNode("lineup-summary");
+  if (summary) {
+    const virtualRanks = lineupState.slots.filter(lineupIsVirtualRank).length;
+    const virtualMembers = lineupState.slots.filter(slot => slot?.base?.virtual).length;
+    const lens = members.filter(mon => mon.lent).length;
+    summary.textContent = `편성 ${members.length}/${lineupMaxSlots} · 빈 자리 ${lineupMaxSlots - members.length} · 가상 V ${virtualRanks} · 전체 도감 가상 ${virtualMembers} · 대여 ${lens}`;
+  }
+  const fillButton = rankNode("lineup-fill-search");
+  const fillable = members.length >= 1 && members.length <= 5 && !pairError && !missingCount;
+  if (fillButton) {
+    fillButton.hidden = !fillable;
+    fillButton.disabled = !fillable || Boolean(lineupState.busy);
+    fillButton.textContent = `빈 자리 조합 탐색 · ${lineupMaxSlots - members.length}자리`;
+  }
+  const calculate = rankNode("lineup-calculate");
+  if (calculate) {
+    calculate.disabled = members.length !== lineupMaxSlots || Boolean(pairError) || missingCount > 0 || Boolean(lineupState.busy);
+    calculate.textContent = lineupState.busy === "exact" ? "계산 취소" : "이 편성으로 계산";
+  }
+  const allV = rankNode("lineup-all-v");
+  if (allV) allV.disabled = !members.length || Boolean(lineupState.busy);
+  const restore = rankNode("lineup-restore");
+  if (restore) restore.disabled = Boolean(lineupState.busy);
+  lineupRenderFindMenu();
+  lineupRenderFillResult();
+  const status = rankNode("lineup-status");
+  if (status && !lineupState.busy) {
+    const notes = [];
+    if (lineupState.legacyNote) notes.push(lineupState.legacyNote);
+    if (lineupState.fillResult && lineupState.fillResult.signature !== lineupDraftSignature()) notes.push("이전 탐색 결과가 초안과 달라요. 다시 탐색해 주세요.");
+    if (notes.length) status.textContent = notes.join(" ");
+    else if (status.dataset.ownMessage !== "1") status.textContent = "";
+  }
+  const legacyNote = rankNode("lineup-all-note");
+  if (legacyNote) legacyNote.hidden = !(rankNode("lineup-all-taste")?.checked);
+}
+
+/* ---------- picker ---------- */
+function lineupClosePicker() {
+  lineupState.pickerSlot = null;
   const picker = rankNode("rank-custom-picker");
-  picker.hidden = false;
-  rankNode("rank-custom-picker-label").textContent = (index+1) + "번 포켓몬 선택";
-  picker.style.order = "0";
-  rankNode("rank-custom-rows").children[index].after(picker);
-  const search = rankNode("rank-custom-search");
-  search.value = "";
-  rankRenderPicker();
-  search.focus();
+  if (picker) picker.hidden = true;
 }
-function rankRenderPicker() {
-  if (rankPickerSlot === null) return;
-  const query = rankNode("rank-custom-search").value.trim().toLowerCase().replace(/\s+/g,"");
+function lineupOpenPicker(index) {
+  lineupState.pickerSlot = index;
+  const picker = rankNode("rank-custom-picker");
+  if (!picker) return;
+  picker.hidden = false;
+  const label = rankNode("rank-custom-picker-label");
+  if (label) label.textContent = `${index + 1}번 포켓몬 선택 (가상 개체 · 전체 도감 V·Lv.100)`;
+  const search = rankNode("rank-custom-search");
+  if (search) { search.value = ""; lineupRenderPicker(); search.focus(); }
+}
+function lineupRenderPicker() {
+  if (lineupState.pickerSlot === null) return;
+  const search = rankNode("rank-custom-search");
   const root = rankNode("rank-custom-options");
-  const choices = projectionDex(false).filter(({id,profile}) => {
-    if (!query) return projectionIsFinal(id,profile);
-    return [String(id),profile.name,...(profile.aliases??[])].some(value=>String(value).toLowerCase().replace(/\s+/g,"").includes(query));
-  }).sort((a,b) => {
-    const exact = x => query && (String(x.id)===query || x.profile.name.toLowerCase().replace(/\s+/g,"")===query);
-    return Number(Boolean(exact(b)))-Number(Boolean(exact(a))) || a.profile.name.localeCompare(b.profile.name,"ko");
+  if (!root) return;
+  const query = (search?.value ?? "").trim().toLowerCase().replace(/\s+/g, "");
+  const choices = projectionDex(false).filter(({id, profile}) => {
+    if (!query) return projectionIsFinal(id, profile);
+    return [String(id), profile.name, ...(profile.aliases ?? [])].some(value => String(value).toLowerCase().replace(/\s+/g, "").includes(query));
+  }).sort((a, b) => {
+    const exact = x => query && (String(x.id) === query || x.profile.name.toLowerCase().replace(/\s+/g, "") === query);
+    return Number(Boolean(exact(b))) - Number(Boolean(exact(a))) || a.profile.name.localeCompare(b.profile.name, "ko");
   });
   root.replaceChildren();
-  for (const {id, profile} of choices.slice(0,36)) {
+  const slotIndex = lineupState.pickerSlot;
+  for (const {id, profile} of choices.slice(0, 36)) {
     const button = rankButton(profile.name, () => {
-      rankCustom[rankPickerSlot] = {id,rank:5,shiny:false,taste:null};
-      rankClosePicker();
-      // Return the reusable picker to its original container before re-rendering.
-      rankNode("rank-five-custom-settings").append(rankNode("rank-custom-picker"));
-      rankRenderSlots(); rankCustomChanged();
+      const virtual = lineupVirtualMember(slotIndex, {id, rank: 5, shiny: lineupState.allShiny, taste: lineupState.allTaste ? projectionMaxTaste(id) : null});
+      if (virtual) lineupState.slots[slotIndex] = {base: virtual, override: null, missing: false};
+      lineupClosePicker();
+      lineupDraftChanged();
     });
     button.replaceChildren();
-    globalThis.pokemonIcons.label(button,id,profile.name,false);
+    if (globalThis.pokemonIcons?.label) globalThis.pokemonIcons.label(button, id, profile.name, false);
     root.append(button);
   }
   if (!choices.length) root.textContent = "검색 결과가 없어요.";
-  else if (choices.length>36) {
-    const note=document.createElement("p"); note.className="detail"; note.textContent="이름을 더 입력하면 나머지 결과도 찾을 수 있어요."; root.append(note);
+  else if (choices.length > 36) {
+    const note = document.createElement("p");
+    note.className = "detail"; note.textContent = "이름을 더 입력하면 나머지 결과도 찾을 수 있어요.";
+    root.append(note);
   }
 }
-function selectRankProjectionSource(source) {
-  if (!["owned","all","custom"].includes(source)) return;
-  rankProjectionSource = source;
-  rankClosePicker();
-  // Picker might be nested among slots after opening.
-  const picker = rankNode("rank-custom-picker");
-  rankNode("rank-five-custom-settings").append(picker);
-  if (source === "custom") rankRenderSlots();
-  resetSimulation();
-}
-function renderRankFiveControls(forecast) {
-  rankNode("rank-five-controls").hidden = !forecast;
-  if (!forecast) return;
-  for (const button of rankNode("rank-five-source").querySelectorAll("[data-rank-source]"))
-    button.setAttribute("aria-pressed",String(button.dataset.rankSource===rankProjectionSource));
-  const shinyOnly = shinyOnlyFilterEnabled();
-  const allShiny = rankNode("rank-all-shiny");
-  if (allShiny) { allShiny.checked = shinyOnly || allShiny.checked; allShiny.disabled = shinyOnly; }
-  const shinyNote = rankNode("rank-shiny-only-note");
-  if (shinyNote) {
-    shinyNote.hidden = !shinyOnly;
-    shinyNote.textContent = shinyOnly
-      ? rankProjectionSource === "all" ? "이로치만 추천이 켜져 있어 이로치가 될 수 없는 종을 빼고 이로치로 가정해 비교해요."
-        : rankProjectionSource === "custom" ? "이로치만 추천이 켜져 있어 빈 자리 자동 탐색은 이로치로 가능한 종만 후보에 넣어요. 고정한 자리는 그대로 둬요."
-        : "이로치만 추천이 켜져 있어 보유한 이로치 개체만 후보에 넣어요."
-      : "";
+
+/* ---------- actions ---------- */
+function lineupAllV() {
+  if (lineupState.busy) return;
+  let changed = 0;
+  for (const slot of lineupState.slots) {
+    if (!slot?.base || slot.missing || slot.base.lent) continue;
+    if (Number(slot.base.rank) === 5 && !slot.override) continue;
+    if (Number(slot.base.rank) === 5) continue;
+    slot.override = {...(slot.override ?? {}), rank: 5};
+    changed++;
   }
-  rankNode("rank-five-all-settings").hidden = rankProjectionSource!=="all";
-  rankNode("rank-five-custom-settings").hidden = rankProjectionSource!=="custom";
-  rankNode("rank-all-note").hidden = !rankNode("rank-all-taste").checked;
-  renderRankExclusions();
-  if (rankProjectionSource==="custom") rankCustomSummary();
-  else renderRankFillExclusions();
+  const status = rankNode("lineup-status");
+  if (status) {
+    status.dataset.ownMessage = "1";
+    status.textContent = changed ? `내 개체 ${changed}마리의 랭크만 가상 V로 바꿨어요. 대여 개체와 실제 보유·게임 편성은 그대로예요.` : "이미 모든 내 개체가 랭크 V예요. 대여 개체는 실제 랭크를 유지해요.";
+  }
+  lineupState.fillResult = null;
+  renderLineupEditor();
 }
-const rankEntryLibraryKey = "pokecatch-guide.saved-entries.v1";
-let rankEntryLibrary = [];
-function rankEntrySettings(mon, member) {
-  if(!mon)return null;
-  const id=member?.speciesId??mon.id;
-  return {id,rank:Math.max(0,Math.min(5,Number(mon.rank)||0)),shiny:Boolean(mon.shiny),
-    level:member?.level??mon.level??100,taste:mon.taste??null};
+function lineupRestoreOriginal() {
+  if (lineupState.busy) return;
+  for (const slot of lineupState.slots) if (slot) slot.override = null;
+  lineupState.excluded = [];
+  lineupState.fillResult = null;
+  lineupState.fillLookup = null;
+  lineupClosePicker();
+  const status = rankNode("lineup-status");
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = "원본 스냅샷으로 되돌렸어요. 원래 추천과 계산 결과는 그대로 보존돼요."; }
+  renderLineupEditor();
+  if (lineupState.origin && typeof renderWithCalculationRoster === "function") {
+    const origin = lineupState.origin;
+    renderWithCalculationRoster(origin.kind, origin.result, origin.roster);
+  }
+}
+
+function lineupFillPool(fixedEffective, source) {
+  const usedKeys = new Set(fixedEffective.map(mon => lineupMemberKey(mon)).filter(Boolean));
+  const usedUids = new Set(fixedEffective.map(mon => mon.guideUid ?? ("r:" + mon.rosterIndex)).filter(Boolean));
+  const entry = mon => ({
+    mon: source === "all" ? mon : {...mon, rank: source === "ownedV" ? 5 : mon.rank},
+    key: lineupMemberKey(mon),
+  });
+  let raw;
+  if (source === "all") {
+    raw = projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex});
+  } else {
+    const includeFriend = simSettings.includeFriendLend;
+    const pool = (candidates ?? []).filter(mon => mon.eliteProjection !== false && mon.eliteProjection &&
+      (!mon.lent || includeFriend) && simRecommendEligible(mon));
+    raw = pool;
+  }
+  const out = [];
+  for (const mon of raw) {
+    const key = lineupMemberKey(mon);
+    if (usedKeys.has(key)) continue;
+    if (!mon.virtual && usedUids.has(mon.guideUid ?? ("r:" + mon.rosterIndex))) continue;
+    if (lineupExcludedMatch(mon, mon.virtual ? "v:" + mon.id : null)) continue;
+    out.push(entry(mon));
+  }
+  return out;
+}
+function lineupSearchPayload(source) {
+  const members = lineupEffectiveMembers();
+  if (!members.length) return null;
+  const context = lineupState.context;
+  const fixedEntries = [];
+  const emptySlots = [];
+  for (let slot = 0; slot < lineupMaxSlots; slot++) {
+    const mon = lineupEffectiveMember(lineupState.slots[slot]);
+    if (mon) fixedEntries.push({mon: {...mon, rosterIndex: -(slot + 1)}, slot});
+    else emptySlots.push(slot);
+  }
+  const pool = lineupFillPool(members, source);
+  return {fixedMons: fixedEntries.map(entry => entry.mon), emptySlots, pool};
+}
+
+async function lineupRunFillSearch() {
+  if (lineupState.busy) return;
+  const members = lineupEffectiveMembers();
+  if (members.length < 1 || members.length > 5 || projectionTeamError(members, false)) return;
+  const context = lineupState.context;
+  if (!lineupIsSupported(context)) return;
+  const source = lineupState.searchSource;
+  const payload = lineupSearchPayload(source);
+  if (!payload?.pool.length) {
+    const status = rankNode("lineup-status");
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = "빈 자리에 넣을 후보가 없어요. 제외 목록을 해제하거나 후보 가정을 바꿔 보세요."; }
+    lineupState.fillResult = null;
+    renderLineupEditor();
+    return;
+  }
+  const signature = lineupDraftSignature();
+  const requestId = ++lineupState.requestId;
+  lineupState.busy = "fill";
+  lineupState.draftAtSearch = signature;
+  const status = rankNode("lineup-status");
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = "빈 자리 조합 탐색 중…"; }
+  renderLineupEditor();
+  let worker;
+  try { worker = createSimulationWorker(); } catch {
+    lineupState.busy = null;
+    if (status) status.textContent = "조합 탐색을 시작하지 못했어요.";
+    renderLineupEditor();
+    return;
+  }
+  const lookup = new Map(payload.pool.map(({mon}) => [mon.rosterIndex, mon]));
+  const screen = {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null,
+    exactProjection: false, fullDexProjection: source === "all", projectionAlternatives: false, chroma: context.screen.chroma ?? null};
+  const threat = {...context.threat, tier: context.opponentTier && context.opponentTier <= 5 ? context.opponentTier : context.threat.tier};
+  const finish = () => { if (lineupState.busy === "fill") lineupState.busy = null; };
+  worker.onmessage = ({data}) => {
+    if (requestId !== lineupState.requestId || lineupState.busy !== "fill") { try { worker.terminate(); } catch {} return; }
+    if (data.searchProgress) {
+      if (status) { status.dataset.ownMessage = "1"; status.textContent = `빈 자리 조합 탐색 · ${data.searchProgress.stage ?? ""}`; }
+      return;
+    }
+    finish();
+    try { worker.terminate(); } catch {}
+    if (data.error || !data.result) {
+      if (status) { status.dataset.ownMessage = "1"; status.textContent = data.message ?? "빈 자리 조합 탐색을 마치지 못했어요."; }
+      renderLineupEditor();
+      return;
+    }
+    if (signature !== lineupDraftSignature()) {
+      lineupState.fillResult = null;
+      if (status) { status.dataset.ownMessage = "1"; status.textContent = "편성이 바뀌어 이전 탐색 결과를 버렸어요. 다시 탐색해 주세요."; }
+      renderLineupEditor();
+      return;
+    }
+    lineupState.fillResult = {...data.result, signature, requestId, source};
+    lineupState.fillLookup = lookup;
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = ""; }
+    renderLineupEditor();
+  };
+  worker.onerror = () => {
+    if (requestId !== lineupState.requestId) return;
+    finish();
+    try { worker.terminate(); } catch {}
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = "빈 자리 조합 탐색을 마치지 못했어요. 다시 시도해 주세요."; }
+    renderLineupEditor();
+  };
+  try {
+    worker.postMessage({kind: "lineup-fill", requestId, modeKind: context.mode, threat, screen,
+      candidates: payload.fixedMons, fillMons: payload.pool.map(({mon}) => mon),
+      opponentTier: context.opponentStage ?? 5, trials: simSettings.directTrials, deep: true});
+  } catch {
+    finish();
+    try { worker.terminate(); } catch {}
+    if (status) status.textContent = "빈 자리 조합 탐색을 시작하지 못했어요.";
+    renderLineupEditor();
+  }
+}
+function lineupApplyCombo(combo, result) {
+  if (!result || result.signature !== lineupDraftSignature()) {
+    const status = rankNode("lineup-status");
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = "편성이 바뀌어 오래된 조합은 적용할 수 없어요. 다시 탐색해 주세요."; }
+    renderLineupEditor();
+    return;
+  }
+  const emptySlots = [];
+  for (let slot = 0; slot < lineupMaxSlots; slot++) if (!lineupState.slots[slot]?.base) emptySlots.push(slot);
+  if (!Array.isArray(combo.fills) || combo.fills.length !== emptySlots.length) return;
+  const lookup = lineupState.fillLookup;
+  emptySlots.forEach((slot, i) => {
+    const rosterIndex = combo.fills[i];
+    const mon = lookup?.get(rosterIndex);
+    if (!mon) return;
+    const snapshot = lineupSnapshotFromRoster(mon, slot);
+    if (snapshot) lineupState.slots[slot] = {base: snapshot, override: null, missing: false};
+  });
+  lineupState.fillResult = null;
+  lineupState.fillLookup = null;
+  const status = rankNode("lineup-status");
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = "빈 자리만 채웠어요. ‘이 편성으로 계산’으로 다시 검증하세요."; }
+  renderLineupEditor();
+}
+
+function lineupExactPayload() {
+  const members = lineupEffectiveMembers();
+  if (members.length !== lineupMaxSlots || projectionTeamError(members, false)) return null;
+  const context = lineupState.context;
+  const screen = {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null,
+    diagnosticCapture: false, exactProjection: true, fullDexProjection: false, projectionAlternatives: false};
+  const tier = context.threat.tier;
+  const threat = {...context.threat, tier};
+  return {members, screen, threat, modeKind: context.mode};
+}
+function lineupStartCalculation() {
+  if (lineupState.busy === "exact") {
+    lineupState.requestId++;
+    lineupState.busy = null;
+    renderLineupEditor();
+    return;
+  }
+  if (lineupState.busy) return;
+  const payload = lineupExactPayload();
+  if (!payload) return;
+  const context = lineupState.context;
+  const signature = lineupDraftSignature();
+  const requestId = ++lineupState.requestId;
+  lineupState.busy = "exact";
+  lineupState.lastCalcSignature = signature;
+  const status = rankNode("lineup-status");
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = `가상 편성 ${Number(simSettings.directTrials).toLocaleString("ko-KR")}회 검증 중…`; }
+  renderLineupEditor();
+  let worker;
+  try { worker = createSimulationWorker(); } catch {
+    lineupState.busy = null;
+    if (status) status.textContent = "계산을 시작하지 못했어요.";
+    renderLineupEditor();
+    return;
+  }
+  const snapshotTeam = payload.members.map(mon => ({...mon}));
+  const finish = () => { if (lineupState.busy === "exact") lineupState.busy = null; };
+  worker.onmessage = ({data}) => {
+    if (requestId !== lineupState.requestId || lineupState.busy !== "exact") { try { worker.terminate(); } catch {} return; }
+    if (data.searchProgress) {
+      const p = data.searchProgress;
+      if (status) { status.dataset.ownMessage = "1"; status.textContent = `직접 편성 ${Number(p.done ?? 0).toLocaleString("ko-KR")}/${Number(p.total ?? 0).toLocaleString("ko-KR")} · ${p.stage ?? ""}`; }
+      return;
+    }
+    finish();
+    try { worker.terminate(); } catch {}
+    if (data.error || !data.result) {
+      if (status) { status.dataset.ownMessage = "1"; status.textContent = data.message ?? "가상 편성 계산을 마치지 못했어요."; }
+      renderLineupEditor();
+      return;
+    }
+    lineupState.lastCalc = {result: data.result, signature, context: {...context}, members: snapshotTeam};
+    if (signature !== lineupDraftSignature()) {
+      if (status) { status.dataset.ownMessage = "1"; status.textContent = "편성이 바뀌어 계산 결과를 버렸어요. 다시 계산해 주세요."; }
+      renderLineupEditor();
+      return;
+    }
+    if (typeof renderLineupCalculation === "function") renderLineupCalculation(lineupState.lastCalc);
+    lineupClose({restore: false});
+  };
+  worker.onerror = () => {
+    if (requestId !== lineupState.requestId) return;
+    finish();
+    try { worker.terminate(); } catch {}
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = "가상 편성 계산을 마치지 못했어요. 다시 시도해 주세요."; }
+    renderLineupEditor();
+  };
+  worker.postMessage({kind: "lineup-exact", requestId, modeKind: payload.modeKind, candidates: snapshotTeam,
+    threat: payload.threat, screen: payload.screen, opponentTier: context.opponentStage ?? 5,
+    trials: simSettings.directTrials, deep: true});
+}
+
+/* "다른 팀 찾기": re-search the whole team using the owned-V or full-dex-V projection. */
+function lineupStartSearch(source) {
+  if (lineupState.busy) return;
+  const context = lineupState.context;
+  if (!lineupIsSupported(context)) return;
+  const includeFriend = simSettings.includeFriendLend;
+  const owned = source === "ownedV";
+  const pool = owned
+    ? (candidates ?? []).filter(mon => mon.eliteProjection && (!mon.lent || includeFriend) && simRecommendEligible(mon))
+      .map(mon => ({...mon, rank: 5}))
+    : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex});
+  if (!pool.length) {
+    const status = rankNode("lineup-status");
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "랭크 I 이상 출전 후보가 없어요. 랭크 0 개체는 자동으로 넣지 않아요." : "전체 도감 후보를 만들지 못했어요."; renderLineupEditor(); }
+    return;
+  }
+  const requestId = ++lineupState.requestId;
+  lineupState.busy = "search";
+  lineupState.searchSource = owned ? "ownedV" : "all";
+  const status = rankNode("lineup-status");
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "내 보유 전체 V로 팀 탐색 중…" : "전체 도감 V로 팀 탐색 중…"; }
+  renderLineupEditor();
+  let worker;
+  try { worker = createSimulationWorker(); } catch { lineupState.busy = null; renderLineupEditor(); return; }
+  const finish = () => { if (lineupState.busy === "search") lineupState.busy = null; };
+  worker.onmessage = ({data}) => {
+    if (requestId !== lineupState.requestId || lineupState.busy !== "search") { try { worker.terminate(); } catch {} return; }
+    if (data.searchProgress) {
+      if (status) { status.dataset.ownMessage = "1"; status.textContent = `${owned ? "내 보유 V" : "전체 도감 V"} 탐색 · ${data.searchProgress.stage ?? ""}`; }
+      return;
+    }
+    finish();
+    try { worker.terminate(); } catch {}
+    if (data.error || !data.result) {
+      if (status) { status.dataset.ownMessage = "1"; status.textContent = data.message ?? "팀 탐색을 마치지 못했어요."; }
+      renderLineupEditor();
+      return;
+    }
+    // Replace the draft with the searched team as virtual/snapshot base slots.
+    const scenario = data.result.scenarios?.[0] ?? data.result[0];
+    const team = scenario?.best?.team ?? [];
+    if (!team.length) {
+      if (status) { status.dataset.ownMessage = "1"; status.textContent = "출전 가능한 조합을 찾지 못했어요."; }
+      renderLineupEditor();
+      return;
+    }
+    const byRoster = new Map(pool.map(mon => [mon.rosterIndex, mon]));
+    const slots = Array.from({length: lineupMaxSlots}, () => null);
+    team.forEach((member, slot) => {
+      const mon = byRoster.get(member.id);
+      if (!mon) return;
+      const base = {...mon, id: member.speciesId ?? mon.id, profile: gameData.dex[member.speciesId ?? mon.id] ?? mon.profile,
+        slot, rosterIndex: mon.rosterIndex, bannedMoves: [...(mon.bannedMoves ?? [])],
+        taste: mon.taste ? {h: mon.taste.h, up: {...mon.taste.up}} : null};
+      slots[slot] = {base, override: null, missing: false};
+    });
+    lineupState.slots = slots;
+    lineupState.fillResult = null;
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = owned ? "내 보유 V 탐색 결과를 초안에 불러왔어요. 실제 개체·레벨은 유지하고 랭크만 V로 가정했어요." : "전체 도감 V 탐색 결과를 초안에 불러왔어요. Lv.100·랭크 V 가상 개체예요."; }
+    renderLineupEditor();
+  };
+  worker.onerror = () => {
+    if (requestId !== lineupState.requestId) return;
+    finish();
+    try { worker.terminate(); } catch {}
+    if (status) { status.dataset.ownMessage = "1"; status.textContent = "팀 탐색을 마치지 못했어요. 다시 시도해 주세요."; }
+    renderLineupEditor();
+  };
+  worker.postMessage({kind: owned ? "elite-rank-five" : "elite-rank-five-all", requestId,
+    candidates: pool, threat: context.threat, screen: {...context.screen, currentTeam: [], formCandidates: [], megaInventory: null},
+    opponentTier: context.opponentStage ?? 5, trials: simSettings.generalTrials, deep: true});
+}
+
+function lineupOpenBlank() {
+  const context = currentLineupContext();
+  if (!lineupIsSupported(context)) { if (typeof message === "function") message(lineupSupportNote); return; }
+  const opened = openLineupEditor({source: "blank", team: [], context});
+  if (!opened) return;
+  // Restore the legacy v1 rank-five draft once, without reviving the old tab.
+  if (rankLegacyDraft?.some(row => row && row.id) && !lineupEffectiveMembers().length) {
+    rankLegacyDraft.forEach((row, slot) => {
+      if (!row?.id || !gameData.dex[row.id]) return;
+      const virtual = lineupVirtualMember(slot, {id: row.id, rank: row.rank, shiny: row.shiny, taste: row.taste});
+      if (virtual) lineupState.slots[slot] = {base: virtual, override: null, missing: false};
+    });
+    lineupState.legacyNote = "예전 v0.4.118 가상 편성 초안을 불러왔어요. 최종진화체 가상 개체(Lv.100·랭크·이로치·포록)로 복원했어요.";
+    renderLineupEditor();
+  }
+}
+
+/* ---------- saved entry library (v2 schema + v1 migration) ---------- */
+function rankEntrySnapshotFromMon(mon, slot) {
+  if (!mon) return null;
+  const id = mon.speciesId ?? mon.id;
+  const profile = gameData.dex[id] ?? mon.profile;
+  const shiny = Boolean(mon.shiny) && projectionCanShiny(id);
+  return {slot, id, uid: mon.guideUid ?? mon.uid ?? null,
+    rosterIndex: mon.rosterIndex ?? null, virtual: Boolean(mon.virtual),
+    lent: Boolean(mon.lent), lentFrom: mon.lentFrom ?? null, friendName: mon.friendName ?? null,
+    level: Math.max(1, Math.min(100, Number(mon.level) || 100)),
+    rank: Math.max(0, Math.min(5, Number(mon.rank) || 0)), rankKnown: mon.rankKnown !== false,
+    shiny, shinyBonus: shiny ? (mon.shinyBonus ?? (mon.lent ? .1 : projectionShinyBonus(id, game?.registeredShinyDex))) : null,
+    shinyBonusEstimated: Boolean(mon.shinyBonusEstimated) && shiny,
+    statMult: Number.isFinite(mon.statMult) && mon.statMult > 0 ? mon.statMult : 1,
+    taste: mon.taste ? {h: mon.taste.h, up: {...mon.taste.up}} : null,
+    bannedMoves: Array.isArray(mon.bannedMoves) ? [...mon.bannedMoves] : [],
+    lootBonus: mon.lootBonus ?? 0, profile};
+}
+function rankEntryLibrarySignature(entry) {
+  return JSON.stringify([entry.target, entry.tier, entry.mode, entry.label,
+    entry.team.map(mon => [mon.id, mon.uid, mon.level, mon.rank, mon.shiny, mon.shinyBonus, mon.shinyBonusEstimated,
+      mon.statMult, mon.taste, mon.bannedMoves, mon.lent, mon.virtual, mon.rosterIndex])]);
+}
+function rankSaveEntry(label, result, lookup, context = {}) {
+  if (!result?.team?.length) return;
+  const mode = context.mode ?? (typeof mode !== "undefined" ? mode : game?.screen?.mode) ?? "elite";
+  const contextObject = context.context ?? (typeof currentLineupContext === "function" ? currentLineupContext() : null);
+  const target = context.target ?? contextObject?.target ?? game?.screen?.target ?? null;
+  const tier = context.tier ?? contextObject?.opponentStage ?? null;
+  const boss = gameData.dex[target]?.name ?? context.boss ?? contextObject?.bossName ?? "";
+  const team = result.team.map((member, slot) => {
+    const mon = lookup(member.id);
+    if (!mon) return null;
+    const snap = rankEntrySnapshotFromMon(member.speciesId ? {...mon, id: member.speciesId} : mon, slot);
+    return snap;
+  });
+  if (team.some(mon => !mon)) return;
+  const summary = {wins: result.wins ?? null, trials: result.trials ?? result.hours ?? null, damage: result.damage ?? null,
+    clearSeconds: result.clearSeconds ?? null, lossSeconds: result.lossSeconds ?? null, mean: result.mean ?? null};
+  const entry = {schema: 2, key: "", target, tier, mode, label, boss, team, summary, date: Date.now(),
+    opponentStage: contextObject?.opponentStage ?? context.tier ?? null,
+    legendaryMega: Boolean(contextObject?.legendaryMega), virtual: Boolean(context.virtual || result.source === "lineup"),
+    excluded: context.excluded ?? [], projection: Boolean(context.projection)};
+  entry.key = rankEntryLibrarySignature(entry);
+  const previous = rankEntryLibrary;
+  rankEntryLibrary = [entry, ...previous.filter(row => row.key !== entry.key)];
+  const ok = rankEntryHistoryWrite();
+  if (!ok) rankEntryLibrary = previous;
+  rankRenderEntryLibrary(ok ? "엔트리를 저장했어요." : "저장하지 못했어요. 브라우저 저장공간을 확인해 주세요.");
+  const panel = rankNode("rank-entry-library");
+  if (ok && panel) panel.open = true;
+}
+function rankEntryHistoryWrite() {
+  try { localStorage.setItem(rankEntryLibraryKeyV2, JSON.stringify(rankEntryLibrary)); return true; } catch { return false; }
+}
+function rankEntryMigrateV1(row) {
+  if (!row?.key || !Array.isArray(row.team) || !row.team.every(mon => gameData.dex[mon.id]) || !row.summary) return null;
+  const team = row.team.map((mon, slot) => ({
+    slot, id: mon.id, uid: null, rosterIndex: null, virtual: false, legacyV1: true,
+    lent: false, level: Math.max(1, Math.min(100, Number(mon.level) || 100)),
+    rank: Math.max(0, Math.min(5, Number(mon.rank) || 0)), rankKnown: true,
+    shiny: Boolean(mon.shiny), shinyBonus: null, shinyBonusEstimated: false,
+    statMult: 1, taste: mon.taste ?? null, bannedMoves: [], lootBonus: 0,
+  }));
+  const entry = {schema: 2, key: "v1:" + row.key, target: row.target ?? null, tier: row.tier ?? null,
+    mode: "elite", label: row.label ?? "", boss: row.boss ?? "", team, summary: row.summary, date: row.date ?? 0,
+    opponentStage: row.tier ?? null, legendaryMega: false, virtual: Boolean(row.projection), legacyV1: true,
+    restoreNote: "v1 저장 엔트리예요. 레벨·랭크·이로치·포록만 복원했고 대여 보너스·금지기 등은 원래 엔트리에서 확인할 수 없어요."};
+  return entry;
 }
 function rankEntryHistoryLoad() {
   try {
-    const saved=JSON.parse(localStorage.getItem(rankEntryLibraryKey));
-    if(Array.isArray(saved)) rankEntryLibrary=saved.filter(row=>row?.key && Array.isArray(row.team)&&row.team.every(mon=>gameData.dex[mon.id])&&row.summary);
+    const stored = JSON.parse(localStorage.getItem(rankEntryLibraryKeyV2));
+    if (Array.isArray(stored)) {
+      rankEntryLibrary = stored.filter(row => row?.key && Array.isArray(row.team) && row.summary);
+      return;
+    }
+  } catch {}
+  try {
+    const legacy = JSON.parse(localStorage.getItem(rankEntryLibraryKey));
+    if (Array.isArray(legacy)) {
+      rankEntryLibrary = legacy.map(rankEntryMigrateV1).filter(Boolean);
+      if (rankEntryLibrary.length) rankEntryHistoryWrite();
+    }
+  } catch {}
+  try {
+    const draft = JSON.parse(localStorage.getItem(rankCustomStorage));
+    if (Array.isArray(draft) && draft.length === 6) rankLegacyDraft = draft;
   } catch {}
 }
-function rankEntryHistoryWrite() {
-  try {localStorage.setItem(rankEntryLibraryKey,JSON.stringify(rankEntryLibrary));return true;}catch{return false;}
-}
-function rankSaveEntry(label,result,lookup,context={}) {
-  if(!result?.team?.length)return;
-  const team=result.team.map(member=>rankEntrySettings(lookup(member.id),member));
-  if(team.some(mon=>!mon))return;
-  const target=context.target??game?.screen?.target??null;
-  const tier=context.tier??(rankFiveForecast()?chosenOpponentTier(true)??5:chosenOpponentTier(false)??eliteOpponentStage(game?.screen?.tier,game?.screen?.chroma));
-  const boss=gameData.dex[target]?.name??context.boss??"";
-  const signature=JSON.stringify([target,tier,label,team]);
-  const summary={wins:result.wins??null,trials:result.trials??result.hours??null,damage:result.damage??null,
-    clearSeconds:result.clearSeconds??null,lossSeconds:result.lossSeconds??null,
-    mean:result.mean??null};
-  const entry={key:signature,target,tier,label,boss,team,summary,date:Date.now(),projection:rankFiveForecast()};
-  const previous=rankEntryLibrary;
-  rankEntryLibrary=[entry,...previous.filter(row=>row.key!==signature)];
-  const ok=rankEntryHistoryWrite();if(!ok)rankEntryLibrary=previous;
-  rankRenderEntryLibrary(ok?"엔트리를 저장했어요.":"저장하지 못했어요. 브라우저 저장공간을 확인해 주세요.");
-  if(ok)rankNode("rank-entry-library").open=true;
-}
-function rankRenderEntryLibrary(status="") {
-  const root=rankNode("rank-entry-library-list");
-  if(!root)return;
-  rankNode("rank-entry-library-title").textContent=`저장한 엔트리 (${rankEntryLibrary.length})`;
-  rankNode("rank-entry-library-status").textContent=status;
+function rankRenderEntryLibrary(status = "") {
+  const root = rankNode("rank-entry-library-list");
+  if (!root) return;
+  const title = rankNode("rank-entry-library-title");
+  if (title) title.textContent = `저장한 엔트리 (${rankEntryLibrary.length})`;
+  const statusNode = rankNode("rank-entry-library-status");
+  if (statusNode) statusNode.textContent = status;
   root.replaceChildren();
-  if(!rankEntryLibrary.length){const p=document.createElement("p");p.className="detail";p.textContent="시뮬레이션 결과에서 엔트리를 저장하면 여기에 표시돼요.";root.append(p);return;}
-  for(const entry of rankEntryLibrary){
-    const details=document.createElement("details");details.className="rank-saved-entry";
-    const heading=document.createElement("summary");const date=new Date(entry.date);
-    heading.textContent=[entry.boss,entry.label,entry.summary.trials&&Number.isFinite(entry.summary.wins)?simulationWinRate(entry.summary):null,date.toLocaleDateString("ko-KR",{month:"numeric",day:"numeric"})].filter(Boolean).join(" · ");details.append(heading);
-    const result=entry.summary;
-    if(result.trials&&Number.isFinite(result.wins))simulationLine(details,`승률 ${simulationWinRate(result)}${clearTimeLabel(result)} · ${result.trials}회`);
-    if(Number.isFinite(result.damage))simulationLine(details,`평균 보스 HP ${Math.round(result.damage*100)}% 피해`);
-    if(Number.isFinite(result.mean))simulationLine(details,`평균 ${result.mean.toFixed(1)}층`);
-    for(const mon of entry.team){
-      const p=document.createElement("p");globalThis.pokemonIcons.label(p,mon.id,`${gameData.dex[mon.id].name} · Lv.${mon.level} · 랭크 ${["0","I","II","III","IV","V"][mon.rank]}${mon.taste?" · "+rankTasteSummary(mon.id,mon.taste,true):""}`,mon.shiny);details.append(p);
+  if (!rankEntryLibrary.length) {
+    const p = document.createElement("p");
+    p.className = "detail";
+    p.textContent = "시뮬레이션 결과나 가상 편성에서 엔트리를 저장하면 여기에 표시돼요.";
+    root.append(p);
+    return;
+  }
+  for (const entry of rankEntryLibrary) {
+    const details = document.createElement("details");
+    details.className = "rank-saved-entry";
+    const heading = document.createElement("summary");
+    const date = new Date(entry.date);
+    heading.textContent = [entry.boss, entry.label, entry.summary.trials && Number.isFinite(entry.summary.wins) ? simulationWinRate(entry.summary) : null,
+      Number.isFinite(entry.date) && entry.date ? date.toLocaleDateString("ko-KR", {month: "numeric", day: "numeric"}) : null].filter(Boolean).join(" · ");
+    details.append(heading);
+    const result = entry.summary;
+    if (result.trials && Number.isFinite(result.wins)) simulationLine(details, `승률 ${simulationWinRate(result)}${clearTimeLabel(result)} · ${result.trials}회`);
+    if (Number.isFinite(result.damage)) simulationLine(details, `평균 보스 HP ${Math.round(result.damage * 100)}% 피해`);
+    if (Number.isFinite(result.mean)) simulationLine(details, `평균 ${result.mean.toFixed(1)}층`);
+    if (entry.legacyV1) simulationLine(details, "v1 저장 엔트리 · 레벨·랭크·이로치·포록만 복원되며 대여 보너스·금지기 등은 복원할 수 없어요.");
+    for (const mon of entry.team) {
+      const p = document.createElement("p");
+      const name = gameData.dex[mon.id]?.name ?? `도감 #${mon.id}`;
+      const text = `${name} · Lv.${mon.level} · 랭크 ${["0", "I", "II", "III", "IV", "V"][mon.rank]}${mon.lent ? " · 대여" : ""}${mon.taste ? " · " + rankTasteSummary(mon.id, mon.taste, true) : ""}${entry.legacyV1 ? "" : " · 동일 스냅샷 복원"}`;
+      if (globalThis.pokemonIcons?.label) globalThis.pokemonIcons.label(p, mon.id, text, mon.shiny); else p.textContent = text;
+      details.append(p);
     }
-    const actions=document.createElement("div");actions.className="rank-result-actions";
-    const members=entry.team.map((mon,i)=>projectionMember(mon,i,game?.registeredShinyDex));
-    if(entry.team.length===6&&!projectionTeamError(members))actions.append(rankButton(entry.projection?"직접 편성으로 불러오기":"Lv.100 직접 편성으로 불러오기",async()=>{
-      const info=fixedBossInfo(entry.target);
-      const stage=entry.tier===5&&entry.label?.includes("이로치 V") ? 6 : eliteOpponentStageLabel(entry.tier) ? entry.tier : 5;
-      if(info){fixedBoss=entry.target;fixedStage=stage;fixedSimulationActive=true;await applyFixedSimulator();}
-      if(!canProjectRankFive()){rankRenderEntryLibrary("엘리트 보스 화면에서 직접 편성을 사용할 수 있어요.");return;}
-      selectedSimulationView="rank-five";
-      try{localStorage.setItem(simulationViewPreference,"rank-five");}catch{}
-      rankCustom=entry.team.map(mon=>({...mon,taste:projectionNormalizeTaste(mon.id,mon.taste)}));
-      rankSaveCustom();setOpponentTierOverride(stage, true);selectRankProjectionSource("custom");
-      // Rendering after switching a saved target makes the projection controls visible.
-      renderRankFiveControls(true);
-      rankNode("rank-five-controls").scrollIntoView({block:"nearest"});
+    const actions = document.createElement("div");
+    actions.className = "rank-result-actions";
+    const canOpen = availableEntryContext(entry);
+    if (canOpen) actions.append(rankButton("가상 편성에서 열기", () => {
+      openLineupEditor({source: "entry", context: canOpen, fromEntry: entry,
+        label: entry.label || entry.boss, legacyNote: entry.legacyV1 ? entry.restoreNote : ""});
     }));
-    actions.append(rankButton("삭제",()=>{
-      const old=rankEntryLibrary;rankEntryLibrary=old.filter(row=>row.key!==entry.key);
-      if(!rankEntryHistoryWrite()){rankEntryLibrary=old;rankRenderEntryLibrary("삭제하지 못했어요.");}else rankRenderEntryLibrary();
+    else actions.append(Object.assign(document.createElement("span"), {className: "detail",
+      textContent: "이 엔트리는 현재 게임 대상과 맞지 않아 동일 조건으로 다시 검증할 수 없어요. 데이터는 보존돼요."}));
+    actions.append(rankButton("삭제", () => {
+      const old = rankEntryLibrary;
+      rankEntryLibrary = old.filter(row => row.key !== entry.key);
+      if (!rankEntryHistoryWrite()) { rankEntryLibrary = old; rankRenderEntryLibrary("삭제하지 못했어요."); }
+      else rankRenderEntryLibrary();
     }));
-    details.append(actions);root.append(details);
+    details.append(actions);
+    root.append(details);
   }
 }
-function rankImportTeam(team, memberLookup, stage) {
-  const selected = team.map(member => memberLookup(member.id)).filter(Boolean);
-  rankCustom = Array.from({length:6},(_,i) => {
-    const mon=selected[i];
-    return mon ? {id:mon.id,rank:mon.rank,shiny:mon.shiny,taste:projectionNormalizeTaste(mon.id,mon.taste)} : rankCustomEmpty();
-  });
-  rankSaveCustom();
-  if (eliteOpponentStageLabel(stage)) setOpponentTierOverride(stage, true);
-  selectRankProjectionSource("custom");
+function availableEntryContext(entry) {
+  const context = currentLineupContext();
+  // A saved entry can only be re-verified under the same boss/stage/mode currently selected.
+  if (!context || !lineupIsSupported(context)) return null;
+  if (Number(entry.target ?? 0) !== Number(context.target ?? 0)) return null;
+  if (entry.mode && entry.mode !== context.mode) return null;
+  if (entry.tier != null && context.opponentStage != null && Number(entry.tier) !== Number(context.opponentStage)) return null;
+  return {...context, label: entry.label || context.label};
 }
-function renderRankExclusions() {
-  const panel=rankNode("rank-exclusion-panel");
-  panel.hidden=!rankProjectionExcluded.size;
-  rankNode("rank-exclusion-count").textContent=`제외 ${rankProjectionExcluded.size}종 · 다시 탐색 시 적용`;
-  const root=rankNode("rank-exclusion-chips");root.replaceChildren();
-  for (const id of rankProjectionExcluded) root.append(rankButton(gameData.dex[id].name+" ×",()=>toggleRankExclusion(id)));
-  for (const button of document.querySelectorAll("[data-excluded-id]")) {
-    const excluded=rankProjectionExcluded.has(+button.dataset.excludedId);
-    button.textContent=excluded?"제외됨":"제외";button.setAttribute("aria-pressed",String(excluded));
-  }
-}
-function toggleRankExclusion(id) {
-  if (rankProjectionExcluded.has(id)) rankProjectionExcluded.delete(id);else rankProjectionExcluded.add(id);
-  renderRankExclusions();
-}
+
+/* ---------- bindings ---------- */
 function bindRankProjectionPanel() {
-  rankLoadCustom(); rankEntryHistoryLoad(); rankRenderEntryLibrary();
-  rankNode("rank-exclusion-clear").addEventListener("click",()=>{rankProjectionExcluded.clear();renderRankExclusions();});
-  rankNode("rank-fill-exclusion-clear").addEventListener("click",()=>{rankFillExcluded.clear();renderRankFillExclusions();resetSimulation();});
-  for (const button of rankNode("rank-five-source").querySelectorAll("[data-rank-source]"))
-    button.addEventListener("click",()=>selectRankProjectionSource(button.dataset.rankSource));
-  for (const id of ["rank-all-shiny","rank-all-taste"]) rankNode(id).addEventListener("change",resetSimulation);
-  rankNode("rank-custom-search").addEventListener("input",rankRenderPicker);
-  rankNode("rank-custom-close").addEventListener("click",rankClosePicker);
-  rankNode("rank-custom-reset").addEventListener("click",()=>{
-    rankClosePicker(); rankNode("rank-five-custom-settings").append(rankNode("rank-custom-picker"));
-    rankCustom=Array.from({length:6},rankCustomEmpty); rankFillExcluded.clear(); rankRenderSlots(); rankCustomChanged();
-  });
+  rankEntryHistoryLoad();
+  rankRenderEntryLibrary();
+  rankNode("lineup-close")?.addEventListener("click", () => lineupClose());
+  rankNode("lineup-all-v")?.addEventListener("click", lineupAllV);
+  rankNode("lineup-restore")?.addEventListener("click", lineupRestoreOriginal);
+  rankNode("lineup-fill-search")?.addEventListener("click", () => void lineupRunFillSearch());
+  rankNode("lineup-calculate")?.addEventListener("click", lineupStartCalculation);
+  rankNode("lineup-find-owned")?.addEventListener("click", () => lineupStartSearch("ownedV"));
+  rankNode("lineup-find-all")?.addEventListener("click", () => lineupStartSearch("all"));
+  rankNode("lineup-all-shiny")?.addEventListener("change", ({target}) => { lineupState.allShiny = target.checked; renderLineupEditor(); });
+  rankNode("lineup-all-taste")?.addEventListener("change", ({target}) => { lineupState.allTaste = target.checked; renderLineupEditor(); });
+  rankNode("rank-exclusion-clear")?.addEventListener("click", () => { lineupState.excluded = lineupState.excluded.filter(row => row.type !== "species"); renderLineupEditor(); });
+  rankNode("rank-fill-exclusion-clear")?.addEventListener("click", () => { lineupState.excluded = []; lineupDraftChanged(); });
+  rankNode("rank-custom-search")?.addEventListener("input", lineupRenderPicker);
+  rankNode("rank-custom-close")?.addEventListener("click", lineupClosePicker);
+  rankNode("lineup-blank")?.addEventListener("click", lineupOpenBlank);
+  // The fill source selector lives in the find menu when present.
+  rankNode("lineup-fill-source")?.addEventListener("change", ({target}) => { lineupState.searchSource = target.value; lineupDraftChanged(); });
 }

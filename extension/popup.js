@@ -35,10 +35,27 @@ document.addEventListener("keydown", event => {
   if (!docked) guideSettings.querySelector("summary").focus();
   else window.parent.postMessage({type: "pkc-dock-settings-focus"}, dockParent);
 });
+
+// v0.5.0: guide header "접기" button (collapses the body, keeps header + tabs).
+const collapseButton = $("#guide-collapse");
+function applyCollapsed() {
+  document.body.toggleAttribute("data-guide-collapsed", Boolean(simSettings.collapsed));
+  if (collapseButton) {
+    collapseButton.setAttribute("aria-expanded", String(!simSettings.collapsed));
+    collapseButton.textContent = simSettings.collapsed ? "펼치기" : "접기";
+  }
+}
+collapseButton?.addEventListener("click", () => {
+  saveSimSettings({collapsed: !simSettings.collapsed});
+  applyCollapsed();
+});
+applyCollapsed();
+
 let game;
 let candidates;
 let mode;
 let observedThreat;
+let liveNext = null;
 
 function addOption(select, label, value) {
   const option = document.createElement("option");
@@ -54,6 +71,9 @@ function message(text) {
 }
 
 function renderLegendHistory() {
+  if (!game) return;
+  const resultsRoot = $("#results");
+  resultsRoot.replaceChildren();
   const summary = summarizeLegendHistory(game.captureHistory, game.pendingLegendTries);
   const format = new Intl.NumberFormat("ko-KR");
   const article = document.createElement("article");
@@ -95,7 +115,7 @@ function renderLegendHistory() {
     list.append(item);
   }
   article.append(list);
-  $("#results").append(article);
+  resultsRoot.append(article);
   if (!summary.species.length) message("저장된 전설·환상 포획 기록이 없어요.");
   message("세이브에 남아 있는 기록 기준이에요. 시도 횟수가 사라진 예전 포획이나 종료된 이벤트는 합계에 빠질 수 있어요.");
 }
@@ -131,35 +151,25 @@ function modeUsesFriendLend() {
   if (["farm", "tower", "bloc", "candy"].includes(mode)) return false;
   const screen = typeof game !== "undefined" ? game?.screen : null;
   if (mode === "capture" && (screen?.worldBoss || screen?.encounter === "raid")) return false;
-  if (typeof showingGrowth === "function" && showingGrowth()) return false;
-  if (typeof rankFiveForecast === "function" && rankFiveForecast()) return false;
+  if (mode === "expedition" && typeof expeditionTab === "function" && expeditionTab() === "current") return false;
   return true;
 }
 
-// v0.4.58: collected friend-lent Pokémon (live picker / friends list + saved copies).
-// Lists friend name, rank, shiny, level, cooldown state and friendship loot bonus.
-// v0.4.59: the list sits inside a <details> folded by default; the <summary> shows the
-// usable/total count and the best friendship loot bonus. The user's expand choice is
-// kept in friendLendOpen so the next render() does not snap it shut.
-let friendLendOpen = false;
-// v0.4.62 (local): keep friend-lent copies out of simulation/recommendation pools.
-const friendLendExcludePreference = "pokecatch-guide.exclude-friend-lend";
-let friendLendExcluded = false;
-try { friendLendExcluded = typeof localStorage !== "undefined" && localStorage.getItem(friendLendExcludePreference) === "true"; } catch {}
-function isFriendLendExcluded() { return friendLendExcluded; }
+// v0.5.0: friend-lend inclusion lives in ⚙ 설정 → 시뮬레이션 (simSettings.includeFriendLend).
+function isFriendLendExcluded() { return !simSettings.includeFriendLend; }
 function syncFriendLendExclusionUi() {
-  const box = $("#candidate-exclude-friend");
-  if (box) box.checked = friendLendExcluded;
+  const box = $("#sim-include-friend-lend");
+  if (box) box.checked = Boolean(simSettings.includeFriendLend);
 }
 function setFriendLendExcluded(flag) {
-  friendLendExcluded = Boolean(flag);
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(friendLendExcludePreference, friendLendExcluded ? "true" : "false");
-  } catch {}
+  saveSimSettings({includeFriendLend: !flag});
+  try { localStorage.setItem("pokecatch-guide.exclude-friend-lend", flag ? "true" : "false"); } catch {}
   syncFriendLendExclusionUi();
   renderFriendLendSummary();
   if (game) resetSimulation();
 }
+
+let friendLendOpen = false;
 function renderFriendLendSummary() {
   const host = $("#simulation"), anchor = $("#sim-results");
   if (!host || !anchor) return;
@@ -172,7 +182,7 @@ function renderFriendLendSummary() {
   }
   section.replaceChildren();
   const lend = game?.friendLend;
-  if (!lend || !modeUsesFriendLend() || (mode === "expedition" && typeof expeditionTab === "function" && !showingGrowth() && expeditionTab() === "current")) { section.hidden = true; return; }
+  if (!lend || !modeUsesFriendLend()) { section.hidden = true; return; }
   section.hidden = false;
   const copies = Array.isArray(lend.copies) ? lend.copies : [];
   const liveCount = copies.filter((copy) => copy.live).length;
@@ -189,6 +199,7 @@ function renderFriendLendSummary() {
   const modeNames = {expedition: "지하통로", "daily-raid": "오늘의 레이드", elite: "엘리트", capture: "포획", "elite-league": "엘리트 리그"};
   const usableForMode = (copy) => {
     if (copy.legendary || copy.usedToday || !copy.regionOk) return false;
+    if (simRankState(copy) !== "ranked") return false;
     const candidate = (candidates ?? []).find((entry) => entry.lent && entry.guideUid === copy.uid);
     if (mode === "expedition") return Boolean(candidate?.expedition);
     if (mode === "daily-raid") return Boolean(game.screen?.lentMons?.some((mon) => mon.uid === copy.uid));
@@ -201,6 +212,8 @@ function renderFriendLendSummary() {
     if (copy.legendary) return "전설은 대여 불가";
     if (copy.usedToday) return `오늘 이미 사용함 · ${resetLabel} 후 복귀`;
     if (!copy.regionOk) return "지역 리그 미클리어";
+    if (simRankState(copy) !== "ranked") return simRankLabel(copy) + " · 자동 추천 제외";
+    if (isFriendLendExcluded()) return "친구 대여 제외 설정 중";
     const label = modeNames[mode];
     if (!label) return "사용 가능";
     return usableForMode(copy) ? `${label} 대여 가능` : `${label}에는 사용 불가`;
@@ -213,9 +226,9 @@ function renderFriendLendSummary() {
   summary.id = "friend-lend-toggle";
   const usableCount = copies.filter((copy) => usableForMode(copy)).length;
   const maxLoot = copies.reduce((best, copy) => Math.max(best, Number(copy.loot) || 0), 0);
-  summary.textContent = `친구 대여 후보 · 사용 가능 ${usableCount} / 전체 ${copies.length}마리` +
+  summary.textContent = `친구 대여 포함 ${isFriendLendExcluded() ? "OFF" : "ON"} · 사용 가능 ${usableCount} / 전체 ${copies.length}마리` +
     (maxLoot > 0 ? ` · 전리품 +${Math.round(maxLoot * 100)}%` : "");
-  if (isFriendLendExcluded()) summary.textContent = `친구 대여 후보 · 제외 중 (전체 ${copies.length}마리)`;
+  summary.title = "친구 대여 포함 ON/OFF는 ⚙ 설정 → 시뮬레이션에서 바꿔요.";
   details.append(summary);
   const unknownShiny = copies.filter(copy => copy.shinyBonusEstimated).length;
   if (unknownShiny) {
@@ -240,7 +253,7 @@ function renderFriendLendSummary() {
     b.loot - a.loot || b.level - a.level || a.id - b.id);
   for (const copy of ordered) {
     const item = document.createElement("li");
-    const rank = copy.rank ? ` · 랭크 ${["", "I", "II", "III", "IV", "V"][copy.rank]}` : "";
+    const rank = copy.rank ? ` · 랭크 ${["", "I", "II", "III", "IV", "V"][copy.rank]}` : " · 랭크 0";
     const levelName = copy.levelName ? ` · ${copy.levelName}` : "";
     const loot = copy.loot > 0 ? ` · 전리품 +${Math.round(copy.loot * 100)}%` : "";
     const bonus = copy.bonus > 1 ? ` · 레이드 능력치 +${Math.round((copy.bonus - 1) * 100)}%` : "";
@@ -253,26 +266,26 @@ function renderFriendLendSummary() {
   }
   details.append(list);
   section.append(details);
-  // The toggle sits beside <summary> (not inside it), so pressing it never opens/closes <details>.
-  const excludeToggle = document.createElement("button");
-  excludeToggle.type = "button";
-  excludeToggle.id = "friend-lend-exclude-toggle";
-  excludeToggle.className = "friend-lend-exclude-toggle";
-  excludeToggle.setAttribute("aria-pressed", String(isFriendLendExcluded()));
-  excludeToggle.textContent = isFriendLendExcluded() ? "친구 다시 포함" : "친구 제안 제외";
-  excludeToggle.addEventListener("click", () => setFriendLendExcluded(!isFriendLendExcluded()));
-  section.append(excludeToggle);
 }
 
 function render() {
   updateInGameSettingsForMode(mode, optimizationModes);
   const expedition = mode === "expedition";
-  renderFixedSimulator();
+  renderBossAnalysis();
   $("#status").textContent = "";
   renderExpeditionStatus();
   const raid = ["elite", "capture", "daily-raid"].includes(mode);
   const modeHeading = $("#mode-heading");
   modeHeading.hidden = !expedition && !raid && mode !== "tower" && mode !== "farm" && mode !== "elite-league" && !dailyEventModes.includes(mode);
+  if (!game?.screen) {
+    const target = $("#raid-target");
+    target.hidden = true;
+    $("#event-rules-live").hidden = true;
+    $("#simulation").hidden = true;
+    $("#sim-eligibility").textContent = "";
+    message(activeGuideTab === "boss" ? "보스 분석에서 종류와 대상을 선택해 주세요." : "게임에서 화면을 열거나 보스 분석 탭에서 보스를 선택해 주세요.");
+    return;
+  }
   const modeTitle = simulationModeTitle(mode);
   const modeIcon = {tower: "medal-gold", expedition: "explorer-kit", elite: game.screen?.legendaryMega ? "mega-symbol" : "medal-gold",
     capture: game.screen?.timedMega || game.screen?.legendaryMega ? "mega-symbol" : "ultra-ball", farm: "coin-case",
@@ -293,10 +306,10 @@ function render() {
       const shiny = game.screen.megaShiny || game.screen.chroma || mode === "daily-raid";
       globalThis.pokemonIcons.label(target, game.screen.target ?? observedThreat.target.name,
         `${shiny ? "✦ " : ""}${observedThreat.target.name} · ${details}`, Boolean(shiny));
-    } else target.textContent = "게임에서 보스 상세 또는 팀 편성 화면을 열어 주세요.";
+    } else target.textContent = activeGuideTab === "boss" ? "선택한 보스의 전투 데이터를 찾지 못했어요." : "게임에서 보스 상세 또는 팀 편성 화면을 열어 주세요.";
   }
-  $("#open-legends").setAttribute("aria-pressed", mode === "legends");
-  $("#results").replaceChildren();
+  $("#open-legends").setAttribute("aria-pressed", activeGuideTab === "legends");
+  if (activeGuideTab !== "legends") $("#results").replaceChildren();
   resetSimulation();
   if (expedition) restoreExpeditionSnapshot();
   if (expedition && typeof maybeAutoStartExpeditionCurrent === "function") maybeAutoStartExpeditionCurrent();
@@ -305,8 +318,6 @@ function render() {
   renderEventRules();
   renderFriendLendSummary();
 
-  if (mode === "legends") return renderLegendHistory();
-  if (fixedSimulationActive && !fixedBoss) return message("고정할 보스를 선택해 주세요.");
   if (mode === "bloc" && gameData.dex[game.screen.target]) {
     const tastes = {atk: "공격", def: "방어", spa: "특수공격", spd: "특수방어", spe: "스피드"};
     const taste = tastes[game.screen.taste];
@@ -318,7 +329,11 @@ function render() {
   if (game.screen?.worldBoss) message("아르세우스 · 보스를 쓰러뜨릴 때마다 포획 기회 · 볼당 1%");
   if (mode === "tower" || mode === "farm" || mode === "elite-league" || dailyEventModes.includes(mode)) return;
   if (mode === "raid-lobby") return message("게임의 이벤트에서 오늘의 레이드, 포록 보스 또는 사탕공장을 열어 주세요.");
-  if (!expedition && !raid) return message("게임에서 배틀타워, 지하탐험, 엘리트 또는 포획 레이드 화면을 열어 주세요.");
+  if (!expedition && !raid) {
+    return message(activeGuideTab === "boss"
+      ? "보스 분석에서 종류를 선택하고 계산을 눌러 주세요."
+      : "게임에서 배틀타워, 지하탐험, 엘리트 또는 포획 레이드 화면을 열어 주세요.");
+  }
   if (expedition && !game.unlocked) message("신오 포리스트배지를 얻으면 지하탐험이 열려요.");
 }
 
@@ -338,16 +353,17 @@ function gameTabAllowed(tab) {
   return Boolean(tab?.id && tab.url && gameOrigins.has(new URL(tab.url).origin));
 }
 
-function disconnectGame(message) {
+function disconnectGame(statusText) {
   expeditionAutoArmed = false;
   frozenExpedition = null;
   shinyTradePanel.update(null);
   if (game) resetSimulation();
   game = null;
+  liveNext = null;
   gameTab = null;
   savedRaid = null;
   renderSavedRaid();
-  $("#status").textContent = message;
+  $("#status").textContent = statusText;
   $("#main").hidden = true;
   showGuideView("game");
   $("#open-dex-view").disabled = true;
@@ -374,6 +390,30 @@ function simulationContinuesAcrossRefresh({sameTab, worker, previousBattleKey, n
     previousMode === nextMode);
 }
 
+function bossLeagueCompose(next) {
+  const state = simSettings.bossAnalysis;
+  const live = next.screen;
+  const sameLeague = live?.mode === "elite-league" && live.region === state.region && live.tier === state.tier;
+  const key = `boss-league:${state.region}:${state.tier}`;
+  return {...next,
+    screen: {mode: "elite-league", region: state.region, tier: state.tier, fixed: true,
+      selected: sameLeague ? live.selected ?? [] : [], selectedCount: sameLeague ? live.selectedCount ?? 0 : 0,
+      title: `엘리트 리그 ${state.region}`, autoSwitch: next.autoSwitch, liveSameLeague: sameLeague},
+    contextKey: `${next.contextKey}|${key}`, battleKey: `${next.battleKey}|${key}`};
+}
+function composeGuideGame(next) {
+  if (activeGuideTab !== "boss") return next;
+  const state = simSettings.bossAnalysis;
+  if (state.kind === "elite-league") return bossLeagueCompose(next);
+  if (!fixedBossInfo(state.target)) {
+    return {...next, screen: null, contextKey: `${next.contextKey}|boss:none`, battleKey: `${next.battleKey}|boss:none`};
+  }
+  return next;
+}
+function activePinnedScreen() {
+  return typeof bossAnalysisPinnedScreen === "function" ? bossAnalysisPinnedScreen() : null;
+}
+
 async function readGame(force) {
   try {
     const [active] = await chrome.tabs.query({active: true, currentWindow: true});
@@ -396,7 +436,7 @@ async function readGame(force) {
       args: [zoneRegions, simulationData.progress, shinyDexData, timedMegaRaids, knownContext ?? null,
         $("#expedition-preview").open && mode === "expedition", inlineDailyRegion ??
           (sameTab && game?.screen?.mode === "daily-raid" ? game.screen.region : null),
-        farmLeagueStarts, adventureItemData, megaRotation.enabled(), false, fixedSimulationScreen(), false, !$("#dex-view").hidden],
+        farmLeagueStarts, adventureItemData, megaRotation.enabled(), false, activePinnedScreen(), false, !$("#dex-view").hidden],
     });
     const next = result?.result;
     if (!next || next.error) {
@@ -404,6 +444,7 @@ async function readGame(force) {
         : "게임 데이터를 찾지 못했어요. 포케캐치 게임 페이지를 새로고침해 주세요.");
       return false;
     }
+    liveNext = next;
     syncFarmMeter(tab);
     megaRotation.render(next.megaRotation);
     if (next.unchanged) {
@@ -422,6 +463,7 @@ async function readGame(force) {
       renderExpeditionPreview(mode === "expedition" ? next.expeditionPreview : null);
       renderAdventureRewards(next.adventureRewards);
       renderEventRules();
+      if (activeGuideTab === "legends" && $("main")?.hidden === false) renderLegendHistory();
       return true;
     }
     const previousMode = mode;
@@ -433,7 +475,7 @@ async function readGame(force) {
     if (next.screen?.mode === "daily-raid") {
       next.dailyOffers = next.screen.offersOpen ? next.screen.availableHelpers : changed ? null : game?.dailyOffers;
     }
-    game = next;
+    game = composeGuideGame(next);
     candidates = game.captured.map((mon, rosterIndex) => ({...mon, rosterIndex, profile: gameData.dex[mon.id]}))
       .filter(({profile}) => profile);
     observedThreat = makeEliteThreat(game.screen);
@@ -452,33 +494,45 @@ async function readGame(force) {
       addOption(floorSelect, `${floor}층`, floor);
     }
     if ([...floorSelect.options].some(({value}) => value === selectedFloor)) floorSelect.value = selectedFloor;
-    if (changed) {
-      if (!sameTab || mode !== "legends") mode = fixedSimulationActive && !fixedBoss ? null : game.screen?.mode;
-      $("#main").hidden = false;
-      // Keep the player's requested expedition plan (and in-flight calculation)
-      // intact while they fill or dispatch the recommended teams.
-      if (sameTab && previousMode === "expedition" && mode === "expedition" && expeditionAutoArmed && !showingGrowth()) {
-        renderExpeditionStatus();
-        renderExpeditionPreview(next.expeditionPreview);
-        renderEventRules();
-      } else if (simulationContinuesAcrossRefresh({sameTab, worker: simulationWorker, previousBattleKey,
-          nextBattleKey: next.battleKey, previousMode, nextMode: mode})) {
-        // Only incidental data changed while the same boss calculation is running.
+
+    if (activeGuideTab === "current" || activeGuideTab === "boss") {
+      const nextMode = activeGuideTab === "boss" ? (typeof bossAnalysisMode === "function" ? bossAnalysisMode() : null) : game.screen?.mode ?? null;
+      if (changed) {
+        mode = nextMode;
+        $("#main").hidden = false;
+        // Keep the player's requested expedition plan (and in-flight calculation)
+        // intact while they fill or dispatch the recommended teams.
+        if (sameTab && previousMode === "expedition" && mode === "expedition" && expeditionAutoArmed) {
+          renderExpeditionStatus();
+          renderExpeditionPreview(next.expeditionPreview);
+          renderEventRules();
+        } else if (simulationContinuesAcrossRefresh({sameTab, worker: simulationWorker, previousBattleKey,
+            nextBattleKey: next.battleKey, previousMode, nextMode})) {
+          renderExpeditionStatus();
+          renderExpeditionPreview(mode === "expedition" ? next.expeditionPreview : null);
+          renderAdventureRewards(next.adventureRewards);
+          renderEventRules();
+          renderFriendLendSummary();
+        } else {
+          render();
+        }
+      } else if (mode !== nextMode) {
+        mode = nextMode;
+        render();
+      } else {
         renderExpeditionStatus();
         renderExpeditionPreview(mode === "expedition" ? next.expeditionPreview : null);
         renderAdventureRewards(next.adventureRewards);
-        renderEventRules();
         renderFriendLendSummary();
-      } else {
-        render();
       }
+    } else if (activeGuideTab === "legends") {
+      $("#main").hidden = false;
+      renderLegendHistory();
     } else {
-      renderExpeditionStatus();
-      renderExpeditionPreview(mode === "expedition" ? next.expeditionPreview : null);
-      renderAdventureRewards(next.adventureRewards);
-      if (force && mode === "legends") {
-        $("#results").replaceChildren();
-        renderLegendHistory();
+      $("#main").hidden = false;
+      if (activeGuideTab === "dex" || activeGuideTab === "trade") {
+        if (updateDex?.show) updateDex.show(activeGuideTab === "trade");
+        if (activeGuideTab === "trade") shinyTradePanel.update(game);
       }
     }
     if (typeof onExpeditionSnapshotChange === "function") onExpeditionSnapshotChange();
@@ -504,7 +558,7 @@ async function refreshGame(force = false) {
 }
 
 async function simulateFromGame(growth = false) {
-  if (!growth && mode === "expedition" && typeof expeditionTab === "function" && expeditionTab() === "current" &&
+  if (mode === "expedition" && typeof expeditionTab === "function" && expeditionTab() === "current" &&
       !showingGrowth() && !rankFiveForecast()) {
     if (expeditionCurrentWorker) {
       cancelExpeditionCurrent();
@@ -527,26 +581,82 @@ async function simulateFromGame(growth = false) {
   }
   if (manualSimulationRequest) return;
   const requestedMode = mode;
-  const requestedView = activeSimulationView();
   manualSimulationRequest = true;
   try {
-    if (await refreshGame(true) && mode === requestedMode && activeSimulationView() === requestedView &&
-        showingGrowth() === growth && !simulationWorker) startSimulation(growth);
+    // Do not mix a previous tab's boss context with a new calculation.
+    if (await refreshGame(true) && mode === requestedMode && !simulationWorker) startSimulation(false);
   } finally {
     manualSimulationRequest = false;
   }
 }
 
-for (const [key, theme] of Object.entries(themes)) addOption($("#theme"), theme.name, key);
-$("#open-legends").addEventListener("click", async () => {
-  if (!await refreshGame(true)) return;
-  const open = mode !== "legends";
-  showGuideView(open ? "legends" : "game");
-  if (open) {
-    mode = "legends";
-    render();
+/* ---------- tabs / contexts ---------- */
+// The simulator block (#sim-context-head + #simulation) is shared by the 현재 화면 and
+// 보스 분석 tabs: it moves into the active tab's host so each tab shows only its own
+// context and never leaks another activity's controls into the other four tabs.
+function placeSimulationHost(tab = activeGuideTab) {
+  const host = document.getElementById(tab === "boss" ? "boss-sim-host" : "current-sim-host");
+  if (!host) return;
+  for (const id of ["sim-context-head", "simulation"]) {
+    const node = document.getElementById(id);
+    if (node && node.parentElement !== host) host.append(node);
+  }
+}
+placeSimulationHost();
+
+function syncGuideContext(tab) {
+  placeSimulationHost(tab);
+  if (tab === "current" || tab === "boss") {
+    void (async () => {
+      const ok = await refreshGame(true);
+      if (!ok) return;
+      const nextMode = tab === "boss" ? (typeof bossAnalysisMode === "function" ? bossAnalysisMode() : null) : game?.screen?.mode ?? null;
+      if (mode !== nextMode) mode = nextMode;
+      render();
+    })();
+    return;
+  }
+  if (tab === "dex" || tab === "trade") {
+    if (game) {
+      if (updateDex) updateDex(game);
+      if (updateDex?.show) updateDex.show(tab === "trade");
+      if (tab === "trade") shinyTradePanel.update(game);
+    }
+    void refreshGame(true).then(() => {
+      if (activeGuideTab === tab && updateDex?.show) {
+        updateDex.show(tab === "trade");
+        if (tab === "trade") shinyTradePanel.update(game);
+      }
+    });
+    return;
+  }
+  if (tab === "legends") {
+    void refreshGame(true).then(() => {
+      if (activeGuideTab === "legends" && game) renderLegendHistory();
+    });
+  }
+}
+
+onGuideTabChange((tab, previous) => {
+  placeSimulationHost(tab);
+  if (guideTabHooksReady()) {
+    if (tab !== "current" && tab !== "boss" && previous === "boss") {
+      // Leaving the boss analysis tab keeps the selection; the current screen
+      // resumes its own live context on return.
+    }
+    syncGuideContext(tab);
   }
 });
+
+for (const button of document.querySelectorAll("#guide-tabs [data-guide-tab]")) {
+  button.addEventListener("click", () => {
+    if (button.disabled) return;
+    if (button.dataset.guideTab === activeGuideTab) return;
+    setGuideTab(button.dataset.guideTab);
+  });
+}
+
+for (const [key, theme] of Object.entries(themes)) addOption($("#theme"), theme.name, key);
 $("#expedition-preview").addEventListener("toggle", () => {
   renderExpeditionPreview(mode === "expedition" ? game?.expeditionPreview : null);
   if ($("#expedition-preview").open) void refreshGame(true);
@@ -554,12 +664,7 @@ $("#expedition-preview").addEventListener("toggle", () => {
 $("#theme").addEventListener("change", resetSimulation);
 $("#exp-objective").addEventListener("change", resetSimulation);
 $("#exp-keep-bays").addEventListener("change", resetSimulation);
-$("#sim-level-basis").addEventListener("change", ({target}) => setSimulationLevel(target.value === "100"));
-$("#simulate").addEventListener("click", () => simulateFromGame(showingGrowth()));
-$("#sim-fill-search").addEventListener("click", () => { void simulateFillSearch(); });
-for (const tab of document.querySelectorAll("[data-sim-view]")) {
-  tab.addEventListener("click", () => activateSimulationControl(tab.dataset.simView));
-}
+$("#simulate").addEventListener("click", () => simulateFromGame(false));
 for (const tab of document.querySelectorAll("#exp-view-tabs [data-exp-view]")) {
   tab.addEventListener("click", () => {
     if (mode === "expedition") setExpeditionView(tab.dataset.expView);
@@ -568,10 +673,7 @@ for (const tab of document.querySelectorAll("#exp-view-tabs [data-exp-view]")) {
 $("#exp-advanced-settings-open")?.addEventListener("click", () => {
   $("#exp-exclude-shortcut")?.click();
 });
-$("#growth-recommended").addEventListener("click", () => selectGrowthBasis(false));
-$("#growth-current").addEventListener("click", () => selectGrowthBasis(true));
 $("#sim-start").addEventListener("change", resetSimulation);
-$("#sim-growth-bay").addEventListener("change", resetSimulation);
 $("#sim-opponent-tier").addEventListener("change", ({target}) => {
   setOpponentTierOverride(target.value);
   const hadComparison = simulationWorker || optimizationResults.size > 0;
@@ -602,14 +704,13 @@ async function runInlineCalculation() {
     const ticket = await chrome.runtime.sendMessage({type: "pkc-inline-calc-claim", token: inlineRunToken});
     if (!ticket?.key) return reportInlineRun(false, "계산 연결이 끊겼어요. 다시 눌러 주세요.");
     inlineDailyRegion = ticket.dailyRegion;
-    selectedSimulationView = "team";
     if (!await refreshGame(true) || inlineCalculationKey(game?.screen) !== ticket.key ||
         !optimizationModes.includes(mode)) {
       return reportInlineRun(false, "계산할 보스나 지하통로 화면이 바뀌었어요.");
     }
     const farm = mode === "farm";
-    if (canChooseSimulationLevel()) setSimulationLevel(ticket.level100 === true);
-    if (!farm) $("#sim-depth").value = ticket.trials === 500 ? "500" : "100";
+    if (!farm) saveSimSettings({generalTrials: ticket.trials === 500 ? 500 : 100});
+    syncSimSettingsUi();
     if (mode === "daily-raid" && game.screen.offersOpen && !game.screen.availableHelpers.length) {
       return reportInlineRun(false, "동료 후보의 포켓몬 목록을 아직 읽지 못했어요. 목록이 표시되면 다시 눌러 주세요.");
     }
@@ -628,6 +729,3 @@ if (inlineRunToken) {
     if (!document.hidden) void refreshGame();
   }, 1500);
 }
-
-
-
