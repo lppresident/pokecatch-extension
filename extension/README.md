@@ -1,7 +1,7 @@
-## 포케캐치 가이드 v0.5.0 · 전체 UI·시뮬레이터 정리 (Dev 검증 후보)
+## 포케캐치 가이드 v0.5.0 · 전체 UI·시뮬레이터 정리
 - `sim-policy.js` 추가(랭크 I 이상 자동 추천 후보 정책·부족 안내), `sim-settings.js` 추가(v2 설정 스키마·마이그레이션).
 - `guide-navigation.js`: 6개 동등 탭(`current/boss/dex/trade/legends/meter`)과 패널 전환.
-- `fixed-simulator.js`: 독립 보스 분석 상태(종류·대상·단계·리그) 관리.
+- `fixed-simulator.js`: 독립 보스 분석 상태 관리, 마지막 선택 도전 단계 종류별 기억, 직접 검색·선택.
 - `rank-five-panel.js`: 단일 가상 편성 편집기·빈 자리 조합 탐색·엔트리 v2 라이브러리(v1 마이그레이션).
 - `simulation-popup.js`·`popup.js`·`popup.html`·`popup.css`: 6탭 헤더/본문, 컨텍스트·요청 ID 분리, 설정 통합, 원석 표 요약/전체 상세 분리, 제거된 육성 비교·Lv.100 가정·후보 필터 경로 정리.
 - `simulation-worker.js`: `lineup-exact`·`lineup-fill`·`elite-rank-five(-all)` 경로, `fillMons` 실제 개체 스냅샷 지원, `rankPolicy` 워커 측 정책 게이트.
