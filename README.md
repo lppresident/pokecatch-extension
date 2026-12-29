@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.117 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.4.118 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
@@ -35,6 +35,14 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 지하통로 시뮬레이터 개편 — 현재 편성·전용 계산·공통 결과 카드 (v0.4.118)
+- 지하통로 시뮬레이터 상단에 **[현재 편성] [팀 추천]** 두 탭을 추가했습니다. 첫 방문에 읽을 수 있는 편성이 있으면 현재 편성을 기본으로 하며, 첫 진입에서만 완성된 팀을 자동 계산하고 이후에는 다시 계산 버튼으로 실행합니다.
+- `roster.js`가 `currentExpedition` 스냅샷(갱도별 테마·탐험 중 여부·UID 순서·전투 정보·스냅샷 키)을 만듭니다. 탐험 중 팀은 `occupied.slots`의 `team`(순서 있는 UID 배열)을 우선 사용하고 없으면 `mons` 순서를 쓰며, `slot.res`·도달층·미리보기 기록은 계산에 쓰지 않습니다. 0~2마리는 n/3, 중복·초과·누락·알 수 없는 테마·프로필 없음은 해당 행만 오류로 표시합니다.
+- `simulation-worker.js`에 독립 `expedition-current` 요청을 추가했습니다. `slotTeamsTask.currentTeams`의 측정 로직을 공유 함수로 분리해 `fighter`+`undergroundRoute(1층)`+`expeditionCachedSampleTask`를 그대로 재사용하며, 기본 100회·시드 0으로 모든 갱도의 기본 결과를 먼저 보낸 뒤 순서 검증을 수행합니다. 순서 검증은 6 순열×24 탐색 시드로 대안 1개를 고르고, 기본 계산과 겹치지 않는 두 시드 구간에서 각 100회 짝지어 비교해 두 구간 모두 1.0층 이상일 때만 노출합니다.
+- 팀 추천의 모든 모드(현재 빈자리·오늘 전체·테마 최고·제외 점검·가상 편성·레이드 고려·테마별 최고)가 공통 카드 렌더러를 사용합니다. 같은 조건의 현재 결과가 있을 때만 “현재 x → 추천 y (+z층)”를 표시하고, 원석/보상표·동일 종 교체 비교·탐험 일지·세부 통계는 상세 펼침에 보존합니다. 고급 설정(검증 횟수·배정 기준)은 접었습니다.
+- 반응형: 320px에서 스프라이트 28px 유지, 수치 1자리 고정·줄바꿈 방지, 상태를 글자로 표시, 결과 영역 가로 스크롤 제거. 설계서의 예시값(100회·24시드·1.0층 두 구간)은 제안값을 그대로 사용했습니다.
+- Safari 유저스크립트 내장 사본·CSS·마크업 동기화, Chrome ZIP 재빌드, `tests/v04118-underground-current.test.cjs` 추가.
 
 ## 게임 v0.6.353 반영·배틀타워 폼 가이드 (v0.4.117)
 - 게임 v0.6.353(빌드 `fcec65bbe0`, `app.a8d6877e98.js`)·v0.6.352 번들 대조: 데이터 스냅샷 9종(POKEDEX·EVOLUTIONS·MOVES·BASE_EXP·TYPES·KALOS·CONFIG·FORMS·STATUS)이 v0.6.351과 **완전 동일**(deep diff 0건), CSS 클래스 집합도 동일(2,752개) → **확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음**, 18타입 TOP 5 변동 없음.

@@ -653,3 +653,61 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
   color: #c7def0; border: 0; border-radius: 8px; background: transparent; cursor: pointer;
 }
 #dex-results li.dex-card > .dex-card-action:is(:hover,:focus-visible) { background: #ffffff0a; outline: 2px solid var(--blue); outline-offset: -2px; }
+
+/* v0.4.118: 지하통로 시뮬레이터 개편 — [현재 편성] [팀 추천]과 공통 결과 카드 */
+#exp-view-tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+#exp-view-tabs button { min-width: 0; padding-inline: 4px; font-size: .92rem; font-weight: 650; }
+#exp-view-tabs button[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); background: #22314c; }
+.exp-advanced { margin: 8px 0 0; }
+.exp-advanced > summary { cursor: pointer; color: var(--blue); font-weight: 650; padding: 4px 0; overflow-wrap: anywhere; }
+.exp-advanced > #exp-advanced-slot { display: grid; gap: 4px; margin-top: 4px; min-width: 0; }
+#exp-advanced-settings-open { width: 100%; margin-top: 6px; }
+.exp-current-summary { margin: 0 0 6px; }
+.exp-current-retry { width: 100%; margin: 0 0 8px; border-color: var(--amber); color: var(--amber); }
+.exp-current-note { margin-top: 10px; }
+.exp-card-list { display: grid; gap: 8px; min-width: 0; }
+.exp-card-list .exp-card { margin-top: 0; }
+#sim-results .exp-card { min-width: 0; max-width: 100%; --exp-sprite-scale: 1; }
+.exp-card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, auto); align-items: center; gap: 6px 8px; min-width: 0; }
+.exp-card-head-plain { grid-template-columns: minmax(0, 1fr) auto; }
+.exp-card-main { min-width: 0; }
+#sim-results .exp-card-title { margin: 0; color: var(--ink); font-size: .92rem; font-weight: 700; overflow-wrap: anywhere; line-height: 1.25; }
+.exp-card-num { color: var(--muted); font-variant-numeric: tabular-nums; }
+#sim-results .exp-card-state { margin: 2px 0 0; font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; line-height: 1.25; }
+.exp-card-state.is-exploring { color: var(--amber); }
+.exp-card-state.is-ready { color: #9fe3b4; }
+.exp-card-state.is-error { color: #ff9c9c; }
+.exp-card-state.is-pending { color: var(--blue); }
+.exp-card-sprites { display: inline-flex; gap: 2px; align-items: center; justify-content: flex-end; min-width: 0; }
+.exp-sprite { position: relative; display: inline-flex; width: calc(40px * var(--exp-sprite-scale, 1)); height: calc(30px * var(--exp-sprite-scale, 1)); align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; background: #182236; overflow: hidden; flex: none; box-sizing: border-box; }
+.exp-sprite-icon { display: block; width: 40px; height: 30px; flex: none; transform: scale(var(--exp-sprite-scale, 1)); transform-origin: top left; }
+.exp-sprite-icon .pokemon-icon, .exp-sprite-icon .pokemon-icon-shiny { display: block; }
+.exp-sprite-empty { border-style: dashed; color: var(--muted); font-size: .64rem; background: transparent; }
+.exp-sprite-fallback { display: inline-flex; width: 40px; height: 30px; align-items: center; justify-content: center; font-size: .8rem; color: var(--muted); }
+.exp-sprite-shiny { position: absolute; top: -1px; right: 1px; font-size: .6rem; color: var(--amber); line-height: 1; }
+.exp-card-metric { display: grid; justify-items: end; align-content: center; gap: 2px; min-width: 0; }
+#sim-results .exp-card-floor { margin: 0; white-space: nowrap; color: var(--ink); font-size: .82rem; font-variant-numeric: tabular-nums; line-height: 1.15; text-align: right; }
+.exp-card-floor strong { font-size: 1.06rem; font-weight: 760; }
+.exp-card-floor span { margin-left: 1px; color: var(--muted); font-size: .78rem; }
+#sim-results .exp-card-floor-none, #sim-results .exp-card-floor-text { color: var(--muted); font-size: .78rem; white-space: nowrap; }
+.exp-card-toggle { padding: 2px 6px; min-height: 24px; font-size: .74rem; line-height: 1.1; border-radius: 6px; white-space: nowrap; color: var(--blue); border-color: var(--line); background: var(--bg); }
+#sim-results .exp-card-compare, #sim-results .exp-card-order, #sim-results .exp-card-line { margin: 5px 0 0; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+#sim-results .exp-card-compare strong { margin-left: 2px; }
+.exp-delta-up { color: #9fe3b4; }
+.exp-delta-flat { color: var(--muted); }
+#sim-results .exp-card-order { color: var(--amber); font-weight: 650; }
+.exp-card-detail { margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--line); min-width: 0; }
+#sim-results .exp-card-detail p { margin: 3px 0; font-size: .82rem; overflow-wrap: anywhere; }
+.exp-card-detail .sim-table { max-height: none; overflow: visible; margin-top: 6px; }
+.exp-card-detail .sim-table th, .exp-card-detail .sim-table td { white-space: normal; padding: 4px 3px; }
+.exp-card-detail details { margin: 6px 0 0; padding: 6px 8px; }
+#sim-results .exp-card-detail details p { margin-inline-start: 6px; }
+@media (max-width: 359px) {
+  .exp-card-head { gap: 4px 6px; }
+  #sim-results .exp-card { --exp-sprite-scale: .7; padding: 7px 8px; }
+  .exp-card-floor strong { font-size: .98rem; }
+  .exp-card-toggle { padding: 2px 4px; }
+}
+@media (min-width: 700px) {
+  #sim-results .exp-card { --exp-sprite-scale: 1.1; }
+}

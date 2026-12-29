@@ -1459,8 +1459,22 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
         extras.statMult, extras.taste, extras.ban,
         Boolean(used[uid]), active.has(uid), candy.has(uid), tradeUids.has(uid), raidActive.has(uid)]);
     }
-    feed([roster.length, state.link?.to, state.autoSwitch, under.best,
-      state.adv?.badges, state.adv?.unlocked, Object.entries(state.eventTeams ?? {}).filter(([key]) => key.startsWith("under:")),
+    // v0.4.118: an exploring team leaves the PC roster, so its ordered team,
+    // theme and combat fields must enter the expedition battle key separately.
+    for (const slot of slots) {
+      const mons = Array.isArray(slot?.mons) ? slot.mons : [];
+      feed([slot?.bay ?? null, slot?.theme ?? null, Array.isArray(slot?.team) ? slot.team : null,
+        mons.map((mon) => {
+          const packed = Array.isArray(mon);
+          const extras = packed ? mon[7] ?? {} : mon ?? {};
+          return [packed ? mon[0] : mon?.uid, packed ? mon[1] : mon?.id, packed ? mon[2] : mon?.level,
+            extras.rank, extras.shiny, extras.statMult, extras.taste, extras.ban, extras.sb, mon?.lent ?? extras.lent ?? null];
+        })]);
+    }
+    feed([under.next ?? null,
+      Object.entries(state.eventTeams ?? {}).filter(([key]) => key.startsWith("under:")),
+      roster.length, state.link?.to, state.autoSwitch, under.best,
+      state.adv?.badges, state.adv?.unlocked,
       Object.entries(state.dex ?? {}).filter(([, entry]) => Array.isArray(entry) ? entry[3] : entry?.shiny).map(([id]) => id),
       Boolean(state.wb?.live || state.seen?.[493] || state.dex?.[493])]);
     return hash >>> 0;
@@ -1754,6 +1768,128 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     });
   }
 
+  // v0.4.118: current underground lineup snapshot for the "현재 편성" tab.
+  // Exploring teams come only from occupied slots (theme + ordered team/mons);
+  // saved teams from eventTeams['under:<bay>'] and under.next[bay]. slot.res,
+  // reached floors and expeditionPreview.runs are never read here.
+  function readCurrentExpedition() {
+    const knownByUid = new Map(captured.map((mon) => [mon.guideUid, mon]));
+    const slotMons = new Map();
+    for (const slot of slots) for (const mon of Array.isArray(slot?.mons) ? slot.mons : []) {
+      if (!mon || typeof mon !== "object") continue;
+      const uid = Array.isArray(mon) ? mon[0] : mon.uid;
+      if (typeof uid === "string" && uid && !slotMons.has(uid)) slotMons.set(uid, mon);
+    }
+    function normalizeMember(uid) {
+      const known = knownByUid.get(uid);
+      if (known) return {...known, key: uid};
+      const row = slotMons.get(uid);
+      if (!row) return null;
+      const packed = Array.isArray(row);
+      const extras = packed ? row[7] ?? {} : row;
+      const id = Number(packed ? row[1] : row.id);
+      const level = Number(packed ? row[2] : row.level);
+      if (!Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) return null;
+      const rank = Math.max(0, Math.min(5, Math.floor(Number(extras.rank) || 0)));
+      const shiny = Boolean(extras.shiny);
+      const statMult = Number.isFinite(extras.statMult) && extras.statMult > 0 ? extras.statMult : 1;
+      const tasteStats = ["atk", "def", "spa", "spd", "spe"];
+      const taste = extras.taste && tasteStats.includes(extras.taste.h) ? {
+        h: extras.taste.h,
+        up: Object.fromEntries(tasteStats.map((key) => [key, Number(extras.taste.up?.[key]) || 0])),
+      } : null;
+      const borrowed = typeof uid === "string" && uid.startsWith("f:") || Boolean(row.lent);
+      const shinySpecies = shinyDex?.megaBase?.[id] ?? id;
+      let shinyBonus, shinyBonusEstimated;
+      if (shiny) {
+        if (borrowed) {
+          const rawSb = extras.sb ?? row.sb;
+          const sb = rawSb != null && rawSb !== "" && typeof rawSb !== "boolean" && Number.isFinite(Number(rawSb))
+            ? Math.min(20, Math.max(0, Math.floor(Number(rawSb)))) : null;
+          shinyBonus = sb == null ? 0.1 : sb / 100;
+          shinyBonusEstimated = sb == null;
+        } else {
+          shinyBonus = shinyDex ? shinyBonuses.get(shinyDex.regionOf[shinySpecies]) ?? 0 : undefined;
+        }
+      }
+      const friendName = borrowed ? String((row.lent?.name ?? extras.lent?.name ?? "")).split("#")[0] : undefined;
+      return {id, level, guideUid: uid, key: uid, region: row.reg ?? "kanto", rank, shiny, shinyBonus,
+        ...(borrowed ? {shinyBonusEstimated} : {}), statMult, taste,
+        reservedBays: [], bannedMoves: Array.isArray(extras.ban) ? extras.ban.filter((key) => typeof key === "string") : [],
+        usedToday: false, away: false, raidActive: false, tower: false, farmEligible: false,
+        expedition: false, eliteLeague: false, elite: false, eliteProjection: false, eventEligible: false, captureEligible: false,
+        ...(borrowed ? {lent: true, friendName, lootBonus: 0} : {})};
+    }
+    function orderFromSlot(slot) {
+      const mons = Array.isArray(slot?.mons) ? slot.mons : [];
+      const monUids = mons.map((mon) => Array.isArray(mon) ? mon[0] : mon?.uid);
+      const hasTeam = Array.isArray(slot?.team);
+      if (hasTeam) {
+        const team = slot.team;
+        if (team.some((uid) => typeof uid !== "string" || !uid)) return {error: "unreadable"};
+        if (team.length > 3) return {error: "excess"};
+        if (new Set(team).size !== team.length) return {error: "duplicate"};
+        const monUidSet = new Set(monUids.filter((uid) => typeof uid === "string" && uid));
+        // slot.mons may only corroborate the same UIDs; an extra or replaced
+        // UID is a data conflict for this row.
+        if (monUidSet.size && [...monUidSet].some((uid) => !team.includes(uid))) return {error: "conflict"};
+        return {uids: team};
+      }
+      if (!mons.length) {
+        const monsMissing = slot?.team == null;
+        return monsMissing ? {error: "order-unknown"} : {uids: []};
+      }
+      if (monUids.some((uid) => typeof uid !== "string" || !uid)) return {error: "order-unknown"};
+      if (monUids.length > 3) return {error: "excess"};
+      if (new Set(monUids).size !== monUids.length) return {error: "duplicate"};
+      return {uids: monUids};
+    }
+    const rows = [];
+    for (let bay = 0; bay < bayCount; bay++) {
+      const occupied = occupiedBays.get(bay);
+      const busy = Boolean(occupied);
+      const theme = busy ? (typeof occupied.theme === "string" && occupied.theme ? occupied.theme : null) : (under.next?.[bay] ?? null);
+      let reason = null, uids = [];
+      if (busy) {
+        const order = orderFromSlot(occupied);
+        if (order.error) reason = order.error;
+        else uids = order.uids;
+      } else {
+        const saved = state.eventTeams?.[`under:${bay}`];
+        if (Array.isArray(saved)) {
+          if (saved.some((uid) => typeof uid !== "string" || !uid)) reason = "unreadable";
+          else if (saved.length > 3) reason = "excess";
+          else if (new Set(saved).size !== saved.length) reason = "duplicate";
+          else uids = saved;
+        } else if (saved != null) reason = "unreadable";
+      }
+      let members = [];
+      if (!reason) {
+        if (!theme) reason = "no-theme";
+        else {
+          const missing = [];
+          members = uids.flatMap((uid) => {
+            const member = normalizeMember(uid);
+            if (!member) missing.push(uid);
+            return member ? [member] : [];
+          });
+          if (missing.length) { reason = "missing"; members = []; }
+          else if (members.length === 0) reason = busy ? "empty" : "empty";
+          else if (members.length < 3) reason = "incomplete";
+        }
+      }
+      rows.push({bay, busy, theme: theme ?? null, count: members.length, members, reason,
+        complete: !reason && members.length === 3});
+    }
+    const key = JSON.stringify(["expedition-current-v1", dexEnd, state.autoSwitch !== false,
+      rows.map((row) => [row.bay, row.busy, row.theme, row.reason,
+        row.members.map((mon) => [mon.guideUid, mon.id, mon.level, mon.rank, Boolean(mon.shiny),
+          mon.shinyBonus ?? null, Boolean(mon.shinyBonusEstimated), mon.statMult ?? 1, mon.taste ?? null,
+          mon.bannedMoves ?? [], Boolean(mon.lent), mon.lootBonus ?? 0])])]);
+    return {key, bays: rows, bayCount, autoSwitch: state.autoSwitch !== false, dexEnd};
+  }
+  const currentExpedition = readCurrentExpedition();
+
   const storedMons = [
     ...(state.pension?.mons ?? []).map((entry) => entry?.mon),
     ...slots.flatMap((slot) => slot.mons ?? []),
@@ -1832,7 +1968,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     linkedRegion: state.link?.to ?? null,
   } : null;
   return {
-    contextKey, battleKey, expeditionPreview, expeditionHistory, adventureRewards, megaRotation, growthInventory, captured, bays, captureHistory, pendingLegendTries, dexEnd, registeredDex, registeredShinyDex, registeredCompletion,
+    contextKey, battleKey, expeditionPreview, expeditionHistory, adventureRewards, megaRotation, growthInventory, captured, bays, currentExpedition, captureHistory, pendingLegendTries, dexEnd, registeredDex, registeredShinyDex, registeredCompletion,
     ownedDex: [...owned.values()], tradeGuide: tradeGuide ?? readTradeGuide(), shinyTrade, autoSwitch: state.autoSwitch !== false,
     undergroundBest: Number(under.best) || 0,
     undergroundPlates: Boolean(adv.badges?.includes("Maître Sinnoh") &&

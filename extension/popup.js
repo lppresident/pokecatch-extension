@@ -172,7 +172,7 @@ function renderFriendLendSummary() {
   }
   section.replaceChildren();
   const lend = game?.friendLend;
-  if (!lend || !modeUsesFriendLend()) { section.hidden = true; return; }
+  if (!lend || !modeUsesFriendLend() || (mode === "expedition" && typeof expeditionTab === "function" && !showingGrowth() && expeditionTab() === "current")) { section.hidden = true; return; }
   section.hidden = false;
   const copies = Array.isArray(lend.copies) ? lend.copies : [];
   const liveCount = copies.filter((copy) => copy.live).length;
@@ -299,6 +299,7 @@ function render() {
   $("#results").replaceChildren();
   resetSimulation();
   if (expedition) restoreExpeditionSnapshot();
+  if (expedition && typeof maybeAutoStartExpeditionCurrent === "function") maybeAutoStartExpeditionCurrent();
   renderExpeditionPreview(expedition ? game.expeditionPreview : null);
   renderAdventureRewards(game.adventureRewards);
   renderEventRules();
@@ -480,6 +481,7 @@ async function readGame(force) {
         renderLegendHistory();
       }
     }
+    if (typeof onExpeditionSnapshotChange === "function") onExpeditionSnapshotChange();
     return true;
   } catch {
     disconnectGame("게임 데이터를 읽지 못했어요. 게임 탭을 새로고침해 주세요.");
@@ -502,6 +504,23 @@ async function refreshGame(force = false) {
 }
 
 async function simulateFromGame(growth = false) {
+  if (!growth && mode === "expedition" && typeof expeditionTab === "function" && expeditionTab() === "current" &&
+      !showingGrowth() && !rankFiveForecast()) {
+    if (expeditionCurrentWorker) {
+      cancelExpeditionCurrent();
+      renderExpeditionCurrent();
+      return;
+    }
+    if (manualSimulationRequest) return;
+    manualSimulationRequest = true;
+    try {
+      if (await refreshGame(true) && mode === "expedition" && expeditionTab() === "current" &&
+          !showingGrowth() && !rankFiveForecast() && !expeditionCurrentWorker) startExpeditionCurrent();
+    } finally {
+      manualSimulationRequest = false;
+    }
+    return;
+  }
   if (simulationWorker) {
     if (mode === "expedition") expeditionAutoArmed = false;
     return clearSimulation();
@@ -541,6 +560,14 @@ $("#sim-fill-search").addEventListener("click", () => { void simulateFillSearch(
 for (const tab of document.querySelectorAll("[data-sim-view]")) {
   tab.addEventListener("click", () => activateSimulationControl(tab.dataset.simView));
 }
+for (const tab of document.querySelectorAll("#exp-view-tabs [data-exp-view]")) {
+  tab.addEventListener("click", () => {
+    if (mode === "expedition") setExpeditionView(tab.dataset.expView);
+  });
+}
+$("#exp-advanced-settings-open")?.addEventListener("click", () => {
+  $("#exp-exclude-shortcut")?.click();
+});
 $("#growth-recommended").addEventListener("click", () => selectGrowthBasis(false));
 $("#growth-current").addEventListener("click", () => selectGrowthBasis(true));
 $("#sim-start").addEventListener("change", resetSimulation);
