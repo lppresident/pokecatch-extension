@@ -1,6 +1,6 @@
 "use strict";
 
-// 키우미집 입소 추천 대상에만 기존 시뮬레이터와 같은 테두리를 표시한다.
+// 키우미집 입소 추천 대상은 금색, 교체로 빠지는 입소 개체는 빨간 테두리로 표시한다.
 function watchDaycareXpRecommendation(doc) {
   const marker = "data-pkc-daycare";
   const style = doc.createElement("style");
@@ -10,10 +10,17 @@ function watchDaycareXpRecommendation(doc) {
       outline-offset: -2px;
       box-shadow: inset 0 0 0 1px #fff0b2 !important;
     }
+    #pen-grid .pc-cell[data-pkc-daycare="replace"],
+    #pen-res .pen-res[data-pkc-daycare="replace"],
+    #pen-mini .pen-res[data-pkc-daycare="replace"] {
+      outline: 2px solid #e5484d !important;
+      outline-offset: -2px;
+      box-shadow: inset 0 0 0 1px #ffd1d1 !important;
+    }
   `;
   doc.head.append(style);
   let lastRaw = null, lastResult = null;
-  const marked = new Set();
+  const marked = new Map();
 
   function readResult() {
     let raw;
@@ -30,25 +37,28 @@ function watchDaycareXpRecommendation(doc) {
   }
 
   function draw() {
-    const next = new Set();
+    const next = new Map();
     if (!doc.hidden && doc.querySelector("#screen-pension.active")) {
       const result = readResult();
       const additions = result?.additionPlan?.flatMap(plan => plan.added) ?? [];
-      const candidate = result?.replacementPlan?.candidate;
-      const recommendations = additions.length ? additions : candidate ? [candidate] : [];
-      const ids = new Set(recommendations.map(mon => mon.uid));
-      for (const cell of doc.querySelectorAll("#pen-grid .pc-cell[data-uid]")) {
-        if (ids.has(cell.dataset.uid)) next.add(cell);
+      const replacement = result?.replacementPlan ?? null;
+      const recommendations = additions.length ? additions : replacement?.candidate ? [replacement.candidate] : [];
+      const recommendedUids = new Set(recommendations.map(mon => mon.uid));
+      const replaceUids = new Set(replacement?.occupant?.uid ? [replacement.occupant.uid] : []);
+      for (const cell of doc.querySelectorAll("#pen-grid .pc-cell[data-uid], #pen-res .pen-res[data-uid]")) {
+        const uid = cell.dataset.uid;
+        if (recommendedUids.has(uid)) next.set(cell, "recommended");
+        else if (replaceUids.has(uid)) next.set(cell, "replace");
       }
     }
-    for (const cell of marked) {
-      if (next.has(cell)) continue;
+    for (const [cell, state] of marked) {
+      if (next.get(cell) === state) continue;
       cell.removeAttribute(marker);
       marked.delete(cell);
     }
-    for (const cell of next) {
-      if (cell.getAttribute(marker) !== "recommended") cell.setAttribute(marker, "recommended");
-      marked.add(cell);
+    for (const [cell, state] of next) {
+      if (cell.getAttribute(marker) !== state) cell.setAttribute(marker, state);
+      marked.set(cell, state);
     }
   }
 
@@ -58,7 +68,7 @@ function watchDaycareXpRecommendation(doc) {
   return () => {
     clearInterval(timer);
     doc.removeEventListener?.("visibilitychange", draw);
-    for (const cell of marked) cell.removeAttribute(marker);
+    for (const cell of marked.keys()) cell.removeAttribute(marker);
     marked.clear();
     style.remove();
   };
