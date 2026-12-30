@@ -70,12 +70,34 @@ function message(text) {
   $("#results").append(p);
 }
 
+let lastTrainingPreferences = null;
+let trainingPreferencesReady = false;
+let trainingXpEdited = false;
+void chrome.storage.local.get([daycareTrainingPreference]).then(entries => {
+  const saved = entries[daycareTrainingPreference];
+  daycarePendingPlacement = saved?.pending ?? daycarePendingPlacement;
+  const input = $("#daycare-adventure-xp");
+  if (!trainingXpEdited && input && saved?.adventureXp > 0) input.value = String(saved.adventureXp / 10000);
+}).catch(() => {}).finally(() => {
+  trainingPreferencesReady = true;
+  refreshDaycareXp({force: true});
+});
+
 // v0.5.x: 키우미집 경험치·배치 추천 패널 ('재화 실측' 탭 안 섹션, 새 탭 없음).
 function refreshDaycareXp(options = {}) {
   if (typeof renderDaycareXpFromGame !== "function") return;
   if (!$("#daycare-xp-body")) return;
   const koPerHour = typeof farmMeter === "undefined" ? null : farmMeter.knockoutsPerHour(game?.daycare?.trainingLocation);
-  renderDaycareXpFromGame(game, {...options, koPerHour, candyRatio: normalizeCandyRatio($("#candy-ratio")?.value)});
+  renderDaycareXpFromGame(game, {...options, koPerHour, candyRatio: normalizeCandyRatio($("#candy-ratio")?.value),
+    onPreferences(preferences) {
+      const signature = JSON.stringify(preferences);
+      if (!trainingPreferencesReady || signature === lastTrainingPreferences) return;
+      lastTrainingPreferences = signature;
+      void chrome.storage.local.set({[daycareTrainingPreference]: preferences}).catch(() => {
+        if (lastTrainingPreferences === signature) lastTrainingPreferences = null;
+      });
+    },
+  });
 }
 
 function placeDaycarePanel(tab = activeGuideTab) {
@@ -736,6 +758,7 @@ bindRankProjectionPanel();
 bindFixedSimulator();
 let daycareInputRefresh;
 $("#daycare-adventure-xp")?.addEventListener("input", () => {
+  trainingXpEdited = true;
   clearTimeout(daycareInputRefresh);
   daycareInputRefresh = setTimeout(() => refreshDaycareXp({force: true}), 200);
 });

@@ -1,16 +1,19 @@
 "use strict";
 
 // 키우미집 입소 추천 대상은 금색, 교체로 빠지는 입소 개체는 빨간 테두리로 표시한다.
-function watchDaycareXpRecommendation(doc, getCandyRatio = () => 5) {
+function watchDaycareXpRecommendation(doc, getCandyRatio = () => 5, getPreferences = () => ({})) {
   const marker = "data-pkc-daycare";
   const candyMarker = "data-pkc-daycare-candy";
   const style = doc.createElement("style");
   style.textContent = `
-    #pen-grid .pc-cell[data-pkc-daycare="recommended"] {
+    #pen-grid .pc-cell[data-pkc-daycare="recommended"],
+    #pc-grid .pc-cell[data-pkc-daycare="recommended"],
+    .slot[data-pkc-daycare="recommended"] {
       outline: 2px solid #e9b94f !important;
       outline-offset: -2px;
       box-shadow: inset 0 0 0 1px #fff0b2 !important;
     }
+    .slot[data-pkc-daycare="replace"],
     #pen-grid .pc-cell[data-pkc-daycare="replace"],
     #pen-res .pen-res[data-pkc-daycare="replace"],
     #pen-mini .pen-res[data-pkc-daycare="replace"] {
@@ -28,7 +31,7 @@ function watchDaycareXpRecommendation(doc, getCandyRatio = () => 5) {
     }
   `;
   doc.head.append(style);
-  let lastRaw = null, lastRatio = null, lastResult = null;
+  let lastRaw = null, lastSettings = null, lastResult = null, pending = null;
   const marked = new Map();
   let candyMarked = new Set();
 
@@ -37,13 +40,17 @@ function watchDaycareXpRecommendation(doc, getCandyRatio = () => 5) {
     try { raw = localStorage.getItem("gachamon-save-v1"); } catch { return null; }
     if (!raw) return null;
     const candyRatio = getCandyRatio();
-    if (raw === lastRaw && candyRatio === lastRatio) return lastResult;
+    const preferences = getPreferences();
+    const signatures = JSON.stringify([candyRatio, preferences]);
+    if (raw === lastRaw && signatures === lastSettings) return lastResult;
     lastRaw = raw;
-    lastRatio = candyRatio;
+    lastSettings = signatures;
     try {
       const save = JSON.parse(raw);
       const snapshot = daycareSnapshotFromSave(save);
-      lastResult = daycareAnalyze(snapshot, {candyRatio});
+      lastResult = daycareTrainingPlan(snapshot, {...preferences, candyRatio, pending: preferences.pending ?? pending,
+        koPerHour: snapshot?.trainingLocation && snapshot.trainingLocation === preferences.trainingLocation ? preferences.koPerHour : null});
+      pending = lastResult?.pending ?? null;
     } catch { lastResult = null; }
     return lastResult;
   }
@@ -55,21 +62,20 @@ function watchDaycareXpRecommendation(doc, getCandyRatio = () => 5) {
     const team = !doc.hidden && doc.querySelector("#screen-team.active");
     if (pension || team) {
       const result = readResult();
-      const additions = result?.additionPlan?.flatMap(plan => plan.added) ?? [];
-      const replacement = result?.replacementPlan ?? null;
-      const recommendations = replacement?.candidate ? [...additions, replacement.candidate] : additions;
-      const recommendedUids = new Set(recommendations.map(mon => mon.uid));
-      const replaceUids = new Set(replacement?.occupant?.uid ? [replacement.occupant.uid] : []);
+      const additions = pension ? result?.added : result?.adventure.changes.map(change => change.mon).filter(Boolean);
+      const removals = pension ? result?.removed : result?.adventure.changes.map(change => change.out).filter(Boolean);
+      const recommendedUids = new Set(additions?.map(mon => mon.uid));
+      const replaceUids = new Set(removals?.map(mon => mon.uid));
       const selector = pension ? "#pen-grid .pc-cell[data-uid], #pen-res .pen-res[data-uid], #pen-mini .pen-res[data-uid]"
         : "#screen-team #pc-grid .pc-cell[data-uid]:not(.ghost):not(.ug-out), #screen-team #team-slots .slot[data-team-uid], #team-mini.show .slot[data-team-uid]";
       const cells = [...doc.querySelectorAll(selector)];
       const uidOf = cell => cell.dataset.uid ?? cell.dataset.teamUid;
-      const candy = daycareRareCandyTarget(result, null, null, new Set(cells.map(uidOf)));
+      const candy = result?.rareCandy;
       for (const cell of cells) {
         const uid = uidOf(cell);
         if (candy?.mon.uid === uid) nextCandy.add(cell);
-        if (pension && recommendedUids.has(uid)) next.set(cell, "recommended");
-        else if (pension && replaceUids.has(uid)) next.set(cell, "replace");
+        if (recommendedUids.has(uid)) next.set(cell, "recommended");
+        else if (replaceUids.has(uid)) next.set(cell, "replace");
       }
     }
     for (const cell of candyMarked) if (!nextCandy.has(cell)) cell.removeAttribute(candyMarker);

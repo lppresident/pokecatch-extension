@@ -1,7 +1,7 @@
 "use strict";
 
 const supplementalInfoPreference = "pokecatch-guide.supplemental-info";
-const supplementalDefaults = {teamXp: false, daycareXp: true, dailyFieldLarvesta: false, dailyFieldHoney: false, dailyFieldRotom: false, expedition: false, megaInfo: true, megaDropPity: false, dexStatus: true};
+const supplementalDefaults = {teamXp: false, daycareXp: true, pcTaste: false, dailyFieldLarvesta: false, dailyFieldHoney: false, dailyFieldRotom: false, expedition: false, megaInfo: true, megaDropPity: false, dexStatus: true};
 const supplementalKey = feature => supplementalInfoPreference + "." + feature;
 const dailyFieldFeatures = ["dailyFieldLarvesta", "dailyFieldHoney", "dailyFieldRotom"];
 const dailyFieldLegacyKey = supplementalKey("dailyField");
@@ -23,7 +23,7 @@ function observeCandyRatio(storage, update) {
 function observeSupplementalInfo(storage, feature, update) {
   const key = supplementalKey(feature);
   const dailyField = dailyFieldFeatures.includes(feature);
-  const inherits = feature !== "megaInfo" && feature !== "megaDropPity" && feature !== "dexStatus" && feature !== "daycareXp";
+  const inherits = feature !== "megaInfo" && feature !== "megaDropPity" && feature !== "dexStatus" && feature !== "daycareXp" && feature !== "pcTaste";
   const keys = inherits ? [key, supplementalInfoPreference] : [key];
   // Old single "오늘 브리핑" toggle (dailyField) is inherited until a sub-toggle is set explicitly.
   if (dailyField) keys.splice(1, 0, dailyFieldLegacyKey);
@@ -64,6 +64,7 @@ function bindSupplementalInfo(doc, storage, onUpdate) {
   showRatio(supplementalDefaults.teamXp);
   for (const [feature, enabled] of Object.entries(supplementalDefaults)) {
     const toggle = doc.querySelector('[data-supplemental="' + feature + '"]');
+    if (!toggle) continue;
     toggle.checked = enabled;
     observeSupplementalInfo(storage, feature, value => {
       toggle.checked = value;
@@ -83,14 +84,25 @@ function bindSupplementalInfo(doc, storage, onUpdate) {
 
 function watchSupplementalInfo(doc, storage) {
   let candyRatio=5;
+  let trainingPreferences = {};
+  let trainingPreferencesChanged = false;
+  storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !Object.hasOwn(changes, daycareTrainingPreference)) return;
+    trainingPreferencesChanged = true;
+    trainingPreferences = changes[daycareTrainingPreference].newValue ?? {};
+  });
+  void storage.local.get([daycareTrainingPreference]).then(entries => {
+    if (!trainingPreferencesChanged) trainingPreferences = entries[daycareTrainingPreference] ?? {};
+  }).catch(() => {});
   observeCandyRatio(storage,value=>{candyRatio=value;});
   for (const [feature, watch] of Object.entries({
     expedition: watchExpeditionDetail, teamXp: watchTeamXpProgress,
-    daycareXp: watchDaycareXpRecommendation, dexStatus: watchDexRegistration,
+    daycareXp: () => watchDaycareXpRecommendation(doc, () => candyRatio, () => trainingPreferences),
+    pcTaste: watchPcTasteFilter, dexStatus: watchDexRegistration,
   })) {
     let stop;
     observeSupplementalInfo(storage, feature, enabled => {
-      if (enabled && !stop) stop = feature === "teamXp" || feature === "daycareXp" ? watch(doc, () => candyRatio) : watch(doc);
+      if (enabled && !stop) stop = feature === "teamXp" ? watch(doc, () => candyRatio) : watch(doc);
       if (!enabled && stop) {
         stop();
         stop = undefined;

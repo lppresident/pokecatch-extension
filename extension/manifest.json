@@ -89,6 +89,7 @@
         "pokemon-icon-data.js",
         "daycare-xp.js",
         "daycare-xp-in-game.js",
+        "pc-taste-filter.js",
         "dex-registration.js",
         "supplemental-info.js",
         "adventure-reset-shortcut.js",

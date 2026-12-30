@@ -327,7 +327,7 @@ const farmMeter = (() => {
     sync,
     knockoutsPerHour(location) {
       if (!location) return null;
-      const record = farmMeterHistory(state).find(row => row.trainingLocation === location && row.knockouts > 0 && row.elapsed > 0);
+      const record = farmMeterHistory(state).find(row => row.trainingLocation === location && Number.isSafeInteger(row.knockouts) && row.knockouts >= 0 && row.elapsed > 0);
       return record ? record.knockouts * 3600000 / record.elapsed : null;
     },
     open,
