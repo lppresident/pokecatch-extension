@@ -46,7 +46,7 @@ function count(text, needle) {
 
 test("#guide-patch-06354, #guide-patch-06353 and #guide-patch-06352 are the newest patch cards inside #guide-update-notes", () => {
   const updateStart = index.indexOf('id="guide-update-notes"');
-  const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-top5"', updateStart));
+  const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-stat-top5"', updateStart));
   const listAt = updateBlock.indexOf('class="gb-body gb-update-list"');
   const firstInner = updateBlock.indexOf('<details class="gb-post"', listAt);
   assert.ok(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-06354"), "06354 must be first inside the fold");

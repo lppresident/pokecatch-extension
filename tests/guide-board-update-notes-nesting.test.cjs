@@ -16,7 +16,7 @@ const PATCH_IDS = [
   "guide-patch-market", "guide-patch-mega", "guide-patch-activities",
 ];
 const GUIDE_IDS = [
-  "guide-type-top5", "guide-battle-tower-forms", "guide-underground-top10", "guide-legendary-rank", "guide-mega-top20", "guide-rare-uncommon",
+  "guide-type-stat-top5", "guide-type-top5", "guide-battle-tower-forms", "guide-underground-top10", "guide-legendary-rank", "guide-mega-top20", "guide-rare-uncommon",
   "guide-underground-teams", "guide-mega-raids", "guide-arceus-boss", "guide-candy-rankup",
   "guide-battle-tower", "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
 ];
@@ -147,16 +147,17 @@ test("#guide-update-notes keeps all 20 patch cards as direct children of .gb-upd
   assert.equal(list.children.filter((c) => !["details", "p"].includes(c.tag)).length, 0);
 });
 
-test(".gb-posts holds the update-notes fold and all 14 guide cards directly, newest first", () => {
+test(".gb-posts holds the update-notes fold and all 15 guide cards directly, newest first", () => {
   let posts = null;
   walk(doc, (n) => { if (hasClass(n, "gb-posts")) posts = n; });
   assert.ok(posts, ".gb-posts missing");
   const ids = posts.children.filter((c) => c.tag === "details").map((c) => c.attrs.id);
   assert.deepEqual(ids, ["guide-update-notes", ...GUIDE_IDS]);
-  // 12/30 18타입 최강 딜러 TOP 5가 공략 카드 중 1번(최상단)이고, 그 아래 12/29 배틀타워 폼 가이드가 온다.
-  assert.equal(ids[1], "guide-type-top5");
-  assert.equal(ids[2], "guide-battle-tower-forms");
-  assert.equal(ids[3], "guide-underground-top10");
+  // 12/30 18타입 종합 스텟 TOP 5가 공략 카드 중 1번(최상단), 그 아래 18타입 최강 딜러 TOP 5, 12/29 배틀타워 폼 가이드가 온다.
+  assert.equal(ids[1], "guide-type-stat-top5");
+  assert.equal(ids[2], "guide-type-top5");
+  assert.equal(ids[3], "guide-battle-tower-forms");
+  assert.equal(ids[4], "guide-underground-top10");
 });
 
 test("every gb-post card stays nested inside .gb-posts or the update-notes list", () => {
@@ -166,7 +167,7 @@ test("every gb-post card stays nested inside .gb-posts or the update-notes list"
   walk(doc, (n) => { if (hasClass(n, "gb-posts")) posts = n; });
   const update = byId(doc, "guide-update-notes");
   const list = update.children.find((c) => hasClass(c, "gb-body") && hasClass(c, "gb-update-list"));
-  assert.equal(cards.length, 35);
+  assert.equal(cards.length, 36);
   for (const card of cards) {
     assert.ok(card.parent === posts || card.parent === list, `${card.attrs.id} escaped its board container (parent: ${card.parent.tag}@${card.parent.line})`);
     assert.ok(isAncestor(posts, card), `${card.attrs.id} is outside .gb-posts`);

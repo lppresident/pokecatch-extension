@@ -1,0 +1,278 @@
+"use strict";
+
+// 18타입 종합 스텟 TOP 5 (화력+내구 가중치) — 전체/물리/특수 · 메가 포함/제외 · 전설 포함/제외 · 공포록 OFF/ON
+// 카드 432장(18타입 × 3 × 2 × 2 × 2)은 type-stat-top5-data.json에서 읽어 현재 조합만 동적으로 그린다.
+(() => {
+  const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => (
+    {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]
+  ));
+  const round1 = (x) => Math.round(x * 10) / 10;
+  const fmt = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+
+  // 공포록 ON: 공격/특수공격 중 높은 쪽 ×1.2, 낮은 쪽 ×0.8 (같으면 1.0 그대로)
+  function adjustStats(stats, prok) {
+    let atk = stats.atk;
+    let spa = stats.spa;
+    if (prok === "on") {
+      if (atk > spa) { atk = round1(atk * 1.2); spa = round1(spa * 0.8); }
+      else if (spa > atk) { spa = round1(spa * 1.2); atk = round1(atk * 0.8); }
+    }
+    return {hp: stats.hp, atk, spa, def: stats.def, spd: stats.spd};
+  }
+
+  // 전체 = HP + max(공, 특공) + 방×0.5 + 특방×0.5 / 물리 = HP + 공 + … / 특수 = HP + 특공 + … (스피드 ×0)
+  function scoreOf(stats, cat, prok) {
+    const s = adjustStats(stats, prok);
+    const attack = cat === "phys" ? s.atk : cat === "spec" ? s.spa : Math.max(s.atk, s.spa);
+    return round1(s.hp + attack + s.def * 0.5 + s.spd * 0.5);
+  }
+
+  globalThis.typeStatTop5 = {adjustStats, scoreOf};
+
+  if (typeof document === "undefined") return;
+  const post = document.querySelector("#guide-type-stat-top5");
+  if (!post) return;
+
+  const grid = post.querySelector("[data-ts-grid]");
+  if (!grid) return;
+  const chips = [...post.querySelectorAll("[data-ts-type-filter]")];
+  const catButtons = [...post.querySelectorAll("[data-ts-cat-filter]")];
+  const megaButtons = [...post.querySelectorAll("[data-ts-mega-filter]")];
+  const legendButtons = [...post.querySelectorAll("[data-ts-legend-filter]")];
+  const prokButtons = [...post.querySelectorAll("[data-ts-prok-filter]")];
+  const search = post.querySelector("[data-ts-search]");
+  const statusEl = post.querySelector("[data-ts-status]");
+  const emptyEl = post.querySelector("[data-ts-empty]");
+  const DEFAULT_EMPTY = emptyEl ? emptyEl.textContent : "";
+  const EMPTY_HINTS = {
+    mega: " '메가 제외' 중이라 메가진화·원시회귀 폼은 빠져 있어요. '메가 포함'으로 바꾸거나 다른 이름으로 찾아보세요.",
+    legend: " '전설 제외' 중이라 전설·환상 포켓몬(95개체)은 빠져 있어요. '전설 포함'으로 바꾸거나 다른 이름으로 찾아보세요.",
+    both: " '메가 제외'·'전설 제외' 중이라 메가진화·원시회귀 폼과 전설·환상 포켓몬(95개체)은 빠져 있어요. '메가 포함'·'전설 포함'으로 바꾸거나 다른 이름으로 찾아보세요.",
+  };
+
+  let activeType = "all";
+  let activeCat = "all";
+  let activeMega = "include";
+  let activeLegend = "include";
+  let activeProk = "off";
+  let query = "";
+  let data = null;
+
+  const CAT_BRIEF = {all: "전체", phys: "물리", spec: "특수"};
+  const catLabelOf = (value) => CAT_BRIEF[value]
+    || catButtons.find((b) => b.dataset.tsCatFilter === value)?.textContent.trim()
+    || value;
+  const viewKey = (type) => [type, activeCat, activeMega === "include" ? "inc" : "exc",
+    activeLegend === "include" ? "inc" : "exc", activeProk].join("|");
+
+  function statItem(label, value, used, tone) {
+    const cls = ["ts-stat"];
+    if (used) cls.push("ts-used");
+    if (tone === "up") cls.push("ts-up");
+    else if (tone === "down") cls.push("ts-down");
+    const arrow = tone === "up" ? "↑" : tone === "down" ? "↓" : "";
+    return `<span class="${cls.join(" ")}">${label} ${fmt(value)}${arrow}</span>`;
+  }
+
+  function statsHtml(p, cat, prok) {
+    const base = {hp: p.s[0], atk: p.s[1], def: p.s[2], spa: p.s[3], spd: p.s[4]};
+    const a = adjustStats(base, prok);
+    const items = [`<span class="ts-stat">HP ${fmt(a.hp)}</span>`];
+    if (prok === "on") {
+      const tie = a.atk === a.spa;
+      const up = tie ? null : a.atk > a.spa ? "atk" : "spa";
+      const usedAtk = cat === "phys" || (cat === "all" && !tie && up === "atk");
+      const usedSpa = cat === "spec" || (cat === "all" && !tie && up === "spa");
+      if (tie) {
+        items.push(`<span class="ts-stat${cat === "all" ? " ts-used" : ""}">공·특공 ${fmt(a.atk)}</span>`);
+      } else {
+        items.push(statItem("공", a.atk, usedAtk, up === "atk" ? "up" : "down"));
+        items.push(statItem("특공", a.spa, usedSpa, up === "spa" ? "up" : "down"));
+      }
+    } else if (cat === "phys") {
+      items.push(statItem("공", a.atk, true, null));
+    } else if (cat === "spec") {
+      items.push(statItem("특공", a.spa, true, null));
+    } else if (a.atk === a.spa) {
+      items.push(statItem("공·특공", a.atk, true, null));
+    } else {
+      items.push(statItem(a.atk > a.spa ? "공" : "특공", Math.max(a.atk, a.spa), true, null));
+    }
+    items.push(`<span class="ts-stat">방 ${fmt(a.def)}</span>`);
+    items.push(`<span class="ts-stat">특방 ${fmt(a.spd)}</span>`);
+    return items.join("");
+  }
+
+  function rowHtml(p, id, rank, score, tie, topScore, prok, extra) {
+    const pct = topScore > 0 ? Math.max(4, Math.min(100, score / topScore * 100)) : 100;
+    const dots = p.t.map((t) => `<i class="type-dot" style="--type-color:${data.typeColor[t]}" title="${esc(data.typeKo[t])}"></i>`).join("");
+    const q = [p.n, ...p.t.map((t) => data.typeKo[t])].join(" ").toLowerCase();
+    const tieBadge = tie ? `<span class="ts-tie" title="동점 공동 ${rank}위">공동</span>` : "";
+    const mark = p.m ? " (메가)" : "";
+    return `<li class="ts-row${extra ? " ts-row-extra" : ""}" data-ts-row data-ts-id="${id}" data-q="${esc(q + mark)}" data-ts-rank="${rank}">`
+      + `<span class="ts-pos"><span class="ts-rank" data-rank="${rank}">${rank}</span>${tieBadge}</span>`
+      + `<span class="ts-icon" data-ts-icon="${id}" data-ts-fallback="${p.num}" aria-hidden="true"></span>`
+      + `<span class="ts-main"><span class="ts-name">${esc(p.n)}<span class="ts-types">${dots}</span></span>`
+      + `<span class="ts-stats">${statsHtml(p, activeCat, prok)}</span></span>`
+      + `<span class="ts-score"><b>${score.toFixed(1)}</b><small>종합</small></span>`
+      + `<span class="ts-bar" aria-hidden="true"><i style="--w:${pct.toFixed(1)}%"></i></span>`
+      + `</li>`;
+  }
+
+  function cardHtml(type) {
+    const card = data.cards[viewKey(type)];
+    if (!card || !card.rows.length) return "";
+    const topScore = card.rows[0][2];
+    const main = card.rows.slice(0, 5).map(([id, rank, score, tie]) => rowHtml(data.pokemon[id], id, rank, score, tie, topScore, activeProk, false)).join("");
+    const extraRows = card.rows.slice(5);
+    const more = extraRows.length
+      ? `<details class="ts-more"><summary>6~${card.rows.length}위</summary><ol class="ts-list ts-list-extra">`
+        + extraRows.map(([id, rank, score, tie]) => rowHtml(data.pokemon[id], id, rank, score, tie, topScore, activeProk, true)).join("")
+        + "</ol></details>"
+      : "";
+    const tags = [];
+    if (activeCat !== "all") tags.push(CAT_BRIEF[activeCat]);
+    if (activeMega === "exclude") tags.push("메가 제외");
+    if (activeLegend === "exclude") tags.push("전설 제외");
+    if (activeProk === "on") tags.push("공포록 ON");
+    const note = [...tags, `후보 ${card.count}마리`, `최고 <b>${topScore.toFixed(1)}</b>`].join(" · ");
+    const aria = `${data.typeKo[type]} 타입${activeCat === "all" ? "" : " " + CAT_BRIEF[activeCat]} 종합 스텟 TOP 5`
+      + (tags.length ? ` (${tags.join(" · ")})` : "");
+    return `<article class="ts-card" data-ts-type="${type}" data-ts-cat="${activeCat}" data-ts-mega="${activeMega}" data-ts-legend="${activeLegend}" data-ts-prok="${activeProk}" style="--tc:${data.typeColor[type]}" aria-label="${esc(aria)}">`
+      + `<header class="ts-head"><span class="ts-badge">${esc(data.typeKo[type])}</span><span class="ts-head-note">${note}</span></header>`
+      + `<ol class="ts-list">${main}</ol>${more}</article>`;
+  }
+
+  function applySearch() {
+    const q = query.trim().toLowerCase();
+    const cards = [...grid.querySelectorAll(".ts-card")];
+    let visibleCards = 0;
+    let visibleRows = 0;
+    for (const card of cards) {
+      let matches = 0;
+      let extraMatches = 0;
+      for (const row of card.querySelectorAll("[data-ts-row]")) {
+        const hit = !q || row._tsq.includes(q);
+        row.classList.toggle("ts-dim", Boolean(q) && !hit);
+        if (hit) {
+          matches += 1;
+          if (row.classList.contains("ts-row-extra")) extraMatches += 1;
+        }
+      }
+      card.hidden = Boolean(q) && matches === 0;
+      const more = card.querySelector(".ts-more");
+      if (more && q && extraMatches > 0 && matches === extraMatches) more.open = true;
+      if (!card.hidden) {
+        visibleCards += 1;
+        visibleRows += matches;
+      }
+    }
+
+    if (statusEl) {
+      const typeLabel = activeType === "all"
+        ? "18개 타입"
+        : (chips.find((c) => c.dataset.tsTypeFilter === activeType)?.textContent.trim() || activeType);
+      const parts = [typeLabel, catLabelOf(activeCat)];
+      if (activeMega === "exclude") parts.push("메가 제외");
+      if (activeLegend === "exclude") parts.push("전설 제외");
+      if (activeProk === "on") parts.push("공포록 ON");
+      const scope = parts.join(" · ");
+      statusEl.textContent = q
+        ? `${scope} · "${query.trim()}" 검색 결과 ${visibleRows}마리`
+        : `${scope} · ${visibleRows}마리 표시 중`;
+    }
+    if (emptyEl) {
+      emptyEl.hidden = visibleCards !== 0;
+      let hint = "";
+      if (activeMega === "exclude" && activeLegend === "exclude") hint = EMPTY_HINTS.both;
+      else if (activeMega === "exclude") hint = EMPTY_HINTS.mega;
+      else if (activeLegend === "exclude") hint = EMPTY_HINTS.legend;
+      emptyEl.textContent = q && hint ? DEFAULT_EMPTY + hint : DEFAULT_EMPTY;
+    }
+  }
+
+  function render() {
+    if (!data) return;
+    const types = activeType === "all" ? data.typeOrder : [activeType];
+    grid.innerHTML = types.map(cardHtml).join("");
+    for (const slot of grid.querySelectorAll("[data-ts-icon]")) {
+      const id = Number(slot.dataset.tsIcon);
+      const fallback = Number(slot.dataset.tsFallback);
+      const icon = globalThis.pokemonIcons?.icon(id) || globalThis.pokemonIcons?.icon(fallback);
+      if (icon) slot.append(icon);
+    }
+    for (const row of grid.querySelectorAll("[data-ts-row]")) {
+      row._tsq = (row.dataset.q || row.textContent || "").toLowerCase();
+    }
+    applySearch();
+  }
+
+  for (const chip of chips) {
+    chip.addEventListener("click", () => {
+      activeType = chip.dataset.tsTypeFilter || "all";
+      for (const c of chips) c.setAttribute("aria-pressed", String(c === chip));
+      render();
+    });
+  }
+  for (const button of catButtons) {
+    button.addEventListener("click", () => {
+      activeCat = button.dataset.tsCatFilter || "all";
+      for (const b of catButtons) b.setAttribute("aria-pressed", String(b === button));
+      render();
+    });
+  }
+  for (const button of megaButtons) {
+    button.addEventListener("click", () => {
+      activeMega = button.dataset.tsMegaFilter || "include";
+      for (const b of megaButtons) b.setAttribute("aria-pressed", String(b === button));
+      render();
+    });
+  }
+  for (const button of legendButtons) {
+    button.addEventListener("click", () => {
+      activeLegend = button.dataset.tsLegendFilter || "include";
+      for (const b of legendButtons) b.setAttribute("aria-pressed", String(b === button));
+      render();
+    });
+  }
+  for (const button of prokButtons) {
+    button.addEventListener("click", () => {
+      activeProk = button.dataset.tsProkFilter || "off";
+      for (const b of prokButtons) b.setAttribute("aria-pressed", String(b === button));
+      render();
+    });
+  }
+  if (search) {
+    search.addEventListener("input", () => {
+      query = search.value || "";
+      applySearch();
+    });
+    search.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && search.value) {
+        search.value = "";
+        query = "";
+        applySearch();
+      }
+    });
+  }
+
+  if (statusEl) statusEl.textContent = "불러오는 중…";
+  const dataUrl = post.dataset.tsDataUrl || "type-stat-top5-data.json";
+  const load = globalThis.fetch
+    ? globalThis.fetch(dataUrl)
+    : Promise.reject(new Error("fetch unavailable"));
+  Promise.resolve(load).then((response) => {
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return response.json();
+  }).then((json) => {
+    data = json;
+    post.dataset.tsReady = "true";
+    render();
+  }).catch(() => {
+    if (statusEl) statusEl.textContent = "데이터를 불러오지 못했어요. 페이지를 새로고침해 주세요.";
+    if (emptyEl) {
+      emptyEl.hidden = false;
+      emptyEl.textContent = "종합 스텟 데이터를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.";
+    }
+  });
+})();
