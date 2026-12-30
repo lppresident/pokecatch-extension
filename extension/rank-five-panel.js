@@ -811,14 +811,14 @@ function lineupRenderFillResult() {
 }
 function lineupSourceLabel(source = lineupState.searchSource) {
   return source === "all" ? "전체 도감 V · Lv.100"
-    : source === "ownedV" ? "내 보유 V (레벨 유지)" : "내 보유 · 설정 기준";
+    : source === "ownedV" ? "내 보유 V · Lv.100" : "내 보유 · 설정 기준";
 }
 function lineupSourceShort(source = lineupState.searchSource) {
   return source === "all" ? "전체 도감 V" : source === "ownedV" ? "내 보유 V" : "내 보유";
 }
 function lineupPoolNote(source = lineupState.searchSource) {
   if (source === "all") return "전체 도감 V · Lv.100: 미보유 포함 · 최종진화체만 · Lv.100 / 랭크 V 가상 개체. 이로치 가정·공격형 포록(탐색 옵션)도 함께 적용돼요.";
-  if (source === "ownedV") return "내 보유 V: 내 보유 개체의 랭크만 V로 가정하고 레벨·개체·이로치 보너스·포록은 그대로 써요. 대여 개체는 실제 랭크를 유지해요.";
+  if (source === "ownedV") return "내 보유 V · Lv.100: 보유 개체를 Lv.100 · 랭크 V로 가정하고 개체·이로치 보너스·포록은 그대로 써요. 대여 개체는 실제 랭크·레벨을 유지해요.";
   return "내 보유 · 설정 기준: 내 보유 개체를 실제 랭크·레벨로 검색해요. 랭크 I 이상·친구 대여 포함 등 설정을 따르고, 보유 개체의 메가진화 후보도 함께 비교해요.";
 }
 function lineupRenderFindMenu() {
@@ -877,13 +877,16 @@ function renderLineupEditor() {
     fillButton.disabled = !fillable || Boolean(lineupState.busy);
     fillButton.textContent = `빈 자리 조합 탐색 · ${lineupMaxSlots - members.length}자리 · ${lineupSourceShort()}`;
   }
-  // 6마리가 다 찼을 때는 같은 풀에서 전체 팀을 다시 찾는 버튼이 검색을 맡는다.
+  // v0.5.7: 0/6(전체 비움)일 때는 같은 풀에서 전체 팀을 새로 찾고, 6마리가 다 찼을 때는 팀을 다시 찾는다.
   const teamButton = rankNode("lineup-team-search");
   if (teamButton) {
-    const teamSearchable = members.length === lineupMaxSlots && !pairError && !missingCount;
+    const teamEmpty = members.length === 0;
+    const teamSearchable = (teamEmpty || members.length === lineupMaxSlots) && !pairError && !missingCount;
     teamButton.hidden = !teamSearchable;
     teamButton.disabled = !teamSearchable || Boolean(lineupState.busy);
-    teamButton.textContent = `이 풀에서 팀 다시 찾기 · ${lineupSourceShort()}`;
+    teamButton.textContent = teamEmpty
+      ? `이 풀에서 전체 팀 찾기 · ${lineupSourceShort()}`
+      : `이 풀에서 팀 다시 찾기 · ${lineupSourceShort()}`;
   }
   // v0.5.0 review #5: direct calculation allows the actual mode's minimum (elite /
   // legendary Mega capture: 1..6 members, empty slots allowed). Fill-search above stays
@@ -1038,10 +1041,11 @@ function lineupFormCandidates(context) {
 function lineupFillPool(fixedEffective, source) {
   const usedKeys = new Set(fixedEffective.map(mon => lineupMemberKey(mon)).filter(Boolean));
   const usedUids = new Set(fixedEffective.map(mon => mon.guideUid ?? ("r:" + mon.rosterIndex)).filter(Boolean));
-  // Owned-V projects only own members to rank V; lent copies keep their actual rank,
-  // owner shiny bonus and stats (v0.5.0 review #3).
+  // v0.5.7: Owned-V projects own members to Lv.100 / rank V; lent copies keep their actual
+  // rank, level, owner shiny bonus and stats (v0.5.0 review #3).
   const entry = mon => ({
-    mon: source === "all" ? mon : {...mon, rank: source === "ownedV" && !mon.lent ? 5 : mon.rank},
+    mon: source === "all" ? mon
+      : source === "ownedV" && !mon.lent ? {...mon, rank: 5, level: 100} : mon,
     key: lineupMemberKey(mon),
   });
   let raw;
@@ -1311,7 +1315,7 @@ function lineupStartSearch(source = lineupState.searchSource) {
   // v0.5.6 (issue #76): 후보 제외 목록과 메가진화 추천 설정을 탐색 풀에도 적용한다.
   // 전체 도감 V 가상 후보는 virtual 표시와 고정 자리와 겹치지 않는 rosterIndex 를 받는다.
   const pool = (owned
-    ? lineupOwnedCandidates(context).map(mon => projectedRank && !mon.lent ? {...mon, rank: 5} : mon)
+    ? lineupOwnedCandidates(context).map(mon => projectedRank && !mon.lent ? {...mon, rank: 5, level: 100} : mon)
     : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex})
       .map((mon, index) => ({...mon, virtual: true, rosterIndex: -(1000 + index)})))
     .filter(mon => (simSettings.includeMega !== false || !mon.profile?.mega) &&
@@ -1329,7 +1333,7 @@ function lineupStartSearch(source = lineupState.searchSource) {
   const status = rankNode("lineup-status");
   // 버튼을 누른 즉시 상태 문구 + <progress> 바를 띄우고, 실행 가정도 함께 알린다.
   lineupProgressShow(poolSource === "all" ? "전체 도감 V 팀 탐색 · 미보유 포함 · 최종진화체만 · Lv.100/랭크 V"
-    : poolSource === "ownedV" ? "내 보유 V 팀 탐색 · 랭크만 V 가정 · 레벨 유지"
+    : poolSource === "ownedV" ? "내 보유 V 팀 탐색 · Lv.100 · 랭크 V 가정 (대여는 실제 유지)"
     : "내 보유 팀 탐색 · 실제 랭크·레벨");
   renderLineupEditor();
   let worker;
@@ -1380,7 +1384,7 @@ function lineupStartSearch(source = lineupState.searchSource) {
     lineupState.slots = slots;
     lineupState.fillResult = null;
     if (status) { status.dataset.ownMessage = "1"; status.textContent = poolSource === "all" ? "전체 도감 V 탐색 결과를 초안에 불러왔어요. 미보유 포함 · 최종진화체만 · Lv.100·랭크 V 가상 개체예요."
-      : poolSource === "ownedV" ? "내 보유 V 탐색 결과를 초안에 불러왔어요. 실제 개체·레벨은 유지하고 랭크만 V로 가정했어요."
+      : poolSource === "ownedV" ? "내 보유 V 탐색 결과를 초안에 불러왔어요. 보유 개체는 Lv.100·랭크 V로 가정했어요(대여 개체는 실제 랭크·레벨 그대로)."
       : "내 보유 탐색 결과를 초안에 불러왔어요. 실제 랭크·레벨 그대로예요."; }
     renderLineupEditor();
   };
@@ -1414,7 +1418,7 @@ function lineupOpenBlank() {
       const virtual = lineupVirtualMember(slot, {id: row.id, rank: row.rank, shiny: row.shiny, taste: row.taste});
       if (virtual) lineupState.slots[slot] = {base: virtual, override: null, missing: false};
     });
-    lineupState.legacyNote = "예전 v0.4.118 가상 편성 초안을 불러왔어요. 최종진화체 가상 개체(Lv.100·랭크·이로치·포록)로 복원했어요.";
+    // v0.5.7: 초안 복원은 유지하되 예전 v0.4.118 안내 문구는 표시하지 않는다.
     rememberLineupOriginal();
     renderLineupEditor();
   }

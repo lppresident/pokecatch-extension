@@ -790,9 +790,9 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 .lineup-slot .lineup-slot-detail { display: grid; gap: 4px; padding-top: 4px; }
 .lineup-slot .lineup-slot-detail label { font-size: .72rem; margin: 0; }
 .lineup-exclusions { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
-.lineup-pool { display: grid; gap: 4px; margin: 8px 0 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.lineup-pool { display: grid; gap: 4px; margin: 2px 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
 .lineup-pool > legend { padding: 0 4px; font-size: .8rem; font-weight: 650; color: var(--muted); }
-.lineup-pool > label { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: .84rem; }
+.lineup-pool > label { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: .84rem; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
 .lineup-pool > label input { accent-color: var(--blue); }
 .lineup-pool > #lineup-pool-note { margin: 0; }
 .lineup-actions { display: flex; flex-wrap: wrap; gap: 5px; }
