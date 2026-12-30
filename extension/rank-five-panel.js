@@ -394,7 +394,7 @@ function openLineupEditor({source = "blank", team = [], roster = candidates, con
     return false;
   }
   const previousOrigin = lineupState.open ? lineupState.origin : null;
-  const origin = previousOrigin ?? (typeof lastSimulationView !== "undefined" && lastSimulationView
+  const origin = previousOrigin ?? (typeof lastSimulationView !== "undefined" && lastSimulationView && lastSimulationView.kind !== "lineup-exact"
     ? {...lastSimulationView} : null);
   const slots = Array.from({length: lineupMaxSlots}, () => null);
   let input = team;

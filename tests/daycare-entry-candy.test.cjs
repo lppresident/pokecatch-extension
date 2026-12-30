@@ -237,3 +237,17 @@ test("기존 넣기 줄·배치 계산은 그대로이고, 사탕 보유 여부�
   assert.match(doc.getElementById("daycare-xp-plan").textContent, /입소 변경 추천 없음/);
   assert.doesNotMatch(doc.getElementById("daycare-xp-plan").textContent, /먹이기/);
 });
+
+test("사탕 한 개면 최종 입소 배치에서 단축 폭이 큰 개체 한 마리만 추천한다", () => {
+  const panel = loadPanel(createDoc());
+  panel.__save = teraSave({stockBig:1});
+  panel.__save.mons.push({uid:"second", id:638, level:5, xp:0, shiny:true, rank:5, fav:true, reg:"kalos"});
+  const checks = vm.runInContext(`(() => {
+    const snapshot = daycareSnapshotFromSave(__save, 1000);
+    const analysis = daycareAnalyze(snapshot, {skipEntryCandy:true});
+    return [daycareEntryCandyForPension(snapshot, analysis, snapshot.mons).map(h => h.uid),
+      daycareEntryCandyForPension(snapshot, analysis, snapshot.mons.slice(0,1)).map(h => h.uid),
+      daycareEntryCandyForPension(snapshot, analysis, []).map(h => h.uid)];
+  })()`, panel);
+  assert.deepEqual(plain(checks), [["second"], ["tera"], []]);
+});

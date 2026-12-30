@@ -614,6 +614,43 @@ function daycareDisplayName(id) {
 
 // snapshot → 가족별 배치 최적화·파트너 효율 결과.
 // options: {koPerHour = 300, candyRatio = 5, maxTicks = 40000, candySimTickLimit = 6000}
+const daycareEntryCandyRule = {minSavedH: 0.5, maxLevel: 40, candyId: "exp-candy-big"};
+
+function daycareEntryCandyForPension(snapshot, analysis, pension) {
+  const {regionKey, unlocked, link, maxTicks, candy} = analysis;
+  if (!(candy.stock.big > 0 && candy.bigXp > 0)) return [];
+  const alreadyIn = new Set(analysis.pension.map(mon => mon.uid));
+  const byUid = new Map(snapshot.mons.map(mon => [mon.uid, mon]));
+  const group = mon => daycareFamilyRoot(mon.id) + "|" + daycareSideFor(mon.reg, link);
+  const toHours = tick => tick * DAYCARE_XP.candyMin / 60;
+  const hints = [];
+  for (const entrant of pension) {
+    const base = byUid.get(entrant.uid);
+    if (!base || alreadyIn.has(base.uid) || base.id === 132 || base.level >= daycareEntryCandyRule.maxLevel) continue;
+    const key = group(base);
+    const recipients = snapshot.mons.filter(mon => group(mon) === key).map(mon => ({
+      ...mon, ia: daycareCapFor(mon.reg, unlocked, link, regionKey), target: mon.uid === base.uid,
+    })).filter(mon => mon.level < mon.ia);
+    const target = recipients.find(mon => mon.target);
+    if (!target) continue;
+    const fed = {...target};
+    daycareGainXp(fed, candy.bigXp, {region: regionKey, rank: target.rank, ia: target.ia});
+    if (fed.level <= target.level) continue;
+    const producers = pension.filter(mon => mon.id !== 132 && group(byUid.get(mon.uid) ?? mon) === key)
+      .map(mon => ({uid: mon.uid, z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1}));
+    const baseTick = daycareSimulateGroup(recipients, producers, regionKey, maxTicks).tickByUid[base.uid];
+    const fedTick = daycareSimulateGroup(recipients.map(mon => mon.target ? fed : mon),
+      producers, regionKey, maxTicks).tickByUid[base.uid];
+    if (baseTick == null || fedTick == null) continue;
+    const savedH = toHours(baseTick - fedTick);
+    if (savedH < daycareEntryCandyRule.minSavedH) continue;
+    hints.push({...target, name: daycareDisplayName(base.id), candyId: daycareEntryCandyRule.candyId,
+      candyName: "특대 경험치사탕", count: 1, xpEach: candy.bigXp, afterLevel: fed.level, afterXp: fed.xp,
+      baseEtaH: toHours(baseTick), etaH: toHours(fedTick), savedH});
+  }
+  return hints.sort((a,b) => b.savedH - a.savedH).slice(0, candy.stock.big);
+}
+
 function daycareAnalyze(snapshot, options = {}) {
   if (!snapshot || !Array.isArray(snapshot.mons)) return null;
   const unlocked = Math.max(0, Math.floor(Number(snapshot.unlocked) || 0));
@@ -626,12 +663,6 @@ function daycareAnalyze(snapshot, options = {}) {
   const koPerHour = Math.max(1, Number(options.koPerHour) || 300);
   const candyRatio = Math.min(30, Math.max(1, Number(options.candyRatio) || 5));
   const candySimTickLimit = Math.max(0, Math.floor(Number(options.candySimTickLimit ?? 6000)));
-  // 입소 전 특대 경험치사탕 1개 추천 기준:
-  // 추천 배치로 새로 입소하는 개체가 저레벨(Lv.40 미만)이고, 특대 1개를 먹였을 때
-  // 같은 가족 시뮬레이션 기준 상한 도달 시간이 0.5시간 이상 줄 때만 제안한다.
-  // (고레벨은 1개 효과가 0.2시간 이하라 표시하지 않는다.)
-  const entryCandyMinSavedH = 0.5;
-  const entryCandyMaxLevel = 40;
   const maxH = maxTicks * DAYCARE_XP.candyMin / 60;
   const openSlots = Math.min(DAYCARE_XP.pensionSlots, Math.max(1, Math.floor(Number(snapshot.openSlots) || 1)));
 
@@ -974,37 +1005,6 @@ function daycareAnalyze(snapshot, options = {}) {
       };
     });
 
-    // ---- 입소 전 특대 경험치사탕 1개 추천 ----
-    // 계획(빈자리 입소·교체)으로 새로 입소하는 개체가 저레벨이면, 입소 전에 특대 1개를 먹였을 때를
-    // 같은 가족 수신자·추천 생산자로 다시 시뮬레이션해 상한 도달 시간 단축(savedH)을 낸다.
-    // 보유(big)가 있고, 0.5h 이상 줄고, 입소 개체가 Lv.40 미만일 때만 제안한다.
-    const entryCandy = [];
-    if (stock.big > 0 && bigXp > 0) for (const entrant of planAdded) {
-      const base = byUid.get(entrant.uid);
-      if (!base || base.level >= entryCandyMaxLevel || base.level >= base.ia) continue;
-      const fed = {level: base.level, xp: base.xp};
-      daycareGainXp(fed, bigXp, {region: regionKey, rank: base.rank, ia: base.ia});
-      if (fed.level <= base.level) continue;
-      const producers = planProducers.map((p) => ({uid: p.uid, z: p.shiny ? DAYCARE_XP.shinyCandyMult : 1}));
-      const simFor = (state) => daycareSimulateGroup(fam.recipients.map((r) => r.uid === base.uid
-        ? {uid: r.uid, level: state.level, xp: state.xp, rank: r.rank, ia: r.ia, target: true}
-        : {uid: r.uid, level: r.level, xp: r.xp, rank: r.rank, ia: r.ia, target: false}), producers, regionKey, maxTicks);
-      const baseTick = simFor({level: base.level, xp: base.xp}).tickByUid[base.uid];
-      if (baseTick == null) continue;
-      const fedTick = simFor(fed).tickByUid[base.uid];
-      if (fedTick == null) continue;
-      const candySavedH = (baseTick - fedTick) * DAYCARE_XP.candyMin / 60;
-      if (!(candySavedH >= entryCandyMinSavedH)) continue;
-      entryCandy.push({
-        uid: base.uid, id: base.id, name: daycareDisplayName(base.id), shiny: base.shiny,
-        level: base.level, xp: base.xp, rank: base.rank, ia: base.ia, place: base.place,
-        family: fam.family, familyName: fam.name,
-        candyId: "exp-candy-big", candyName: "특대 경험치사탕", count: 1, xpEach: bigXp,
-        afterLevel: fed.level, afterXp: fed.xp,
-        baseEtaH: baseTick * DAYCARE_XP.candyMin / 60, etaH: fedTick * DAYCARE_XP.candyMin / 60, savedH: candySavedH,
-      });
-    }
-
     const baseHSum = targetRows.every((t) => t.beforeH != null) ? targetRows.reduce((s, t) => s + t.beforeH, 0) : null;
     const planHSum = targetRows.every((t) => t.afterH != null) ? targetRows.reduce((s, t) => s + t.afterH, 0) : null;
     const xpBeforeTotal = targetRows.reduce((s, t) => s + t.xpBeforeH, 0);
@@ -1024,11 +1024,10 @@ function daycareAnalyze(snapshot, options = {}) {
       goldPerHour: bigXp > 0 ? xpAfterTotal / bigXp * DAYCARE_XP.expCandies["exp-candy-big"].price : 0,
       baseValue: fam.baseValue, planValue,
       slotGain: fam.baseValue - (fam.optionsList[1]?.value ?? fam.baseValue),
-      entryCandy,
     };
   });
 
-  return {
+  const result = {
     regionKey, multiplier, unlocked, badges, link, safe: true,
     maxTicks, maxH, koPerHour, candyRatio,
     openSlots, usedSlots: pension.length, freeSlots,
@@ -1061,8 +1060,7 @@ function daycareAnalyze(snapshot, options = {}) {
       familyName: fam.name,
     })),
     keepCurrent, summary,
-    entryCandy: families.flatMap((fam) => fam.entryCandy ?? []),
-    entryCandyRule: {minSavedH: entryCandyMinSavedH, maxLevel: entryCandyMaxLevel, candyId: "exp-candy-big"},
+    entryCandyRule: daycareEntryCandyRule,
     buddy: buddyInfo,
     candy: {bigXp, xlXp, sXp: daycareExpCandyXp("exp-candy-s", regionKey, badges), mXp: daycareExpCandyXp("exp-candy-m", regionKey, badges),
       stock, bigPrice: DAYCARE_XP.expCandies["exp-candy-big"].price, xlPrice: DAYCARE_XP.expCandies["exp-candy-xl"].price},
@@ -1073,6 +1071,13 @@ function daycareAnalyze(snapshot, options = {}) {
       "가족 뿌리·등급: 확장 진화/등급 데이터 기준(지역폼·특수폼 일부 미검증). 레벨 상한: 확장 teamXpCaps 기준.",
     ],
   };
+  if (!options.skipEntryCandy) {
+    const next = result.pension.filter(mon => result.replacementPlan?.occupant.uid !== mon.uid || additions.length);
+    if (additions.length) next.push(...additions.flatMap(row => row.added));
+    else if (result.replacementPlan) next.push(result.replacementPlan.candidate);
+    result.entryCandy = daycareEntryCandyForPension(snapshot, result, next);
+  }
+  return result;
 }
 
 
