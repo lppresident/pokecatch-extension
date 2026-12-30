@@ -99,8 +99,9 @@ test("#guide-battle-tower-forms infographic card sits at the top right below #gu
   const undergroundAt = index.indexOf('id="guide-underground-top10"');
   const towerAt = index.indexOf('id="guide-battle-tower"');
   const formsAt = index.indexOf('id="guide-battle-tower-forms"');
+  const typeTop5At = index.indexOf('id="guide-type-top5"');
   assert.ok(formsAt > 0 && formsAt < towerAt, "forms card must precede the battle tower card");
-  assert.ok(updateAt < formsAt && formsAt < undergroundAt, "forms card must be the first guide card right after #guide-update-notes");
+  assert.ok(updateAt < typeTop5At && typeTop5At < formsAt && formsAt < undergroundAt, "type-top5 then forms card sit right after #guide-update-notes");
   const block = cardBlock("guide-battle-tower-forms");
   assert.ok(block.startsWith('<details class="gb-post" id="guide-battle-tower-forms" data-guide-category="tower"'));
   const summary = block.slice(0, block.indexOf("</summary>") + 10);
