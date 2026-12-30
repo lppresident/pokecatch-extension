@@ -16350,11 +16350,12 @@ function lineupPoolNote(source = lineupState.searchSource) {
   return "내 보유 · 설정 기준: 내 보유 개체를 실제 랭크·레벨로 검색해요. 랭크 I 이상·친구 대여 포함 등 설정을 따르고, 보유 개체의 메가진화 후보도 함께 비교해요.";
 }
 function lineupRenderFindMenu() {
-  const menu = rankNode("lineup-find-menu");
-  if (menu) {
-    const allNote = rankNode("lineup-all-note");
-    if (allNote) allNote.hidden = !(rankNode("lineup-all-taste")?.checked);
-  }
+  const shiny = rankNode("lineup-all-shiny");
+  if (shiny) shiny.checked = lineupState.allShiny;
+  const taste = rankNode("lineup-all-taste");
+  if (taste) taste.checked = lineupState.allTaste;
+  const allNote = rankNode("lineup-all-note");
+  if (allNote) allNote.hidden = !lineupState.allTaste;
   // v0.5.6 (issue #76 steering): 후보 풀은 라디오 하나로 고르고, 아래 탐색 버튼이 그 풀에서 검색한다.
   for (const source of ["owned", "ownedV", "all"]) {
     const radio = rankNode("lineup-pool-" + source);
@@ -16445,8 +16446,6 @@ function renderLineupEditor() {
     if (notes.length) status.textContent = notes.join(" ");
     else if (status.dataset.ownMessage !== "1") status.textContent = "";
   }
-  const legacyNote = rankNode("lineup-all-note");
-  if (legacyNote) legacyNote.hidden = !(rankNode("lineup-all-taste")?.checked);
   if (!lineupState.busy) lineupProgressClear();
 }
 
@@ -16568,13 +16567,12 @@ function lineupBattleEligibility(mode) {
   // assumption and must not be used as an eligibility filter here.
   return mode === "capture" ? "captureEligible" : "elite";
 }
-function lineupOwnedCandidates(context, {includeFriendLend = simSettings.includeFriendLend, fixed = []} = {}) {
+function lineupOwnedCandidates(context, {includeFriendLend = simSettings.includeFriendLend} = {}) {
   const eligibility = lineupBattleEligibility(context?.mode);
   return (candidates ?? []).filter(mon => mon && mon[eligibility] === true &&
     (!mon.lent || (includeFriendLend && !context?.worldBoss)) && simRecommendEligible(mon) &&
     // v0.5.6 (issue #76): 메가진화 추천 OFF면 보유 메가·원시폼을 추천/채우기 후보에서 뺀다.
-    (simSettings.includeMega !== false || !mon.profile?.mega) &&
-    fixed.every(other => !other || projectionTeamError([other, mon], false, context) === null));
+    (simSettings.includeMega !== false || !mon.profile?.mega));
 }
 // v0.5.6 (issue #76): 빈 자리 탐색·다른 팀 찾기도 본 비교(elite)처럼 보유 개체의
 // 메가진화 폼을 후보로 만들 수 있게, 같은 메가스톤 인벤토리와 진화 가능 개체를 넘긴다.
@@ -16599,7 +16597,12 @@ function lineupFillPool(fixedEffective, source) {
     raw = projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex})
       .map((mon, index) => ({...mon, virtual: true, rosterIndex: -(1000 + index)}));
   } else {
-    raw = lineupOwnedCandidates(lineupState.context, {includeFriendLend: simSettings.includeFriendLend, fixed: fixedEffective});
+    const context = lineupState.context;
+    const compatible = mon => fixedEffective.every(other => !projectionTeamError([other, mon], false, context));
+    const stones = simSettings.includeMega !== false && !context?.worldBoss && game?.growthInventory
+      ? eliteGrowthData.stones : [];
+    raw = lineupOwnedCandidates(context).filter(mon => compatible(mon) || stones.some(({base, id}) =>
+      base === mon.id && gameData.dex[id] && compatible({...mon, id, profile: gameData.dex[id]})));
   }
   const out = [];
   for (const mon of raw) {

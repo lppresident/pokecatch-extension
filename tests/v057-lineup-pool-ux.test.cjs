@@ -557,3 +557,16 @@ test("메가진화 후보는 보정된 원본과 같은 레벨·랭크를 쓰며
   assert.equal(w.runTask(data.fill).error, undefined);
   assert.deepEqual(json(w.ctx.__meta.forms), []);
 });
+
+test("같은 개체는 제외하되 별도 개체의 합법적인 메가진화 폼은 비교할 수 있다", () => {
+  const h = panelWithMon();
+  const rows = h.run(`(() => {
+    const fixed = __mon({id:80, rosterIndex:1, rank:5});
+    const other = __mon({id:80, rosterIndex:2, rank:1, level:75});
+    game = {growthInventory:{normalStones:{slowbronite:1}}, ownedDex:[]};
+    candidates = [fixed, other];
+    lineupState.context = __ctx();
+    return lineupFillPool([fixed],"ownedV").map(({mon}) => [mon.rosterIndex,mon.level,mon.rank]);
+  })()`);
+  assert.deepEqual(json(rows), [[2,100,5]]);
+});
