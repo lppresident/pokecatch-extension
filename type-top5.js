@@ -1,6 +1,6 @@
 "use strict";
 
-// 18개 타입별 최강 딜러 TOP 5 — 타입 칩 · 공/특공 보기 · 메가 포함/제외 토글 · 검색 · 포켓몬 아이콘 (v0.5.12)
+// 18개 타입별 최강 딜러 TOP 5 — 타입 칩 · 공/특공 보기 · 메가 포함/제외 토글 · 전설 포함/제외 토글 · 검색 · 포켓몬 아이콘 (v0.5.13)
 (() => {
   const post = document.querySelector("#guide-type-top5");
   if (!post) return;
@@ -11,11 +11,16 @@
   const chips = [...post.querySelectorAll("[data-t5-type-filter]")];
   const catButtons = [...post.querySelectorAll("[data-t5-cat-filter]")];
   const megaButtons = [...post.querySelectorAll("[data-t5-mega-filter]")];
+  const legendButtons = [...post.querySelectorAll("[data-t5-legend-filter]")];
   const search = post.querySelector("[data-t5-search]");
   const statusEl = post.querySelector("[data-t5-status]");
   const emptyEl = post.querySelector("[data-t5-empty]");
   const DEFAULT_EMPTY = emptyEl ? emptyEl.textContent : "";
-  const MEGA_EMPTY_HINT = " '메가 제외' 중이라 메가진화·원시회귀 폼은 빠져 있어요. '메가 포함'으로 바꾸거나 다른 이름으로 찾아보세요.";
+  const EMPTY_HINTS = {
+    mega: " '메가 제외' 중이라 메가진화·원시회귀 폼은 빠져 있어요. '메가 포함'으로 바꾸거나 다른 이름으로 찾아보세요.",
+    legend: " '전설 제외' 중이라 전설·환상 포켓몬(95개체)은 빠져 있어요. '전설 포함'으로 바꾸거나 다른 이름으로 찾아보세요.",
+    both: " '메가 제외'·'전설 제외' 중이라 메가진화·원시회귀 폼과 전설·환상 포켓몬(95개체)은 빠져 있어요. '메가 포함'·'전설 포함'으로 바꾸거나 다른 이름으로 찾아보세요.",
+  };
 
   // 포켓몬 아이콘: 스프라이트 시트의 폼 인덱스 → 없으면 기본 종(폴백) 아이콘
   for (const slot of post.querySelectorAll("[data-t5-icon]")) {
@@ -32,7 +37,7 @@
     }
   }
 
-  // 뷰 카드는 data-t5-cat="all|phys|spec" × data-t5-mega="include|exclude" 6종이며,
+  // 뷰 카드는 data-t5-cat="all|phys|spec" × data-t5-mega="include|exclude" × data-t5-legend="include|exclude" 12종이며,
   // 각 카드가 해당 뷰의 TOP 5·6~8위를 담는다.
   const CAT_BRIEF = {all: "전체", phys: "물리", spec: "특수"};
   const catLabelOf = (value) => CAT_BRIEF[value]
@@ -42,6 +47,7 @@
   let activeType = "all";
   let activeCat = "all";
   let activeMega = "include";
+  let activeLegend = "include";
   let query = "";
 
   function applyFilters() {
@@ -56,7 +62,9 @@
       const catOk = activeCat === "all" ? cat === "all" : cat === activeCat;
       // 메가 포함/제외는 같은 분류 카드 중 data-t5-mega 가 선택값인 카드만 보여 준다.
       const megaOk = (card.dataset.t5Mega || "include") === activeMega;
-      if (!typeOk || !catOk || !megaOk) {
+      // 전설 포함/제외도 같은 방식으로 data-t5-legend 가 선택값인 카드만 남긴다.
+      const legendOk = (card.dataset.t5Legend || "include") === activeLegend;
+      if (!typeOk || !catOk || !megaOk || !legendOk) {
         card.hidden = true;
         continue;
       }
@@ -88,6 +96,7 @@
         : (chips.find((c) => c.dataset.t5TypeFilter === activeType)?.textContent || activeType);
       const scopeParts = [typeLabel, catLabelOf(activeCat)];
       if (activeMega === "exclude") scopeParts.push("메가 제외");
+      if (activeLegend === "exclude") scopeParts.push("전설 제외");
       const scopeLabel = scopeParts.join(" · ");
       statusEl.textContent = q
         ? `${scopeLabel} · "${query.trim()}" 검색 결과 ${visibleRows}마리`
@@ -95,7 +104,11 @@
     }
     if (emptyEl) {
       emptyEl.hidden = visibleCards !== 0;
-      emptyEl.textContent = activeMega === "exclude" && q ? DEFAULT_EMPTY + MEGA_EMPTY_HINT : DEFAULT_EMPTY;
+      let hint = "";
+      if (activeMega === "exclude" && activeLegend === "exclude") hint = EMPTY_HINTS.both;
+      else if (activeMega === "exclude") hint = EMPTY_HINTS.mega;
+      else if (activeLegend === "exclude") hint = EMPTY_HINTS.legend;
+      emptyEl.textContent = q && hint ? DEFAULT_EMPTY + hint : DEFAULT_EMPTY;
     }
   }
 
@@ -119,6 +132,14 @@
     button.addEventListener("click", () => {
       activeMega = button.dataset.t5MegaFilter || "include";
       for (const b of megaButtons) b.setAttribute("aria-pressed", String(b === button));
+      applyFilters();
+    });
+  }
+
+  for (const button of legendButtons) {
+    button.addEventListener("click", () => {
+      activeLegend = button.dataset.t5LegendFilter || "include";
+      for (const b of legendButtons) b.setAttribute("aria-pressed", String(b === button));
       applyFilters();
     });
   }

@@ -11,7 +11,8 @@ const cssSrc = fs.readFileSync(path.join(root, "type-top5.css"), "utf8");
 
 // v0.5.12: 18개 타입별 최강 딜러 TOP 5를 게임 v0.6.354(app.a1d85fb417.js, build 94ea9c5723)로
 // 다시 계산해 공략 게시판 맨 위(#guide-update-notes 바로 뒤)로 옮기고, 전체/물리(공격)/특수(특공)
-// 3개 뷰 카드와 3분할 토글을 추가했다. (v0.5.12 메가 포함/제외 토글로 카드는 18타입 × 3뷰 × 2범위 = 108장)
+// 3개 뷰 카드와 3분할 토글을 추가했다. (v0.5.12 메가 포함/제외 토글 → 18타입 × 3뷰 × 2범위 = 108장,
+// v0.5.13 전설 포함/제외 토글 추가로 18타입 × 3뷰 × 2 × 2 = 216장)
 
 function sliceDetails(html, startIdx) {
   let depth = 0;
@@ -34,9 +35,9 @@ const TYPE_ORDER = ["normal", "fire", "water", "electric", "grass", "ice", "figh
   "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"];
 
 const top5 = cardBlock(index, "guide-type-top5");
-const article = (type, view, mega = "include") => {
-  const at = top5.indexOf(`data-t5-type="${type}" data-t5-cat="${view}" data-t5-mega="${mega}"`);
-  assert.ok(at > 0, `missing card ${type}/${view}/${mega}`);
+const article = (type, view, mega = "include", legend = "include") => {
+  const at = top5.indexOf(`data-t5-type="${type}" data-t5-cat="${view}" data-t5-mega="${mega}" data-t5-legend="${legend}"`);
+  assert.ok(at > 0, `missing card ${type}/${view}/${mega}/${legend}`);
   const start = top5.lastIndexOf("<article", at);
   return top5.slice(start, top5.indexOf("</article>", start) + 10);
 };
@@ -64,22 +65,27 @@ test("TOP 5 카드가 v0.6.354 기준으로 공략 게시판 맨 위(#guide-upda
   assert.ok(index.includes('type-top5.css?v=0.5.12') && index.includes('type-top5.js?v=0.5.12'));
 });
 
-test("전체/물리/특수 3분할 토글과 108장(18타입×3뷰×2범위) 카드 구조", () => {
+test("전체/물리/특수 3분할 토글과 216장(18타입×3뷰×2메가범위×2전설범위) 카드 구조", () => {
   assert.ok(top5.includes('data-t5-cat-filter="all" aria-pressed="true">전체</button>'));
   assert.ok(top5.includes('data-t5-cat-filter="phys" aria-pressed="false">물리 (공격)</button>'));
   assert.ok(top5.includes('data-t5-cat-filter="spec" aria-pressed="false">특수 (특공)</button>'));
-  const cards = [...top5.matchAll(/<article class="t5-card" data-t5-type="([a-z]+)" data-t5-cat="(all|phys|spec)" data-t5-mega="(include|exclude)"/g)];
-  assert.equal(cards.length, 108);
-  const keys = cards.map((m) => m[1] + "/" + m[2] + "/" + m[3]).sort();
-  const expected = TYPE_ORDER.flatMap((t) => ["include", "exclude"].flatMap((m) => ["all", "phys", "spec"].map((v) => t + "/" + v + "/" + m))).sort();
+  const cards = [...top5.matchAll(/<article class="t5-card" data-t5-type="([a-z]+)" data-t5-cat="(all|phys|spec)" data-t5-mega="(include|exclude)" data-t5-legend="(include|exclude)"/g)];
+  assert.equal(cards.length, 216);
+  const keys = cards.map((m) => m[1] + "/" + m[2] + "/" + m[3] + "/" + m[4]).sort();
+  const expected = TYPE_ORDER.flatMap((t) => ["include", "exclude"].flatMap((l) => ["include", "exclude"].flatMap((m) => ["all", "phys", "spec"].map((v) => t + "/" + v + "/" + m + "/" + l)))).sort();
   assert.deepEqual(keys, expected);
-  // 메가 포함+전체 카드만 기본 표시, 나머지는 hidden
+  // 전설 포함+메가 포함+전체 카드만 기본 표시, 나머지는 hidden
   for (const type of TYPE_ORDER) {
     assert.ok(!/<article class="t5-card"[^>]*data-t5-cat="all"[^>]*hidden>/.test(article(type, "all")), type + "/all must be visible by default");
     assert.ok(/<article class="t5-card"[^>]*data-t5-cat="phys"[^>]*hidden>/.test(article(type, "phys")), type + "/phys starts hidden");
     assert.ok(/<article class="t5-card"[^>]*data-t5-cat="spec"[^>]*hidden>/.test(article(type, "spec")), type + "/spec starts hidden");
     for (const view of ["all", "phys", "spec"]) {
-      assert.ok(/<article class="t5-card"[^>]*hidden>/.test(article(type, view, "exclude")), `${type}/${view}/exclude starts hidden`);
+      for (const legend of ["include", "exclude"]) {
+        for (const mega of ["include", "exclude"]) {
+          if (view === "all" && legend === "include" && mega === "include") continue;
+          assert.ok(/<article class="t5-card"[^>]*hidden>/.test(article(type, view, mega, legend)), `${type}/${view}/${mega}/${legend} starts hidden`);
+        }
+      }
     }
   }
   assert.ok(top5.includes('aria-label="노말 타입 TOP 5"'));

@@ -1,4 +1,4 @@
-/* 18개 타입별 최강 딜러 TOP 5 — 공략 모음(#guides) 카드 (v0.5.12: 공/특공 나눠 보기 · 메가 제외 토글) */
+/* 18개 타입별 최강 딜러 TOP 5 — 공략 모음(#guides) 카드 (v0.5.13: 공/특공 나눠 보기 · 메가 제외 · 전설 제외 토글) */
 .t5-body { gap: 14px; }
 .t5-formula {
   display: flex;
@@ -17,7 +17,7 @@
 .t5-formula b { color: var(--amber); }
 .t5-formula small { color: var(--muted); font-size: .84rem; }
 
-/* 도구 막대: 공/특공 토글 + 메가 포함/제외 토글 + 타입 칩 + 검색 */
+/* 도구 막대: 공/특공 토글 + 메가 포함/제외 토글 + 전설 포함/제외 토글 + 타입 칩 + 검색 */
 .t5-tools { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .t5-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
 .t5-cats {
@@ -51,6 +51,11 @@
 .t5-cats.t5-megas button[aria-pressed="true"] {
   background: var(--amber, #ffd88f);
   color: #241706;
+}
+/* 전설 포함/제외 세그먼트는 보라색으로 구분 */
+.t5-cats.t5-legends button[aria-pressed="true"] {
+  background: var(--violet, #c4b5fd);
+  color: #1c1235;
 }
 .t5-chips { display: flex; flex-wrap: wrap; gap: 5px; flex: 1 1 600px; min-width: 0; }
 .t5-chips button {
@@ -237,6 +242,7 @@
   .t5-fixes li { grid-template-columns: 3.2rem minmax(0, 1fr); font-size: .8rem; }
   .t5-search { flex: 1 1 100%; }
   .t5-toggles { flex: 1 1 100%; }
+  .t5-toggles { gap: 6px; }
   .t5-cats { flex: 1 1 100%; display: flex; }
   .t5-cats button { flex: 1 1 0; padding: 4px 6px; }
 }

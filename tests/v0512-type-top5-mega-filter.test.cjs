@@ -11,7 +11,8 @@ const cssSrc = fs.readFileSync(path.join(root, "type-top5.css"), "utf8");
 
 // v0.5.12: #guide-type-top5(18개 타입별 최강 딜러 TOP 5)에 메가 포함 | 메가 제외 토글을 추가.
 // 메가 제외 = 번들 도감에서 mega 플래그가 참인 개체(메가진화 48종 + 원시회귀 2종 = 50종)를 후보에서 빼고
-// 기존과 같은 공식으로 다시 매긴 18타입 × (전체/물리/특수) 카드 54장을 더했다(총 108장).
+// 기존과 같은 공식으로 다시 매긴 18타입 × (전체/물리/특수) 카드 54장을 더했다.
+// (v0.5.13 전설 제외 토글이 더해져 카드는 216장 — 이 테스트는 전설 포함 카드만 본다.)
 
 function sliceDetails(html, startIdx) {
   let depth = 0;
@@ -39,9 +40,9 @@ const MEGA_IDS = ["70031", "70061", "70062", "70091", "70151", "70181", "70651",
   "73821", "73831", "73841", "74281", "74451", "74481", "74601", "74751", "75311", "77191"];
 
 const top5 = cardBlock(index, "guide-type-top5");
-const article = (type, view, mega = "include") => {
-  const at = top5.indexOf(`data-t5-type="${type}" data-t5-cat="${view}" data-t5-mega="${mega}"`);
-  assert.ok(at > 0, `missing card ${type}/${view}/${mega}`);
+const article = (type, view, mega = "include", legend = "include") => {
+  const at = top5.indexOf(`data-t5-type="${type}" data-t5-cat="${view}" data-t5-mega="${mega}" data-t5-legend="${legend}"`);
+  assert.ok(at > 0, `missing card ${type}/${view}/${mega}/${legend}`);
   const start = top5.lastIndexOf("<article", at);
   return top5.slice(start, top5.indexOf("</article>", start) + 10);
 };
@@ -53,8 +54,8 @@ test("메가 포함 | 메가 제외 토글과 54장(18타입×3뷰) 추가 카�
   assert.ok(top5.includes('data-t5-mega-filter="include" aria-pressed="true">메가 포함</button>'));
   assert.ok(top5.includes('data-t5-mega-filter="exclude" aria-pressed="false">메가 제외</button>'));
   assert.ok(top5.includes('aria-label="메가 폼 포함 여부"'));
-  // 메가 제외 카드는 54장(18타입 × 전체/물리/특수)이고 기본 hidden
-  const exclude = [...top5.matchAll(/<article class="t5-card" data-t5-type="([a-z]+)" data-t5-cat="(all|phys|spec)" data-t5-mega="exclude"/g)];
+  // 메가 제외 카드(전설 포함 기준)는 54장(18타입 × 전체/물리/특수)이고 기본 hidden
+  const exclude = [...top5.matchAll(/<article class="t5-card" data-t5-type="([a-z]+)" data-t5-cat="(all|phys|spec)" data-t5-mega="exclude" data-t5-legend="include"/g)];
   assert.equal(exclude.length, 54);
   const keys = exclude.map((m) => m[1] + "/" + m[2]).sort();
   const expected = TYPE_ORDER.flatMap((t) => ["all", "phys", "spec"].map((v) => t + "/" + v)).sort();
@@ -80,8 +81,8 @@ test("메가 포함 | 메가 제외 토글과 54장(18타입×3뷰) 추가 카�
   assert.ok(article("flying", "all", "exclude").includes('<span class="t5-head-note">메가 제외 · 최고 <b>23,580</b></span>'));
   assert.ok(article("flying", "phys", "exclude").includes('<span class="t5-head-note">물리 · 메가 제외 · 최고 <b>23,073</b></span>'));
   assert.ok(article("flying", "spec", "exclude").includes('<span class="t5-head-note">특수 · 메가 제외 · 최고 <b>23,580</b></span>'));
-  // 메가 제외 카드 전체에 메가·원시회귀 개체 id가 하나도 없다
-  const excludeHtml = [...top5.matchAll(/<article class="t5-card" data-t5-type="[a-z]+" data-t5-cat="(?:all|phys|spec)" data-t5-mega="exclude"[\s\S]*?<\/article>/g)]
+  // 메가 제외 카드(전설 포함) 전체에 메가·원시회귀 개체 id가 하나도 없다
+  const excludeHtml = [...top5.matchAll(/<article class="t5-card" data-t5-type="[a-z]+" data-t5-cat="(?:all|phys|spec)" data-t5-mega="exclude" data-t5-legend="include"[\s\S]*?<\/article>/g)]
     .map((m) => m[0]).join("");
   assert.equal((excludeHtml.match(/<article /g) || []).length, 54);
   for (const id of MEGA_IDS) {
