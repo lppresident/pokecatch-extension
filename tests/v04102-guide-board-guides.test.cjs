@@ -30,9 +30,10 @@ const PATCH_IDS = [
   "guide-patch-market", "guide-patch-mega", "guide-patch-activities",
 ];
 const GUIDE_IDS = [
+  "guide-type-top5",
   "guide-battle-tower-forms",
   ...NEW_CARDS.map((c) => c[0]),
-  "guide-type-top5", "guide-battle-tower", "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
+  "guide-battle-tower", "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
 ];
 
 function sliceDetails(html, startIdx) {
