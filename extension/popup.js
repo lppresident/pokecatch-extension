@@ -74,7 +74,8 @@ function message(text) {
 function refreshDaycareXp(options = {}) {
   if (typeof renderDaycareXpFromGame !== "function") return;
   if (!$("#daycare-xp-body")) return;
-  renderDaycareXpFromGame(game, options);
+  const koPerHour = typeof farmMeter === "undefined" ? null : farmMeter.knockoutsPerHour(game?.daycare?.trainingLocation);
+  renderDaycareXpFromGame(game, {...options, koPerHour});
 }
 
 function renderLegendHistory() {
@@ -682,7 +683,6 @@ $("#expedition-preview").addEventListener("toggle", () => {
   renderExpeditionPreview(mode === "expedition" ? game?.expeditionPreview : null);
   if ($("#expedition-preview").open) void refreshGame(true);
 });
-$("#theme").addEventListener("change", resetSimulation);
 $("#exp-objective").addEventListener("change", resetSimulation);
 $("#exp-keep-bays").addEventListener("change", resetSimulation);
 $("#simulate").addEventListener("click", () => simulateFromGame(false));
@@ -705,8 +705,10 @@ bindSimulationFilters();
 bindExpeditionThemeExclusions();
 bindRankProjectionPanel();
 bindFixedSimulator();
-$("#daycare-adventure-xp")?.addEventListener("change", () => {
-  refreshDaycareXp({force: true});
+let daycareInputRefresh;
+$("#daycare-adventure-xp")?.addEventListener("input", () => {
+  clearTimeout(daycareInputRefresh);
+  daycareInputRefresh = setTimeout(() => refreshDaycareXp({force: true}), 200);
 });
 
 function reportInlineRun(ok, detail = "") {
@@ -750,6 +752,9 @@ if (inlineRunToken) {
 } else {
   void refreshGame();
   setInterval(() => {
-    if (!document.hidden) void refreshGame();
+    if (!document.hidden) {
+      tickExpeditionReturnTimes();
+      void refreshGame();
+    }
   }, 1500);
 }

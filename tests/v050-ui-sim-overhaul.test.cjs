@@ -527,7 +527,7 @@ test("가상 편성 편집기: 빈 자리 탐색·제외·오래된 결과 차�
 });
 
 /* ---------------- UG-01~06: 지하통로 회귀·원석 표·시간 ---------------- */
-test("지하통로: v0.4.118 개편 유지 + 원석 요약/전체 상세 분리 + 전체 시간 미검증 안내", () => {
+test("지하통로: v0.4.118 개편 유지 + 원석 요약/전체 상세 분리 + 바위 채굴과 귀환 시간 안내", () => {
   for (const needle of ["exp-view-tabs", "data-exp-view", "expedition-current", "expeditionRowSignature",
     "expeditionCurrentCalcKey", "renderExpeditionOrderComparison", "theme-audit", "renderExpeditionThemeAudit",
     "expeditionOrderLine", "renderExpeditionCopyComparison"]) {
@@ -541,7 +541,7 @@ test("지하통로: v0.4.118 개편 유지 + 원석 요약/전체 상세 분리 
   assert.ok(simPopup.includes('parent.append(buildLootTable(["rare", "legendary", "mega"]));'));
   assert.ok(simPopup.includes("detail.append(buildLootTable(grades));"));
   assert.ok(simPopup.includes('summary.textContent = "전체 원석 상세 (조금 드묾 포함)";'));
-  assert.ok(simPopup.includes("전체 소요 시간은 표시하지 않아요"));
+  assert.ok(simPopup.includes("귀환 시간에는 전투와 이동 시간도 들어가요."));
   assert.ok(!simPopup.includes("배속(×3) 시간"));
   assert.ok(simPopup.includes("function expeditionLootCount("));
   assert.ok(read("extension/expedition-loot.js").includes("geode"));
@@ -573,9 +573,9 @@ test("제거된 비교 화면·Lv.100 가정·후보 필터·육성 비교 경�
 });
 
 /* ---------------- Safari 동기화 ---------------- */
-test("Safari 유저스크립트 v0.5.8: 새 모듈·6탭 마크업·CSS·버전 동기화", () => {
-  assert.ok(safari.includes("// @version      0.5.8"));
-  assert.ok(safari.includes('version: "0.5.8", site: "https://lppresident.github.io/pokecatch-extension"'));
+test("Safari 유저스크립트 v0.5.9: 새 모듈·6탭 마크업·CSS·버전 동기화", () => {
+  assert.ok(safari.includes("// @version      0.5.9"));
+  assert.ok(safari.includes('version: "0.5.9", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes("function safariSimulationWorker(safariSimulation);") || safari.includes("return safariSimulationWorker(safariSimulation);"));
   for (const [name, source] of [["sim-policy.js", policySrc], ["sim-settings.js", settingsSrc], ["simulation-common.js", read("extension/simulation-common.js")],
     ["rank-five-panel.js", rankPanel], ["fixed-simulator.js", fixedSrc], ["guide-navigation.js", navSrc],

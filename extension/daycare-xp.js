@@ -293,9 +293,9 @@ function daycareNextTable(regionKey, rank) {
 // recipients: [{uid, level, xp, rank, ia, ot?, target}] — 상한 미달 수신자 전원 (N 분모 근거)
 // producers:  [{uid, z}] — 입소 슬롯 순서. z = 1(일반) / 10(이로치 입소). 생산자 레벨은 무관.
 // 반환: {tickByUid: {uid: 상한 도달 틱 번호 | null}, ticks: 사용한 틱 수}
-function daycareSimulateGroup(recipients, producers, regionKey, maxTicks = 40000) {
+function daycareSimulateGroup(recipients, producers, regionKey, maxTicks = 40000, battleXp = null) {
   const rec = recipients.map((r) => ({
-    uid: r.uid, level: r.level, xp: Math.max(0, r.xp || 0), ia: r.ia, ot: r.ot ?? r.ia,
+    uid: r.uid, id: r.id, level: r.level, xp: Math.max(0, r.xp || 0), ia: r.ia, ot: r.ot ?? r.ia,
     target: Boolean(r.target), next: daycareNextTable(regionKey, r.rank),
   }));
   const tickByUid = {};
@@ -305,35 +305,45 @@ function daycareSimulateGroup(recipients, producers, regionKey, maxTicks = 40000
     else if (r.target) pending++;
   }
   const active = (producers ?? []).filter((p) => p && p.z > 0);
-  if (!active.length || pending === 0) {
+  if ((!active.length && !battleXp) || pending === 0) {
     for (const r of rec) if (!(r.uid in tickByUid)) tickByUid[r.uid] = null;
     return {tickByUid, ticks: 0};
   }
-  const share = daycareShareCache;
   let tick = 0;
+  const give = (r, amount, atTick = tick) => {
+    let xp = r.xp + amount;
+    let level = r.level;
+    while (level < r.ot && xp >= r.next[level]) { xp -= r.next[level]; level++; }
+    r.level = level;
+    r.xp = level >= r.ia ? 0 : level >= r.ot ? Math.min(xp, r.next[level] - 1) : xp;
+    if (r.target && level >= r.ot) {
+      tickByUid[r.uid] = atTick;
+      pending--;
+    }
+  };
   while (pending > 0 && tick < maxTicks) {
     tick++;
-    for (const producer of active) {
-      if (pending <= 0) break;
-      let n = 0;
-      for (const r of rec) if (r.level < r.ot) n++;
-      if (!n) break;
-      const z = producer.z;
-      for (const r of rec) {
-        if (r.level >= r.ot) continue;
-        const go = Math.round(share[r.level] * z / n);
-        let xp = r.xp + go;
-        let level = r.level;
-        const next = r.next;
-        while (level < r.ot && xp >= next[level]) { xp -= next[level]; level++; }
-        if (level >= r.ia) xp = 0;
-        else if (level >= r.ot) xp = Math.min(xp, next[level] - 1);
-        r.level = level;
-        r.xp = xp;
-        if (r.target && level >= r.ot && !(r.uid in tickByUid)) {
-          tickByUid[r.uid] = tick;
-          pending--;
+    if (battleXp) for (const r of rec) {
+      let remaining = 1;
+      while (r.level < r.ot && remaining > 0) {
+        const rate = battleXp(r);
+        if (!(rate > 0)) break;
+        const missing = Math.max(0, r.next[r.level] - r.xp);
+        const time = missing / rate;
+        if (time > remaining) {
+          give(r, remaining * rate);
+          break;
         }
+        remaining -= time;
+        give(r, missing, tick - remaining);
+      }
+    }
+    for (const {z} of active) {
+      if (pending <= 0) break;
+      const n = rec.reduce((count, r) => count + Number(r.level < r.ot), 0);
+      if (!n) break;
+      for (const r of rec) {
+        if (r.level < r.ot) give(r, daycareFamilyShare(r.level, z, n));
       }
     }
   }
@@ -702,8 +712,8 @@ function daycareAnalyze(snapshot, options = {}) {
 
   // Keep all favorite targets in the plan, and score selected individuals first.
   const targets = pool.filter((mon) => mon.fav && !mon.capped);
-  const priorities = new Set(options.priorityUids ?? []);
-  const priorityWeight = 24 * maxH * targets.length + 1;
+  const selected = new Set(options.priorityUids ?? []);
+  const priorities = new Set(targets.filter(mon => selected.has(mon.uid)).map(mon => mon.uid));
   const targetGroups = [];
   for (const group of groups.values()) {
     const groupTargets = group.recipients.filter((mon) => mon.fav);
@@ -724,7 +734,7 @@ function daycareAnalyze(snapshot, options = {}) {
 
   const sumEtaValue = (sim, targetsInGroup) => targetsInGroup.reduce((sum, t) => sum + etaValue(sim.tickByUid[t.uid]), 0);
   const scoreEta = (sim, targetsInGroup) => targetsInGroup.reduce((sum, t) =>
-    sum + etaValue(sim.tickByUid[t.uid]) * (priorities.has(t.uid) ? priorityWeight : 1), 0);
+    sum + (priorities.size && !priorities.has(t.uid) ? 0 : etaValue(sim.tickByUid[t.uid])), 0);
 
   const familyResults = [];
   for (const group of targetGroups) {
@@ -1023,4 +1033,25 @@ function daycareAnalyze(snapshot, options = {}) {
       "가족 뿌리·등급: 확장 진화/등급 데이터 기준(지역폼·특수폼 일부 미검증). 레벨 상한: 확장 teamXpCaps 기준.",
     ],
   };
+}
+
+
+// Keep the same 5×BIG (configurable) criterion as the existing candy advisor.
+// Within that set, prefer the individual that would wait longest for the next
+// level at the current farming rate. A target with no passive source is valid.
+function daycareRareCandyTarget(analysis, hourly = null, priorityUids = null, visibleUids = null) {
+  if (!analysis?.candy?.stock?.rare) return null;
+  const threshold = analysis.candyRatio * analysis.candy.bigXp;
+  let best = null;
+  for (const family of analysis.families) for (const mon of family.targets) {
+    if (mon.place === "under" || (priorityUids?.size && !priorityUids.has(mon.uid)) ||
+        (visibleUids && !visibleUids.has(mon.uid))) continue;
+    const remaining = daycareRareCandyValue(mon.level, mon.xp, analysis.regionKey, mon.rank);
+    if (!(remaining >= threshold && remaining > 0)) continue;
+    const plan = hourly?.get(mon.uid);
+    const rate = plan ? plan.familyXp + plan.directXp + plan.partnerXp : mon.xpBeforeH;
+    const wait = rate > 0 ? remaining / rate : Infinity;
+    if (!best || wait > best.wait || (wait === best.wait && remaining > best.remaining)) best = {mon, wait, remaining};
+  }
+  return best;
 }

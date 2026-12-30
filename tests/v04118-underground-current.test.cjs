@@ -547,16 +547,20 @@ test("two expedition tabs, folded advanced settings and the shared card CSS are 
 test("game destination floor is available independently of reward preview, without entering simulation snapshot",()=>{
   const save=expeditionSave();
   save.under.slots[0].res={floors:321,loot:[]};
+  const endAt=save.under.slots[0].end;
   const result=readExpeditionSave(save,{reveal:false}).read();
   assert.equal(result.expeditionPreview.runs,null);
   assert.equal(result.expeditionPreview.currentFloors[0].floor,321);
   assert.ok(!JSON.stringify(result.currentExpedition).includes('"floor"'));
   const ctx=vm.createContext({Number,Array});
-  vm.runInContext(slice("function expeditionActualFloor(", "function expeditionCurrentCard("),ctx);
+  vm.runInContext(slice("function expeditionActualRun(", "function expeditionCurrentCard("),ctx);
   const row=result.currentExpedition.bays[0];
-  assert.equal(ctx.expeditionActualFloor(row,result.expeditionPreview),321);
-  assert.equal(ctx.expeditionActualFloor({...row,busy:false},result.expeditionPreview),null);
-  assert.equal(ctx.expeditionActualFloor({...row,theme:"volcanic"},result.expeditionPreview),null);
+  assert.equal(ctx.expeditionActualRun(row,result.expeditionPreview).floor,321);
+  assert.equal(ctx.expeditionActualRun(row,result.expeditionPreview).endAt,endAt);
+  assert.ok(!JSON.stringify(result.currentExpedition).includes("endAt"));
+  assert.equal(ctx.expeditionReturnLabel(7_064_000, 0), " · 남은 시간 117분 44초");
+  assert.equal(ctx.expeditionActualRun({...row,busy:false},result.expeditionPreview),null);
+  assert.equal(ctx.expeditionActualRun({...row,theme:"volcanic"},result.expeditionPreview),null);
 });
 
 test("전체 계산은 완성된 슬롯을 한 요청에 보내고 취소 시 완료 결과를 유지한다",()=>{
@@ -577,4 +581,15 @@ test("전체 계산은 완성된 슬롯을 한 요청에 보내고 취소 시 �
   api.cancelExpeditionCurrent();
   assert.equal(state.rows.get(0).row.mean,222);
   assert.equal(state.rows.has(1),false);
+});
+
+
+test("탐험 추천 선택을 저장하며 제외되거나 사라진 선택은 적용하지 않는다", () => {
+  const store = new Map();
+  const select = {value:"auto", options:[{value:"auto"},{value:"daily"},{value:"dark",disabled:true}]};
+  const context=vm.createContext({localStorage:{setItem:(...args)=>store.set(...args)}, $:()=>select});
+  vm.runInContext(slice("const expeditionRecommendationPreference", "let expeditionExcluded"),context);
+  vm.runInContext('setExpeditionRecommendation("daily"); setExpeditionRecommendation("dark"); setExpeditionRecommendation("old");',context);
+  assert.equal(select.value,"daily");
+  assert.equal(store.get("pokecatch-guide.expedition-recommendation"),"daily");
 });

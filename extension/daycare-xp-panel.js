@@ -74,7 +74,8 @@ function daycareFavoriteTargets(snapshot, analysis) {
     || b.level - a.level || a.id - b.id || a.uid.localeCompare(b.uid));
 }
 
-function renderDaycareTargetPicker(doc, targets, onToggle) {
+function renderDaycareTargetPicker(doc, targets, onToggle, analysis, candyUid = null) {
+  const forecasts = new Map(analysis.families.flatMap(family => family.targets.map(mon => [mon.uid, mon])));
   const section = daycareXpEl(doc, "section", {id: "daycare-target-picker"});
   const header = daycareXpEl(doc, "div", {class: "daycare-picker-header"});
   header.append(daycareXpEl(doc, "h3", {text: "즐겨찾기 육성 대상"}));
@@ -89,8 +90,13 @@ function renderDaycareTargetPicker(doc, targets, onToggle) {
   for (const mon of targets) {
     const name = daycareDisplayName(mon.id);
     const rarity = globalThis.pokecatchDexFilters?.rarity?.[mon.id] ?? daycareTier(mon.id);
+    const selected = daycarePriorityUids.has(mon.uid);
     const tile = daycareXpEl(doc, "button", {class: "daycare-target-tile dex-card", type: "button",
-      "aria-pressed": String(daycarePriorityUids.has(mon.uid)), "data-daycare-uid": mon.uid, "data-rarity": rarity});
+      "aria-pressed": String(selected), "data-daycare-uid": mon.uid, "data-rarity": rarity});
+    if (mon.uid === candyUid) {
+      tile.setAttribute("data-daycare-candy", "");
+      tile.setAttribute("title", "이상한사탕 추천");
+    }
     const body = daycareXpEl(doc, "span", {class: "dex-card-name"});
     const icons = daycareXpEl(doc, "span", {class: "dex-card-icons"});
     const icon = globalThis.pokemonIcons?.icon(mon.id, mon.shiny);
@@ -99,6 +105,14 @@ function renderDaycareTargetPicker(doc, targets, onToggle) {
       daycareXpEl(doc, "small", {class: "dex-card-number", text: "No." + String(daycareBaseId(mon.id)).padStart(3, "0")}),
       daycareXpEl(doc, "strong", {class: "dex-card-label", text: (mon.shiny ? "✦ " : "") + name}));
     tile.append(body, daycareXpEl(doc, "small", {class: "dex-card-details", text: `Lv.${mon.level} · ${daycareXpPlaceNames[mon.place] ?? mon.place}`}));
+    if (selected && mon.place === "pension") {
+      const forecast = forecasts.get(mon.uid);
+      const cap = forecast?.ia ?? daycareCapFor(mon.reg, analysis.unlocked, analysis.link, analysis.regionKey);
+      const time = Number.isFinite(forecast?.beforeH) ? `약 ${daycareXpFormatHours(forecast.beforeH)}` : "시간 미확인";
+      const text = mon.level >= cap ? `Lv.${cap} 상한 도달` : `Lv.${cap}${cap < 100 ? " 상한" : ""}까지 ${time}`;
+      tile.append(daycareXpEl(doc, "small", {class: "dex-card-details daycare-current-eta", text,
+        title: "현재 입소 배치의 가족 경험치 기준"}));
+    }
     tile.addEventListener("click", () => onToggle(mon.uid));
     list.append(tile);
   }
@@ -112,44 +126,131 @@ function daycareAdventureRemaining(target, regionKey) {
   return Math.max(0, remaining);
 }
 
-function daycareAdventurePlan(snapshot, analysis, priorityUids, adventureXp) {
-  const assigned = new Set(analysis.families.flatMap(family => family.planProducers.map(mon => mon.uid)));
+function daycareAdventurePlan(snapshot, analysis, priorityUids, adventureXp, koPerHour = null) {
   const byUid = new Map(snapshot.mons.map(mon => [mon.uid, {...mon, name: daycareDisplayName(mon.id)}]));
   const current = (snapshot.team ?? []).map(uid => byUid.get(uid)).filter(mon => mon?.place === "team");
-  const team = current.filter(mon => !assigned.has(mon.uid));
-  const activeSide = analysis.link?.side ?? "all";
-  const targets = analysis.families.flatMap(family => family.targets)
-    .filter(mon => (mon.place === "pc" || mon.place === "team") && !assigned.has(mon.uid) &&
-      byUid.has(mon.uid) && daycareSideFor(byUid.get(mon.uid).reg, analysis.link) === activeSide)
-    .map(mon => ({...mon, remaining: daycareAdventureRemaining(mon, analysis.regionKey)}))
-    .filter(mon => priorityUids.size ? priorityUids.has(mon.uid) : !adventureXp || mon.afterH == null || mon.remaining / adventureXp < mon.afterH)
-    .sort((a, b) => Number(a.afterH != null) - Number(b.afterH != null) ||
-      a.remaining - b.remaining || Number(b.place === "team") - Number(a.place === "team") || a.uid.localeCompare(b.uid));
-  const targetUids = new Set(targets.map(mon => mon.uid));
-  const changes = [];
-  const trainees = [];
-  for (const mon of targets) {
-    if (team.some(member => member.uid === mon.uid)) {
-      trainees.push(mon);
-      continue;
+  const selected = analysis.families.flatMap(family => family.targets)
+    .filter(mon => !priorityUids.size || priorityUids.has(mon.uid));
+  const targetUids = new Set(selected.map(mon => mon.uid));
+  const familyOf = mon => daycareFamilyRoot(mon.id) + "|" + daycareSideFor(mon.reg, analysis.link);
+  const namedPension = analysis.pension;
+  const layouts = new Map();
+  const addLayout = layout => layouts.set(layout.map(mon => mon.uid).join("|"), layout);
+  addLayout(namedPension);
+  const removals = analysis.freeSlots === 0 && analysis.replacementPlan ? [analysis.replacementPlan.occupant.uid] : [];
+  const additions = removals.length ? [analysis.replacementPlan.candidate] : analysis.additionPlan.flatMap(plan => plan.added);
+  const proposed = [...namedPension.filter(mon => !removals.includes(mon.uid)), ...additions.map(mon => byUid.get(mon.uid) ?? mon)];
+  addLayout(proposed);
+  if (adventureXp) for (const layout of [namedPension, proposed]) {
+    const releasable = layout.filter(mon => targetUids.has(mon.uid));
+    const alternatives = releasable.map(mon => [mon.uid]);
+    if (releasable.length > 1) alternatives.push(releasable.map(mon => mon.uid));
+    for (const uids of alternatives) {
+      const kept = layout.filter(mon => !uids.includes(mon.uid));
+      addLayout(kept.slice());
+      const assigned = new Set([...kept.map(mon => mon.uid), ...uids]);
+      for (const uid of uids) {
+        const family = analysis.families.find(group => group.key === familyOf(byUid.get(uid)));
+        const replacement = family?.candidatesShiny.find(mon => !assigned.has(mon.uid));
+        if (replacement) { kept.push(byUid.get(replacement.uid)); assigned.add(replacement.uid); }
+      }
+      addLayout(kept.slice());
     }
-    const compatible = (member) => typeof expeditionCompatible === "function"
-      ? expeditionCompatible(mon, member) : daycareBaseId(mon.id) !== daycareBaseId(member.id);
-    if (team.length < 6 && team.every(compatible)) {
-      team.push(mon);
-      changes.push({mon, out: null});
-      trainees.push(mon);
-      continue;
-    }
-    // Keep the lead and the other trainees. Replace an unselected rear slot.
-    const slot = team.findLastIndex((member, index) => index > 0 && !targetUids.has(member.uid) &&
-      team.every((other, otherIndex) => index === otherIndex || compatible(other)));
-    if (slot < 0) continue;
-    changes.push({mon, out: team[slot]});
-    team[slot] = mon;
-    trainees.push(mon);
   }
-  return {team, trainees, changes, buddy: trainees[0] ?? null};
+
+  const groups = new Map();
+  for (const mon of byUid.values()) {
+    const key = familyOf(mon);
+    const ia = daycareCapFor(mon.reg, analysis.unlocked, analysis.link, analysis.regionKey);
+    if (mon.level >= ia) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({...mon, ia, target: targetUids.has(mon.uid)});
+  }
+  const rates = (mon, team, buddy) => {
+    const inTeam = team.has(mon.uid);
+    const partner = buddy === mon.uid;
+    return (inTeam ? adventureXp * (partner ? DAYCARE_XP.buddyXpMult : 1) : 0) +
+      (partner && koPerHour > 0 ? koPerHour * daycareBuddyMilestoneXp(mon.level) / daycareBuddyGoal(daycareTier(mon.id), mon.level) : 0);
+  };
+  const cache = new Map();
+  function predict(pension, trainees, partner = null) {
+    const team = new Set(trainees.map(mon => mon.uid));
+    const result = new Map();
+    for (const [key, group] of groups) {
+      if (!group.some(mon => mon.target)) continue;
+      const producers = pension.filter(mon => mon.id !== 132 && familyOf(mon) === key)
+        .map(mon => ({z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1}));
+      const external = group.some(mon => team.has(mon.uid) || partner === mon.uid);
+      const signature = JSON.stringify([key, producers, group.filter(mon => team.has(mon.uid)).map(mon => mon.uid), group.some(mon => mon.uid === partner) ? partner : null]);
+      let forecast = cache.get(signature);
+      if (!forecast) {
+        forecast = daycareSimulateGroup(group, producers, analysis.regionKey, analysis.maxTicks,
+          external ? mon => rates(mon, team, partner) / 12 : null).tickByUid;
+        cache.set(signature, forecast);
+      }
+      for (const mon of group) if (mon.target) {
+        const tick = forecast[mon.uid];
+        result.set(mon.uid, tick == null ? null : tick / 12);
+      }
+    }
+    return result;
+  }
+  const score = (etas) => [...etas.values()].reduce((sum, hours) => sum + (hours ?? analysis.maxH * 2), 0);
+  const activeSide = analysis.link?.side ?? "all";
+  const available = adventureXp ? selected.filter(mon => byUid.get(mon.uid)?.place !== "under" &&
+    daycareSideFor(byUid.get(mon.uid)?.reg, analysis.link) === activeSide) : [];
+  let best = null;
+  for (const pension of layouts.values()) {
+    const assigned = new Set(pension.map(mon => mon.uid));
+    const team = current.filter(mon => !assigned.has(mon.uid));
+    const eligible = available.filter(mon => !assigned.has(mon.uid));
+    const passive = predict(pension, []);
+    const changes = [];
+    const trainees = [];
+    for (const mon of eligible.slice().sort((a, b) => {
+      const benefit = target => (passive.get(target.uid) ?? analysis.maxH * 2) -
+        (daycareAdventureRemaining(target, analysis.regionKey) / adventureXp);
+      return benefit(b) - benefit(a);
+    })) {
+      if (team.some(member => member.uid === mon.uid)) { trainees.push(mon); continue; }
+      const compatible = (member) => typeof expeditionCompatible === "function"
+        ? expeditionCompatible(mon, member) : daycareBaseId(mon.id) !== daycareBaseId(member.id);
+      if (team.length < 6 && team.every(compatible)) {
+        team.push(mon);
+        changes.push({mon, out: null});
+      } else {
+        const slot = team.findLastIndex((member, index) => index > 0 && !targetUids.has(member.uid) &&
+          team.every((other, otherIndex) => index === otherIndex || compatible(other)));
+        if (slot < 0) continue;
+        changes.push({mon, out: team[slot]});
+        team[slot] = mon;
+      }
+      trainees.push(mon);
+    }
+    const activeTeam = adventureXp ? team : [];
+    const withoutBuddy = predict(pension, activeTeam);
+    let eta = withoutBuddy;
+    let buddy = null;
+    for (const mon of trainees) {
+      const withBuddy = predict(pension, activeTeam, mon.uid);
+      if (score(withBuddy) < score(eta) || (buddy && score(withBuddy) === score(eta) && mon.uid === analysis.buddy.uid)) {
+        eta = withBuddy;
+        buddy = mon;
+      }
+    }
+    if (!best || score(eta) < score(best.eta)) best = {team, trainees, changes, buddy, pension, eta, withoutBuddy};
+  }
+  const passive = predict(proposed, []);
+  const teamUids = new Set(adventureXp ? best.team.map(mon => mon.uid) : []);
+  const hourly = new Map(selected.map(mon => {
+    const key = familyOf(byUid.get(mon.uid));
+    const n = groups.get(key)?.length ?? 1;
+    const familyXp = best.pension.filter(producer => producer.id !== 132 && familyOf(producer) === key)
+      .reduce((sum, producer) => sum + daycarePensionXpH(mon.level, producer.shiny ? DAYCARE_XP.shinyCandyMult : 1, n), 0);
+    const directXp = teamUids.has(mon.uid) ? adventureXp : 0;
+    return [mon.uid, {familyXp, directXp, partnerXp: rates({uid:mon.uid,id:mon.id,level:mon.level}, teamUids, best.buddy?.uid) - directXp}];
+  }));
+  return {...best, passive, hourly};
 }
 
 function daycarePlanStep(doc, title) {
@@ -183,12 +284,14 @@ function renderDaycareXp(snapshot, options = {}) {
   const head = daycareXpEl(doc, "p", {class: "detail", id: "daycare-xp-status", role: "status"});
   head.textContent = `${regionName} ×${daycareXpMultiplierLabel(analysis.multiplier)} · 입소 ${analysis.usedSlots}/${analysis.openSlots}자리`;
   host.append(head);
+  const adventure = daycareAdventurePlan(snapshot, analysis, daycarePriorityUids, adventureXp, options.koPerHour);
+  const rareCandy = daycareRareCandyTarget(analysis, adventureXp ? adventure.hourly : null, daycarePriorityUids);
   const targets = daycareFavoriteTargets(snapshot, analysis);
   host.append(renderDaycareTargetPicker(doc, targets, (uid) => {
     if (daycarePriorityUids.has(uid)) daycarePriorityUids.delete(uid);
     else daycarePriorityUids.add(uid);
     renderDaycareXp(snapshot, {...options, focusedUid: uid});
-  }));
+  }, analysis, rareCandy?.mon.uid));
   if (options.focusedUid != null) {
     [...host.querySelectorAll("[data-daycare-uid]")].find(node => node.dataset.daycareUid === options.focusedUid)?.focus?.({preventScroll: true});
   }
@@ -198,20 +301,25 @@ function renderDaycareXp(snapshot, options = {}) {
   const hasPriority = daycarePriorityUids.size > 0;
   planCard.append(daycareXpEl(doc, "h3", {text: hasPriority ? "우선 육성 계획" : "효율순 추천 배치"}));
   const pensionStep = daycarePlanStep(doc, "키우미집");
-  const planLines = daycareXpPlanText(analysis);
+  const planLines = adventureXp ? [] : daycareXpPlanText(analysis);
+  if (adventureXp) {
+    const remove = analysis.pension.filter(mon => !adventure.pension.some(next => mon.uid === next.uid));
+    const add = adventure.pension.filter(mon => !analysis.pension.some(now => mon.uid === now.uid));
+    for (const mon of remove) planLines.push(`빼기 · ${daycareXpMonLabel(mon)}`);
+    for (const mon of add) planLines.push(`넣기 · ${daycareXpMonLabel(mon)}`);
+  }
   if (planLines.length) {
     for (const line of planLines) pensionStep.append(daycareXpLine(doc, line, "daycare-plan-line"));
   } else pensionStep.append(daycareXpLine(doc, "입소 변경 추천 없음"));
   planCard.append(pensionStep);
 
-  const adventure = daycareAdventurePlan(snapshot, analysis, daycarePriorityUids, adventureXp);
   const teamStep = daycarePlanStep(doc, `모험팀 ${adventure.team.length}/6`);
   for (const {mon, out} of adventure.changes) {
     teamStep.append(daycareXpLine(doc, out
       ? `교체 · ${daycareXpMonLabel(out)} → ${daycareXpMonLabel(mon)}`
       : `빈자리 · ${daycareXpMonLabel(mon)} 넣기`, "daycare-plan-line"));
   }
-  if (!adventure.changes.length) teamStep.append(daycareXpLine(doc, "편성 변경 추천 없음"));
+  if (!adventure.changes.length) teamStep.append(daycareXpLine(doc, adventureXp ? "편성 변경 추천 없음" : "시간당 모험 XP를 입력하면 배치를 비교해요."));
   if (adventure.team.length) {
     const lineup = daycareXpEl(doc, "details", {class: "daycare-candidates"});
     lineup.append(daycareXpEl(doc, "summary", {text: "추천 모험팀 보기"}));
@@ -224,12 +332,31 @@ function renderDaycareXp(snapshot, options = {}) {
   if (adventure.buddy) {
     const mon = adventure.buddy;
     const action = analysis.buddy.uid === mon.uid ? "유지" : "지정";
-    const eta = adventureXp ? ` · Lv.${mon.ia}까지 약 ${daycareXpFormatHours(mon.remaining / adventureXp)}` : "";
-    partnerStep.append(daycareXpLine(doc, `${action} · ${daycareXpMonLabel(mon)}${eta}`, "daycare-plan-line"));
+    const eta = adventure.eta.get(mon.uid);
+    partnerStep.append(daycareXpLine(doc, `${action} · ${daycareXpMonLabel(mon)}${eta == null ? "" : ` · Lv.${mon.ia}까지 약 ${daycareXpFormatHours(eta)}`}`, "daycare-plan-line"));
   } else partnerStep.append(daycareXpLine(doc, "파트너 변경 추천 없음"));
   planCard.append(partnerStep);
+  if (adventureXp && !(options.koPerHour > 0)) planCard.append(daycareXpLine(doc, "파트너 비교는 전투 XP +30% 기준이에요. KO 보너스는 같은 모험에서 실측하면 반영돼요."));
+  if (adventureXp && adventure.eta.size) {
+    const comparison = daycareXpEl(doc, "details", {class:"daycare-candidates"});
+    comparison.append(daycareXpEl(doc, "summary", {text:"키우미집과 모험 비교"}));
+    if (options.koPerHour > 0) comparison.append(daycareXpLine(doc, `모험 실측 · 시간당 처치 ${daycareXpFormatXp(options.koPerHour)}회 기준`));
+    for (const family of analysis.families) for (const mon of family.targets) {
+      if (!adventure.eta.has(mon.uid)) continue;
+      const hours = value => value == null ? "도달 시간 미확인" : daycareXpFormatHours(value);
+      const {familyXp, directXp, partnerXp} = adventure.hourly.get(mon.uid);
+      comparison.append(daycareXpLine(doc, `${daycareXpMonLabel(mon)} · 키우미집 ${hours(adventure.passive.get(mon.uid))} → 추천 배치 ${hours(adventure.eta.get(mon.uid))}`));
+      comparison.append(daycareXpLine(doc, `현재 레벨 XP/h · 가족 ${daycareXpFormatXp(familyXp)} · 모험 ${daycareXpFormatXp(directXp)} · 파트너 +${daycareXpFormatXp(partnerXp)}`));
+    }
+    planCard.append(comparison);
+  }
   if (hasPriority && !analysis.families.some(family => family.targets.some(mon => daycarePriorityUids.has(mon.uid)))) {
     planCard.append(daycareXpLine(doc, "선택한 개체는 현재 레벨 상한에 도달했어요."));
+  }
+  if (rareCandy) {
+    const candyStep = daycarePlanStep(doc, "이상한사탕");
+    candyStep.append(daycareXpLine(doc, `${daycareXpMonLabel(rareCandy.mon)} · 다음 레벨 ${daycareXpFormatXp(rareCandy.remaining)} XP 남음`, "daycare-candy-line"));
+    planCard.append(candyStep);
   }
   planCard.append(daycareXpLine(doc, "읽기 전용 · 게임에서 직접 적용"));
   host.append(planCard);
@@ -237,7 +364,7 @@ function renderDaycareXp(snapshot, options = {}) {
   // 2) 가족별 카드
   if (analysis.families.length) {
     const details = daycareXpEl(doc, "details", {class: "daycare-notes"});
-    details.append(daycareXpEl(doc, "summary", {text: "육성 계산 상세"}));
+    details.append(daycareXpEl(doc, "summary", {text: "키우미집 계산 상세"}));
     const wrap = daycareXpEl(doc, "div", {id: "daycare-xp-families"});
     for (const family of analysis.families) {
       const afterHours = family.targets.map(target => target.afterH);
@@ -269,12 +396,6 @@ function renderDaycareXp(snapshot, options = {}) {
           text: `적용 XP/h ${daycareXpFormatXp(target.xpBeforeH)} → ${daycareXpFormatXp(target.xpAfterH)}`,
         });
         item.append(title, eta, xp);
-        if (adventureXp) {
-          const hours = daycareAdventureRemaining(target, analysis.regionKey) / adventureXp;
-          item.append(daycareXpEl(doc, "span", {
-            text: `모험 Lv.${target.ia}까지 약 ${daycareXpFormatHours(hours)} · 입력값 기준`,
-          }));
-        }
         const extras = [];
         if (target.candy.hint) {
           const kindName = {rare: "이상한사탕", big: "특대 경험사탕(BIG)", xl: "XL 경험사탕"}[target.candy.hint.kind] ?? target.candy.hint.kind;
@@ -350,7 +471,7 @@ function renderDaycareXp(snapshot, options = {}) {
     "새 입소와 교체는 이로치만 추천해요. 기존 입소 개체는 현재 경험치 계산에 반영해요.",
     "Lv.100 생산·수신은 사용자 실전 관찰(정성 확인)이며, 이로치 ×10 수치까지 독립 실측한 것은 아니에요.",
     "레벨 상한은 확장 teamXpCaps 표, 가족 뿌리·등급은 확장 진화/등급 데이터 기준(지역폼·특수폼 일부 미검증).",
-    "모험 예상 시간은 대상 한 마리에 입력한 XP/h가 계속 적용된다는 가정이에요. 전투에서 이미 얻은 XP에 파트너 마일스톤을 다시 더하지 않아요.",
+    "입력한 모험 XP/h는 파트너와 가족 경험치를 제외한 전투 XP예요. 같은 사냥 속도를 가정하며 가족·마일스톤 XP와 다음 레벨 요구량은 레벨업할 때 다시 계산해요.",
     ...analysis.notes.filter(note => !note.includes("모험 KO/h")),
   ]) noteList.append(daycareXpEl(doc, "li", {text}));
   notes.append(noteList);
@@ -370,7 +491,7 @@ function renderDaycareXpFromGame(game, options = {}) {
   const signature = snapshot ? JSON.stringify([snapshot.mons?.length, snapshot.pension?.length, snapshot.link, snapshot.badges, snapshot.team,
     snapshot.mons?.map((m) => [m.uid, m.level, m.xp, m.rank, m.fav, m.shiny, m.place]).join(";"), snapshot.openSlots, snapshot.unlocked,
     snapshot.items, snapshot.buddy, snapshot.pension?.map((p) => [p.uid, p.candy]).join(";"),
-    document.getElementById("daycare-adventure-xp")?.value ?? "", options.candyRatio ?? ""]) : "null";
+    document.getElementById("daycare-adventure-xp")?.value ?? "", options.candyRatio ?? "", options.koPerHour ?? null]) : "null";
   if (signature === daycareXpLastSignature && !options.force) return globalThis.daycareXpLastResult ?? null;
   daycareXpLastSignature = signature;
   return renderDaycareXp(snapshot, options);
