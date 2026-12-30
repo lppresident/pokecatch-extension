@@ -4279,14 +4279,6 @@ function mobileInlineWidgets(doc, content, css) {
       if (rotation) placeAt(rotation, news ?? adventure, news ? "beforebegin" : "afterbegin",
         Boolean(rotation.layout.querySelector("#mega-rotation:not([hidden])")));
 
-      const reading = content.querySelector("#farm-meter-indicator:not([hidden]) time");
-      const topbar = find("#app .topbar");
-      if (reading && !adventure) {
-        const anchor = news ?? adventure ?? topbar;
-        const position = news ? "beforebegin" : adventure ? "afterbegin" : "afterend";
-        placeAt(chip("meter", "실측 중 · " + reading.textContent), anchor, position);
-      } else mounts.get("meter")?.host.remove();
-
       if (screen?.timedMega && this.megaInfoEnabled?.() !== false) {
         const anchor = find("#evt-pick.open #evt-fuse, #screen-map.active .mp-det:has([data-lz-team^='90']) .mp-in") ?? news;
         const variant = typeof screen.megaShiny === "boolean" ? (screen.megaShiny ? "✦ 이로치" : "일반") : "";

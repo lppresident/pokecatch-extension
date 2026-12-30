@@ -664,3 +664,15 @@ for (const kind of ["chrome", "safari"]) test(kind + " expedition bag total/rema
   assert.equal(doc.querySelector("[data-pkc-bag-preview]"),null);
   assert.equal(doc.getElementById("native-reward").hasAttribute("data-pkc-bag-native-hidden"),false);
 });
+
+test("Safari 게임 위젯에 실측 타이머를 붙이지 않고 가이드 타이머는 유지한다", () => {
+  const start = safariSrc.indexOf("function mobileInlineWidgets(");
+  assert.ok(start >= 0);
+  const brace = safariSrc.indexOf("{", start);
+  const inline = safariSrc.slice(start, matchingBrace(safariSrc, brace) + 1);
+  assert.match(inline, /placeAt\(chip\("mega",/);
+  assert.doesNotMatch(inline, /farm-meter-indicator|chip\("meter"|실측 중/);
+  const meter = fs.readFileSync(path.join(root, "extension/farm-meter.js"), "utf8");
+  assert.match(meter, /timer\.textContent = minutes/);
+  assert.match(safariSrc, /timer\.textContent = minutes/);
+});
