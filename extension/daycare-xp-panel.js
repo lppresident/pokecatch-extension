@@ -74,7 +74,8 @@ function daycareFavoriteTargets(snapshot, analysis) {
     || b.level - a.level || a.id - b.id || a.uid.localeCompare(b.uid));
 }
 
-function renderDaycareTargetPicker(doc, targets, onToggle, candyUid = null) {
+function renderDaycareTargetPicker(doc, targets, onToggle, analysis, candyUid = null) {
+  const forecasts = new Map(analysis.families.flatMap(family => family.targets.map(mon => [mon.uid, mon])));
   const section = daycareXpEl(doc, "section", {id: "daycare-target-picker"});
   const header = daycareXpEl(doc, "div", {class: "daycare-picker-header"});
   header.append(daycareXpEl(doc, "h3", {text: "즐겨찾기 육성 대상"}));
@@ -89,8 +90,9 @@ function renderDaycareTargetPicker(doc, targets, onToggle, candyUid = null) {
   for (const mon of targets) {
     const name = daycareDisplayName(mon.id);
     const rarity = globalThis.pokecatchDexFilters?.rarity?.[mon.id] ?? daycareTier(mon.id);
+    const selected = daycarePriorityUids.has(mon.uid);
     const tile = daycareXpEl(doc, "button", {class: "daycare-target-tile dex-card", type: "button",
-      "aria-pressed": String(daycarePriorityUids.has(mon.uid)), "data-daycare-uid": mon.uid, "data-rarity": rarity});
+      "aria-pressed": String(selected), "data-daycare-uid": mon.uid, "data-rarity": rarity});
     if (mon.uid === candyUid) {
       tile.setAttribute("data-daycare-candy", "");
       tile.setAttribute("title", "이상한사탕 추천");
@@ -103,6 +105,14 @@ function renderDaycareTargetPicker(doc, targets, onToggle, candyUid = null) {
       daycareXpEl(doc, "small", {class: "dex-card-number", text: "No." + String(daycareBaseId(mon.id)).padStart(3, "0")}),
       daycareXpEl(doc, "strong", {class: "dex-card-label", text: (mon.shiny ? "✦ " : "") + name}));
     tile.append(body, daycareXpEl(doc, "small", {class: "dex-card-details", text: `Lv.${mon.level} · ${daycareXpPlaceNames[mon.place] ?? mon.place}`}));
+    if (selected && mon.place === "pension") {
+      const forecast = forecasts.get(mon.uid);
+      const cap = forecast?.ia ?? daycareCapFor(mon.reg, analysis.unlocked, analysis.link, analysis.regionKey);
+      const time = Number.isFinite(forecast?.beforeH) ? `약 ${daycareXpFormatHours(forecast.beforeH)}` : "시간 미확인";
+      const text = mon.level >= cap ? `Lv.${cap} 상한 도달` : `Lv.${cap}${cap < 100 ? " 상한" : ""}까지 ${time}`;
+      tile.append(daycareXpEl(doc, "small", {class: "dex-card-details daycare-current-eta", text,
+        title: "현재 입소 배치의 가족 경험치 기준"}));
+    }
     tile.addEventListener("click", () => onToggle(mon.uid));
     list.append(tile);
   }
@@ -281,7 +291,7 @@ function renderDaycareXp(snapshot, options = {}) {
     if (daycarePriorityUids.has(uid)) daycarePriorityUids.delete(uid);
     else daycarePriorityUids.add(uid);
     renderDaycareXp(snapshot, {...options, focusedUid: uid});
-  }, rareCandy?.mon.uid));
+  }, analysis, rareCandy?.mon.uid));
   if (options.focusedUid != null) {
     [...host.querySelectorAll("[data-daycare-uid]")].find(node => node.dataset.daycareUid === options.focusedUid)?.focus?.({preventScroll: true});
   }
