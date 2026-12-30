@@ -1,0 +1,40 @@
+/* 18타입 랭킹 섹션 (#type-rankings) — v0.5.16
+   공략 게시판 카드의 t5-* / ts-* 클래스와 스타일(type-top5.css · type-stat-top5.css)을 그대로 재사용하고,
+   이 섹션에만 필요한 도구 막대·세그먼트만 여기서 정한다. */
+#type-rankings {
+  --gb-bg: #111827;
+  --gb-panel: #192235;
+  --gb-line: #303c53;
+  --gb-ink: #f4f6fc;
+  --gb-muted: #bbc7db;
+  --gb-gold: #ffdb8b;
+}
+.trs-root { display: grid; gap: 12px; min-width: 0; margin-top: 18px; }
+.trs-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; min-width: 0; }
+.trs-seg { display: inline-flex; padding: 3px; border: 1px solid var(--gb-line); border-radius: 11px; background: #0d1322; }
+.trs-seg button {
+  min-height: 38px;
+  padding: 4px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gb-muted);
+  font-size: .95rem;
+  font-weight: 760;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.trs-seg button + button { margin-left: 2px; }
+.trs-seg button small { font-size: .74rem; font-weight: 600; opacity: .82; }
+.trs-seg button:hover { color: var(--gb-ink); }
+.trs-seg button[aria-selected="true"] { background: var(--aqua, #a7e7ff); color: #0b1526; font-weight: 830; }
+.trs-view { min-width: 0; }
+#type-rankings #trs-prok-group[hidden] { display: none; }
+/* '전체' 칩은 타입 색(--tc)이 없어 눌렀을 때 글자가 묻히지 않게 금색으로 고정한다. */
+#type-rankings .t5-chips button[data-trs-type="all"][aria-pressed="true"] { background: var(--amber, #f7c572); border-color: var(--amber, #f7c572); color: #111827; font-weight: 800; }
+
+@media (max-width: 560px) {
+  .trs-seg { width: 100%; }
+  .trs-seg button { flex: 1 1 0; padding: 4px 8px; }
+  .trs-top .t5-status { width: 100%; }
+}

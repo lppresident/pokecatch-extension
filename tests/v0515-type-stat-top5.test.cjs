@@ -41,14 +41,19 @@ function cardBlock(html, id) {
 }
 const stat = cardBlock(index, "guide-type-stat-top5");
 
-// 테스트용 독립 공식 구현 (brief: 전체=HP+max(공,특공)+방×0.5+특방×0.5, 공포록 ON=높은쪽×1.2·낮은쪽×0.8)
+// 테스트용 독립 공식 구현 (brief: 전체=HP+max(공,특공)+방×0.5+특방×0.5)
+// v0.5.16 공포록 ON: 높은 쪽 ×1.2(올림) · 낮은 쪽 ×0.8(버림), 공＝특공 동률이면 보는 뷰의 스탯을 올림
+//   (전체·물리 뷰 = 공격↑, 특수 뷰 = 특공↑) — 예: 97 → 117 / 77
 const r1 = (x) => Math.round(x * 10) / 10;
+const up = (n) => Math.ceil(n * 12 / 10), down = (n) => Math.floor(n * 8 / 10);
 function expectedScore(stats, cat, prok) {
   const [hp, atk, def, spa, spd] = stats;
   let a = atk, s = spa;
   if (prok === "on") {
-    if (atk > spa) { a = r1(atk * 1.2); s = r1(spa * 0.8); }
-    else if (spa > atk) { s = r1(spa * 1.2); a = r1(atk * 0.8); }
+    if (atk > spa) { a = up(atk); s = down(spa); }
+    else if (spa > atk) { a = down(atk); s = up(spa); }
+    else if (cat === "spec") { a = down(atk); s = up(spa); }
+    else { a = up(atk); s = down(spa); }
   }
   const attack = cat === "phys" ? a : cat === "spec" ? s : Math.max(a, s);
   return r1(hp + attack + def * 0.5 + spd * 0.5);
@@ -108,12 +113,13 @@ test("새 카드가 #guide-update-notes 바로 뒤·#guide-type-top5 바로 위�
   assert.ok(stat.includes('data-ts-empty hidden>검색 결과가 없어요'));
   // 본문 설명·계산식: 공식·공포록·메가 50종·전설+환상 95개체·후보 풀·동점
   assert.ok(stat.includes("<strong>공포록 OFF / ON</strong>"));
-  assert.ok(stat.includes("공격·특수공격 중 높은 쪽 ×1.2, 낮은 쪽 ×0.8"));
-  assert.ok(stat.includes("보정 없이 1.0을 유지"));
+  assert.ok(stat.includes("공격·특수공격 중 높은 쪽 ×1.2(올림), 낮은 쪽 ×0.8(버림)"));
+  assert.ok(stat.includes("보고 있는 뷰의 스탯을 올립니다"));
+  assert.ok(!stat.includes("1.0을 유지") && !stat.includes("1.0 그대로"), "동률 1.0 유지 문구는 v0.5.16에서 없어졌다");
   assert.ok(stat.includes("mega</code> 플래그가 붙은 <strong>50종</strong>"));
   assert.ok(stat.includes("legendary || mythical</code>이 참인 <strong>95개체</strong>(전설 51 + 환상 44)"));
   assert.ok(stat.includes("<strong>진화 전 개체·폼·메가를 모두 포함</strong>"));
-  assert.ok(stat.includes("럭키(노말 특수 2위 등)"));
+  assert.ok(stat.includes("럭키(노말 특수 3위 등)"));
   assert.ok(stat.includes("<strong>동점</strong>"));
 });
 
@@ -179,7 +185,21 @@ test("공식 검증: 전체/물리/특수 × 공포록 OFF/ON 점수가 HP+공/�
   assert.equal(expectedScore(pct(73821).s, "phys", "on"), 345.0); // 공격 150→120 (특수형이라 -20%)
   assert.equal(expectedScore(pct(73821).s, "spec", "on"), 441.0); // 특공 180→216
   assert.equal(expectedScore(pct(71301).s, "phys", "on"), 400.5); // 공 155→186, 특공 70→56
-  assert.equal(expectedScore(pct(49306).s, "all", "on"), 360.0);  // 공=특공 120/120 → 보정 없음
+  // 아르세우스 (격투) 120/120 동률 → 전체·물리 뷰는 공격↑ 144·특공↓ 96, 특수 뷰는 특공↑ 144·공격↓ 96 → 모두 384.0
+  assert.equal(expectedScore(pct(49306).s, "all", "on"), 384.0);
+  assert.equal(expectedScore(pct(49306).s, "phys", "on"), 384.0);
+  assert.equal(expectedScore(pct(49306).s, "spec", "on"), 384.0);
+  // 기라티나 100/100 동률 → 공 120↑·특공 80↓, 150 + 120 + 60 + 60 = 390.0 (전체·물리·특수 뷰 모두)
+  assert.deepEqual(pct(487).s, [150, 100, 120, 100, 120, 90]); // 기라티나
+  assert.equal(expectedScore(pct(487).s, "all", "on"), 390.0);
+  assert.equal(expectedScore(pct(487).s, "phys", "on"), 390.0);
+  assert.equal(expectedScore(pct(487).s, "spec", "on"), 390.0);
+  // 올림/버림 (97 → 117 / 77): 고고트 [123,100,62,97,81,68] → 공 100→120, 특공 97→77
+  assert.equal(expectedScore([123, 100, 62, 97, 81, 68], "all", "on"), 314.5);
+  assert.equal(expectedScore([123, 50, 62, 97, 81, 68], "spec", "on"), 123 + 117 + 31 + 40.5); // 97×1.2=116.4 → 117
+  assert.equal(expectedScore([123, 97, 62, 50, 81, 68], "phys", "on"), 123 + 117 + 31 + 40.5);
+  assert.equal(expectedScore([123, 97, 62, 50, 81, 68], "all", "on") - 0, 123 + 117 + 31 + 40.5); // 97×1.2=116.4→117, 50×0.8=40
+  assert.equal(expectedScore([123, 100, 62, 97, 81, 68], "all", "on") - 0, 314.5); // 특공 97×0.8=77.6 → 77 (버림, 반올림 78 아님)
 
   // 타입별 1위 값이 손계산·공식과 같다
   assert.deepEqual(topLabel("normal", "all", "inc", "inc", "off").slice(0, 3), [242, 1, 402.5]);
@@ -190,15 +210,27 @@ test("공식 검증: 전체/물리/특수 × 공포록 OFF/ON 점수가 HP+공/�
   assert.equal(topLabel("fire", "spec", "inc", "inc", "off")[2], 375.0);
   assert.equal(pct(topLabel("fire", "spec", "inc", "inc", "on")[0]).n, "레시라무");
   assert.equal(topLabel("fire", "spec", "inc", "inc", "on")[2], 390.0);
-  assert.equal(pct(topLabel("fairy", "all", "inc", "inc", "on")[0]).n, "메가 가디안");
-  assert.equal(topLabel("fairy", "all", "inc", "inc", "on")[2], 366.0);
-  // 격투 특수: OFF는 메가 뮤츠 X·아르세우스 (격투) 공동 1위 360.0 → ON은 아르세우스 (격투) 단독 1위 360.0
+  // 페어리 전체: OFF 아르세우스 (페어리) 360.0 → ON 아르세우스 (페어리) 384.0 (1위 유지, 메가 가디안 366.0은 3위)
+  assert.equal(pct(topLabel("fairy", "all", "inc", "inc", "on")[0]).n, "아르세우스 (페어리)");
+  assert.equal(topLabel("fairy", "all", "inc", "inc", "on")[2], 384.0);
+  // 격투 특수: OFF는 메가 뮤츠 X·아르세우스 (격투) 공동 1위 360.0 → ON은 아르세우스 (격투) 단독 1위 384.0 (동률 → 특공↑ 144)
   const fightSpecOff = rowsOf("fighting", "spec", "inc", "inc", "off").slice(0, 2);
   assert.deepEqual(fightSpecOff.map((r) => [pct(r[0]).n, r[2], r[3]]), [["메가 뮤츠 X", 360.0, 1], ["아르세우스 (격투)", 360.0, 1]]);
   const fightSpecOn = rowsOf("fighting", "spec", "inc", "inc", "on").slice(0, 3);
-  assert.deepEqual(fightSpecOn[0].slice(0, 4), [49306, 1, 360.0, 0]);
+  assert.deepEqual(fightSpecOn[0].slice(0, 4), [49306, 1, 384.0, 0]);
   assert.equal(pct(fightSpecOn[2][0]).n, "메가 뮤츠 X");
-  assert.equal(fightSpecOn[2][2], 329.2); // 특공 154×0.8=123.2 → 106+123.2+50+50
+  assert.equal(fightSpecOn[2][2], 329.0); // 특공 154×0.8=123.2 → 버림 123 → 106+123+50+50
+  // 고스트 1위: OFF 기라티나·기라티나 (오리진폼) 공동 370.0 → ON 기라티나 (오리진폼) 394.0·기라티나 390.0
+  const ghostOff = rowsOf("ghost", "all", "inc", "inc", "off").slice(0, 2);
+  assert.deepEqual(ghostOff.map((r) => [pct(r[0]).n, r[2], r[3]]), [["기라티나", 370.0, 1], ["기라티나 (오리진폼)", 370.0, 1]]);
+  const ghostOn = rowsOf("ghost", "all", "inc", "inc", "on").slice(0, 2);
+  assert.deepEqual(ghostOn.map((r) => [pct(r[0]).n, r[2], r[3]]), [["기라티나 (오리진폼)", 394.0, 0], ["기라티나", 390.0, 0]]);
+  // 기라티나는 물리·특수 두 필터 모두에서 120↑으로 반영된다(동률이면 보는 뷰의 스탯을 올림)
+  for (const cat of ["all", "phys", "spec"]) {
+    assert.ok(rowsOf("ghost", cat, "inc", "inc", "on").some((r) => r[0] === 487), "기라티나 in " + cat);
+    assert.equal(expectedScore(pct(487).s, cat, "on"), 390.0);
+    assert.ok(rowsOf("ghost", cat, "inc", "inc", "on").some((r) => r[0] === 48701), "기라티나 (오리진폼) in " + cat);
+  }
 
   // 여러 카드의 모든 행을 JSON의 종족값에서 독립 재계산해 일치 확인
   for (const [t, cat, mega, legend, prok] of [
@@ -216,9 +248,9 @@ test("공식 검증: 전체/물리/특수 × 공포록 OFF/ON 점수가 HP+공/�
 
   // 공포록 ON으로 1위가 바뀌는 타입 목록 (메가·전설 포함 / 메가·전설 제외)
   const changed = (cat, mega, legend) => TYPE_ORDER.filter((t) => rowsOf(t, cat, mega, legend, "off")[0][0] !== rowsOf(t, cat, mega, legend, "on")[0][0]);
-  assert.deepEqual(changed("all", "inc", "inc"), ["normal", "fairy"]);
-  assert.deepEqual(changed("phys", "inc", "inc"), ["water", "electric"]);
-  assert.deepEqual(changed("spec", "inc", "inc"), ["fire", "fighting", "ground", "dark", "fairy"]);
+  assert.deepEqual(changed("all", "inc", "inc"), ["normal", "ghost"]);
+  assert.deepEqual(changed("phys", "inc", "inc"), ["water", "electric", "ghost"]);
+  assert.deepEqual(changed("spec", "inc", "inc"), ["fire", "fighting", "ground", "ghost"]);
   assert.deepEqual(changed("all", "exc", "exc"), ["normal"]);
   assert.deepEqual(changed("phys", "exc", "exc"), ["electric"]);
   assert.deepEqual(changed("spec", "exc", "exc"), ["fighting", "poison"]);
@@ -269,7 +301,7 @@ test("메가·전설 제외: 제외 카드에 mega/legendary/mythical 개체가 
   // 메가·전설 모두 제외한 비행 전체 1위(공포록 OFF)는 망나뇽 322.5
   assert.equal(pct(topLabel("flying", "all", "exc", "exc", "off")[0]).n, "망나뇽");
   assert.equal(topLabel("flying", "all", "exc", "exc", "off")[2], 322.5);
-  assert.equal(topLabel("flying", "all", "exc", "exc", "on")[2], 349.3);
+  assert.equal(topLabel("flying", "all", "exc", "exc", "on")[2], 349.5); // 망나뇽 공 134×1.2=160.8→161, 특공 100×0.8=80
 });
 
 test("type-stat-top5.css: 4세트 토글·공포록 강조·모바일 390px 세로 배치", () => {
@@ -333,6 +365,13 @@ test("type-stat-top5.js: 동적 렌더링·4세트 토글 조합·검색·6~8위
   assert.ok(firstRow(normalOff).textContent.includes("방 10"));
   assert.ok(firstRow(normalOff).textContent.includes("특방 135"));
   assert.ok(normalOff.textContent.includes("6~8위"));
+  // v0.5.16: 행 안에 자속 상위 기술(센 기술) 2개 — 해피너스 「에코보이스 40 특 · 비장의무기 140 물」
+  const normalMoves = firstRow(normalOff).querySelector(".ts-moves");
+  assert.ok(normalMoves, "move chips missing");
+  assert.equal(normalMoves.querySelectorAll(".ts-mv").length, 2);
+  assert.ok(normalMoves.textContent.includes("에코보이스") && normalMoves.textContent.includes("40"));
+  assert.ok(normalMoves.textContent.includes("비장의무기") && normalMoves.textContent.includes("140"));
+  assert.equal(cards().reduce((n, c) => n + c.querySelectorAll(".ts-moves").length, 0), 144);
 
   // 공포록 ON: 노말 1위가 게을킹 424.5로 바뀌고 보정 수치가 ↑/↓로 보인다
   prok("on").click();
@@ -354,15 +393,16 @@ test("type-stat-top5.js: 동적 렌더링·4세트 토글 조합·검색·6~8위
   assert.equal(status(), "18개 타입 · 전체 · 메가 제외 · 전설 제외 · 공포록 ON · 144마리 표시 중");
   assert.ok(visibleCards().every((c) => c.getAttribute("data-ts-mega") === "exclude" && c.getAttribute("data-ts-legend") === "exclude"));
 
-  // 비행 칩: 전설·메가·이벨타르 등이 빠지고 망나뇽 1위 349.3
+  // 비행 칩: 전설·메가·이벨타르 등이 빠지고 망나뇽 1위 349.5 (공 134×1.2=160.8→161, 특공 100×0.8=80)
   chip("flying").click();
   assert.equal(visibleCards().length, 1);
   const fly = visibleCards()[0];
   assert.equal(fly.getAttribute("data-ts-type"), "flying");
   assert.equal(status(), "비행 · 전체 · 메가 제외 · 전설 제외 · 공포록 ON · 8마리 표시 중");
   assert.ok(firstRow(fly).textContent.includes("망나뇽"));
-  assert.ok(firstRow(fly).textContent.includes("349.3"));
-  assert.ok(fly.textContent.includes("후보 101마리") && fly.textContent.includes("최고 349.3"));
+  assert.ok(firstRow(fly).textContent.includes("349.5"));
+  assert.ok(firstRow(fly).textContent.includes("공 161↑") && firstRow(fly).textContent.includes("특공 80↓"));
+  assert.ok(fly.textContent.includes("후보 101마리") && fly.textContent.includes("최고 349.5"));
   assert.ok(!fly.textContent.includes("메가 레쿠쟈") && !fly.textContent.includes("이벨타르") && !fly.textContent.includes("메가 쁘사이저"));
   assert.deepEqual(rowNames(fly).slice(0, 5), ["망나뇽", "보만다", "갸라도스", "토게키스", "워글"]);
   assert.deepEqual(rowNames(fly, true), ["아케오스", "둥실라이드", "돈크로우"]);
@@ -389,22 +429,28 @@ test("type-stat-top5.js: 동적 렌더링·4세트 토글 조합·검색·6~8위
   assert.ok(empty().textContent.includes("'전설 제외' 중이라 전설·환상 포켓몬(95개체)은 빠져 있어요"));
   assert.ok(!empty().textContent.includes("'메가 제외' 중이라"));
 
-  // 전설 포함으로 바꾸면 이벨타르(6위, 접이식)가 검색돼 1마리 + 접이식 자동 펼침
+  // 전설 포함으로 바꾸면 이벨타르(4위)가 검색돼 1마리 + 접이식 자동 펼침 없음
   legend("include").click();
   assert.equal(visibleCards().length, 1);
-  assert.equal(visibleCards()[0].querySelector(".ts-more").open, true);
+  assert.equal(visibleCards()[0].querySelector(".ts-more").open, false);
   assert.equal(empty().hidden, true);
   assert.equal(status(), '비행 · 물리 · 공포록 ON · "이벨타르" 검색 결과 1마리');
   assert.ok(visibleCards()[0].textContent.includes("이벨타르"));
   assert.equal(visibleCards()[0].getAttribute("data-ts-prok"), "on");
 
-  // 공포록 OFF로 돌리면 같은 검색어로도 5위 이벨타르(접이식 밖) — 접이식 자동 펼침 없음
+  // 공포록 OFF로 돌리고 검색어를 지우면 비행·물리 8마리
   prok("off").click();
   setQuery("");
   assert.equal(status(), "비행 · 물리 · 8마리 표시 중");
   const flyPhysOff = visibleCards()[0];
   assert.deepEqual(rowNames(flyPhysOff).slice(0, 5), ["메가 레쿠쟈", "아르세우스 (비행)", "칠색조", "이벨타르", "메가 보만다"]);
   assert.equal(flyPhysOff.querySelector(".ts-more").open, false);
+  // 6~8위에서만 검색되는 루기아(7위) → 접이식 자동 펼침
+  setQuery("루기아");
+  assert.equal(visibleCards().length, 1);
+  assert.equal(visibleCards()[0].querySelector(".ts-more").open, true);
+  assert.equal(status(), '비행 · 물리 · "루기아" 검색 결과 1마리');
+  setQuery("");
 
   // 전체·전체·OFF·포함으로 복귀 후 6~8위에서만 검색되는 럭키(노말 6위) 자동 펼침
   cat("all").click();
@@ -436,14 +482,33 @@ test("type-stat-top5.js: 내보낸 점수 함수가 JSON 값과 같다", async (
   vm.runInContext(scriptSrc, context);
   await new Promise((resolve) => setTimeout(resolve, 0));
   const api = context.typeStatTop5;
-  assert.ok(api && typeof api.scoreOf === "function" && typeof api.adjustStats === "function");
+  assert.ok(api && typeof api.scoreOf === "function" && typeof api.adjustStats === "function" && typeof api.signatureFor === "function");
   const stats = {hp: 100, atk: 150, def: 90, spa: 180, spd: 160};
   assert.equal(api.scoreOf(stats, "all", "off"), 405.0);
   assert.equal(api.scoreOf(stats, "phys", "off"), 375.0);
   assert.equal(api.scoreOf(stats, "spec", "off"), 405.0);
   assert.equal(api.scoreOf(stats, "all", "on"), 441.0);
-  assert.equal(api.scoreOf(stats, "phys", "on"), 345.0);
+  assert.equal(api.scoreOf(stats, "phys", "on"), 345.0); // 공 150→floor(120)=120, 특공 180→ceil(216)=216
   assert.equal(api.scoreOf(stats, "spec", "on"), 441.0);
-  assert.equal(JSON.stringify(api.adjustStats({hp: 120, atk: 120, def: 120, spa: 120, spd: 120}, "on")), JSON.stringify({hp: 120, atk: 120, spa: 120, def: 120, spd: 120}));
-  assert.equal(JSON.stringify(api.adjustStats({hp: 150, atk: 160, def: 100, spa: 95, spd: 65}, "on")), JSON.stringify({hp: 150, atk: 192, spa: 76, def: 100, spd: 65}));
+  // v0.5.16 동률: 아르세우스 120/120 — 전체·물리 뷰는 공격↑ 144, 특수 뷰는 특공↑ 144 (둘 다 384.0)
+  const tie = {hp: 120, atk: 120, def: 120, spa: 120, spd: 120};
+  for (const cat of ["all", "phys", "spec"]) assert.equal(api.scoreOf(tie, cat, "on"), 384.0);
+  assert.equal(JSON.stringify(api.adjustStats(tie, "all", "on")), JSON.stringify({hp: 120, atk: 144, spa: 96, def: 120, spd: 120}));
+  assert.equal(JSON.stringify(api.adjustStats(tie, "phys", "on")), JSON.stringify({hp: 120, atk: 144, spa: 96, def: 120, spd: 120}));
+  assert.equal(JSON.stringify(api.adjustStats(tie, "spec", "on")), JSON.stringify({hp: 120, atk: 96, spa: 144, def: 120, spd: 120}));
+  // 기라티나 100/100 → 공 120↑·특공 80↓
+  assert.equal(JSON.stringify(api.adjustStats({hp: 150, atk: 100, def: 120, spa: 100, spd: 120}, "all", "on")), JSON.stringify({hp: 150, atk: 120, spa: 80, def: 120, spd: 120}));
+  assert.equal(api.scoreOf({hp: 150, atk: 100, def: 120, spa: 100, spd: 120}, "all", "on"), 390.0);
+  // 올림/버림: 97 → 117 / 77 (부동소수 97×1.2=116.4→117, 97×0.8=77.6→77)
+  assert.equal(JSON.stringify(api.adjustStats({hp: 100, atk: 97, def: 50, spa: 50, spd: 50}, "all", "on")), JSON.stringify({hp: 100, atk: 117, spa: 40, def: 50, spd: 50}));
+  assert.equal(JSON.stringify(api.adjustStats({hp: 100, atk: 50, def: 50, spa: 97, spd: 50}, "all", "on")), JSON.stringify({hp: 100, atk: 40, spa: 117, def: 50, spd: 50}));
+  assert.equal(JSON.stringify(api.adjustStats({hp: 150, atk: 160, def: 100, spa: 95, spd: 65}, "all", "on")), JSON.stringify({hp: 150, atk: 192, spa: 76, def: 100, spd: 65}));
+  // 95는 5의 배수라 올림·버림 경계가 정확해야 한다(95×1.2=114, 95×0.8=76)
+  assert.equal(JSON.stringify(api.adjustStats({hp: 100, atk: 95, def: 50, spa: 50, spd: 50}, "all", "on")), JSON.stringify({hp: 100, atk: 114, spa: 40, def: 50, spd: 50}));
+  // signatureFor: 보는 뷰에 맞춰 최대 2개 (전체=점수순, 물리=물리 기술만, 특수=특수 기술만)
+  assert.equal(api.signatureFor(data, 289, "all").map((m) => m.name).join(","), "메가톤킥,탐내다");
+  assert.equal(api.signatureFor(data, 289, "spec").length, 0, "게을킹은 특수 자속 기술이 없다");
+  assert.equal(api.signatureFor(data, 487, "spec")[0].name, "용성군");
+  assert.ok(api.signatureFor(data, 487, "phys").every((m) => m.cat === 0));
+  assert.equal(api.signatureFor(data, 999999, "all").length, 0);
 });

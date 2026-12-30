@@ -158,5 +158,46 @@
     });
   }
 
+  // v0.5.16: 각 행에 그 포켓몬의 자속 상위 기술(센 기술) 2개를 주력 기술 옆에 바로 붙인다.
+  // 스탯 카드(#guide-type-stat-top5)와 같은 type-stat-top5-data.json의 signatureMoves를 쓴다(새 데이터 없음).
+  const escHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => (
+    {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]
+  ));
+  function appendMoveChips(json) {
+    const sig = json && json.signatureMoves;
+    if (!sig || !Array.isArray(json.moveNames)) return;
+    for (const card of cards) {
+      const view = card.dataset.t5Cat || "all";
+      for (const row of card.querySelectorAll("[data-t5-row]")) {
+        if (row.querySelector(".t5-moves")) continue;
+        const mv = sig[row.dataset.t5Id];
+        if (!mv || !mv.length) continue;
+        const moveEl = row.querySelector(".t5-move");
+        if (!moveEl) continue;
+        const primary = (moveEl.textContent || "").split("(")[0].trim();
+        const chips = [];
+        for (let i = 0; i < mv.length && chips.length < 2; i += 5) {
+          const cat = mv[i + 2];
+          if (view === "phys" && cat !== 0) continue;
+          if (view === "spec" && cat !== 1) continue;
+          const name = json.moveNames[mv[i]];
+          if (name === primary) continue;
+          const typeKey = json.typeOrder[mv[i + 1]];
+          const typeName = json.typeKo[typeKey] || typeKey;
+          const power = mv[i + 3];
+          const acc = mv[i + 4] / 10;
+          chips.push(`<span class="t5-mv" title="${escHtml(name)} · 위력 ${power} · 명중 ${acc}% · ${cat === 0 ? "물리" : "특수"} · ${escHtml(typeName)}">`
+            + `<i class="type-dot" style="--type-color:${json.typeColor[typeKey] || "#b0acbd"}"></i>${escHtml(name)} <b>${power}</b><small>${cat === 0 ? "물" : "특"}</small></span>`);
+        }
+        if (chips.length) moveEl.insertAdjacentHTML("afterend", `<span class="t5-moves">${chips.join("")}</span>`);
+      }
+    }
+  }
+
   applyFilters();
+  if (globalThis.fetch) {
+    const dataUrl = document.querySelector("#guide-type-stat-top5")?.dataset.tsDataUrl || "type-stat-top5-data.json";
+    fetch(dataUrl).then((response) => (response.ok ? response.json() : null))
+      .then((json) => { if (json) appendMoveChips(json); }).catch(() => {});
+  }
 })();

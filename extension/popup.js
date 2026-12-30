@@ -569,6 +569,8 @@ async function readGame(force) {
     } else if (activeGuideTab === "legends") {
       $("#main").hidden = false;
       renderLegendHistory();
+    } else if (activeGuideTab === "typerank") {
+      // v0.5.16: 타입 랭킹은 게임 연결·#main과 무관하게 항상 보이는 탭이다(패널은 #main 밖).
     } else {
       $("#main").hidden = false;
       if (activeGuideTab === "dex" || activeGuideTab === "trade") {
@@ -674,6 +676,10 @@ function syncGuideContext(tab) {
     void refreshGame(true).then(() => {
       if (activeGuideTab === "legends" && game) renderLegendHistory();
     });
+  }
+  if (tab === "typerank") {
+    // v0.5.16: 랭킹 탭은 게임 데이터를 읽지 않는다(정적 데이터로 이미 렌더링됨).
+    return;
   }
   if (tab === "meter") {
     void refreshGame(true).then(() => {

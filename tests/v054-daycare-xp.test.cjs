@@ -775,7 +775,7 @@ test("Safari 유저스크립트·팝업·매니페스트가 같은 계산기와 
   assert.ok(markup.includes('<details id="daycare-xp" open>'));
   assert.ok(markup.includes('id="daycare-xp-body"'));
   assert.ok(markup.includes('id="daycare-adventure-xp"'));
-  assert.ok(markup.includes("<span>측정·육성</span>"));
+  assert.ok(markup.includes('aria-label="측정·육성" title="측정·육성">\n      <span>육성</span>'));
   assert.ok(markup.includes('data-supplemental="daycareXp"'));
   assert.ok(markup.includes('data-guide-panel="meter"'));
   // CSS 블록
@@ -795,9 +795,9 @@ test("Safari 유저스크립트·팝업·매니페스트가 같은 계산기와 
   assert.ok(popup.includes('<script src="daycare-xp.js" defer></script>'));
   assert.ok(popup.includes('<script src="daycare-xp-panel.js" defer></script>'));
   assert.ok(popup.includes('data-supplemental="daycareXp"'));
-  // 탭은 여전히 6개 (새 탭 없음)
+  // v0.5.16: 7번째 탭 타입 랭킹(typerank)이 추가돼 7개 — 육성·도감 등 새 탭으로 나뉘지 않고 그대로다.
   assert.deepEqual([...popup.matchAll(/data-guide-tab="([^"]+)"/g)].map(match => match[1]),
-    ["current", "boss", "dex", "trade", "legends", "meter"]);
+    ["current", "boss", "dex", "trade", "legends", "meter", "typerank"]);
   // Dev 통합 패키지의 버전은 매니페스트·배포 메타데이터·Safari 헤더가 동일하다.
   assert.equal(manifest.version, "0.5.9");
   assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.9");

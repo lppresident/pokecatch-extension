@@ -6,7 +6,8 @@
  * 공식: 전체 = HP + max(공격, 특수공격) + 방어×0.5 + 특수방어×0.5
  *       물리 = HP + 공격 + 방어×0.5 + 특수방어×0.5
  *       특수 = HP + 특수공격 + 방어×0.5 + 특수방어×0.5   (스피드 ×0)
- * 공포록 ON: 공격/특수공격 중 높은 쪽 ×1.2, 낮은 쪽 ×0.8 (같으면 1.0 유지)
+ * 공포록 ON: 공격/특수공격 중 높은 쪽 ×1.2(올림), 낮은 쪽 ×0.8(버림). 공＝특공 동률이면 보고 있는 뷰의 스탯을 올림
+ *            (전체·물리 뷰 = 공격↑·특공↓, 특수 뷰 = 특공↑·공격↓) — 게임 관측: +20% 올림 · -20% 버림 (v0.5.16)
  * 필터: 메가 제외 = entry.mega(50종), 전설 제외 = entry.legendary || entry.mythical(95개체)
  * 후보 풀: 번들 POKEDEX 910개체 중 types 에 해당 타입이 포함된 전부(기존 #guide-type-top5 와 같은 규칙)
  *
@@ -192,12 +193,14 @@ function koPokemonDisplay(entry) {
 }
 
 // ==========================================================================
-// 18타입 종합 스텟 TOP 5 (화력+내구 가중치) — v0.6.354 / v0.5.15
+// 18타입 종합 스텟 TOP 5 (화력+내구 가중치) — v0.6.354 / v0.5.16 (공포록 ON 올림·버림 + 동률 뷰별 보정)
 // 공식: 전체 = HP + max(공, 특공) + 방어×0.5 + 특방×0.5 (스피드 ×0)
 //       물리 = HP + 공격 + 방어×0.5 + 특방×0.5
 //       특수 = HP + 특수공격 + 방어×0.5 + 특방×0.5
-// 공포록 ON: 각 개체의 공격/특수공격 중 높은 쪽 ×1.2, 낮은 쪽 ×0.8
-//            (동률이면 번들 TASTES 성격 규칙처럼 up/dn 이 서로 다른 능력이어야 하므로 보정 없이 1.0 유지)
+// 공포록 ON: 각 개체의 공격/특수공격 중 높은 쪽 ×1.2(올림), 낮은 쪽 ×0.8(버림)
+//            게임에서 관측한 표시 규칙: +20%는 올림, -20%는 버림 (예: 97 → 117 / 77)
+//            공격 === 특수공격 동률이면 보고 있는 뷰의 스탯을 올림 — 전체·물리 뷰는 공격↑·특공↓, 특수 뷰는 특공↑·공격↓
+//            (그래야 동률 개체가 물리·특수 두 필터 모두에 제대로 노출된다)
 // 후보 풀: 기존 #guide-type-top5 와 같은 규칙 — 번들 POKEDEX 910개체 중 types 에 해당 타입이 포함된 개체 전부
 //          (진화 전 개체·폼·메가 포함. learnAll 은 빌더 실행 후 910개체 모두 보유)
 // 필터: 메가 제외 = entry.mega (50종: 메가진화 48 + 원시 가이오가·원시 그란돈)
@@ -214,20 +217,23 @@ const TYPE_COLOR = {normal: "#A8A77A", fire: "#EE8130", water: "#6390F0", grass:
   dark: "#705746", steel: "#B7B7CE", fairy: "#D685AD"};
 
 const round1 = (x) => Math.round(x * 10) / 10;
+// 공포록 보정: +20%는 올림, −20%는 버림 (×12/10·×8/10을 정수 곱셈 뒤 나눈 값으로 계산해 부동소수 오차를 피한다)
+const prokUp = (n) => Math.ceil(n * 12 / 10);
+const prokDown = (n) => Math.floor(n * 8 / 10);
 
-function adjustedStats(stats, prok) {
+function adjustedStats(stats, cat, prok) {
   let atk = stats.atk, spa = stats.spa;
   if (prok === "on") {
-    if (atk > spa) { atk = atk * 1.2; spa = spa * 0.8; }
-    else if (spa > atk) { spa = spa * 1.2; atk = atk * 0.8; }
-    // atk === spa: 번들 성격(TASTES)은 좋아하는 맛(up)·싫어하는 맛(hate)이 서로 다른 능력이어야 하므로
-    // 같은 능력에 +20%/−20%를 동시에 줄 수 없다 → 보정 없이 그대로
+    if (atk > spa) { atk = prokUp(atk); spa = prokDown(spa); }
+    else if (spa > atk) { atk = prokDown(atk); spa = prokUp(spa); }
+    else if (cat === "spec") { atk = prokDown(atk); spa = prokUp(spa); } // 동률: 특수 뷰는 특공↑
+    else { atk = prokUp(atk); spa = prokDown(spa); }                      // 동률: 전체·물리 뷰는 공격↑
   }
-  return { hp: stats.hp, atk: round1(atk), spa: round1(spa), def: stats.def, spd: stats.spd };
+  return { hp: stats.hp, atk, spa, def: stats.def, spd: stats.spd };
 }
 
 function scoreOf(stats, cat, prok) {
-  const s = adjustedStats(stats, prok);
+  const s = adjustedStats(stats, cat, prok);
   const attack = cat === "phys" ? s.atk : cat === "spec" ? s.spa : Math.max(s.atk, s.spa);
   return { score: round1(s.hp + attack + s.def * 0.5 + s.spd * 0.5), atk: s.atk, spa: s.spa, used: cat === "phys" ? "atk" : cat === "spec" ? "spa" : (s.spa > s.atk ? "spa" : "atk") };
 }
@@ -238,6 +244,43 @@ const viewKey = (type, cat, mega, legend, prok) => [type, cat, mega, legend, pro
 const DISPLAY_NAME = new Map();
 for (const entry of a.POKEDEX) DISPLAY_NAME.set(entry.id, koPokemonDisplay(entry));
 const ENTRY_BY_ID = new Map(a.POKEDEX.map((entry) => [entry.id, entry]));
+
+// ---------- 자속 상위 기술(센 기술) ----------
+// 각 개체가 배우는 기술(MOVES/learn, v0.6.354) 중 자속(type ∈ entry.types)인 물리·특수 기술만 —
+// 공격(최강 딜러) 랭킹과 같은 공식(유효위력 × 명중률÷100 × 자속 1.5 × 공격 또는 특수공격)으로 점수를 매겨
+//   · 전체 뷰: 점수 높은 순,
+//   · 물리 뷰: 물리 기술만 점수순,  · 특수 뷰: 특수 기술만 점수순
+// 으로 각각 상위 2개씩 필요한 만큼(전체 2 + 물리 2 + 특수 2, 중복 제거, 최대 6)을 점수순으로 담는다.
+//   [moveNameIdx, typeIdx, cat(0=물리·1=특수), 위력, 명중×10] 튜플을 이어 붙인 배열.
+const MOVE_NAMES = [];
+const MOVE_NAME_IDX = new Map();
+function moveNameIdx(name) {
+  if (!MOVE_NAME_IDX.has(name)) { MOVE_NAME_IDX.set(name, MOVE_NAMES.length); MOVE_NAMES.push(name); }
+  return MOVE_NAME_IDX.get(name);
+}
+function signatureMoves(entry) {
+  const seen = new Map();
+  for (const [, key] of entry.learn || []) {
+    const m = a.MOVES[key];
+    if (!m || !entry.types.includes(m.type)) continue;
+    if (m.cat !== "phys" && m.cat !== "spec") continue;
+    const power = It(key, entry);
+    if (!(power > 0)) continue;
+    const acc = kn(key, entry);
+    const atk = m.cat === "phys" ? entry.stats.atk : entry.stats.spa;
+    const score = power * acc / 100 * 1.5 * atk;
+    if (!seen.has(key)) seen.set(key, {name: koMoveName(key), type: m.type, cat: m.cat === "phys" ? 0 : 1, power, acc, score});
+  }
+  const list = [...seen.values()].sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
+  const chosen = new Set([...list.slice(0, 2), ...list.filter((m) => m.cat === 0).slice(0, 2), ...list.filter((m) => m.cat === 1).slice(0, 2)]);
+  return list.filter((m) => chosen.has(m)).flatMap((m) => [moveNameIdx(m.name), TYPES.indexOf(m.type), m.cat, m.power, Math.round(m.acc * 10)]);
+}
+
+const signatureByEntryId = new Map();
+for (const entry of a.POKEDEX) {
+  const mv = signatureMoves(entry);
+  if (mv.length) signatureByEntryId.set(entry.id, mv);
+}
 
 const cards = {};
 const pokemon = {};
@@ -295,16 +338,18 @@ const meta = {
     phys: "HP + 공격 + 방어×0.5 + 특수방어×0.5",
     spec: "HP + 특수공격 + 방어×0.5 + 특수방어×0.5",
     speedWeight: 0,
-    prokOn: "공격/특수공격 중 높은 쪽 ×1.2, 낮은 쪽 ×0.8 (같으면 1.0 유지)",
+    prokOn: "공격/특수공격 중 높은 쪽 ×1.2(올림), 낮은 쪽 ×0.8(버림) · 동률이면 보고 있는 뷰의 스탯을 올림(전체·물리=공격↑, 특수=특공↑)",
   },
   generatedBy: "audit_type_stat_top5_v06354.js",
 };
 
 // 출력: 리포 루트에 커밋할 최종 JSON (type-stat-top5-data.json)
-const data = { meta, typeOrder: TYPES, typeKo: TYPE_KO, typeColor: TYPE_COLOR, pokemon, cards };
+// signatureMoves: id → [moveNameIdx, typeIdx, cat, 위력, 명중×10, ...] (moveNames 표 공용) — 랭킹 행의 '센 기술' 표시용 (v0.5.16)
+const signatureMovesOut = Object.fromEntries(signatureByEntryId);
+const data = { meta, typeOrder: TYPES, typeKo: TYPE_KO, typeColor: TYPE_COLOR, moveNames: MOVE_NAMES, signatureMoves: signatureMovesOut, pokemon, cards };
 const outJson = process.env.STAT_TOP5_OUT || (path.basename(__dirname) === "scripts" ? path.join(__dirname, "..", "type-stat-top5-data.json") : path.join(__dirname, "type-stat-top5-data.json"));
 fs.writeFileSync(outJson, JSON.stringify(data));
-console.log("wrote", outJson, fs.statSync(outJson).size, "bytes; pokemon", Object.keys(pokemon).length, "cards", Object.keys(cards).length, "tieGroups", tieGroups);
+console.log("wrote", outJson, fs.statSync(outJson).size, "bytes; pokemon", Object.keys(pokemon).length, "cards", Object.keys(cards).length, "tieGroups", tieGroups, "signatureMoves", Object.keys(signatureMovesOut).length, "moveNames", MOVE_NAMES.length);
 
 // ---------- 콘솔 요약 ----------
 const MEGA_KO = {};
