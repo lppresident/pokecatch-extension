@@ -1344,7 +1344,17 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const conditional = [...predicted.values()].filter(rule => !fixed.has(rule.key) && !gifts[rule.key] &&
       !gifts[rule.until] && !(rule.upTo && itemCount(rule.key) >= rule.upTo));
 
+    const safariTypes = ["grass", "fire", "water", "bug", "electric", "rock", "fairy", "ground",
+      "ghost", "flying", "ice", "fighting", "psychic", "poison", "dragon", "normal", "steel", "dark"];
+    const safariDay = gameDay(gameNow);
+    const safariDayIndex = Date.UTC(+safariDay.year, +safariDay.month - 1, +safariDay.day) / 86400000;
+    const safariType = safariTypes[(safariDayIndex % safariTypes.length + safariTypes.length) % safariTypes.length];
+    const safariDropTypes = {mawilite: ["steel", "fairy"], tyranitarite: ["rock", "ground"]};
     const drops = (chapter.drops ?? []).flatMap(rule => {
+      if (rule.raw === "Safari des Amis") {
+        const requiredTypes = rule.keys.flatMap(key => safariDropTypes[key] ?? []);
+        if (requiredTypes.length && (!night || !requiredTypes.includes(safariType))) return [];
+      }
       const keys = rule.keys.filter(key => !completedStone(key));
       if (!keys.length) return [];
       const dropPity = adventureItems.dropPity;
