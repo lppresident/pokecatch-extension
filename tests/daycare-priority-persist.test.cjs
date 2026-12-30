@@ -184,3 +184,17 @@ test("저장 목록은 길이 상한을 넘지 않는다", () => {
   vm.runInContext("daycarePriorityUids.add('extra'); saveDaycarePriorityUids()", panel);
   assert.equal(storedUids(storage).length, limit);
 });
+
+test("두 패널에서 기존 우선 육성 선택을 덮어쓰지 않는다", () => {
+  const storage = createStorage();
+  const firstDoc = createDoc(), secondDoc = createDoc();
+  const first = loadPanel({document:firstDoc, localStorage:storage});
+  const second = loadPanel({document:secondDoc, localStorage:storage});
+  render(first);
+  render(second);
+  tile(firstDoc, "t1").click();
+  tile(secondDoc, "f2").click();
+  assert.deepEqual(storedUids(storage), ["t1", "f2"]);
+  render(first);
+  assert.equal(tile(firstDoc, "f2").getAttribute("aria-pressed"), "true");
+});

@@ -2230,9 +2230,9 @@ function renderLineupCalculation(payload) {
     const actions = document.createElement("div");
     actions.className = "rank-result-actions";
     actions.append(rankButton("엔트리 저장", () => rankSaveEntry(context.label, best,
-      id => byId.get(id), {tier: context.opponentStage, mode: context.mode, context})),
-    rankButton("원본 결과로", () => { lineupRestoreOrigin(); }),
-    rankButton("편집기 다시 열기", () => {
+      id => byId.get(id), {tier: context.opponentStage, mode: context.mode, context})));
+    if (lineupState.origin) actions.append(rankButton("원본 결과로", () => { lineupRestoreOrigin(); }));
+    actions.append(rankButton("편집기 다시 열기", () => {
       if (typeof openLineupEditor === "function") {
         lineupState.open = true; lineupEditorOpenState.open = true;
         const panel = rankNode("lineup-editor"); if (panel) panel.hidden = false;
