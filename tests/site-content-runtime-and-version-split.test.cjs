@@ -345,3 +345,24 @@ test("verify-release.py 실제 저장소에서 통과한다", () => {
   assert.match(out, /확장 v0\.5\.9 · 사이트 v\d{4}\.\d{2}\.\d{2}: 286 ZIP files match, \d+ content cards \(\d+ nested\)/);
   assert.equal(Number(out.match(/(\d+) content cards/)[1]), content.cards.length);
 });
+
+
+test("공략 응답이 비어 있거나 스키마가 틀리면 준비 이벤트 대신 오류를 표시한다", async () => {
+  for (const payload of [{schemaVersion:2, cards:content.cards}, {schemaVersion:1, cards:[]}]) {
+    const {context, events, posts} = loaderContext(async () => ({ok:true, json:async () => payload}));
+    assert.equal((await context.pokecatchGuideContent.ready).ok, false);
+    assert.equal(posts().dataset.guideContentState, "error");
+    assert.deepEqual(events, []);
+  }
+});
+
+test("스탯 데이터 로딩 실패 후 탭을 바꿔도 공격 결과를 스탯으로 보여주지 않는다", async () => {
+  const document = createDocument('<section id="type-rankings"><button data-trs-mode="stat">스탯</button><p id="trs-status"></p><div id="trs-view"></div></section>');
+  const context = vm.createContext({document, fetch: async () => { throw new Error("offline"); }});
+  vm.runInContext(read("type-rankings.js"), context);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  document.querySelector("#trs-view").innerHTML = "<p>공격 결과</p>";
+  document.querySelector("[data-trs-mode]").click();
+  assert.equal(document.querySelector("#trs-view").textContent, "");
+  assert.match(document.querySelector("#trs-status").textContent, /불러오지 못했어요/);
+});

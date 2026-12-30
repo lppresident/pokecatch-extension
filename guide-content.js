@@ -77,7 +77,7 @@
       posts.dataset.guideContentState = "loading";
       showStatus("공략을 불러오는 중…");
       const request = globalThis.fetch
-        ? globalThis.fetch(DATA_URL, {cache: "no-cache"})
+        ? (async () => globalThis.fetch(DATA_URL, {cache: "no-cache"}))()
         : Promise.reject(new Error("fetch unavailable"));
       return Promise.resolve(request)
         .then((response) => {
@@ -85,6 +85,10 @@
           return response.json();
         })
         .then((data) => {
+          if (data?.schemaVersion !== 1 || !Array.isArray(data.cards) || !data.cards.length ||
+              data.cards.some(card => typeof card?.id !== "string" || typeof card.html !== "string")) {
+            throw new Error("Invalid guide board content");
+          }
           posts.innerHTML = renderCards(data);
           posts.dataset.guideContentState = "ready";
           posts.dataset.guideContentUpdatedAt = data?.updatedAt || "";
