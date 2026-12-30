@@ -17,7 +17,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.18 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.19 반영)
 ├── briefing/ locations/ mega-tiers/ rankings/ guides/ download/
 │                                      # 탭별 딥링크 스텁 — 각 폴더의 index.html이 루트의 ../#<해시>로 보낸다(경로 주소)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css

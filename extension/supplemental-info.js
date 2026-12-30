@@ -6,6 +6,20 @@ const supplementalKey = feature => supplementalInfoPreference + "." + feature;
 const dailyFieldFeatures = ["dailyFieldLarvesta", "dailyFieldHoney", "dailyFieldRotom"];
 const dailyFieldLegacyKey = supplementalKey("dailyField");
 const supplementalOptions = {...supplementalDefaults};
+const pcBorderPreference = supplementalKey("pcBorder");
+const normalizePcBorder = value => value === "taste" ? "taste" : "xp";
+function observePcBorder(storage, update) {
+  let changed = false;
+  storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !Object.hasOwn(changes, pcBorderPreference)) return;
+    changed = true;
+    update(normalizePcBorder(changes[pcBorderPreference].newValue));
+  });
+  void storage.local.get([pcBorderPreference]).then(entries => {
+    if (!changed) update(normalizePcBorder(entries[pcBorderPreference]));
+  }).catch(() => {});
+}
+
 const candyRatioPreference = supplementalInfoPreference + ".candyRatio";
 const candyRatioValues = [3,4,5,6,8,10,15,20,30];
 const normalizeCandyRatio = value => candyRatioValues.includes(Number(value)) ? Number(value) : 5;
@@ -54,6 +68,12 @@ function observeSupplementalInfo(storage, feature, update) {
 }
 
 function bindSupplementalInfo(doc, storage, onUpdate) {
+  const pcBorder = doc.querySelector("#pc-border-highlight");
+  if (pcBorder) {
+    observePcBorder(storage, value => { pcBorder.value = value; });
+    pcBorder.addEventListener("change", () =>
+      void storage.local.set({[pcBorderPreference]: normalizePcBorder(pcBorder.value)}).catch(() => {}));
+  }
   const ratio=doc.querySelector("#candy-ratio");
   const row=doc.querySelector("#candy-ratio-row");
   if(ratio){
@@ -84,6 +104,8 @@ function bindSupplementalInfo(doc, storage, onUpdate) {
 
 function watchSupplementalInfo(doc, storage) {
   let candyRatio=5;
+  let pcBorder = "xp";
+  observePcBorder(storage, value => { pcBorder = value; });
   let trainingPreferences = {};
   let trainingPreferencesChanged = false;
   storage.onChanged.addListener((changes, area) => {
@@ -98,7 +120,7 @@ function watchSupplementalInfo(doc, storage) {
   for (const [feature, watch] of Object.entries({
     expedition: watchExpeditionDetail, teamXp: watchTeamXpProgress,
     daycareXp: () => watchDaycareXpRecommendation(doc, () => candyRatio, () => trainingPreferences),
-    pcTaste: watchPcTasteFilter, dexStatus: watchDexRegistration,
+    pcTaste: () => watchPcTasteFilter(doc, () => pcBorder), dexStatus: watchDexRegistration,
   })) {
     let stop;
     observeSupplementalInfo(storage, feature, enabled => {
