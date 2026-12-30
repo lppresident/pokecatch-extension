@@ -8,7 +8,8 @@ const root = path.join(__dirname, "..");
 // Game v0.6.351 (build 94ea9c5723, app.a01ad7ce1a.js): creator one-time message modal,
 // trade picker grouped by demand, friend list 3h refresh, raid lent join, neverShiny egg rule.
 // No data/CONFIG changes other than DEV_WORD.ALL_BEFORE, so the extension data and simulator stay unchanged.
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
 const dataSrc = fs.readFileSync(path.join(root, "extension/shiny-trade-data.js"), "utf8");
 const dataContext = vm.createContext({});
@@ -64,12 +65,12 @@ test("v0.6.351 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("ab134b0fa7"));
   assert.ok(doc.includes("141건"));
   assert.ok(doc.includes("확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.16");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.16");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.16$/m);
-  assert.ok(safari.includes('version: "0.5.16", site: "https://lppresident.github.io/pokecatch-extension"'));
-  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.16<'));
-  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.16<'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.17");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.17");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.17$/m);
+  assert.ok(safari.includes('version: "0.5.17", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.17<'));
+  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.17<'));
 });
 
 test("v0.6.354 leaves the trade constants unchanged and only moves the build label", () => {

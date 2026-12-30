@@ -4,7 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const root = path.join(__dirname, "..");
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 const boardJs = fs.readFileSync(path.join(root, "guide-board.js"), "utf8");
 const boardCss = fs.readFileSync(path.join(root, "guide-board.css"), "utf8");
 const iconData = JSON.parse(
@@ -290,5 +291,5 @@ test("every data-guide-pokemon slot resolves to a local sprite sheet icon and th
   assert.equal(slots[2].child.src, "assets/mega-sprites/venusaur-mega.png");
   assert.ok(boardCss.includes(".gv-zone-grid") && boardCss.includes(".gv-tier--s") && boardCss.includes(".gv-rank-track"));
   assert.ok(boardCss.includes(".gv-worth-table td.v-mid") && boardCss.includes(".gv-teamcard .gv-team-row"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.16");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.17");
 });

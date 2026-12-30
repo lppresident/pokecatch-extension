@@ -5,7 +5,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 const {createDocument} = require("./helpers/mini-dom.cjs");
 const root = path.join(__dirname, "..");
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 const scriptSrc = fs.readFileSync(path.join(root, "type-top5.js"), "utf8");
 const cssSrc = fs.readFileSync(path.join(root, "type-top5.css"), "utf8");
 
@@ -65,7 +66,7 @@ test("TOP 5 카드가 v0.6.354 기준으로 공략 게시판 맨 위(#guide-upda
   assert.ok(top5.includes("2026년 12월 30일 확인"));
   assert.ok(top5.includes("<code>audit_type_top5_v06354.js</code>"));
   assert.ok(!top5.includes("v0.6.331</strong>") && !top5.includes("app.b8edcb9121.js"));
-  assert.ok(index.includes('type-top5.css?v=0.5.16') && index.includes('type-top5.js?v=0.5.16'));
+  assert.ok(index.includes('type-top5.css?v=2026.12.30') && index.includes('type-top5.js?v=2026.12.30'));
 });
 
 test("전체/물리/특수 3분할 토글과 216장(18타입×3뷰×2메가범위×2전설범위) 카드 구조", () => {

@@ -453,3 +453,10 @@
 @media (max-width: 900px) {
   .gv-pair { display: grid; gap: 12px; }
 }
+
+/* 콘텐츠 런타임 로드(content/guide-board.json): 불러오는 중 표시와 실패 안내 */
+.gb-content-status { margin: 0; padding: 16px; border: 1px dashed var(--gb-line); border-radius: 12px; color: var(--gb-muted); font-size: .9rem; }
+.gb-content-error { display: grid; gap: 8px; padding: 16px; border: 1px solid #6b4545; border-radius: 12px; background: #2a1c1f; color: var(--gb-ink); }
+.gb-content-error p { margin: 0; color: var(--gb-muted); font-size: .9rem; }
+.gb-content-error a { color: var(--gb-gold); }
+.gb-content-retry { justify-self: start; min-height: 40px; padding: 6px 14px; border: 1px solid #937449; border-radius: 9px; background: var(--gb-bg); color: var(--gb-gold); font-size: .875rem; cursor: pointer; }

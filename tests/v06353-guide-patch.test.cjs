@@ -10,7 +10,8 @@ const root = path.join(__dirname, "..");
 // friend gauge formula, trade wishlist badge, underground type icon size, PC team tile size.
 // plus InsomniacPillow's 12/28 BATTLE TOWER FORMS GUIDE infographic card.
 // No data/CONFIG changes, so the extension data and simulator stay unchanged.
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
 const boardCss = fs.readFileSync(path.join(root, "guide-board.css"), "utf8");
 const dataSrc = fs.readFileSync(path.join(root, "extension/shiny-trade-data.js"), "utf8");
@@ -184,12 +185,12 @@ test("v0.6.353 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("fcec65bbe0"));
   assert.ok(doc.includes("143건"));
   assert.ok(doc.includes("확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.16");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.16");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.16$/m);
-  assert.ok(safari.includes('version: "0.5.16", site: "https://lppresident.github.io/pokecatch-extension"'));
-  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.16<'));
-  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.16<'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.17");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.17");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.17$/m);
+  assert.ok(safari.includes('version: "0.5.17", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.17<'));
+  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.17<'));
   assert.ok(index.includes('<summary>v0.4.117 · 게임 v0.6.353·배틀타워 폼 가이드</summary>'));
 });
 

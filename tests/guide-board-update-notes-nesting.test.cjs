@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.join(__dirname, "..");
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 
 // v0.4.116: 공략 게시판 #guide-update-notes 안의 중복 </div> 하나가 .gb-update-list를 일찍 닫아
 // 패치 카드 15개와 공략 카드가 접이식 밖으로 빠져나오던 회귀를 막는다.
