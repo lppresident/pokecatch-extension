@@ -30,7 +30,7 @@ test("Safari userscript carries the v0.6.354 build in both data copies and versi
   assert.equal(safari.split('build: "94ea9c5723"').length - 1, 2);
   assert.equal(safari.split("PokéCatch v0.6.354 (build 94ea9c5723)").length - 1, 2);
   assert.ok(!safari.includes('build: "2211e63b0a"'));
-  assert.match(safari, /^\/\/ @version\s+0\.5\.17$/m);
+  assert.match(safari, /^\/\/ @version\s+0\.5\.18$/m);
   assert.ok(safari.includes('version: "0.5.18", site: "https://lppresident.github.io/pokecatch-extension"'));
 });
 

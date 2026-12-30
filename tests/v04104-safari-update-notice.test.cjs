@@ -153,7 +153,7 @@ test("Safari markup carries the update notice, check button and direct userscrip
   const mount = safariMount();
   assert.equal(mount.version, "0.5.18");
   assert.equal(mount.site, SITE);
-  assert.match(safari, /^\/\/ @version\s+0\.5\.17$/m);
+  assert.match(safari, /^\/\/ @version\s+0\.5\.18$/m);
   const downloadUrl = safari.match(/^\/\/ @downloadURL\s+(\S+)$/m);
   assert.ok(downloadUrl, "@downloadURL metadata is missing");
   assert.equal(downloadUrl[1], USERSCRIPT_URL);

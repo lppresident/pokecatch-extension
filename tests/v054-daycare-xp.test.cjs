@@ -801,7 +801,7 @@ test("Safari 유저스크립트·팝업·매니페스트가 같은 계산기와 
   // Dev 통합 패키지의 버전은 매니페스트·배포 메타데이터·Safari 헤더가 동일하다.
   assert.equal(manifest.version, "0.5.18");
   assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.18");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.17$/m);
+  assert.match(safari, /^\/\/ @version\s+0\.5\.18$/m);
 });
 
 function scanJsonString(text, start) {
