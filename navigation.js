@@ -44,8 +44,9 @@ function tabDeepLinkUrl(sectionId) {
 }
 
 function legacyTabCopy(text) {
+  let area;
   try {
-    const area = document.createElement("textarea");
+    area = document.createElement("textarea");
     area.value = text;
     area.setAttribute("readonly", "");
     area.style.position = "fixed";
@@ -53,19 +54,25 @@ function legacyTabCopy(text) {
     document.body.append(area);
     area.select();
     const ok = typeof document.execCommand === "function" && document.execCommand("copy");
-    area.remove();
     return Boolean(ok);
   } catch {
     return false;
+  } finally {
+    area?.remove();
   }
 }
 
-function copyTabUrlText(text) {
-  const clipboard = globalThis.navigator?.clipboard;
-  if (clipboard && typeof clipboard.writeText === "function") {
-    return Promise.resolve(clipboard.writeText(text)).then(() => true, () => legacyTabCopy(text));
+async function copyTabUrlText(text) {
+  try {
+    const clipboard = globalThis.navigator?.clipboard;
+    if (typeof clipboard?.writeText === "function") {
+      await clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Clipboard permission failures also use the in-page fallback.
   }
-  return Promise.resolve(legacyTabCopy(text));
+  return legacyTabCopy(text);
 }
 
 // 섹션 헤더 오른쪽의 작은 '링크 복사' 버튼 — 지금 탭의 경로 주소(예: …/rankings/)를 복사한다.

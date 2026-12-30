@@ -63,13 +63,15 @@
 
   // 공격 카드 원본: #guide-type-top5 정적 카드 216장 (type-top5.js가 아이콘을 채운 뒤의 DOM)
   const attackCards = new Map();
-  const attackGrid = document.querySelector("#guide-type-top5 [data-t5-grid]");
-  if (attackGrid) {
-    for (const card of attackGrid.querySelectorAll("article.t5-card")) {
+  function loadAttackCards() {
+    attackCards.clear();
+    const attackGrid = document.querySelector("#guide-type-top5 [data-t5-grid]");
+    for (const card of attackGrid?.querySelectorAll("article.t5-card") ?? []) {
       const key = [card.dataset.t5Type, card.dataset.t5Cat, card.dataset.t5Mega, card.dataset.t5Legend].join("|");
       attackCards.set(key, card.outerHTML);
     }
   }
+  let attackLoadFailed = false;
   const template = document.createElement("template");
   function attackCardHtml(key) {
     const src = attackCards.get(key);
@@ -98,6 +100,7 @@
 
   // 스탯 카드 (type-stat-top5.js의 렌더러와 같은 마크업·공식)
   let statData = null;
+  let statLoadState = "loading";
   function statItem(label, value, used, tone) {
     const cls = ["ts-stat"];
     if (used) cls.push("ts-used");
@@ -225,6 +228,13 @@
     const types = state.type === "all" ? TYPE_ORDER : [state.type];
     const name = state.type === "all" ? "18개 타입" : typeLabel(state.type);
     if (state.mode === "attack") {
+      if (!attackCards.size) {
+        view.replaceChildren();
+        if (statusEl) statusEl.textContent = attackLoadFailed
+          ? "공격 랭킹을 불러오지 못했어요. 공략 게시판에서 다시 불러와 주세요."
+          : "공격 랭킹을 불러오는 중…";
+        return;
+      }
       let html = "";
       let rows = 0;
       for (const type of types) {
@@ -237,7 +247,13 @@
       if (statusEl) statusEl.textContent = `${scopeParts(name).join(" · ")} · ${rows}마리 표시 중`;
       return;
     }
-    if (!statData) return;
+    if (!statData) {
+      view.replaceChildren();
+      if (statusEl) statusEl.textContent = statLoadState === "error"
+        ? "종합 스텟 데이터를 불러오지 못했어요. 새로고침해 주세요."
+        : "종합 스텟 데이터를 불러오는 중…";
+      return;
+    }
     let html = "";
     let rows = 0;
     for (const type of types) {
@@ -306,26 +322,38 @@
     });
   }
 
+  loadAttackCards();
   render();
-  if (globalThis.fetch) {
+  const loader = globalThis.pokecatchGuideContent;
+  if (loader && typeof loader.ready?.then === "function") {
+    globalThis.addEventListener?.("pokecatch-guide-content-ready", () => {
+      attackLoadFailed = false;
+      loadAttackCards();
+      if (state.mode === "attack") render();
+    });
+    loader.ready.then(result => {
+      attackLoadFailed = !result?.ok && !attackCards.size;
+      if (state.mode === "attack") render();
+    });
+  }
+  if (!globalThis.fetch) {
+    statLoadState = "error";
+  } else {
     const dataUrl = document.querySelector("#guide-type-stat-top5")?.dataset.tsDataUrl || "type-stat-top5-data.json";
     fetch(dataUrl).then((response) => {
       if (!response.ok) throw new Error("HTTP " + response.status);
       return response.json();
     }).then((json) => {
+      if (!json?.cards || !json?.pokemon || !json?.typeKo) throw new Error("Invalid type ranking data");
       statData = json;
+      statLoadState = "ready";
       render();
     }).catch(() => {
-      if (state.mode === "stat" && statusEl) statusEl.textContent = "종합 스텟 데이터를 불러오지 못했어요. 새로고침해 주세요.";
+      statLoadState = "error";
+      if (state.mode === "stat") render();
     });
   }
   }
 
-  const loader = globalThis.pokecatchGuideContent;
-  if (loader && typeof loader.ready?.then === "function") {
-    globalThis.addEventListener?.("pokecatch-guide-content-ready", init);
-    loader.ready.then((result) => { if (result && result.ok) init(); });
-  } else {
-    init();
-  }
+  init();
 })();

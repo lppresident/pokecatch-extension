@@ -302,3 +302,15 @@ test("클립보드 실패: 예전 복사(execCommand)로 한 번 더 시도하�
   assert.equal(failButton.textContent, "복사 실패");
   assert.deepEqual(failed.log.prompt, [["이 주소를 복사하세요", ORIGIN + "download/"]]);
 });
+
+
+test("클립보드 호출과 구식 복사가 동기 예외를 내도 주소를 표시하고 임시 textarea를 제거한다", async () => {
+  const {doc, log} = runNav({
+    clipboard:{writeText() { throw new Error("blocked"); }},
+    execCommand() { throw new Error("not supported"); },
+  });
+  doc.querySelector('[data-tab-link-copy="briefing"]').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(log.prompt.length, 1);
+  assert.equal(doc.querySelector("textarea"), null);
+});
