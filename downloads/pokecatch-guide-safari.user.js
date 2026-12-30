@@ -16017,7 +16017,7 @@ function openLineupEditor({source = "blank", team = [], roster = candidates, con
     return false;
   }
   const previousOrigin = lineupState.open ? lineupState.origin : null;
-  const origin = previousOrigin ?? (typeof lastSimulationView !== "undefined" && lastSimulationView
+  const origin = previousOrigin ?? (typeof lastSimulationView !== "undefined" && lastSimulationView && lastSimulationView.kind !== "lineup-exact"
     ? {...lastSimulationView} : null);
   const slots = Array.from({length: lineupMaxSlots}, () => null);
   let input = team;
@@ -19768,9 +19768,9 @@ function renderLineupCalculation(payload) {
     const actions = document.createElement("div");
     actions.className = "rank-result-actions";
     actions.append(rankButton("엔트리 저장", () => rankSaveEntry(context.label, best,
-      id => byId.get(id), {tier: context.opponentStage, mode: context.mode, context})),
-    rankButton("원본 결과로", () => { lineupRestoreOrigin(); }),
-    rankButton("편집기 다시 열기", () => {
+      id => byId.get(id), {tier: context.opponentStage, mode: context.mode, context})));
+    if (lineupState.origin) actions.append(rankButton("원본 결과로", () => { lineupRestoreOrigin(); }));
+    actions.append(rankButton("편집기 다시 열기", () => {
       if (typeof openLineupEditor === "function") {
         lineupState.open = true; lineupEditorOpenState.open = true;
         const panel = rankNode("lineup-editor"); if (panel) panel.hidden = false;
@@ -24310,7 +24310,48 @@ function parseDaycareAdventureXp(value) {
 }
 
 const daycareDefaultAdventureXpMan = 800;
-const daycarePriorityUids = new Set();
+const daycarePriorityStorageKey = "pokecatch-guide.daycare-priority-uids.v1";
+const daycarePriorityStorageLimit = 500;
+
+function loadDaycarePriorityUids(fallback = new Set()) {
+  const uids = new Set();
+  try {
+    if (typeof localStorage === "undefined" || !localStorage) return fallback;
+    const raw = localStorage.getItem(daycarePriorityStorageKey);
+    if (!raw) return uids;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return uids;
+    for (const uid of parsed) {
+      if (typeof uid !== "string" || !uid) continue;
+      if (uids.size >= daycarePriorityStorageLimit) break;
+      uids.add(uid);
+    }
+  } catch {
+    return fallback;
+  }
+  return uids;
+}
+
+let daycarePrioritySaved = true;
+function saveDaycarePriorityUids() {
+  try {
+    if (typeof localStorage === "undefined" || !localStorage) return;
+    localStorage.setItem(daycarePriorityStorageKey, JSON.stringify([...daycarePriorityUids].slice(0, daycarePriorityStorageLimit)));
+    daycarePrioritySaved = true;
+  } catch {
+    daycarePrioritySaved = false;
+  }
+}
+
+const daycarePriorityUids = loadDaycarePriorityUids();
+
+function syncDaycarePriorityUids() {
+  if (!daycarePrioritySaved) return;
+  const saved = loadDaycarePriorityUids(daycarePriorityUids);
+  if (saved === daycarePriorityUids) return;
+  daycarePriorityUids.clear();
+  for (const uid of saved) daycarePriorityUids.add(uid);
+}
 
 function daycareFavoriteTargets(snapshot, analysis) {
   const scores = new Map();
@@ -24554,9 +24595,15 @@ function renderDaycareXp(snapshot, options = {}) {
   const xpText = xpInput?.value?.trim() ?? "";
   const adventureXp = parseDaycareAdventureXp(xpText || daycareDefaultAdventureXpMan);
   const favorites = new Set((snapshot?.mons ?? []).filter(mon => mon.fav && mon.level < 100).map(mon => mon.uid));
+  syncDaycarePriorityUids();
+  let priorityPruned = false;
   if (snapshot) for (const uid of daycarePriorityUids) {
-    if (!favorites.has(uid)) daycarePriorityUids.delete(uid);
+    if (!favorites.has(uid)) {
+      daycarePriorityUids.delete(uid);
+      priorityPruned = true;
+    }
   }
+  if (priorityPruned) saveDaycarePriorityUids();
   const analysis = daycareAnalyze(snapshot, {candyRatio: options.candyRatio ?? 5, priorityUids: daycarePriorityUids});
   host.replaceChildren();
   xpInput?.setAttribute("aria-invalid", String(Boolean(xpText && !adventureXp)));
@@ -24575,8 +24622,11 @@ function renderDaycareXp(snapshot, options = {}) {
   const rareCandy = daycareRareCandyTarget(analysis, adventureXp ? adventure.hourly : null, daycarePriorityUids);
   const targets = daycareFavoriteTargets(snapshot, analysis);
   host.append(renderDaycareTargetPicker(doc, targets, (uid) => {
-    if (daycarePriorityUids.has(uid)) daycarePriorityUids.delete(uid);
-    else daycarePriorityUids.add(uid);
+    const wasSelected = daycarePriorityUids.has(uid);
+    syncDaycarePriorityUids();
+    if (wasSelected) daycarePriorityUids.delete(uid);
+    else if (daycarePriorityUids.size < daycarePriorityStorageLimit) daycarePriorityUids.add(uid);
+    saveDaycarePriorityUids();
     renderDaycareXp(snapshot, {...options, focusedUid: uid});
   }, analysis, rareCandy?.mon.uid));
   if (options.focusedUid != null) {
