@@ -1,4 +1,4 @@
-/* 18개 타입별 최강 딜러 TOP 5 — 공략 모음(#guides) 카드 (v0.4.62) */
+/* 18개 타입별 최강 딜러 TOP 5 — 공략 모음(#guides) 카드 (v0.5.10: 공/특공 나눠 보기) */
 .t5-body { gap: 14px; }
 .t5-formula {
   display: flex;
@@ -17,8 +17,35 @@
 .t5-formula b { color: var(--amber); }
 .t5-formula small { color: var(--muted); font-size: .84rem; }
 
-/* 도구 막대: 타입 칩 + 검색 */
+/* 도구 막대: 공/특공 토글 + 타입 칩 + 검색 */
 .t5-tools { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.t5-cats {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: 1px solid var(--gb-line);
+  border-radius: 10px;
+  background: #0d1322;
+}
+.t5-cats button {
+  min-height: 30px;
+  padding: 3px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gb-muted);
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.t5-cats button + button { margin-left: 2px; }
+.t5-cats button:hover { color: var(--gb-ink); }
+.t5-cats button[aria-pressed="true"] {
+  background: var(--aqua, #a7e7ff);
+  color: #0b1526;
+  font-weight: 800;
+}
 .t5-chips { display: flex; flex-wrap: wrap; gap: 5px; flex: 1 1 600px; min-width: 0; }
 .t5-chips button {
   min-height: 34px;
@@ -203,4 +230,6 @@
   .t5-score b { font-size: .92rem; }
   .t5-fixes li { grid-template-columns: 3.2rem minmax(0, 1fr); font-size: .8rem; }
   .t5-search { flex: 1 1 100%; }
+  .t5-cats { flex: 1 1 100%; display: flex; }
+  .t5-cats button { flex: 1 1 0; padding: 4px 6px; }
 }
