@@ -1029,14 +1029,47 @@ test("키우미집과 현재 모험팀이 모두 찼을 때도 가족 생산자�
   assert.equal(plan.faster,true);
 });
 
-test("파트너 추천은 처치 미측정과 실측 0회를 구분하고, 같은 레벨에서 측정한 처치의 희귀도 차이를 반영한다", () => {
-  ctx.__save = kalosSave({team: ["legend","uncommon"], buddy: {uid: "legend", ko: 0}, mons: [
-    {uid:"legend", id:480, level:70, rank:0, fav:true, reg:"kalos"},
-    {uid:"uncommon", id:475, level:70, rank:0, fav:true, reg:"kalos"},
+test("파트너는 처치 실측 유무와 레벨·랭크 차이에 관계없이 낮은 희귀도의 육성 후보를 먼저 추천한다", () => {
+  ctx.__save = kalosSave({team: ["legend","rare"], buddy: {uid: "legend", ko: 0}, mons: [
+    {uid:"legend", id:716, level:70, rank:5, fav:true, reg:"kalos"},
+    {uid:"rare", id:445, level:65, rank:4, fav:true, reg:"kalos"},
   ]});
-  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save), {koPerHour: 0}).adventure.buddy.uid"), "legend");
-  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save), {koPerHour: 600}).adventure.buddy.uid"), "uncommon");
-  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save)).adventure.buddy.uid"), "uncommon");
+  for (const koPerHour of [null, 0, 600]) {
+    ctx.__koPerHour = koPerHour;
+    assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save), {koPerHour: __koPerHour}).adventure.buddy.uid"), "rare");
+  }
+  assert.equal(run('daycareTrainingPlan(daycareSnapshotFromSave(__save), {priorities: ["legend"]}).adventure.buddy.uid'), "legend");
+});
+
+test("파트너는 처치 실측이 있으면 PC 대기 개체도 후보로 보고 입소 개체는 제외한다", () => {
+  const fillers = [445, 26, 94, 95, 130].map((id, i) => ({uid:`filler${i}`, id, level:100, rank:0, reg:"kalos"}));
+  const rare = {uid:"rare", id:445, level:65, rank:0, fav:true, reg:"kalos"};
+  ctx.__save = kalosSave({team: [...fillers.map(mon => mon.uid), "legend"], buddy: {uid: "legend", ko: 0}, mons: [
+    {uid:"legend", id:716, level:70, rank:5, fav:true, reg:"kalos"}, rare, ...fillers,
+  ]});
+  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save)).adventure.buddy.uid"), "legend");
+  const plan = run("daycareTrainingPlan(daycareSnapshotFromSave(__save), {koPerHour:600}).adventure");
+  assert.equal(plan.buddy.uid, "rare");
+  assert.ok(!plan.team.some(mon => mon.uid === "rare"), "같은 일반 개체가 선두에 있어 PC 대기 중에도 파트너 후보가 된다");
+  // Pausing the PC candidate in the daycare should not produce an inactive partner.
+  ctx.__save.pension = {mons: [{mon:rare, candy:0}], open:{slots:1}};
+  ctx.__save.mons = ctx.__save.mons.filter(mon => mon.uid !== rare.uid);
+  assert.equal(run(`(() => {
+    const snapshot = daycareSnapshotFromSave(__save);
+    const initial = daycareAnalyze(snapshot);
+    const pending = {before:{team:snapshot.team,pension:[],buddy:"legend"},after:{team:snapshot.team,pension:["rare"],buddy:"rare"}};
+    return daycareAdventurePlan(snapshot, initial, new Set(), 8_000_000, 600, pending).buddy.uid;
+  })()`), "legend");
+});
+
+test("파트너 추천에 처치 수 측정 5분 안내가 표시된다", () => {
+  const doc = createDocument('<div id="daycare-xp-body"></div>');
+  const panel = loadPanelContext(doc);
+  panel.__save = kalosSave();
+  run("renderDaycareXp(daycareSnapshotFromSave(__save), {document})", panel);
+  assert.match(doc.getElementById("daycare-xp-plan").textContent, /파트너.*측정 시작.*5분 이상.*측정 종료/);
+  run("renderDaycareXp(daycareSnapshotFromSave(__save), {document, koPerHour:600})", panel);
+  assert.doesNotMatch(doc.getElementById("daycare-xp-plan").textContent, /5분 이상/);
 });
 
 test("키우미집과 모험팀 맞교대 중에는 남은 이동만 유지한다", () => {

@@ -270,10 +270,14 @@ function renderDaycareXp(snapshot, options = {}) {
     const action = analysis.buddy.uid === mon.uid ? "유지" : "지정";
     const eta = adventure.eta.get(mon.uid);
     partnerStep.append(daycareXpLine(doc, `${action} · ${daycareXpMonLabel(mon)}${eta == null ? "" : ` · Lv.${mon.ia}까지 약 ${daycareXpFormatHours(eta)}`}`, "daycare-plan-line"));
+    const tier = daycareTier(mon.id);
+    partnerStep.append(daycareXpLine(doc, `${DAYCARE_XP.tierNames[tier]} · ${daycareBuddyGoal(tier, mon.level)}마리 처치마다 보너스 XP`));
     if (analysis.buddyCandy) partnerStep.append(daycareXpLine(doc, daycareEntryCandyText(analysis.buddyCandy), "daycare-candy-line"));
   } else partnerStep.append(daycareXpLine(doc, "파트너 변경 추천 없음"));
+  if (adventureXp && options.koPerHour == null) {
+    partnerStep.append(daycareXpLine(doc, "파트너 보너스를 예상 시간에 반영하려면 평소 사냥하는 곳에서 ‘측정 시작’을 누르고 5분 이상 지난 뒤 ‘측정 종료’를 눌러 주세요."));
+  }
   planCard.append(partnerStep);
-  if (adventureXp && options.koPerHour == null) planCard.append(daycareXpLine(doc, "같은 모험에서 처치 수를 실측하면 시간당 파트너 보너스가 반영돼요."));
   if (adventureXp && adventure.eta.size) {
     const comparison = daycareXpEl(doc, "details", {class:"daycare-candidates"});
     comparison.append(daycareXpEl(doc, "summary", {text:"키우미집과 모험 비교"}));
