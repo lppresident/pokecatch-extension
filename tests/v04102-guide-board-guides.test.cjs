@@ -30,9 +30,10 @@ const PATCH_IDS = [
   "guide-patch-market", "guide-patch-mega", "guide-patch-activities",
 ];
 const GUIDE_IDS = [
+  "guide-type-top5",
   "guide-battle-tower-forms",
   ...NEW_CARDS.map((c) => c[0]),
-  "guide-type-top5", "guide-battle-tower", "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
+  "guide-battle-tower", "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
 ];
 
 function sliceDetails(html, startIdx) {
@@ -305,5 +306,5 @@ test("sources section lists the 12/26~28 renewals and marks the v0.6.01 original
     assert.ok(fs.existsSync(path.join(root, "assets/guide-1208", old)));
   }
   assert.ok(src.includes("@destryyy"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.10");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.11");
 });

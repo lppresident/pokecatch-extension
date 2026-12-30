@@ -16,9 +16,9 @@ const PATCH_IDS = [
   "guide-patch-market", "guide-patch-mega", "guide-patch-activities",
 ];
 const GUIDE_IDS = [
-  "guide-battle-tower-forms", "guide-underground-top10", "guide-legendary-rank", "guide-mega-top20", "guide-rare-uncommon",
+  "guide-type-top5", "guide-battle-tower-forms", "guide-underground-top10", "guide-legendary-rank", "guide-mega-top20", "guide-rare-uncommon",
   "guide-underground-teams", "guide-mega-raids", "guide-arceus-boss", "guide-candy-rankup",
-  "guide-type-top5", "guide-battle-tower", "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
+  "guide-battle-tower", "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
 ];
 
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
@@ -153,9 +153,10 @@ test(".gb-posts holds the update-notes fold and all 14 guide cards directly, new
   assert.ok(posts, ".gb-posts missing");
   const ids = posts.children.filter((c) => c.tag === "details").map((c) => c.attrs.id);
   assert.deepEqual(ids, ["guide-update-notes", ...GUIDE_IDS]);
-  // 12/29 배틀타워 폼 가이드가 공략 카드 중 1번(최상단)이어야 한다.
-  assert.equal(ids[1], "guide-battle-tower-forms");
-  assert.equal(ids[2], "guide-underground-top10");
+  // 12/30 18타입 최강 딜러 TOP 5가 공략 카드 중 1번(최상단)이고, 그 아래 12/29 배틀타워 폼 가이드가 온다.
+  assert.equal(ids[1], "guide-type-top5");
+  assert.equal(ids[2], "guide-battle-tower-forms");
+  assert.equal(ids[3], "guide-underground-top10");
 });
 
 test("every gb-post card stays nested inside .gb-posts or the update-notes list", () => {
