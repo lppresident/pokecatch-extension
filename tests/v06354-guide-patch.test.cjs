@@ -9,7 +9,8 @@ const root = path.join(__dirname, "..");
 // surviving team count instead of the brought count, ELITE_ADJ 60 species power lowered,
 // ELITE_CHROMA 71 species (7 Kalos additions), MegaChapters 4 power lowered, and
 // CONFIG.ELITE.CHROMA.STAT = 0.15 (shiny elite static encounter sb = 15%).
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
 const boardCss = fs.readFileSync(path.join(root, "guide-board.css"), "utf8");
 const dataSrc = fs.readFileSync(path.join(root, "extension/shiny-trade-data.js"), "utf8");

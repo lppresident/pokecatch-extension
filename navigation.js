@@ -47,3 +47,6 @@ function showGuideSection() {
 
 window.addEventListener("hashchange", showGuideSection);
 showGuideSection();
+// 공략·패치노트 카드는 content/guide-board.json 에서 런타임에 렌더된다(guide-content.js).
+// 첫 실행 때는 아직 카드가 없어 #guide-… 해시를 못 찾으므로, 렌더가 끝나면 다시 라우팅한다.
+window.addEventListener("pokecatch-guide-content-ready", showGuideSection);

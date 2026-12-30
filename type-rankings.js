@@ -5,6 +5,13 @@
 //   · 공격(최강 딜러): #guide-type-top5 정적 카드(216장)를 그대로 복제해 보여 준다(type-top5.js가 이미 넣은 아이콘 포함).
 //   · 스탯(종합 스텟): type-stat-top5-data.json(432카드)을 읽어 type-stat-top5.js와 같은 공식·마크업으로 그린다.
 (() => {
+  // 공략 카드(#guide-type-top5)는 content/guide-board.json 에서 런타임에 렌더된다(guide-content.js) —
+  // 렌더 완료(type-top5.js가 아이콘을 붙인 뒤)를 기다렸다가 초기화한다.
+  let initialized = false;
+
+  function init() {
+  if (initialized) return;
+  initialized = true;
   const root = document.querySelector("#type-rankings");
   if (!root) return;
   const view = root.querySelector("#trs-view");
@@ -311,5 +318,14 @@
     }).catch(() => {
       if (state.mode === "stat" && statusEl) statusEl.textContent = "종합 스텟 데이터를 불러오지 못했어요. 새로고침해 주세요.";
     });
+  }
+  }
+
+  const loader = globalThis.pokecatchGuideContent;
+  if (loader && typeof loader.ready?.then === "function") {
+    globalThis.addEventListener?.("pokecatch-guide-content-ready", init);
+    loader.ready.then((result) => { if (result && result.ok) init(); });
+  } else {
+    init();
   }
 })();

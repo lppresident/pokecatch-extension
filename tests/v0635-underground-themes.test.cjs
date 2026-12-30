@@ -34,7 +34,8 @@ const tradeData = tradeCtx.shinyTradeData;
 const gameSrc = fs.readFileSync(path.join(root, "extension/game-data.js"), "utf8");
 const gameData = loadConst(gameSrc, /const gameData = (\{[\s\S]*\});/, "gameData");
 const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 
 const NEW_THEMES = {
   lush: { name: "수풀", types: ["grass", "bug", "fairy"] },

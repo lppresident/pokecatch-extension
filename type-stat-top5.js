@@ -4,6 +4,12 @@
 // 카드 432장(18타입 × 3 × 2 × 2 × 2)은 type-stat-top5-data.json에서 읽어 현재 조합만 동적으로 그린다.
 // v0.5.16: 공포록 ON = 높은 쪽 ×1.2(올림)·낮은 쪽 ×0.8(버림), 공＝특공 동률이면 보는 뷰의 스탯을 올림 · 행마다 자속 상위 기술(센 기술) 2개 표시.
 (() => {
+  // 카드는 content/guide-board.json 에서 런타임에 렌더된다(guide-content.js) — 렌더 완료를 기다렸다가 초기화한다.
+  let initialized = false;
+
+  function init() {
+  if (initialized) return;
+  initialized = true;
   const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => (
     {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]
   ));
@@ -310,4 +316,13 @@
       emptyEl.textContent = "종합 스텟 데이터를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.";
     }
   });
+  }
+
+  const loader = globalThis.pokecatchGuideContent;
+  if (loader && typeof loader.ready?.then === "function") {
+    globalThis.addEventListener?.("pokecatch-guide-content-ready", init);
+    loader.ready.then((result) => { if (result && result.ok) init(); });
+  } else {
+    init();
+  }
 })();
