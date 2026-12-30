@@ -214,7 +214,7 @@ function popupHarness({pinned, tabId = 1}) {
     bossAnalysisMode: () => null,
     bossAnalysisActive: () => true,
     resetFixedOpponentOverride() {},
-    syncFarmMeter() {}, savedRaid: null, renderSavedRaid() {}, loadSavedRaid() {},
+    syncFarmMeter() {}, placeDaycarePanel() {}, savedRaid: null, renderSavedRaid() {}, loadSavedRaid() {},
     gameData: {dex: new Proxy({}, {get: () => ({name: "포켓몬", types: ["노말"]})})},
     makeEliteThreat: screen => ["elite", "capture", "daily-raid"].includes(screen?.mode)
       ? {target: {name: screen.title || "보스"}, tier: screen.tier ?? null, available: []} : null,
@@ -311,7 +311,7 @@ test("popup: switching the boss, stage or tab still resets the running simulatio
 });
 
 test("popup: the extension and the Safari copy carry the same keep-running guard", () => {
-  assert.ok(rosterJs.includes("screen?.throws,\n    tradeView ? [tradeView, tradeGuideFingerprint()] : null,\n    friendLendKey]);"));
+  assert.ok(rosterJs.includes("screen?.throws, daycareContext,\n    tradeView ? [tradeView, tradeGuideFingerprint()] : null,\n    friendLendKey]);"));
   assert.ok(popupJs.includes("if (simulationContinuesAcrossRefresh({sameTab, worker: simulationWorker, previousBattleKey,"));
   assert.ok(safari.includes("if (simulationContinuesAcrossRefresh({sameTab, worker: simulationWorker, previousBattleKey,"));
   assert.ok(safari.includes("nextBattleKey: next.battleKey, previousMode, nextMode})) {"));

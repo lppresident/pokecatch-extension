@@ -1606,7 +1606,9 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       [bay, slot.theme, slot.id ?? slot.start ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
     screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions, screen.unlocked, screen.badges, screen.activeRegion] : null];
   const battleKey = JSON.stringify(battleContext);
-  const displayContextKey = JSON.stringify([...battleContext, screen?.throws,
+  const daycareContext = document.querySelector("#screen-pension.active") ? "pension"
+    : document.querySelector("#screen-team.active") ? "team" : null;
+  const displayContextKey = JSON.stringify([...battleContext, screen?.throws, daycareContext,
     tradeView ? [tradeView, tradeGuideFingerprint()] : null,
     friendLendKey]);
   const contextKey = Object.keys(expeditionHistory).length
@@ -1685,7 +1687,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   }
   if (knownContext === contextKey) return {contextKey, unchanged: true, expeditionPreview, expeditionUsed, usedCount, remaining, adventureRewards, megaRotation,
     dailyOffers: screen?.offersOpen ? screen.availableHelpers : null, megaStone: screen?.megaStone, runs: screen?.runs,
-    tradeStatus, daycare: readDaycareSnapshot()};
+    tradeStatus, daycareContext, daycare: readDaycareSnapshot()};
   const reserved = new Map();
   for (let bay = 0; bay < bayCount; bay++) {
     const team = state.eventTeams?.[`under:${bay}`];
@@ -2069,6 +2071,6 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       cacheCount: friendLendCacheOffersCount, cacheUpdatedAt: friendLendCacheUpdatedAt, cacheSource: friendLendCacheSource,
       resetMinutes: friendLendResetMinutes,
     },
-    screen, liveScreen, daycare: readDaycareSnapshot(),
+    screen, liveScreen, daycareContext, daycare: readDaycareSnapshot(),
   };
 }

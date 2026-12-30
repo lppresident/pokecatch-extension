@@ -75,7 +75,22 @@ function refreshDaycareXp(options = {}) {
   if (typeof renderDaycareXpFromGame !== "function") return;
   if (!$("#daycare-xp-body")) return;
   const koPerHour = typeof farmMeter === "undefined" ? null : farmMeter.knockoutsPerHour(game?.daycare?.trainingLocation);
-  renderDaycareXpFromGame(game, {...options, koPerHour});
+  renderDaycareXpFromGame(game, {...options, koPerHour, candyRatio: normalizeCandyRatio($("#candy-ratio")?.value)});
+}
+
+function placeDaycarePanel(tab = activeGuideTab) {
+  const contextual = tab === "current" && Boolean(game?.daycareContext);
+  const currentHost = $("#current-daycare-host");
+  const meterHost = $("#meter-daycare-host");
+  const simulationHost = $("#current-sim-host");
+  const panel = $("#daycare-xp");
+  if (!currentHost || !meterHost || !simulationHost || !panel) return false;
+  const host = contextual ? currentHost : meterHost;
+  if (panel.parentElement !== host) host.append(panel);
+  currentHost.hidden = !contextual;
+  simulationHost.hidden = contextual;
+  if (contextual || tab === "meter") refreshDaycareXp();
+  return contextual;
 }
 
 function renderLegendHistory() {
@@ -286,6 +301,11 @@ function render() {
   const expedition = mode === "expedition";
   renderBossAnalysis();
   $("#status").textContent = "";
+  if (placeDaycarePanel()) {
+    $("#results").replaceChildren();
+    resetSimulation();
+    return;
+  }
   renderExpeditionStatus();
   const raid = ["elite", "capture", "daily-raid"].includes(mode);
   const modeHeading = $("#mode-heading");
@@ -379,6 +399,7 @@ function disconnectGame(statusText) {
   $("#main").hidden = true;
   showGuideView("game");
   if (typeof resetDaycareXpRender === "function") resetDaycareXpRender();
+  placeDaycarePanel();
   refreshDaycareXp();
   $("#open-dex-view").disabled = true;
   $("#open-trade-view").disabled = true;
@@ -480,7 +501,9 @@ async function readGame(force) {
       renderAdventureRewards(next.adventureRewards);
       renderEventRules();
       if (activeGuideTab === "legends" && $("main")?.hidden === false) renderLegendHistory();
-      if (activeGuideTab === "meter") refreshDaycareXp();
+      game.daycare = next.daycare;
+      game.daycareContext = next.daycareContext;
+      placeDaycarePanel();
       return true;
     }
     const previousMode = mode;
@@ -493,7 +516,7 @@ async function readGame(force) {
       next.dailyOffers = next.screen.offersOpen ? next.screen.availableHelpers : changed ? null : game?.dailyOffers;
     }
     game = composeGuideGame(next);
-    if (activeGuideTab === "meter") refreshDaycareXp();
+    placeDaycarePanel();
     candidates = game.captured.map((mon, rosterIndex) => ({...mon, rosterIndex, profile: gameData.dex[mon.id]}))
       .filter(({profile}) => profile);
     observedThreat = makeEliteThreat(game.screen);
@@ -552,7 +575,6 @@ async function readGame(force) {
         if (updateDex?.show) updateDex.show(activeGuideTab === "trade");
         if (activeGuideTab === "trade") shinyTradePanel.update(game);
       }
-      if (activeGuideTab === "meter") refreshDaycareXp();
     }
     if (typeof onExpeditionSnapshotChange === "function") onExpeditionSnapshotChange();
     return true;
@@ -623,10 +645,11 @@ placeSimulationHost();
 
 function syncGuideContext(tab) {
   placeSimulationHost(tab);
+  placeDaycarePanel(tab);
   if (tab === "current" || tab === "boss") {
     void (async () => {
       const ok = await refreshGame(true);
-      if (!ok) return;
+      if (!ok || activeGuideTab !== tab) return;
       const nextMode = tab === "boss" ? (typeof bossAnalysisMode === "function" ? bossAnalysisMode() : null) : game?.screen?.mode ?? null;
       if (mode !== nextMode) mode = nextMode;
       render();
@@ -709,6 +732,10 @@ let daycareInputRefresh;
 $("#daycare-adventure-xp")?.addEventListener("input", () => {
   clearTimeout(daycareInputRefresh);
   daycareInputRefresh = setTimeout(() => refreshDaycareXp({force: true}), 200);
+});
+
+$("#daycare-adventure-xp")?.addEventListener("blur", ({target}) => {
+  if (!target.value.trim()) target.value = String(daycareDefaultAdventureXpMan);
 });
 
 function reportInlineRun(ok, detail = "") {

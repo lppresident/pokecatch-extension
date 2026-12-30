@@ -1,7 +1,7 @@
 "use strict";
 
 const supplementalInfoPreference = "pokecatch-guide.supplemental-info";
-const supplementalDefaults = {teamXp: false, daycareXp: false, dailyFieldLarvesta: false, dailyFieldHoney: false, dailyFieldRotom: false, expedition: false, megaInfo: true, megaDropPity: false, dexStatus: true};
+const supplementalDefaults = {teamXp: false, daycareXp: true, dailyFieldLarvesta: false, dailyFieldHoney: false, dailyFieldRotom: false, expedition: false, megaInfo: true, megaDropPity: false, dexStatus: true};
 const supplementalKey = feature => supplementalInfoPreference + "." + feature;
 const dailyFieldFeatures = ["dailyFieldLarvesta", "dailyFieldHoney", "dailyFieldRotom"];
 const dailyFieldLegacyKey = supplementalKey("dailyField");
@@ -90,7 +90,7 @@ function watchSupplementalInfo(doc, storage) {
   })) {
     let stop;
     observeSupplementalInfo(storage, feature, enabled => {
-      if (enabled && !stop) stop = feature==="teamXp"?watch(doc,()=>candyRatio):watch(doc);
+      if (enabled && !stop) stop = feature === "teamXp" || feature === "daycareXp" ? watch(doc, () => candyRatio) : watch(doc);
       if (!enabled && stop) {
         stop();
         stop = undefined;
