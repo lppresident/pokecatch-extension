@@ -5839,6 +5839,12 @@ function daycareAnalyze(snapshot, options = {}) {
   const koPerHour = Math.max(1, Number(options.koPerHour) || 300);
   const candyRatio = Math.min(30, Math.max(1, Number(options.candyRatio) || 5));
   const candySimTickLimit = Math.max(0, Math.floor(Number(options.candySimTickLimit ?? 6000)));
+  // 입소 전 특대 경험치사탕 1개 추천 기준:
+  // 추천 배치로 새로 입소하는 개체가 저레벨(Lv.40 미만)이고, 특대 1개를 먹였을 때
+  // 같은 가족 시뮬레이션 기준 상한 도달 시간이 0.5시간 이상 줄 때만 제안한다.
+  // (고레벨은 1개 효과가 0.2시간 이하라 표시하지 않는다.)
+  const entryCandyMinSavedH = 0.5;
+  const entryCandyMaxLevel = 40;
   const maxH = maxTicks * DAYCARE_XP.candyMin / 60;
   const openSlots = Math.min(DAYCARE_XP.pensionSlots, Math.max(1, Math.floor(Number(snapshot.openSlots) || 1)));
 
@@ -6181,6 +6187,37 @@ function daycareAnalyze(snapshot, options = {}) {
       };
     });
 
+    // ---- 입소 전 특대 경험치사탕 1개 추천 ----
+    // 계획(빈자리 입소·교체)으로 새로 입소하는 개체가 저레벨이면, 입소 전에 특대 1개를 먹였을 때를
+    // 같은 가족 수신자·추천 생산자로 다시 시뮬레이션해 상한 도달 시간 단축(savedH)을 낸다.
+    // 보유(big)가 있고, 0.5h 이상 줄고, 입소 개체가 Lv.40 미만일 때만 제안한다.
+    const entryCandy = [];
+    if (stock.big > 0 && bigXp > 0) for (const entrant of planAdded) {
+      const base = byUid.get(entrant.uid);
+      if (!base || base.level >= entryCandyMaxLevel || base.level >= base.ia) continue;
+      const fed = {level: base.level, xp: base.xp};
+      daycareGainXp(fed, bigXp, {region: regionKey, rank: base.rank, ia: base.ia});
+      if (fed.level <= base.level) continue;
+      const producers = planProducers.map((p) => ({uid: p.uid, z: p.shiny ? DAYCARE_XP.shinyCandyMult : 1}));
+      const simFor = (state) => daycareSimulateGroup(fam.recipients.map((r) => r.uid === base.uid
+        ? {uid: r.uid, level: state.level, xp: state.xp, rank: r.rank, ia: r.ia, target: true}
+        : {uid: r.uid, level: r.level, xp: r.xp, rank: r.rank, ia: r.ia, target: false}), producers, regionKey, maxTicks);
+      const baseTick = simFor({level: base.level, xp: base.xp}).tickByUid[base.uid];
+      if (baseTick == null) continue;
+      const fedTick = simFor(fed).tickByUid[base.uid];
+      if (fedTick == null) continue;
+      const candySavedH = (baseTick - fedTick) * DAYCARE_XP.candyMin / 60;
+      if (!(candySavedH >= entryCandyMinSavedH)) continue;
+      entryCandy.push({
+        uid: base.uid, id: base.id, name: daycareDisplayName(base.id), shiny: base.shiny,
+        level: base.level, xp: base.xp, rank: base.rank, ia: base.ia, place: base.place,
+        family: fam.family, familyName: fam.name,
+        candyId: "exp-candy-big", candyName: "특대 경험치사탕", count: 1, xpEach: bigXp,
+        afterLevel: fed.level, afterXp: fed.xp,
+        baseEtaH: baseTick * DAYCARE_XP.candyMin / 60, etaH: fedTick * DAYCARE_XP.candyMin / 60, savedH: candySavedH,
+      });
+    }
+
     const baseHSum = targetRows.every((t) => t.beforeH != null) ? targetRows.reduce((s, t) => s + t.beforeH, 0) : null;
     const planHSum = targetRows.every((t) => t.afterH != null) ? targetRows.reduce((s, t) => s + t.afterH, 0) : null;
     const xpBeforeTotal = targetRows.reduce((s, t) => s + t.xpBeforeH, 0);
@@ -6200,6 +6237,7 @@ function daycareAnalyze(snapshot, options = {}) {
       goldPerHour: bigXp > 0 ? xpAfterTotal / bigXp * DAYCARE_XP.expCandies["exp-candy-big"].price : 0,
       baseValue: fam.baseValue, planValue,
       slotGain: fam.baseValue - (fam.optionsList[1]?.value ?? fam.baseValue),
+      entryCandy,
     };
   });
 
@@ -6236,6 +6274,8 @@ function daycareAnalyze(snapshot, options = {}) {
       familyName: fam.name,
     })),
     keepCurrent, summary,
+    entryCandy: families.flatMap((fam) => fam.entryCandy ?? []),
+    entryCandyRule: {minSavedH: entryCandyMinSavedH, maxLevel: entryCandyMaxLevel, candyId: "exp-candy-big"},
     buddy: buddyInfo,
     candy: {bigXp, xlXp, sXp: daycareExpCandyXp("exp-candy-s", regionKey, badges), mXp: daycareExpCandyXp("exp-candy-m", regionKey, badges),
       stock, bigPrice: DAYCARE_XP.expCandies["exp-candy-big"].price, xlPrice: DAYCARE_XP.expCandies["exp-candy-xl"].price},
@@ -24289,19 +24329,33 @@ function daycareXpLine(doc, text, className = "detail") {
   return daycareXpEl(doc, "p", {class: className, text});
 }
 
+function daycareEntryCandyText(hint) {
+  return `먹이기 · ${daycareXpMonLabel(hint)} → 특대 경험치사탕 1개 (Lv.${hint.afterLevel}, Lv.${hint.ia}까지 −${daycareXpFormatHours(hint.savedH)})`;
+}
+
 function daycareXpPlanText(analysis) {
+  const hints = new Map((analysis.entryCandy ?? []).map((hint) => [hint.uid, hint]));
+  const lines = [];
   if (analysis.additionPlan?.length) {
-    return analysis.additionPlan.map((plan) => {
+    for (const plan of analysis.additionPlan) {
       const names = plan.added.map((mon) => `${daycareXpMonLabel(mon)}${mon.level >= 100 ? " (상한 생산자)" : ""}${mon.fav ? " ★" : ""}`).join(" + ");
-      return `넣기 · ${names} (${plan.familyName} 가족)`;
-    });
+      lines.push(`넣기 · ${names} (${plan.familyName} 가족)`);
+      for (const mon of plan.added) {
+        const hint = hints.get(mon.uid);
+        if (hint) lines.push(daycareEntryCandyText(hint));
+      }
+    }
+    return lines;
   }
   if (analysis.replacementPlan) {
     const {occupant, candidate, familyName, metamon} = analysis.replacementPlan;
-    return [`교체 · ${daycareXpMonLabel(occupant)} 자리 → ${daycareXpMonLabel(candidate)} (${familyName} 가족)` +
-      (metamon ? " · 메타몽은 알 생산 전용이라 교체 시 알 생산이 멈춰요" : "")];
+    lines.push(`교체 · ${daycareXpMonLabel(occupant)} 자리 → ${daycareXpMonLabel(candidate)} (${familyName} 가족)` +
+      (metamon ? " · 메타몽은 알 생산 전용이라 교체 시 알 생산이 멈춰요" : ""));
+    const hint = hints.get(candidate.uid);
+    if (hint) lines.push(daycareEntryCandyText(hint));
+    return lines;
   }
-  return [];
+  return lines;
 }
 
 function parseDaycareAdventureXp(value) {
@@ -24629,11 +24683,16 @@ function renderDaycareXp(snapshot, options = {}) {
   if (adventureXp) {
     const remove = analysis.pension.filter(mon => !adventure.pension.some(next => mon.uid === next.uid));
     const add = adventure.pension.filter(mon => !analysis.pension.some(now => mon.uid === now.uid));
+    const entryCandy = new Map((analysis.entryCandy ?? []).map(hint => [hint.uid, hint]));
     for (const mon of remove) planLines.push(`빼기 · ${daycareXpMonLabel(mon)}`);
-    for (const mon of add) planLines.push(`넣기 · ${daycareXpMonLabel(mon)}`);
+    for (const mon of add) {
+      planLines.push(`넣기 · ${daycareXpMonLabel(mon)}`);
+      const hint = entryCandy.get(mon.uid);
+      if (hint) planLines.push(daycareEntryCandyText(hint));
+    }
   }
   if (planLines.length) {
-    for (const line of planLines) pensionStep.append(daycareXpLine(doc, line, "daycare-plan-line"));
+    for (const line of planLines) pensionStep.append(daycareXpLine(doc, line, line.startsWith("먹이기 · ") ? "daycare-candy-line" : "daycare-plan-line"));
   } else pensionStep.append(daycareXpLine(doc, "입소 변경 추천 없음"));
   planCard.append(pensionStep);
 
@@ -24793,6 +24852,7 @@ function renderDaycareXp(snapshot, options = {}) {
     "지급 공식: 입소 슬롯 1개가 5분마다 정산 1회 → 같은 가족·상한 미달 수신자 N명에게 round(3·B(수신자 L)·z/N) XP. z는 입소 개체가 이로치일 때 10 (이벤트 횟수는 그대로, 받는 개체가 이로치여도 ×10 없음).",
     "PC→키우미집 이동은 수신 인원 N을 바꾸지 않아요 (이미 수신 풀 PC+모험팀+키우미집+지하통로에 포함). 입소로 달라지는 건 생산자가 되는 것과 팀·사탕 사용에서 빠지는 것.",
     "새 입소와 교체는 이로치만 추천해요. 기존 입소 개체는 현재 경험치 계산에 반영해요.",
+    "입소 전 먹이기 추천은 추천 입소 개체가 Lv.40 미만이고, 특대 경험치사탕 1개로 레벨 상한 도달 시간이 0.5시간 이상 줄 때만 표시해요.",
     "Lv.100 생산·수신은 사용자 실전 관찰(정성 확인)이며, 이로치 ×10 수치까지 독립 실측한 것은 아니에요.",
     "레벨 상한은 확장 teamXpCaps 표, 가족 뿌리·등급은 확장 진화/등급 데이터 기준(지역폼·특수폼 일부 미검증).",
     "입력한 모험 XP/h는 파트너와 가족 경험치를 제외한 전투 XP예요. 같은 사냥 속도를 가정하며 가족·마일스톤 XP와 다음 레벨 요구량은 레벨업할 때 다시 계산해요.",
