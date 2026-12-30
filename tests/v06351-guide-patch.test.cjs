@@ -17,7 +17,7 @@ const data = dataContext.shinyTradeData;
 
 test("#guide-patch-06351 is a patch card inside #guide-update-notes with the mobile summary box", () => {
   const updateStart = index.indexOf('id="guide-update-notes"');
-  const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-top5"', updateStart));
+  const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-stat-top5"', updateStart));
   const cardStart = updateBlock.indexOf('id="guide-patch-06351"');
   assert.ok(cardStart > 0, "patch card missing");
   const firstInner = updateBlock.indexOf('<details class="gb-post"', updateBlock.indexOf('class="gb-body gb-update-list"'));

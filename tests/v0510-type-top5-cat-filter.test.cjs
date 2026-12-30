@@ -45,14 +45,17 @@ const rowNames = (html, extra = false) => [...html.matchAll(/<li class="t5-row[^
   .filter((m) => m[0].includes("t5-row-extra") === extra)
   .map((m) => m[1].split(" ")[0]);
 
-test("TOP 5 카드가 v0.6.354 기준으로 공략 게시판 맨 위(#guide-update-notes 바로 뒤)에 온다", () => {
+test("TOP 5 카드가 v0.6.354 기준으로 공략 게시판 맨 위(#guide-update-notes → #guide-type-stat-top5 바로 뒤)에 온다", () => {
   const updateAt = index.indexOf('id="guide-update-notes"');
+  const statAt = index.indexOf('id="guide-type-stat-top5"');
   const top5At = index.indexOf('id="guide-type-top5"');
   const formsAt = index.indexOf('id="guide-battle-tower-forms"');
-  assert.ok(updateAt > 0 && top5At > updateAt && top5At < formsAt, "type-top5 must follow #guide-update-notes");
-  // update-notes 접이식이 닫힌 뒤 곧바로 TOP 5 카드가 온다
-  const before = index.slice(updateAt, top5At);
-  assert.ok(before.lastIndexOf("</details>") > before.lastIndexOf('<details class="gb-post"'), "update-notes fold must close before the TOP 5 card");
+  assert.ok(updateAt > 0 && statAt > updateAt && statAt < top5At && top5At < formsAt, "stat-top5 then type-top5 must follow #guide-update-notes");
+  // update-notes 접이식이 닫힌 뒤 곧바로 18타입 종합 스텟 TOP 5 카드, 그 아래에 최강 딜러 TOP 5 카드가 온다
+  const before = index.slice(updateAt, statAt);
+  assert.ok(before.lastIndexOf("</details>") > before.lastIndexOf('<details class="gb-post"'), "update-notes fold must close before the stat TOP 5 card");
+  const between = index.slice(statAt, top5At);
+  assert.ok(between.lastIndexOf("</details>") > between.lastIndexOf('<details class="gb-post"'), "stat TOP 5 card must close before the type TOP 5 card");
   assert.ok(top5.startsWith('<details class="gb-post t5-post" id="guide-type-top5" data-guide-category="ranking">'));
   assert.ok(top5.includes('<time datetime="2026-12-30">12/30</time>'));
   assert.ok(top5.includes('<span class="gb-impact">v0.6.354</span>'));
