@@ -242,17 +242,17 @@ function daycareAdventurePlan(snapshot, analysis, priorityUids, adventureXp, koP
   const tracked = [...groups.keys()].filter(key => groups.get(key).some(mon => mon.target));
   const trackedSet = new Set(tracked);
   const cache = new Map();
-  function predict(pension, trainees, partner = null, affected = tracked) {
+  function predict(pension, trainees, partner = null, affected = tracked, fed = null) {
     const team = new Set(trainees.map(mon => mon.uid));
     const result = new Map();
     for (const key of affected) {
       if (!trackedSet.has(key)) continue;
-      const group = groups.get(key);
+      const group = fed ? groups.get(key).map(mon => mon.uid === fed.uid ? fed : mon) : groups.get(key);
       const producers = pension.filter(mon => mon.id !== 132 && familyOf(mon) === key)
         .map(mon => ({z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1}));
       const receivesBattleXp = mon => team.has(mon.uid) || (partner === mon.uid && koPerHour > 0);
       const external = group.some(receivesBattleXp);
-      const signature = JSON.stringify([key, producers, group.filter(mon => team.has(mon.uid)).map(mon => mon.uid), group.some(mon => mon.uid === partner) ? partner : null]);
+      const signature = JSON.stringify([key, producers, group.filter(mon => team.has(mon.uid)).map(mon => mon.uid), group.some(mon => mon.uid === partner) ? partner : null, fed && [fed.uid, fed.level, fed.xp]]);
       let forecast = cache.get(signature);
       if (!forecast) {
         // Without family producers, off-team members cannot change anyone's
@@ -340,7 +340,22 @@ function daycareAdventurePlan(snapshot, analysis, priorityUids, adventureXp, koP
     const directXp = teamUids.has(mon.uid) ? adventureXp : 0;
     return [mon.uid, {familyXp, directXp, partnerXp: rates({uid:mon.uid,id:mon.id,level:mon.level}, teamUids, best.buddy?.uid) - directXp}];
   }));
-  return {...best, passive, hourly};
+  let buddyCandy = null;
+  if (best.buddy && analysis.candy.stock.big > 0 && analysis.candy.bigXp > 0) {
+    const key = familyOf(best.buddy);
+    const base = groups.get(key).find(mon => mon.uid === best.buddy.uid);
+    const baseEtaH = best.eta.get(base.uid);
+    if (base.level < daycareEntryCandyRule.maxLevel && baseEtaH != null) {
+      const fed = {...base};
+      daycareGainXp(fed, analysis.candy.bigXp, {region: analysis.regionKey, rank: base.rank, ia: base.ia});
+      const etaH = fed.level > base.level ? predict(best.pension, best.team, base.uid, [key], fed).get(base.uid) : null;
+      const savedH = baseEtaH - etaH;
+      if (etaH != null && savedH + 1e-9 >= daycareEntryCandyRule.minSavedH) {
+        buddyCandy = {...best.buddy, afterLevel: fed.level, afterXp: fed.xp, baseEtaH, etaH, savedH};
+      }
+    }
+  }
+  return {...best, passive, hourly, buddyCandy};
 }
 
 function daycarePlanStep(doc, title) {
@@ -381,7 +396,13 @@ function renderDaycareXp(snapshot, options = {}) {
   head.textContent = `${regionName} ×${daycareXpMultiplierLabel(analysis.multiplier)} · 입소 ${analysis.usedSlots}/${analysis.openSlots}자리`;
   host.append(head);
   const adventure = daycareAdventurePlan(snapshot, analysis, daycarePriorityUids, adventureXp, options.koPerHour);
-  if (adventureXp) analysis.entryCandy = daycareEntryCandyForPension(snapshot, analysis, adventure.pension);
+  if (adventureXp) {
+    const hints = daycareEntryCandyForPension(snapshot, analysis, adventure.pension);
+    if (adventure.buddyCandy) hints.push(adventure.buddyCandy);
+    const selected = hints.sort((a,b) => b.savedH - a.savedH).slice(0, analysis.candy.stock.big);
+    analysis.buddyCandy = selected.find(hint => hint === adventure.buddyCandy) ?? null;
+    analysis.entryCandy = selected.filter(hint => hint !== adventure.buddyCandy);
+  }
   const rareCandy = daycareRareCandyTarget(analysis, adventureXp ? adventure.hourly : null, daycarePriorityUids);
   const targets = daycareFavoriteTargets(snapshot, analysis);
   host.append(renderDaycareTargetPicker(doc, targets, (uid) => {
@@ -439,6 +460,7 @@ function renderDaycareXp(snapshot, options = {}) {
     const action = analysis.buddy.uid === mon.uid ? "유지" : "지정";
     const eta = adventure.eta.get(mon.uid);
     partnerStep.append(daycareXpLine(doc, `${action} · ${daycareXpMonLabel(mon)}${eta == null ? "" : ` · Lv.${mon.ia}까지 약 ${daycareXpFormatHours(eta)}`}`, "daycare-plan-line"));
+    if (analysis.buddyCandy) partnerStep.append(daycareXpLine(doc, daycareEntryCandyText(analysis.buddyCandy), "daycare-candy-line"));
   } else partnerStep.append(daycareXpLine(doc, "파트너 변경 추천 없음"));
   planCard.append(partnerStep);
   if (adventureXp && !(options.koPerHour > 0)) planCard.append(daycareXpLine(doc, "파트너 비교는 전투 XP +30% 기준이에요. KO 보너스는 같은 모험에서 실측하면 반영돼요."));
@@ -574,7 +596,7 @@ function renderDaycareXp(snapshot, options = {}) {
     "지급 공식: 입소 슬롯 1개가 5분마다 정산 1회 → 같은 가족·상한 미달 수신자 N명에게 round(3·B(수신자 L)·z/N) XP. z는 입소 개체가 이로치일 때 10 (이벤트 횟수는 그대로, 받는 개체가 이로치여도 ×10 없음).",
     "PC→키우미집 이동은 수신 인원 N을 바꾸지 않아요 (이미 수신 풀 PC+모험팀+키우미집+지하통로에 포함). 입소로 달라지는 건 생산자가 되는 것과 팀·사탕 사용에서 빠지는 것.",
     "새 입소와 교체는 이로치만 추천해요. 기존 입소 개체는 현재 경험치 계산에 반영해요.",
-    "입소 전 먹이기 추천은 추천 입소 개체가 Lv.40 미만이고, 특대 경험치사탕 1개로 레벨 상한 도달 시간이 0.5시간 이상 줄 때만 표시해요.",
+    "특대 사탕 추천은 입소할 개체나 추천 파트너가 Lv.40 미만이고, 특대 경험치사탕 1개로 레벨 상한 도달 시간이 0.5시간 이상 줄 때만 표시해요.",
     "Lv.100 생산·수신은 사용자 실전 관찰(정성 확인)이며, 이로치 ×10 수치까지 독립 실측한 것은 아니에요.",
     "레벨 상한은 확장 teamXpCaps 표, 가족 뿌리·등급은 확장 진화/등급 데이터 기준(지역폼·특수폼 일부 미검증).",
     "입력한 모험 XP/h는 파트너와 가족 경험치를 제외한 전투 XP예요. 같은 사냥 속도를 가정하며 가족·마일스톤 XP와 다음 레벨 요구량은 레벨업할 때 다시 계산해요.",

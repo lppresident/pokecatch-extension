@@ -251,3 +251,24 @@ test("사탕 한 개면 최종 입소 배치에서 단축 폭이 큰 개체 한 
   })()`, panel);
   assert.deepEqual(plain(checks), [["second"], ["tera"], []]);
 });
+
+test("파트너는 사탕을 먹인 뒤 레벨별 KO 보너스까지 반영하고 사탕 없으면 표시하지 않는다", () => {
+  for (const stockBig of [0,1]) {
+    const doc = createDoc("80");
+    const panel = loadPanel(doc);
+    const save = teraSave({stockBig, rank:5});
+    save.mons[0].shiny = false;
+    panel.__save = save;
+    const result = vm.runInContext(`renderDaycareXp(daycareSnapshotFromSave(__save, 1000), {document, koPerHour:150})`, panel);
+    const partner = doc.querySelectorAll("#daycare-xp-plan .daycare-plan-step")[2];
+    assert.match(partner.textContent,/지정 · 테라키온 Lv\.5/);
+    assert.equal(Boolean(result.buddyCandy), Boolean(stockBig));
+    assert.equal(Boolean(partner.querySelector(".daycare-candy-line")), Boolean(stockBig));
+    if (stockBig) {
+      assert.equal(result.buddyCandy.afterLevel, 27);
+      assert.ok(result.buddyCandy.baseEtaH > result.buddyCandy.etaH);
+      assert.ok(result.buddyCandy.savedH >= 0.5);
+      assert.equal(result.entryCandy.length, 0);
+    }
+  }
+});
