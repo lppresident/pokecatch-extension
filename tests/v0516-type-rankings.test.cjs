@@ -5,9 +5,10 @@ const path = require("node:path");
 const vm = require("node:vm");
 const {execFileSync} = require("node:child_process");
 const {createDocument} = require("./helpers/mini-dom.cjs");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
 const root = path.join(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
-const index = read("index.html");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 const popupHtml = read("extension/popup.html");
 const popupCss = read("extension/popup.css");
 const popupJs = read("extension/popup.js");
@@ -471,8 +472,8 @@ test("사이트 index.html: 상단 nav '18타입 랭킹' → #type-rankings, mai
   assert.ok(hrefs.includes("type-rankings"));
   assert.ok(hrefs.indexOf("mega-tiers") < hrefs.indexOf("type-rankings") && hrefs.indexOf("type-rankings") < hrefs.indexOf("guides"));
   assert.ok(nav.includes('<a href="#type-rankings">18타입 랭킹</a>'));
-  assert.ok(index.includes('<link rel="stylesheet" href="type-rankings.css?v=0.5.16">'));
-  assert.ok(index.includes('<script src="type-rankings.js?v=0.5.16" defer></script>'));
+  assert.ok(index.includes('<link rel="stylesheet" href="type-rankings.css?v=2026.12.30">'));
+  assert.ok(index.includes('<script src="type-rankings.js?v=2026.12.30" defer></script>'));
   assert.ok(index.includes('type-stat-top5.js') && index.indexOf('type-rankings.js') > index.indexOf('type-stat-top5.js'));
 
   // main > section[id] (navigation.js의 guideSections가 잡는 자리) — #guides 앞·#mega-tiers 뒤

@@ -42,3 +42,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 .footer a { color: var(--aqua); }
 .footer a:hover { color: var(--ink); }
+
+/* 사이트 버전 배지(푸터): 확장 프로그램 버전과 별개 */
+.site-ver { color: var(--aqua); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 탭별 딥링크: 섹션 헤더 오른쪽의 작은 '링크 복사' 버튼 (navigation.js가 붙인다) */
+.section-link-copy { margin-left: auto; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: .78rem; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+.section-link-copy:hover { border-color: #937449; color: var(--amber); }
+.section-link-copy[data-state="copied"] { border-color: #937449; color: var(--amber); }
+.section-link-copy[data-state="failed"] { border-color: #a85b5b; color: #ffb3b3; }
+@media (max-width: 580px) {
+  .section-link-copy { min-height: 36px; padding: 5px 10px; font-size: .76rem; }
+}

@@ -1,6 +1,13 @@
 "use strict";
 
+// 공략 게시판 카드는 content/guide-board.json 에서 런타임에 렌더된다(guide-content.js).
+// 로더가 있으면 렌더 완료를 기다렸다가 초기화하고, 없으면(정적 HTML·테스트) 바로 초기화한다.
 (() => {
+  let initialized = false;
+
+  function init() {
+  if (initialized) return;
+  initialized = true;
   const board = document.querySelector("[data-guide-board]");
   if (!board) return;
 
@@ -147,4 +154,13 @@
   window.addEventListener("hashchange", revealLinkedPost);
   addShareButtons();
   revealLinkedPost();
+  }
+
+  const loader = globalThis.pokecatchGuideContent;
+  if (loader && typeof loader.ready?.then === "function") {
+    globalThis.addEventListener?.("pokecatch-guide-content-ready", init);
+    loader.ready.then((result) => { if (result && result.ok) init(); });
+  } else {
+    init();
+  }
 })();

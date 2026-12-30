@@ -2,6 +2,12 @@
 
 // 18개 타입별 최강 딜러 TOP 5 — 타입 칩 · 공/특공 보기 · 메가 포함/제외 토글 · 전설 포함/제외 토글 · 검색 · 포켓몬 아이콘 (v0.5.13)
 (() => {
+  // 카드는 content/guide-board.json 에서 런타임에 렌더된다(guide-content.js) — 렌더 완료를 기다렸다가 초기화한다.
+  let initialized = false;
+
+  function init() {
+  if (initialized) return;
+  initialized = true;
   const post = document.querySelector("#guide-type-top5");
   if (!post) return;
 
@@ -199,5 +205,14 @@
     const dataUrl = document.querySelector("#guide-type-stat-top5")?.dataset.tsDataUrl || "type-stat-top5-data.json";
     fetch(dataUrl).then((response) => (response.ok ? response.json() : null))
       .then((json) => { if (json) appendMoveChips(json); }).catch(() => {});
+  }
+  }
+
+  const loader = globalThis.pokecatchGuideContent;
+  if (loader && typeof loader.ready?.then === "function") {
+    globalThis.addEventListener?.("pokecatch-guide-content-ready", init);
+    loader.ready.then((result) => { if (result && result.ok) init(); });
+  } else {
+    init();
   }
 })();

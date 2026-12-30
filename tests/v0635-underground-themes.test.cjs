@@ -34,7 +34,8 @@ const tradeData = tradeCtx.shinyTradeData;
 const gameSrc = fs.readFileSync(path.join(root, "extension/game-data.js"), "utf8");
 const gameData = loadConst(gameSrc, /const gameData = (\{[\s\S]*\});/, "gameData");
 const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 
 const NEW_THEMES = {
   lush: { name: "수풀", types: ["grass", "bug", "fairy"] },
@@ -184,8 +185,8 @@ test("v0.6.35 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("app.443c0fff1a.js"));
   assert.ok(doc.includes("4683d5b759"));
   assert.ok(doc.includes("140건"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.16");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.16");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.16$/m);
-  assert.ok(safari.includes('version: "0.5.16", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.17");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.17");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.17$/m);
+  assert.ok(safari.includes('version: "0.5.17", site: "https://lppresident.github.io/pokecatch-extension"'));
 });

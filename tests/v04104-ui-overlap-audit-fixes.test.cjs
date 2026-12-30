@@ -172,8 +172,8 @@ test("Safari userscript stays byte-identical for the synced modules and roster b
   }
   assert.ok(safari.includes(grab(rosterSrc, "  function worldTradeStatus()", "  let selectedTeam")));
   assert.ok(safari.includes(grab(rosterSrc, "  function readTradeGuide()", "  function tradeGuideFingerprint()")));
-  assert.ok(safari.includes("// @version      0.5.16"));
-  assert.ok(safari.includes('version: "0.5.16", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(safari.includes("// @version      0.5.17"));
+  assert.ok(safari.includes('version: "0.5.17", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes('"sacred-fire":{"type":"fire","stat":"atk","power":160,"accuracy":0.8'));
   assert.ok(safari.includes('"hyper-beam":["normal","spa",90,0.9090909090909091,"hyper-beam"]'));
 });

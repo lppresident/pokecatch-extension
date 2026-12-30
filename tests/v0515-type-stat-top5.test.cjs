@@ -5,7 +5,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 const {createDocument} = require("./helpers/mini-dom.cjs");
 const root = path.join(__dirname, "..");
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 const scriptSrc = fs.readFileSync(path.join(root, "type-stat-top5.js"), "utf8");
 const cssSrc = fs.readFileSync(path.join(root, "type-stat-top5.css"), "utf8");
 const data = JSON.parse(fs.readFileSync(path.join(root, "type-stat-top5-data.json"), "utf8"));
@@ -83,7 +84,7 @@ test("새 카드가 #guide-update-notes 바로 뒤·#guide-type-top5 바로 위�
   assert.ok(stat.includes("https://pokecatch-online.app/bundle/app.a1d85fb417.js"));
   assert.ok(stat.includes("94ea9c5723") && stat.includes("2026년 12월 30일 확인"));
   assert.ok(stat.includes("<code>type-stat-top5-data.json</code>") && stat.includes("<code>scripts/audit_type_stat_top5_v06354.js</code>"));
-  assert.ok(index.includes('type-stat-top5.css?v=0.5.16') && index.includes('type-stat-top5.js?v=0.5.16'));
+  assert.ok(index.includes('type-stat-top5.css?v=2026.12.30') && index.includes('type-stat-top5.js?v=2026.12.30'));
   // 카드 본문은 뼈대만 두고 그리드는 비어 있다(동적 렌더링)
   assert.ok(stat.includes('<div class="ts-grid" data-ts-grid></div>'));
   assert.ok(!stat.includes("<article class=\"ts-card\""));
@@ -115,7 +116,7 @@ test("새 카드가 #guide-update-notes 바로 뒤·#guide-type-top5 바로 위�
   assert.ok(stat.includes("<strong>공포록 OFF / ON</strong>"));
   assert.ok(stat.includes("공격·특수공격 중 높은 쪽 ×1.2(올림), 낮은 쪽 ×0.8(버림)"));
   assert.ok(stat.includes("보고 있는 뷰의 스탯을 올립니다"));
-  assert.ok(!stat.includes("1.0을 유지") && !stat.includes("1.0 그대로"), "동률 1.0 유지 문구는 v0.5.16에서 없어졌다");
+  assert.ok(!stat.includes("1.0을 유지") && !stat.includes("1.0 그대로"), "동률 1.0 유지 문구는 v0.5.17에서 없어졌다");
   assert.ok(stat.includes("mega</code> 플래그가 붙은 <strong>50종</strong>"));
   assert.ok(stat.includes("legendary || mythical</code>이 참인 <strong>95개체</strong>(전설 51 + 환상 44)"));
   assert.ok(stat.includes("<strong>진화 전 개체·폼·메가를 모두 포함</strong>"));
