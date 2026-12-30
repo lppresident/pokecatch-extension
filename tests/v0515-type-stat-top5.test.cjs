@@ -78,7 +78,7 @@ test("새 카드가 #guide-update-notes 바로 뒤·#guide-type-top5 바로 위�
   assert.ok(stat.includes("https://pokecatch-online.app/bundle/app.a1d85fb417.js"));
   assert.ok(stat.includes("94ea9c5723") && stat.includes("2026년 12월 30일 확인"));
   assert.ok(stat.includes("<code>type-stat-top5-data.json</code>") && stat.includes("<code>scripts/audit_type_stat_top5_v06354.js</code>"));
-  assert.ok(index.includes('type-stat-top5.css?v=0.5.14') && index.includes('type-stat-top5.js?v=0.5.14'));
+  assert.ok(index.includes('type-stat-top5.css?v=0.5.15') && index.includes('type-stat-top5.js?v=0.5.15'));
   // 카드 본문은 뼈대만 두고 그리드는 비어 있다(동적 렌더링)
   assert.ok(stat.includes('<div class="ts-grid" data-ts-grid></div>'));
   assert.ok(!stat.includes("<article class=\"ts-card\""));
