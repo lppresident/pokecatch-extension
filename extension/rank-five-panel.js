@@ -875,7 +875,7 @@ function renderLineupEditor() {
   if (fillButton) {
     fillButton.hidden = !fillable;
     fillButton.disabled = !fillable || Boolean(lineupState.busy);
-    fillButton.textContent = `빈 자리 조합 탐색 · ${lineupMaxSlots - members.length}자리 · ${lineupSourceShort()}`;
+    fillButton.textContent = `빈자리 후보 찾기 · ${lineupMaxSlots - members.length}자리 · ${lineupSourceShort()}`;
   }
   // v0.5.7: 0/6(전체 비움)일 때는 같은 풀에서 전체 팀을 새로 찾고, 6마리가 다 찼을 때는 팀을 다시 찾는다.
   const teamButton = rankNode("lineup-team-search");
@@ -896,13 +896,17 @@ function renderLineupEditor() {
     : (members.length !== lineupMaxSlots ? "포켓몬 6마리를 선택해 주세요." : pairError));
   const calculate = rankNode("lineup-calculate");
   if (calculate) {
-    calculate.disabled = lineupState.busy === "exact" ? false : (Boolean(lineupError) || Boolean(lineupState.busy));
-    calculate.textContent = lineupState.busy === "exact" ? "계산 취소" : "이 편성으로 계산";
+    calculate.disabled = lineupState.busy === "exact" ? false : (Boolean(missingCount || lineupError || lineupState.busy));
+    calculate.textContent = lineupState.busy === "exact" ? "계산 취소" : "현재 편성 승률 계산";
   }
   const allV = rankNode("lineup-all-v");
   if (allV) allV.disabled = !members.length || Boolean(lineupState.busy);
+  const taste = rankNode("lineup-offensive-taste");
+  if (taste) taste.disabled = Boolean(lineupState.busy) || !members.some(mon => !mon.lent);
+  const clear = rankNode("lineup-clear-slots");
+  if (clear) clear.disabled = !lineupState.slots.some(Boolean);
   const restore = rankNode("lineup-restore");
-  if (restore) restore.disabled = Boolean(lineupState.busy);
+  if (restore) restore.disabled = Boolean(lineupState.busy) || !lineupState.originalDraft;
   lineupRenderFindMenu();
   lineupRenderFillResult();
   const status = rankNode("lineup-status");
@@ -974,8 +978,7 @@ function lineupAllV() {
   let changed = 0;
   for (const slot of lineupState.slots) {
     if (!slot?.base || slot.missing || slot.base.lent) continue;
-    if (Number(slot.base.rank) === 5 && !slot.override) continue;
-    if (Number(slot.base.rank) === 5) continue;
+    if (Number(slot.override?.rank ?? slot.base.rank) === 5) continue;
     slot.override = {...(slot.override ?? {}), rank: 5};
     changed++;
   }
@@ -986,6 +989,26 @@ function lineupAllV() {
   }
   lineupState.fillResult = null;
   renderLineupEditor();
+}
+function lineupApplyOffensiveTaste() {
+  if (lineupState.busy) return;
+  for (const slot of lineupState.slots) {
+    if (!slot?.base || slot.missing || slot.base.lent) continue;
+    slot.override = {...(slot.override ?? {}), taste: projectionMaxTaste(slot.base.id)};
+  }
+  const status = rankNode("lineup-status");
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = "내 개체에 공격형 포록을 가정했어요."; }
+  lineupDraftChanged();
+}
+function lineupClearSlots() {
+  lineupStopWorker();
+  lineupState.slots.fill(null);
+  lineupState.lastCalc = null;
+  lineupState.lastCalcSignature = null;
+  lineupClosePicker();
+  const status = rankNode("lineup-status");
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = "슬롯을 모두 비웠어요."; }
+  lineupDraftChanged();
 }
 function lineupRestoreOriginal() {
   if (lineupState.busy) return;
@@ -1030,13 +1053,6 @@ function lineupOwnedCandidates(context, {includeFriendLend = simSettings.include
 function lineupMegaInventory() {
   if (!game?.growthInventory) return null;
   return {...game.growthInventory, owned: game.ownedDex};
-}
-function lineupFormCandidates(context) {
-  if (!context || context.worldBoss || simSettings.includeMega === false) return [];
-  const megaBases = new Set(Object.values(shinyDexData.megaBase ?? {}));
-  const eligibility = lineupBattleEligibility(context.mode);
-  return (candidates ?? []).filter(mon => mon && mon[eligibility] === true && megaBases.has(mon.id) &&
-    simRecommendEligible(mon) && (simSettings.includeFriendLend || !mon.lent));
 }
 function lineupFillPool(fixedEffective, source) {
   const usedKeys = new Set(fixedEffective.map(mon => lineupMemberKey(mon)).filter(Boolean));
@@ -1119,9 +1135,7 @@ async function lineupRunFillSearch() {
   // The context already carries the normalized opponent snapshot (modeKind/threat/
   // screen.chroma) built by currentLineupContext(), the same one team comparison uses.
   // v0.5.6 (issue #76): 본 비교(elite)와 같은 메가진화 폼 후보·제외 목록을 넘긴다.
-  // (전체 도감 V 가상 후보에는 메가 폼이 이미 들어 있으므로 formCandidates 는 비운다.)
   const screen = {...context.screen, currentTeam: [], includeMega: simSettings.includeMega !== false,
-    formCandidates: source === "all" ? [] : lineupFormCandidates(context),
     megaInventory: source === "all" ? null : lineupMegaInventory(),
     excludeSpec: lineupExclusionSpec(),
     exactProjection: false, fullDexProjection: source === "all", projectionAlternatives: false, chroma: context.screen.chroma ?? null};
@@ -1207,7 +1221,7 @@ function lineupApplyCombo(combo, result) {
   lineupState.fillResult = null;
   lineupState.fillLookup = null;
   const status = rankNode("lineup-status");
-  if (status) { status.dataset.ownMessage = "1"; status.textContent = "빈 자리만 채웠어요. ‘이 편성으로 계산’으로 다시 검증하세요."; }
+  if (status) { status.dataset.ownMessage = "1"; status.textContent = "빈자리만 채웠어요. ‘현재 편성 승률 계산’으로 다시 검증할 수 있어요."; }
   renderLineupEditor();
 }
 
@@ -1326,10 +1340,10 @@ function lineupStartSearch(source = lineupState.searchSource) {
     return;
   }
   const requestId = ++lineupState.requestId;
+  lineupState.searchSource = poolSource;
   const signature = lineupDraftSignature();
   lineupState.busy = "search";
   lineupState.draftAtSearch = signature;
-  lineupState.searchSource = poolSource;
   const status = rankNode("lineup-status");
   // 버튼을 누른 즉시 상태 문구 + <progress> 바를 띄우고, 실행 가정도 함께 알린다.
   lineupProgressShow(poolSource === "all" ? "전체 도감 V 팀 탐색 · 미보유 포함 · 최종진화체만 · Lv.100/랭크 V"
@@ -1363,6 +1377,11 @@ function lineupStartSearch(source = lineupState.searchSource) {
       renderLineupEditor();
       return;
     }
+    if (signature !== lineupDraftSignature()) {
+      if (status) { status.dataset.ownMessage = "1"; status.textContent = "탐색 조건이 바뀌었어요. 다시 찾아 주세요."; }
+      renderLineupEditor();
+      return;
+    }
     // Replace the draft with the searched team as virtual/snapshot base slots.
     const scenario = data.result.scenarios?.[0] ?? data.result[0];
     const team = scenario?.best?.team ?? [];
@@ -1377,7 +1396,7 @@ function lineupStartSearch(source = lineupState.searchSource) {
       const mon = byRoster.get(member.id);
       if (!mon) return;
       const base = {...mon, id: member.speciesId ?? mon.id, profile: gameData.dex[member.speciesId ?? mon.id] ?? mon.profile,
-        slot, rosterIndex: mon.rosterIndex, bannedMoves: [...(mon.bannedMoves ?? [])],
+        ...(member.formFrom ? {formFrom: member.formFrom} : {}), slot, rosterIndex: mon.rosterIndex, bannedMoves: [...(mon.bannedMoves ?? [])],
         taste: mon.taste ? {h: mon.taste.h, up: {...mon.taste.up}} : null};
       slots[slot] = {base, override: null, missing: false};
     });
@@ -1399,7 +1418,6 @@ function lineupStartSearch(source = lineupState.searchSource) {
   worker.postMessage({kind: owned ? "elite-rank-five" : "elite-rank-five-all", requestId,
     candidates: pool, threat: context.threat, keepRank: poolSource === "owned",
     screen: {...context.screen, currentTeam: [], includeMega: simSettings.includeMega !== false,
-      formCandidates: owned ? lineupFormCandidates(context) : [],
       megaInventory: owned ? lineupMegaInventory() : null,
       excludeSpec: lineupExclusionSpec()},
     opponentTier: context.opponentStage ?? null, trials: simSettings.generalTrials, deep: true,
@@ -1409,6 +1427,12 @@ function lineupStartSearch(source = lineupState.searchSource) {
 function lineupOpenBlank() {
   const context = currentLineupContext();
   if (!lineupIsSupported(context)) { if (typeof message === "function") message(lineupSupportNote); return; }
+  if (lineupState.open && lineupState.source === "blank" &&
+      lineupState.context?.mode === context.mode && lineupState.context.target === context.target &&
+      lineupState.context.opponentStage === context.opponentStage) {
+    rankNode("lineup-editor")?.scrollIntoView?.({block: "start"});
+    return;
+  }
   const opened = openLineupEditor({source: "blank", team: [], context});
   if (!opened) return;
   // Restore the legacy v1 rank-five draft once, without reviving the old tab.
@@ -1418,7 +1442,7 @@ function lineupOpenBlank() {
       const virtual = lineupVirtualMember(slot, {id: row.id, rank: row.rank, shiny: row.shiny, taste: row.taste});
       if (virtual) lineupState.slots[slot] = {base: virtual, override: null, missing: false};
     });
-    // v0.5.7: 초안 복원은 유지하되 예전 v0.4.118 안내 문구는 표시하지 않는다.
+    rankLegacyDraft = null;
     rememberLineupOriginal();
     renderLineupEditor();
   }
@@ -1585,6 +1609,8 @@ function bindRankProjectionPanel() {
   rankNode("lineup-close")?.addEventListener("click", () => lineupClose());
   rankNode("lineup-all-v")?.addEventListener("click", lineupAllV);
   rankNode("lineup-restore")?.addEventListener("click", lineupRestoreOriginal);
+  rankNode("lineup-clear-slots")?.addEventListener("click", lineupClearSlots);
+  rankNode("lineup-offensive-taste")?.addEventListener("click", lineupApplyOffensiveTaste);
   rankNode("lineup-fill-search")?.addEventListener("click", () => void lineupRunFillSearch());
   rankNode("lineup-calculate")?.addEventListener("click", lineupStartCalculation);
   rankNode("lineup-team-search")?.addEventListener("click", () => lineupStartSearch(lineupState.searchSource));
@@ -1595,8 +1621,8 @@ function bindRankProjectionPanel() {
       lineupDraftChanged();
     });
   }
-  rankNode("lineup-all-shiny")?.addEventListener("change", ({target}) => { lineupState.allShiny = target.checked; renderLineupEditor(); });
-  rankNode("lineup-all-taste")?.addEventListener("change", ({target}) => { lineupState.allTaste = target.checked; renderLineupEditor(); });
+  rankNode("lineup-all-shiny")?.addEventListener("change", ({target}) => { lineupState.allShiny = target.checked; lineupDraftChanged(); });
+  rankNode("lineup-all-taste")?.addEventListener("change", ({target}) => { lineupState.allTaste = target.checked; lineupDraftChanged(); });
   rankNode("rank-exclusion-clear")?.addEventListener("click", () => { lineupState.excluded = lineupState.excluded.filter(row => row.type !== "species"); renderLineupEditor(); });
   rankNode("rank-fill-exclusion-clear")?.addEventListener("click", () => { lineupState.excluded = []; lineupDraftChanged(); });
   rankNode("rank-custom-search")?.addEventListener("input", lineupRenderPicker);

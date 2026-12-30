@@ -106,13 +106,56 @@ function renderDaycareTargetPicker(doc, targets, onToggle) {
   return section;
 }
 
-function daycarePriorityAdventureTarget(analysis) {
+function daycareAdventureRemaining(target, regionKey) {
+  let remaining = -target.xp;
+  for (let level = target.level; level < target.ia; level++) remaining += daycareXpToNext(level, regionKey, target.rank);
+  return Math.max(0, remaining);
+}
+
+function daycareAdventurePlan(snapshot, analysis, priorityUids, adventureXp) {
   const assigned = new Set(analysis.families.flatMap(family => family.planProducers.map(mon => mon.uid)));
-  return analysis.families
-    .flatMap(family => family.targets)
-    .filter(mon => daycarePriorityUids.has(mon.uid) && (mon.place === "pc" || mon.place === "team") && !assigned.has(mon.uid))
-    .sort((a, b) => (b.afterH ?? Infinity) - (a.afterH ?? Infinity)
-      || Number(b.place === "team") - Number(a.place === "team") || b.level - a.level)[0] ?? null;
+  const byUid = new Map(snapshot.mons.map(mon => [mon.uid, {...mon, name: daycareDisplayName(mon.id)}]));
+  const current = (snapshot.team ?? []).map(uid => byUid.get(uid)).filter(mon => mon?.place === "team");
+  const team = current.filter(mon => !assigned.has(mon.uid));
+  const activeSide = analysis.link?.side ?? "all";
+  const targets = analysis.families.flatMap(family => family.targets)
+    .filter(mon => (mon.place === "pc" || mon.place === "team") && !assigned.has(mon.uid) &&
+      byUid.has(mon.uid) && daycareSideFor(byUid.get(mon.uid).reg, analysis.link) === activeSide)
+    .map(mon => ({...mon, remaining: daycareAdventureRemaining(mon, analysis.regionKey)}))
+    .filter(mon => priorityUids.size ? priorityUids.has(mon.uid) : !adventureXp || mon.afterH == null || mon.remaining / adventureXp < mon.afterH)
+    .sort((a, b) => Number(a.afterH != null) - Number(b.afterH != null) ||
+      a.remaining - b.remaining || Number(b.place === "team") - Number(a.place === "team") || a.uid.localeCompare(b.uid));
+  const targetUids = new Set(targets.map(mon => mon.uid));
+  const changes = [];
+  const trainees = [];
+  for (const mon of targets) {
+    if (team.some(member => member.uid === mon.uid)) {
+      trainees.push(mon);
+      continue;
+    }
+    const compatible = (member) => typeof expeditionCompatible === "function"
+      ? expeditionCompatible(mon, member) : daycareBaseId(mon.id) !== daycareBaseId(member.id);
+    if (team.length < 6 && team.every(compatible)) {
+      team.push(mon);
+      changes.push({mon, out: null});
+      trainees.push(mon);
+      continue;
+    }
+    // Keep the lead and the other trainees. Replace an unselected rear slot.
+    const slot = team.findLastIndex((member, index) => index > 0 && !targetUids.has(member.uid) &&
+      team.every((other, otherIndex) => index === otherIndex || compatible(other)));
+    if (slot < 0) continue;
+    changes.push({mon, out: team[slot]});
+    team[slot] = mon;
+    trainees.push(mon);
+  }
+  return {team, trainees, changes, buddy: trainees[0] ?? null};
+}
+
+function daycarePlanStep(doc, title) {
+  const section = daycareXpEl(doc, "section", {class: "daycare-plan-step"});
+  section.append(daycareXpEl(doc, "h4", {text: title}));
+  return section;
 }
 
 function renderDaycareXp(snapshot, options = {}) {
@@ -138,9 +181,7 @@ function renderDaycareXp(snapshot, options = {}) {
   }
   const regionName = daycareXpRegionNames[analysis.regionKey] ?? analysis.regionKey;
   const head = daycareXpEl(doc, "p", {class: "detail", id: "daycare-xp-status", role: "status"});
-  head.textContent = `${regionName} ×${daycareXpMultiplierLabel(analysis.multiplier)} · 입소 ${analysis.usedSlots}/${analysis.openSlots}자리` +
-    ` (빈 자리 ${analysis.freeSlots}) · 즐겨찾기 육성 대상 ${analysis.targetsCount}마리 · 가족 ${analysis.families.length}개` +
-    (analysis.link ? ` · 링크 모드(${daycareXpRegionNames[analysis.link.from] ?? analysis.link.from ?? "?"}→${daycareXpRegionNames[analysis.link.to] ?? analysis.link.to} 분리)` : "");
+  head.textContent = `${regionName} ×${daycareXpMultiplierLabel(analysis.multiplier)} · 입소 ${analysis.usedSlots}/${analysis.openSlots}자리`;
   host.append(head);
   const targets = daycareFavoriteTargets(snapshot, analysis);
   host.append(renderDaycareTargetPicker(doc, targets, (uid) => {
@@ -156,28 +197,41 @@ function renderDaycareXp(snapshot, options = {}) {
   const planCard = daycareXpEl(doc, "article", {class: "daycare-card", id: "daycare-xp-plan"});
   const hasPriority = daycarePriorityUids.size > 0;
   planCard.append(daycareXpEl(doc, "h3", {text: hasPriority ? "우선 육성 계획" : "효율순 추천 배치"}));
+  const pensionStep = daycarePlanStep(doc, "키우미집");
   const planLines = daycareXpPlanText(analysis);
-  if (planLines.length) for (const line of planLines) planCard.append(daycareXpLine(doc, line, "daycare-plan-line"));
-  else planCard.append(daycareXpLine(doc, analysis.targetsCount ? "추가로 넣거나 교체할 이로치 추천 대상이 없어요." : "즐겨찾기(★)한 상한 미달 개체가 없어 배치 최적화를 건너뛰었어요."));
-  if (analysis.additionPlan?.length && analysis.replacementPlan) {
-    planCard.append(daycareXpLine(doc, `빈 자리 외 교체안: ${daycareXpMonLabel(analysis.replacementPlan.occupant)} → ${daycareXpMonLabel(analysis.replacementPlan.candidate)} (${analysis.replacementPlan.familyName} 가족)${analysis.replacementPlan.metamon ? " · 메타몽 교체 시 알 생산 중단" : ""}`));
+  if (planLines.length) {
+    for (const line of planLines) pensionStep.append(daycareXpLine(doc, line, "daycare-plan-line"));
+  } else pensionStep.append(daycareXpLine(doc, "입소 변경 추천 없음"));
+  planCard.append(pensionStep);
+
+  const adventure = daycareAdventurePlan(snapshot, analysis, daycarePriorityUids, adventureXp);
+  const teamStep = daycarePlanStep(doc, `모험팀 ${adventure.team.length}/6`);
+  for (const {mon, out} of adventure.changes) {
+    teamStep.append(daycareXpLine(doc, out
+      ? `교체 · ${daycareXpMonLabel(out)} → ${daycareXpMonLabel(mon)}`
+      : `빈자리 · ${daycareXpMonLabel(mon)} 넣기`, "daycare-plan-line"));
   }
-  if (analysis.pension.length) {
-    planCard.append(daycareXpLine(doc, "현재 입소: " + analysis.pension.map((mon) =>
-      `${mon.ditto ? "메타몽(생산 제외 · 알 전용)" : daycareXpMonLabel(mon) + (mon.z > 1 ? " ×10" : "") + (mon.level >= mon.ia ? " · 상한 생산자" : "")}`).join(", ")));
+  if (!adventure.changes.length) teamStep.append(daycareXpLine(doc, "편성 변경 추천 없음"));
+  if (adventure.team.length) {
+    const lineup = daycareXpEl(doc, "details", {class: "daycare-candidates"});
+    lineup.append(daycareXpEl(doc, "summary", {text: "추천 모험팀 보기"}));
+    lineup.append(daycareXpLine(doc, adventure.team.map(daycareXpMonLabel).join(" · ")));
+    teamStep.append(lineup);
   }
-  if (hasPriority) {
-    const target = daycarePriorityAdventureTarget(analysis);
-    if (target) {
-      const name = daycareXpMonLabel(target);
-      planCard.append(daycareXpLine(doc, target.place === "team" ? `모험팀 유지 · ${name}` : `모험팀에 넣기 · ${name}`, "daycare-plan-line"));
-      planCard.append(daycareXpLine(doc, analysis.buddy.uid === target.uid ? `파트너 유지 · ${name}` : `파트너 지정 · ${name}`));
-    }
-    if (!analysis.families.some(family => family.targets.some(mon => daycarePriorityUids.has(mon.uid)))) {
-      planCard.append(daycareXpLine(doc, "선택한 개체는 현재 레벨 상한에 도달했어요. 진행도를 올린 뒤 다시 계산할 수 있어요."));
-    }
+  planCard.append(teamStep);
+
+  const partnerStep = daycarePlanStep(doc, "파트너");
+  if (adventure.buddy) {
+    const mon = adventure.buddy;
+    const action = analysis.buddy.uid === mon.uid ? "유지" : "지정";
+    const eta = adventureXp ? ` · Lv.${mon.ia}까지 약 ${daycareXpFormatHours(mon.remaining / adventureXp)}` : "";
+    partnerStep.append(daycareXpLine(doc, `${action} · ${daycareXpMonLabel(mon)}${eta}`, "daycare-plan-line"));
+  } else partnerStep.append(daycareXpLine(doc, "파트너 변경 추천 없음"));
+  planCard.append(partnerStep);
+  if (hasPriority && !analysis.families.some(family => family.targets.some(mon => daycarePriorityUids.has(mon.uid)))) {
+    planCard.append(daycareXpLine(doc, "선택한 개체는 현재 레벨 상한에 도달했어요."));
   }
-  planCard.append(daycareXpLine(doc, "읽기 전용 — 입소·퇴소·교체·사탕·파트너·모험팀을 자동으로 바꾸지 않아요."));
+  planCard.append(daycareXpLine(doc, "읽기 전용 · 게임에서 직접 적용"));
   host.append(planCard);
 
   // 2) 가족별 카드
@@ -216,11 +270,7 @@ function renderDaycareXp(snapshot, options = {}) {
         });
         item.append(title, eta, xp);
         if (adventureXp) {
-          let remaining = -target.xp;
-          for (let level = target.level; level < target.ia; level++) {
-            remaining += daycareXpToNext(level, analysis.regionKey, target.rank);
-          }
-          const hours = Math.max(0, remaining) / adventureXp;
+          const hours = daycareAdventureRemaining(target, analysis.regionKey) / adventureXp;
           item.append(daycareXpEl(doc, "span", {
             text: `모험 Lv.${target.ia}까지 약 ${daycareXpFormatHours(hours)} · 입력값 기준`,
           }));
@@ -289,6 +339,10 @@ function renderDaycareXp(snapshot, options = {}) {
   for (const text of [
     `1개당 ${regionName} 기준: BIG ${daycareXpFormatXp(candy.bigXp)} XP (${daycareXpNumberFormat.format(candy.bigPrice)}₽) · XL ${daycareXpFormatXp(candy.xlXp)} XP (${daycareXpNumberFormat.format(candy.xlPrice)}₽) · M ${daycareXpFormatXp(candy.mXp)} · S ${daycareXpFormatXp(candy.sXp)}`,
     "이상한사탕 1개로 1레벨이 올라요.",
+    ...(analysis.pension.length ? ["현재 입소 · " + analysis.pension.map(daycareXpMonLabel).join(", ")] : []),
+    ...(analysis.additionPlan?.length && analysis.replacementPlan ? [
+      `빈자리 입소와 별개인 교체안 · ${daycareXpMonLabel(analysis.replacementPlan.occupant)} → ${daycareXpMonLabel(analysis.replacementPlan.candidate)}${analysis.replacementPlan.metamon ? " · 교체 시 알 생산 중단" : ""}`,
+    ] : []),
     ...(buddy.uid && buddy.id ? [`파트너 마일스톤 1회당 ${daycareXpFormatXp(buddy.milestoneXp)} XP`] : []),
     ...(buddy.active && buddy.pcWaiting ? ["PC 대기 파트너의 KO 마일스톤 지급은 코드상 기준이며 실측 전이에요."] : []),
     "지급 공식: 입소 슬롯 1개가 5분마다 정산 1회 → 같은 가족·상한 미달 수신자 N명에게 round(3·B(수신자 L)·z/N) XP. z는 입소 개체가 이로치일 때 10 (이벤트 횟수는 그대로, 받는 개체가 이로치여도 ×10 없음).",

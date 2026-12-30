@@ -501,7 +501,7 @@ test("⑤ 후보 풀 라디오(내 보유·내 보유 V·전체 도감 V)와 하
     })()
   `);
   assert.equal(out.initial.fillHidden, false);
-  assert.ok(out.initial.fillText.includes("빈 자리 조합 탐색 · 1자리"));
+  assert.ok(out.initial.fillText.includes("빈자리 후보 찾기 · 1자리"));
   assert.ok(out.initial.fillText.includes("내 보유"));
   assert.equal(out.initial.teamHidden, true);
   assert.ok(out.initial.note.includes("내 보유"));
@@ -523,7 +523,7 @@ test("⑤ 후보 풀 라디오(내 보유·내 보유 V·전체 도감 V)와 하
           progressHidden: document.getElementById("lineup-progress").hidden,
           barMax: document.getElementById("lineup-progress").max};
         const req = w.requests[0];
-        const starts = {kind: req.kind, fullDex: req.screen.fullDexProjection, source: req.screen.formCandidates.length,
+        const starts = {kind: req.kind, fullDex: req.screen.fullDexProjection, source: (req.screen.formCandidates ?? []).length,
           megaInventory: req.screen.megaInventory, hasSpec: Boolean(req.screen.excludeSpec),
           includeMega: req.screen.includeMega, rulesIncludeMega: req.candidateRules.includeMega,
           fillKinds: req.fillMons.slice(0, 3).map(m => [Boolean(m.virtual), m.rosterIndex <= -1000, typeof m.id])};
@@ -596,7 +596,7 @@ test("⑤ 진행률: 내 보유 V / 전체 도감 V 팀 탐색(다시 찾기) �
         const immediate = {busy: lineupState.busy, status: document.getElementById("lineup-status").textContent,
           progressHidden: document.getElementById("lineup-progress").hidden,
           kind: req.kind, keepRank: req.keepRank, source: lineupState.searchSource,
-          formCandidates: req.screen.formCandidates.map(x => x.id), inventory: Boolean(req.screen.megaInventory),
+          formCandidates: (req.screen.formCandidates ?? []).map(x => x.id), inventory: Boolean(req.screen.megaInventory),
           poolIds: req.candidates.map(x => x.id), hasSpec: Boolean(req.screen.excludeSpec),
           rulesIncludeMega: req.candidateRules.includeMega};
         w.onmessage({data: {searchProgress: {stage: "내 보유 V · 개체별 전투", done: 4, total: 20, fraction: 0.1, segment: 0, segments: 1}}});
@@ -612,7 +612,7 @@ test("⑤ 진행률: 내 보유 V / 전체 도감 V 팀 탐색(다시 찾기) �
         const req2 = w2.requests[0];
         const allState = {kind: req2.kind, source: lineupState.searchSource,
           virtualAll: req2.candidates.length > 100 && req2.candidates.every(m => m.virtual === true && m.rosterIndex <= -1000),
-          formCandidates: req2.screen.formCandidates.length, inventory: req2.screen.megaInventory,
+          formCandidates: (req2.screen.formCandidates ?? []).length, inventory: req2.screen.megaInventory,
           status: document.getElementById("lineup-status").textContent,
           progressHidden: document.getElementById("lineup-progress").hidden};
         // 취소(편성 변경 등)로 워커가 멈추면 진행률도 정리된다
@@ -630,7 +630,8 @@ test("⑤ 진행률: 내 보유 V / 전체 도감 V 팀 탐색(다시 찾기) �
     assert.equal(state.immediate.kind, "elite-rank-five");
     assert.equal(state.immediate.keepRank, false);
     assert.equal(state.immediate.source, "ownedV");
-    assert.ok(state.immediate.formCandidates.includes(80), "보유 야도란의 메가진화 폼 후보를 넘겨야 한다");
+    assert.ok(state.immediate.poolIds.includes(80), "변환된 탐색 풀에 야도란이 있어야 한다");
+    assert.equal(state.immediate.formCandidates.length, 0, "별도의 미가정 후보로 덮어쓰지 않는다");
     assert.equal(state.immediate.inventory, true);
     assert.ok(state.immediate.poolIds.every(id => id !== 70801 || true));
     assert.equal(state.immediate.hasSpec, true);
@@ -675,7 +676,6 @@ test("⑤ 소스 계약: 시뮬레이션 결과 캐시·초안 서명에 include
   assert.ok(html.includes('id="sim-include-mega"'));
   assert.ok(rankPanel.includes("lineupExclusionSpec()"));
   assert.ok(rankPanel.includes("candidateRules: simCandidateRules()"));
-  assert.ok(rankPanel.includes("function lineupFormCandidates(context)"));
   assert.ok(rankPanel.includes("function lineupMegaInventory()"));
   assert.ok(simWorker.includes("raidFormEntries(formSources.values(), screen.megaInventory"));
   assert.ok(simWorker.includes("fillEntries: [...fillEntries, ...formEntries]"));

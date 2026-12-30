@@ -697,12 +697,12 @@ function* expeditionCurrentTask(data, level100 = false) {
   const failed = [];
   const total = bays.length;
   const requestId = data.requestId ?? null;
-  const progress = (phase, done) => self.postMessage({requestId, expeditionCurrentProgress: {phase, done, total}});
+  const progress = (phase, done, bay = null) => self.postMessage({requestId, expeditionCurrentProgress: {phase, done, total, bay}});
   // Basic results for every complete bay are delivered first; order
   // verification never delays them.
   for (const [index, entry] of bays.entries()) {
     const {bay, theme, members} = entry;
-    progress("base", index);
+    progress("base", index, bay);
     if (!Array.isArray(members) || members.length !== 3) {
       failed.push({bay});
       self.postMessage({requestId, expeditionCurrentError: {bay, message: "incomplete"}});
@@ -727,7 +727,7 @@ function* expeditionCurrentTask(data, level100 = false) {
   yield;
   if (data.orderCheck !== false) for (const [index, entry] of bays.entries()) {
     const {bay, theme, members} = entry;
-    progress("order", index);
+    progress("order", index, bay);
     try {
       if (!Array.isArray(members) || members.length !== 3) continue;
       const ids = members.map((mon, position) => expeditionCurrentMemberKey(mon, position));
@@ -1460,6 +1460,7 @@ function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeT
     return {combos: [], compared: 0, fillMembers: []};
   }
   const compatible = (a, b) => a.mon.rosterIndex !== b.mon.rosterIndex && a.mon.id !== b.mon.id &&
+    !(a.mon.guideUid && a.mon.guideUid === b.mon.guideUid) &&
     !projectionTeamError([a.mon, b.mon], false, {worldBoss});
   const fixedLegal = fixedEntries.every((entry, index) => fixedEntries.slice(0, index).every((other) => compatible(entry, other)));
   if (!fixedLegal || (worldBoss && fixedEntries.some(entry => entry.mon.lent))) return {combos: [], compared: 0, fillMembers: []};
@@ -1730,8 +1731,9 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   const progress = searchProgress(["개체별 전투", "교체 조합 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`, "접전 및 동종 개체 재검증", "적은 인원 검증", "메가 대안 비교"],
     progressContext.index, progressContext.total, progressContext.label);
   const excludeSpec = screen.excludeSpec ?? null;
-  const formSources = new Map([...candidates, ...(screen.formCandidates ?? []), ...(screen.restrictCandidates ? [] : screen.currentTeam ?? [])]
-    .map(mon => [mon.rosterIndex, mon]));
+  const formPool = screen.fillProjection ? screen.fillMons ?? []
+    : [...(screen.formCandidates ?? []), ...(screen.restrictCandidates ? [] : screen.currentTeam ?? []), ...candidates];
+  const formSources = new Map(formPool.map(mon => [mon.rosterIndex, mon]));
   const formEntries = includeMega && screen.megaInventory
     ? raidFormEntries(formSources.values(), screen.megaInventory, mon => makeEntry(project(mon)))
       .filter((entry) => !raidExclusionMatch(entry.mon, excludeSpec))
@@ -2150,7 +2152,7 @@ function* simulationTask({data}) {
       // 내 보유(·V) 탐색은 본 비교처럼 보유 개체의 메가진화 폼 후보(formCandidates + megaInventory)를
       // 함께 평가하고, 후보 제외(excludeSpec)도 폼 후보에 적용한다.
       const screen = {...opponent.screen, includeMega, currentTeam: [],
-        formCandidates: all ? [] : (data.screen?.formCandidates ?? []),
+        formCandidates: [],
         megaInventory: all ? null : (data.screen?.megaInventory ?? null),
         excludeSpec: data.screen?.excludeSpec ?? null,
         fullDexProjection: all, exactProjection: false, projectionAlternatives: true};
@@ -2213,10 +2215,10 @@ function* simulationTask({data}) {
     for (const [i, request] of requests.entries()) {
       slots.push(yield* slotTeamsTask(request, autoCandidates, data.dexEnd, level100,
         searchProgress(["개체 비교", "편성 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`], i, segments,
-          request.bay === undefined ? themes[request.theme].name : `${request.bay + 1}번 갱도`), deep, data.autoSwitch,
+          request.bay === undefined ? themes[request.theme].name : `${request.bay + 1}번 슬롯`), deep, data.autoSwitch,
         {allowExchanges, movableBays, restrictCandidates:data.restrictCandidates, miningStarts:starts, rankPolicy, candidateRules}));
     }
-    const stages = ["갱도별 편성 배정", "자리 교환 후보 비교", "전체 다시 배정", "시작 층별 보상 계산"];
+    const stages = ["슬롯별 편성 배정", "자리 교환 후보 비교", "전체 다시 배정", "시작 층별 보상 계산"];
     const report = searchProgress(stages, slots.length, segments);
     const plans = yield* completeExpeditionPlansTask(slots, {...data, objective}, report);
     const totals = expeditionLootTotals(data.undergroundPlates);
