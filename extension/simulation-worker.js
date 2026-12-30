@@ -2135,13 +2135,16 @@ function* simulationTask({data}) {
       // v0.5.6 (issue #76 steering): 후보 풀은 라디오(내 보유 · 내 보유 V · 전체 도감 V)에서 고른다.
       // keepRank = "내 보유 · 설정 기준"(실제 랭크 유지), 아니면 랭크만 V로 가정, 전체 도감 V는 Lv.100 가상.
       const keepRank = !all && data.keepRank === true;
-      // Owned V keeps the real level (only the rank is projected to V) and lent copies
-      // keep their actual rank / owner shiny bonus (v0.5.0 review #3); the full-dex
-      // V search is an explicit virtual Lv.100/rank V assumption.
+      // v0.5.7: Owned V projects own (non-lent) members to Lv.100 / rank V; lent copies keep
+      // their actual rank, level / owner shiny bonus (v0.5.0 review #3); the full-dex V
+      // search is an explicit virtual Lv.100/rank V assumption.
       // v0.5.6 (issue #76): 탐색 후보에서만 메가·원시폼을 거른다(includeMega OFF).
       // 전체 도감 V 는 가상 후보 목록 자체에 메가 폼이 들어 있으므로 패널이 거른다.
-      const projected = candidates.filter(megaAllowed)
-        .map(mon => ({...mon, rank: all || keepRank || mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));
+      const projected = candidates.filter(megaAllowed).map(mon => {
+        if (all) return {...mon, level: 100};
+        if (keepRank || mon.lent) return mon;
+        return {...mon, rank: 5, level: 100};
+      });
       const opponent = raidOpponentSnapshot({kind: "elite", threat: data.threat, screen: data.screen,
         stage: data.opponentTier ?? null});
       // 내 보유(·V) 탐색은 본 비교처럼 보유 개체의 메가진화 폼 후보(formCandidates + megaInventory)를
