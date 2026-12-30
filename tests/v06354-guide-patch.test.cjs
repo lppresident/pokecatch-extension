@@ -50,7 +50,7 @@ function cardBlock(id) {
   return sliceDetails(index, index.lastIndexOf("<details", at));
 }
 
-test("v0.6.354 bundle evidence and version markers (v0.5.9) are recorded", () => {
+test("v0.6.354 bundle evidence and version markers (v0.5.10) are recorded", () => {
   const doc = fs.readFileSync(path.join(root, "docs/v06354-bundle-diff.md"), "utf8");
   for (const text of [
     "app.a1d85fb417.js",
@@ -61,12 +61,12 @@ test("v0.6.354 bundle evidence and version markers (v0.5.9) are recorded", () =>
     "144건",
     "0.15",
   ]) assert.ok(doc.includes(text), "doc missing " + text);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.9");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.9");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.9$/m);
-  assert.ok(safari.includes('version: "0.5.9", site: "https://lppresident.github.io/pokecatch-extension"'));
-  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.9<'));
-  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.9<'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.10");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.10");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.10$/m);
+  assert.ok(safari.includes('version: "0.5.10", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.10<'));
+  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.10<'));
 });
 
 test("#guide-patch-06354 is the newest patch card with a key-points box and section bullets", () => {
