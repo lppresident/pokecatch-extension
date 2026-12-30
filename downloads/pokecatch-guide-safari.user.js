@@ -380,9 +380,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const level = Number(element?.textContent.match(/\d+/)?.[0]);
     return level >= 1 && level <= 100 ? level : 100;
   };
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+  const gameDayFormat = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts().map(({type, value}) => [type, value]));
+  });
+  const gameDay = date => Object.fromEntries(gameDayFormat.formatToParts(date).map(({type, value}) => [type, value]));
+  const parts = gameDay();
   const today = `${parts.year}-${parts.month}-${parts.day}`;
   const friendLendClock = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -1947,7 +1949,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen?.raidPower, screen?.raidHpPower, screen?.raidAllies,
     state.autoSwitch !== false, dexEnd,
     screen?.mode === "expedition" ? [today, remaining, bayCount, [...occupiedBays].map(([bay, slot]) =>
-      [bay, slot.theme, slot.id ?? slot.start ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
+      [bay, slot.theme, slot.id ?? slot.start ?? null, slot.end ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
     screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions, screen.unlocked, screen.badges, screen.activeRegion] : null];
   const battleKey = JSON.stringify(battleContext);
   const daycareContext = document.querySelector("#screen-pension.active") ? "pension"
@@ -2338,8 +2340,12 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const occupied = occupiedBays.get(bay);
     const saved = state.eventTeams?.[`under:${bay}`];
     const team = !occupied && Array.isArray(saved) ? saved : [];
+    const readyAt = Number.isFinite(occupied?.end) ? occupied.end : null;
+    const endDay = readyAt != null && readyAt > Date.now() ? gameDay(readyAt) : null;
     return { bay, theme: occupied?.theme ?? under.next?.[bay] ?? null, busy: Boolean(occupied),
       nextTheme: occupied ? under.next?.[bay] ?? null : null,
+      ...(occupied ? {readyAt, nextToday: !endDay || (endDay.year === parts.year &&
+        endDay.month === parts.month && endDay.day === parts.day)} : {}),
       team: team.map((uid) => expeditionMembers.get(uid) ?? null) };
   });
   if (["capture", "elite", "elite-league", "bloc", "candy", "daily-raid"].includes(screen?.mode)) {
@@ -10941,12 +10947,13 @@ function projectionLineupError(members, context = null) {
 // A busy slot's saved next theme can be redrawn if it conflicts when opened.
 function dailyExpeditionRequests(bays, remaining) {
   const slots = [], conflicts = expeditionThemeConflicts(bays);
-  for (const {bay, busy, theme, nextTheme} of bays ?? []) {
+  for (const {bay, busy, theme, nextTheme, nextToday, readyAt} of bays ?? []) {
+    if (busy && nextToday === false) continue;
     const saved = busy ? nextTheme : theme;
     if (!Object.hasOwn(themes,saved)) continue;
     const conflict = conflicts.get(bay);
     slots.push(conflict ? {...conflict,stage:"reserve",theme:null}
-      : {stage:busy?"next":"now",theme:saved,bay});
+      : {stage:busy?"next":"now",theme:saved,bay, ...(busy && Number.isFinite(readyAt) ? {readyAt} : {})});
   }
   slots.sort((a,b) => (a.stage==="now"?0:a.stage==="next"?1:2)-(b.stage==="now"?0:b.stage==="next"?1:2) || a.bay-b.bay);
   const unknown = Math.max(0, remaining - slots.length);
@@ -11273,11 +11280,15 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const excluded=new Set(excludedThemes);
   const skippedBays=requests.filter(row=>excluded.has(row.theme));
   const activeRequests=requests.filter(row=>!excluded.has(row.theme));
-  const known=activeRequests.filter(row=>row.theme).slice(0,remaining);
+  const availableRequests=activeRequests.filter(row=>row.theme);
+  const compareDepartureTimes=data.kind==="expedition-daily" && remaining>0 &&
+    availableRequests.length>remaining && availableRequests.some(row=>row.stage==="next");
+  const known=compareDepartureTimes ? availableRequests : availableRequests.slice(0,remaining);
   const skippedCount=Math.min(skippedBays.length, Math.max(0,remaining-known.length));
   // A skipped known bay is not an automatic reroll. Unknown draw paths
   // retain every possible theme, and excluded draws consume no Pokémon.
-  const noOpenPath=skippedBays.length && !activeRequests.some(row=>row.bay!=null);
+  const allAfterReset=data.bays?.length && data.bays.every(bay=>bay.busy && bay.nextToday===false);
+  const noOpenPath=allAfterReset || (skippedBays.length && !activeRequests.some(row=>row.bay!=null));
   const count=noOpenPath ? 0 : Math.max(0,remaining-known.length-skippedCount);
   const conflicts = requests.filter(row=>row.savedTheme).map(({bay,savedTheme,withBays})=>({bay,theme:savedTheme,withBays}));
   const paths = data.auditPaths ? data.auditPaths(count)
@@ -11370,7 +11381,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const rotate = (rows, i) => rows.slice(i).concat(rows.slice(0, i));
   for (let i = 1; i < known.length; i++) {
     propose([...rotate(now, i % (now.length || 1)), ...rotate(next, i % (next.length || 1))]);
-    if (known.length <= remaining) propose(rotate(known, i));
+    if (compareDepartureTimes || known.length <= remaining) propose(rotate(known, i));
   }
   // Explore both waiting and immediately dispatchable assignments. The
   // raid members remain in the shared pool for later slots and unknown draws.
@@ -11396,8 +11407,9 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   // Mix actual optimizer leaders, coverage counters, and existing teams.
   const byId = new Map(entries.map(entry => [id(entry), entry]));
   const currentSlots = [];
-  for (const [index, request] of now.entries()) {
-    report(0, index, now.length);
+  const independentRequests=compareDepartureTimes ? known : now;
+  for (const [index, request] of independentRequests.entries()) {
+    report(0, index, independentRequests.length);
     yield;
     const coverageOrder = ranked.get(request.theme);
     let optimizerOrder = coverageOrder;
@@ -11457,7 +11469,10 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
       yield;
     }
     verified.sort((a,b)=>Math.abs(a.mean-b.mean)>1e-9?b.mean-a.mean:expeditionTeamTieBreak(a.choice.team,b.choice.team));
-    currentSlots.push({request, teams:verified});
+    if (request.stage==="now") currentSlots.push({request, teams:verified});
+    if (compareDepartureTimes) for (const {choice} of verified.slice(0,2)) {
+      propose(rotate(known,index).slice(1),[],[{request,choice}]);
+    }
     yield;
   }
   const anchorCurrent=(yield* assignSlotsTask(currentSlots,Math.min(remaining,now.length),"sum"))
@@ -11478,6 +11493,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   }
   const sum = (rows, fn) => rows.reduce((total, row) => total + fn(row), 0);
   function compare(a, b) {
+    if (compareDepartureTimes) return b.assigned.length-a.assigned.length || b.value-a.value || b.now-a.now || b.floors-a.floors;
     if (raidPlanning) return b.assigned.length-a.assigned.length ||
       Number(b.now>0)-Number(a.now>0) || b.value-a.value || b.now-a.now || b.runs-a.runs ||
       b.lent-a.lent || b.lootBonus-a.lootBonus;
@@ -11526,7 +11542,11 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   }
   const screened = yield* screen([...options.values()], Math.min(paths.length, Object.keys(themes).length), 1, data.quickRefresh ? 160 : 420);
   const readyAnchor = raidPlanning ? screened.find(option=>option.now>0) : null;
-  const finalOptions = yield* screen([...new Set([anchor, ...(readyAnchor?[readyAnchor]:[]), ...screened.slice(0,data.quickRefresh?2:4)])], paths.length, 2, data.quickRefresh?300:650);
+  // Keep a verified comparison for each possible last departure.
+  const lastRunAlternatives=compareDepartureTimes && remaining===1 ? known
+    .map(request=>screened.find(option=>option.assigned[0]?.request===request)).filter(Boolean) : [];
+  const finalOptions = yield* screen([...new Set([anchor, ...(readyAnchor?[readyAnchor]:[]), ...lastRunAlternatives,
+    ...screened.slice(0,data.quickRefresh?2:4)])], paths.length, 2, data.quickRefresh?300:650);
   // Recheck current assignments on identical final seeds before exchanging
   // today's guaranteed performance for uncertain future benefits.
   const confirmed=new Map();
@@ -11537,10 +11557,10 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   for(const option of finalOptions){
     const current=option.assigned.filter(({request})=>request.stage==="now");
     // Verify the same choices in the same order, then aggregate once all are cached.
-    for (const {choice} of current) yield* verify(choice);
+    for (const {choice} of compareDepartureTimes ? option.assigned : current) yield* verify(choice);
     option.currentValue=sum(current,({choice})=>confirmed.get(choice).value);
     option.currentFloors=sum(current,({choice})=>confirmed.get(choice).mean);
-    option.futureValue=sum(option.assigned.filter(({request})=>request.stage!=="now"),({choice})=>choice.preview.value)
+    option.futureValue=sum(option.assigned.filter(({request})=>request.stage!=="now"),({choice})=>(compareDepartureTimes ? confirmed.get(choice) : choice.preview).value)
       +sum(option.future,rows=>sum(rows,choice=>choice.preview.value))/Math.max(1,paths.length);
     yield;
   }
@@ -11553,7 +11573,10 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     const margin=objective==="floors"?5:.05;
     return !loss || (loss<=cap && futureGain>=1.5*loss && futureGain-loss>=margin);
   }
-  const best=raidPlanning ? finalOptions.sort((a,b)=>b.assigned.length-a.assigned.length ||
+  const verifiedTotal=option=>option.currentValue+option.futureValue;
+  const departureOptions=compareDepartureTimes ? finalOptions.sort((a,b)=>b.assigned.length-a.assigned.length ||
+    verifiedTotal(b)-verifiedTotal(a) || b.now-a.now) : [];
+  const best=compareDepartureTimes ? departureOptions[0] : raidPlanning ? finalOptions.sort((a,b)=>b.assigned.length-a.assigned.length ||
     Number(b.now>0)-Number(a.now>0) ||
     (b.currentValue+b.futureValue)-(a.currentValue+a.futureValue)||b.now-a.now||b.runs-a.runs||b.lent-a.lent||b.lootBonus-a.lootBonus)[0] :
     finalOptions.filter(worthwhile).sort((a,b)=>b.now-a.now||
@@ -11593,7 +11616,14 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     expectedRuns: best.runs, expectedFloors: sum(future, row => row.preview.mean) / divisor,
     expectedValue: sum(future, row => row.preview.value) / divisor,
     loot: lootTotals(future.map(row => row.preview), divisor)};
-  return {plans, reserve, remaining, from, trials, objective, excludedThemes, skippedBays, ...(raidAware?{raidAware:true,raidCount:raidIds.size}:{}), loot: lootTotals([...plans, reserve]),
+  const departureAlternatives=remaining===1 && compareDepartureTimes ? known.flatMap(request=>{
+    const option=departureOptions.find(option=>option.assigned[0]?.request===request);
+    if (!option) return [];
+    const result=confirmed.get(option.assigned[0].choice);
+    return [{...request, mean:result.mean, value:result.value}];
+  }) : [];
+  return {plans, reserve, remaining, from, trials, objective, excludedThemes, skippedBays,
+    ...(departureAlternatives.length>1 ? {departureAlternatives} : {}), ...(raidAware?{raidAware:true,raidCount:raidIds.size}:{}), loot: lootTotals([...plans, reserve]),
     expectedFloors: reserve.expectedFloors + sum(plans, plan => plan.mean),
     expectedValue: reserve.expectedValue + sum(plans, plan => plan.expectedValue)};
 }
@@ -19462,6 +19492,11 @@ function renderDailyExpedition(result) {
     simulationLine(parent,`${objectiveNames[objective]??"도달층 합계"} 우선 · 하루 예상 도달층 합계 ${total.toFixed(1)}층`);
     if (objective!=="floors" && Number.isFinite(result.expectedValue)) simulationLine(parent,`하루 예상 목표 원석 ${expeditionLootCount(result.expectedValue)}`);
   }
+  if (result.departureAlternatives?.length) {
+    const alternatives = result.departureAlternatives.filter(row=>!plans.some(plan=>plan.bay===row.bay));
+    simulationLine(parent, "다른 출발 선택지 · " + alternatives.map(row=>
+      `${row.bay+1}번 ${themes[row.theme].name} ${row.stage==="now"?"지금":"완료 후"} ${row.mean.toFixed(1)}층`).join(" · "));
+  }
   if (fixed+expectedRuns<remaining-.01) simulationLine(parent,`예상 배정 가능 ${+(fixed+expectedRuns).toFixed(1)}/${remaining}회 · ${result.excludedThemes?.length ? "제외 테마 또는 후보 부족으로 미배정" : "일부 출전 조합이 부족해요."}`);
   if (result.raidAware) simulationLine(parent, `레이드 출전 후보 ${result.raidCount??0}마리 · 레이드 종료 시 재사용 가능 가정`);
   for (const plan of [...now,...waiting,...next]) {
@@ -19473,11 +19508,16 @@ function renderDailyExpedition(result) {
     if (objective!=="floors" && plan.bestFrom) lines.push(`${objectiveNames[objective]} 기준 추천 출발 · ${plan.bestFrom}층`);
     if (plan.lootBonus > 0) lines.push(`대여 보너스 · 전리품 +${Math.round(plan.lootBonus * 100)}% (팀 내 최대값)`);
     if(plan.waitRaid) lines.push("레이드 종료 후 출전 가능 여부를 확인하세요.");
-    if(plan.stage==="next") lines.push("현재 출전하지 말고 다음 테마가 확정되면 확인하세요.");
+    if(plan.stage==="next") {
+      if (Number.isFinite(plan.readyAt)) {
+        const ready = new Date(plan.readyAt).toLocaleTimeString("ko-KR", {hour:"numeric", minute:"2-digit"});
+        lines.push(`${ready} 종료 예정 · 보상 수령 후 테마를 확인하세요.`);
+      } else lines.push("탐험 종료 후 보상을 수령하고 테마를 확인하세요.");
+    }
     expeditionCard(parent, {
       key:`rec:daily:${plan.bay}:${plan.theme}:${trials}`, className:"exp-recommend-card",
       bay:plan.bay, title:themes[plan.theme].name,
-      stateLabel:plan.stage==="now"?(plan.waitRaid?"레이드 종료 후":result.raidAware?"즉시 출발":"지금 출전"):"다음(저장됨)",
+      stateLabel:plan.stage==="now"?(plan.waitRaid?"레이드 종료 후":result.raidAware?"즉시 출발":"지금 출전"):"슬롯 완료 후 출발",
       members:plan.team.map(expeditionMemberFromId), metric:mean,
       compare:currentMean!=null ? {current:currentMean,recommended:mean} : null,
       orderLine:expeditionOrderLine(orderComparison), lines,

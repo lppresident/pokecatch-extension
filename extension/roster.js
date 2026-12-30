@@ -36,9 +36,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const level = Number(element?.textContent.match(/\d+/)?.[0]);
     return level >= 1 && level <= 100 ? level : 100;
   };
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+  const gameDayFormat = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts().map(({type, value}) => [type, value]));
+  });
+  const gameDay = date => Object.fromEntries(gameDayFormat.formatToParts(date).map(({type, value}) => [type, value]));
+  const parts = gameDay();
   const today = `${parts.year}-${parts.month}-${parts.day}`;
   const friendLendClock = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -1603,7 +1605,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen?.raidPower, screen?.raidHpPower, screen?.raidAllies,
     state.autoSwitch !== false, dexEnd,
     screen?.mode === "expedition" ? [today, remaining, bayCount, [...occupiedBays].map(([bay, slot]) =>
-      [bay, slot.theme, slot.id ?? slot.start ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
+      [bay, slot.theme, slot.id ?? slot.start ?? null, slot.end ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
     screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions, screen.unlocked, screen.badges, screen.activeRegion] : null];
   const battleKey = JSON.stringify(battleContext);
   const daycareContext = document.querySelector("#screen-pension.active") ? "pension"
@@ -1994,8 +1996,12 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const occupied = occupiedBays.get(bay);
     const saved = state.eventTeams?.[`under:${bay}`];
     const team = !occupied && Array.isArray(saved) ? saved : [];
+    const readyAt = Number.isFinite(occupied?.end) ? occupied.end : null;
+    const endDay = readyAt != null && readyAt > Date.now() ? gameDay(readyAt) : null;
     return { bay, theme: occupied?.theme ?? under.next?.[bay] ?? null, busy: Boolean(occupied),
       nextTheme: occupied ? under.next?.[bay] ?? null : null,
+      ...(occupied ? {readyAt, nextToday: !endDay || (endDay.year === parts.year &&
+        endDay.month === parts.month && endDay.day === parts.day)} : {}),
       team: team.map((uid) => expeditionMembers.get(uid) ?? null) };
   });
   if (["capture", "elite", "elite-league", "bloc", "candy", "daily-raid"].includes(screen?.mode)) {

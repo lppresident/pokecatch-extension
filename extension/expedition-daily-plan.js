@@ -4,12 +4,13 @@
 // A busy slot's saved next theme can be redrawn if it conflicts when opened.
 function dailyExpeditionRequests(bays, remaining) {
   const slots = [], conflicts = expeditionThemeConflicts(bays);
-  for (const {bay, busy, theme, nextTheme} of bays ?? []) {
+  for (const {bay, busy, theme, nextTheme, nextToday, readyAt} of bays ?? []) {
+    if (busy && nextToday === false) continue;
     const saved = busy ? nextTheme : theme;
     if (!Object.hasOwn(themes,saved)) continue;
     const conflict = conflicts.get(bay);
     slots.push(conflict ? {...conflict,stage:"reserve",theme:null}
-      : {stage:busy?"next":"now",theme:saved,bay});
+      : {stage:busy?"next":"now",theme:saved,bay, ...(busy && Number.isFinite(readyAt) ? {readyAt} : {})});
   }
   slots.sort((a,b) => (a.stage==="now"?0:a.stage==="next"?1:2)-(b.stage==="now"?0:b.stage==="next"?1:2) || a.bay-b.bay);
   const unknown = Math.max(0, remaining - slots.length);
@@ -336,11 +337,15 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const excluded=new Set(excludedThemes);
   const skippedBays=requests.filter(row=>excluded.has(row.theme));
   const activeRequests=requests.filter(row=>!excluded.has(row.theme));
-  const known=activeRequests.filter(row=>row.theme).slice(0,remaining);
+  const availableRequests=activeRequests.filter(row=>row.theme);
+  const compareDepartureTimes=data.kind==="expedition-daily" && remaining>0 &&
+    availableRequests.length>remaining && availableRequests.some(row=>row.stage==="next");
+  const known=compareDepartureTimes ? availableRequests : availableRequests.slice(0,remaining);
   const skippedCount=Math.min(skippedBays.length, Math.max(0,remaining-known.length));
   // A skipped known bay is not an automatic reroll. Unknown draw paths
   // retain every possible theme, and excluded draws consume no Pokémon.
-  const noOpenPath=skippedBays.length && !activeRequests.some(row=>row.bay!=null);
+  const allAfterReset=data.bays?.length && data.bays.every(bay=>bay.busy && bay.nextToday===false);
+  const noOpenPath=allAfterReset || (skippedBays.length && !activeRequests.some(row=>row.bay!=null));
   const count=noOpenPath ? 0 : Math.max(0,remaining-known.length-skippedCount);
   const conflicts = requests.filter(row=>row.savedTheme).map(({bay,savedTheme,withBays})=>({bay,theme:savedTheme,withBays}));
   const paths = data.auditPaths ? data.auditPaths(count)
@@ -433,7 +438,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const rotate = (rows, i) => rows.slice(i).concat(rows.slice(0, i));
   for (let i = 1; i < known.length; i++) {
     propose([...rotate(now, i % (now.length || 1)), ...rotate(next, i % (next.length || 1))]);
-    if (known.length <= remaining) propose(rotate(known, i));
+    if (compareDepartureTimes || known.length <= remaining) propose(rotate(known, i));
   }
   // Explore both waiting and immediately dispatchable assignments. The
   // raid members remain in the shared pool for later slots and unknown draws.
@@ -459,8 +464,9 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   // Mix actual optimizer leaders, coverage counters, and existing teams.
   const byId = new Map(entries.map(entry => [id(entry), entry]));
   const currentSlots = [];
-  for (const [index, request] of now.entries()) {
-    report(0, index, now.length);
+  const independentRequests=compareDepartureTimes ? known : now;
+  for (const [index, request] of independentRequests.entries()) {
+    report(0, index, independentRequests.length);
     yield;
     const coverageOrder = ranked.get(request.theme);
     let optimizerOrder = coverageOrder;
@@ -520,7 +526,10 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
       yield;
     }
     verified.sort((a,b)=>Math.abs(a.mean-b.mean)>1e-9?b.mean-a.mean:expeditionTeamTieBreak(a.choice.team,b.choice.team));
-    currentSlots.push({request, teams:verified});
+    if (request.stage==="now") currentSlots.push({request, teams:verified});
+    if (compareDepartureTimes) for (const {choice} of verified.slice(0,2)) {
+      propose(rotate(known,index).slice(1),[],[{request,choice}]);
+    }
     yield;
   }
   const anchorCurrent=(yield* assignSlotsTask(currentSlots,Math.min(remaining,now.length),"sum"))
@@ -541,6 +550,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   }
   const sum = (rows, fn) => rows.reduce((total, row) => total + fn(row), 0);
   function compare(a, b) {
+    if (compareDepartureTimes) return b.assigned.length-a.assigned.length || b.value-a.value || b.now-a.now || b.floors-a.floors;
     if (raidPlanning) return b.assigned.length-a.assigned.length ||
       Number(b.now>0)-Number(a.now>0) || b.value-a.value || b.now-a.now || b.runs-a.runs ||
       b.lent-a.lent || b.lootBonus-a.lootBonus;
@@ -589,7 +599,11 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   }
   const screened = yield* screen([...options.values()], Math.min(paths.length, Object.keys(themes).length), 1, data.quickRefresh ? 160 : 420);
   const readyAnchor = raidPlanning ? screened.find(option=>option.now>0) : null;
-  const finalOptions = yield* screen([...new Set([anchor, ...(readyAnchor?[readyAnchor]:[]), ...screened.slice(0,data.quickRefresh?2:4)])], paths.length, 2, data.quickRefresh?300:650);
+  // Keep a verified comparison for each possible last departure.
+  const lastRunAlternatives=compareDepartureTimes && remaining===1 ? known
+    .map(request=>screened.find(option=>option.assigned[0]?.request===request)).filter(Boolean) : [];
+  const finalOptions = yield* screen([...new Set([anchor, ...(readyAnchor?[readyAnchor]:[]), ...lastRunAlternatives,
+    ...screened.slice(0,data.quickRefresh?2:4)])], paths.length, 2, data.quickRefresh?300:650);
   // Recheck current assignments on identical final seeds before exchanging
   // today's guaranteed performance for uncertain future benefits.
   const confirmed=new Map();
@@ -600,10 +614,10 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   for(const option of finalOptions){
     const current=option.assigned.filter(({request})=>request.stage==="now");
     // Verify the same choices in the same order, then aggregate once all are cached.
-    for (const {choice} of current) yield* verify(choice);
+    for (const {choice} of compareDepartureTimes ? option.assigned : current) yield* verify(choice);
     option.currentValue=sum(current,({choice})=>confirmed.get(choice).value);
     option.currentFloors=sum(current,({choice})=>confirmed.get(choice).mean);
-    option.futureValue=sum(option.assigned.filter(({request})=>request.stage!=="now"),({choice})=>choice.preview.value)
+    option.futureValue=sum(option.assigned.filter(({request})=>request.stage!=="now"),({choice})=>(compareDepartureTimes ? confirmed.get(choice) : choice.preview).value)
       +sum(option.future,rows=>sum(rows,choice=>choice.preview.value))/Math.max(1,paths.length);
     yield;
   }
@@ -616,7 +630,10 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     const margin=objective==="floors"?5:.05;
     return !loss || (loss<=cap && futureGain>=1.5*loss && futureGain-loss>=margin);
   }
-  const best=raidPlanning ? finalOptions.sort((a,b)=>b.assigned.length-a.assigned.length ||
+  const verifiedTotal=option=>option.currentValue+option.futureValue;
+  const departureOptions=compareDepartureTimes ? finalOptions.sort((a,b)=>b.assigned.length-a.assigned.length ||
+    verifiedTotal(b)-verifiedTotal(a) || b.now-a.now) : [];
+  const best=compareDepartureTimes ? departureOptions[0] : raidPlanning ? finalOptions.sort((a,b)=>b.assigned.length-a.assigned.length ||
     Number(b.now>0)-Number(a.now>0) ||
     (b.currentValue+b.futureValue)-(a.currentValue+a.futureValue)||b.now-a.now||b.runs-a.runs||b.lent-a.lent||b.lootBonus-a.lootBonus)[0] :
     finalOptions.filter(worthwhile).sort((a,b)=>b.now-a.now||
@@ -656,7 +673,14 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     expectedRuns: best.runs, expectedFloors: sum(future, row => row.preview.mean) / divisor,
     expectedValue: sum(future, row => row.preview.value) / divisor,
     loot: lootTotals(future.map(row => row.preview), divisor)};
-  return {plans, reserve, remaining, from, trials, objective, excludedThemes, skippedBays, ...(raidAware?{raidAware:true,raidCount:raidIds.size}:{}), loot: lootTotals([...plans, reserve]),
+  const departureAlternatives=remaining===1 && compareDepartureTimes ? known.flatMap(request=>{
+    const option=departureOptions.find(option=>option.assigned[0]?.request===request);
+    if (!option) return [];
+    const result=confirmed.get(option.assigned[0].choice);
+    return [{...request, mean:result.mean, value:result.value}];
+  }) : [];
+  return {plans, reserve, remaining, from, trials, objective, excludedThemes, skippedBays,
+    ...(departureAlternatives.length>1 ? {departureAlternatives} : {}), ...(raidAware?{raidAware:true,raidCount:raidIds.size}:{}), loot: lootTotals([...plans, reserve]),
     expectedFloors: reserve.expectedFloors + sum(plans, plan => plan.mean),
     expectedValue: reserve.expectedValue + sum(plans, plan => plan.expectedValue)};
 }
