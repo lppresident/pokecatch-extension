@@ -942,7 +942,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     // Display-only destination floors, independent of reward preview and simulation inputs.
     currentFloors: [...occupiedBays].flatMap(([bay, slot]) =>
       !Number.isFinite(slot?.recalled) && Number.isSafeInteger(slot?.res?.floors) && slot.res.floors >= 0
-        ? [{bay, theme: slot.theme, floor: slot.res.floors}] : []),
+        ? [{bay, theme: slot.theme, floor: slot.res.floors, endAt: Number.isFinite(slot.end) ? slot.end : null}] : []),
     runs: revealExpeditions ? [...occupiedBays].flatMap(([bay, slot]) => {
       const result = slot?.res;
       if (!Number.isSafeInteger(result?.floors) || result.floors < 0 || !Number.isFinite(slot.end)) return [];
@@ -1670,6 +1670,8 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     return {
       takenAt: Date.now(), packed: packedRows,
       unlocked: Math.max(0, Math.floor(Number(state.adv?.unlocked) || 0)),
+      trainingLocation: state.adv && !state.adv.zone && !state.adv.tower && !state.adv.event && Number.isInteger(state.adv.chapter)
+        ? JSON.stringify([state.adv.chapter, state.adv.league?.reg ?? null, link?.side ?? null, link?.to ?? null]) : null,
       badges: Array.isArray(state.adv?.badges) ? state.adv.badges.length : 0,
       link, openSlots,
       mons: monsList, pension,

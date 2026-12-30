@@ -46,7 +46,11 @@ function readFarmMeterSnapshot(uid, requireAdventure = false) {
   const profile = JSON.stringify([save.trainer?.id, save.trainer?.tag, save.trainer?.since]);
   return {mon: valid ? {level, xp: progress, rank: Math.min(5, Math.max(0, Math.floor(Number(extras?.rank) || 0)))} : null,
     money: (Number(save.money) || 0) + (Number(stash?.money) || 0), items: Object.fromEntries(items), profile,
-    team, spent: save.stats?.spent ?? {}, location, unlocked: adventure?.unlocked, xpRegion: save.link?.side === "from" ? save.link.from : null,
+    team, spent: save.stats?.spent ?? {}, location,
+    knockouts: Number.isSafeInteger(save.stats?.ko) ? save.stats.ko : null,
+    trainingLocation: adventure && !adventure.zone && !adventure.tower && !adventure.event && Number.isInteger(adventure.chapter)
+      ? JSON.stringify([adventure.chapter, adventure.league?.reg ?? null, save.link?.to ? (save.link.side === "to" ? "to" : "from") : null, save.link?.to ?? null]) : null,
+    unlocked: adventure?.unlocked, xpRegion: save.link?.side === "from" ? save.link.from : null,
     at: Date.now()};
 }
 
@@ -130,6 +134,11 @@ async function advanceFarmMeter(saved, expectedAt, snapshot) {
       startLevel: start.mon?.level ?? null, endLevel: end.mon?.level ?? null,
       money: end.money - start.money, items: measuredFarmingItems(start.items, end.items)};
     if (start.trackTeamXp) result.teamXp = measuredTeamXp(start, end);
+    if (start.trainingLocation && start.trainingLocation === end.trainingLocation &&
+        Number.isSafeInteger(start.knockouts) && Number.isSafeInteger(end.knockouts) && end.knockouts > start.knockouts) {
+      result.trainingLocation = start.trainingLocation;
+      result.knockouts = end.knockouts - start.knockouts;
+    }
     result.balances = [start.money, end.money];
     if (start.spent && end.spent) result.goldSpent = measuredFarmingItems(start.spent, end.spent).filter(([, delta]) => delta > 0);
     return {history: [result, ...farmMeterHistory(saved)].slice(0, farmMeterHistoryLimit)};
