@@ -505,12 +505,13 @@ test("가상 편성 편집기: 빈 자리 탐색·제외·오래된 결과 차�
   assert.ok(rankPanel.includes("v1 저장 엔트리"));
   assert.ok(rankPanel.includes("lineup-legacy-note") || rankPanel.includes("legacyNote"));
   assert.ok(rankPanel.includes("lineup-pool-") && rankPanel.includes("lineup-team-search"));
-  // 워커 계약: 정확 계산(실제 레벨), 빈 자리 실제 개체 fillMons, 내 보유 V는 레벨 유지·전체 도감 V만 Lv.100
+  // 워커 계약: 정확 계산(실제 레벨), 빈 자리 실제 개체 fillMons, 내 보유 V는 Lv.100·랭크 V 가정(대여는 실제 유지), 전체 도감 V Lv.100
   assert.ok(simWorker.includes('if (kind === "lineup-exact" || kind === "lineup-fill") {'));
   assert.ok(simWorker.includes("fillMons: kind === \"lineup-fill\" ? (data.fillMons ?? []) : undefined"));
   assert.ok(simWorker.includes("(screen.fillMons ?? (screen.fillCandidates ?? [])"));
   assert.ok(simWorker.includes('if (kind === "elite-rank-five" || kind === "elite-rank-five-all") {'));
-  assert.ok(simWorker.includes(".map(mon => ({...mon, rank: all || keepRank || mon.lent ? mon.rank : 5, ...(all ? {level: 100} : {})}));"));
+  assert.ok(simWorker.includes("if (keepRank || mon.lent) return mon;"));
+  assert.ok(simWorker.includes("return {...mon, rank: 5, level: 100};"));
   assert.ok(simWorker.includes("fullDexProjection: all, exactProjection: false, projectionAlternatives: true"));
   assert.ok(simWorker.includes("function lineupMemberSummary(mon)"));
   // 카드에서 편집기 열기: 현재팀/추천팀/부분팀/최종 결과
@@ -572,9 +573,9 @@ test("제거된 비교 화면·Lv.100 가정·후보 필터·육성 비교 경�
 });
 
 /* ---------------- Safari 동기화 ---------------- */
-test("Safari 유저스크립트 v0.5.6: 새 모듈·6탭 마크업·CSS·버전 동기화", () => {
-  assert.ok(safari.includes("// @version      0.5.6"));
-  assert.ok(safari.includes('version: "0.5.6", site: "https://lppresident.github.io/pokecatch-extension"'));
+test("Safari 유저스크립트 v0.5.7: 새 모듈·6탭 마크업·CSS·버전 동기화", () => {
+  assert.ok(safari.includes("// @version      0.5.7"));
+  assert.ok(safari.includes('version: "0.5.7", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes("function safariSimulationWorker(safariSimulation);") || safari.includes("return safariSimulationWorker(safariSimulation);"));
   for (const [name, source] of [["sim-policy.js", policySrc], ["sim-settings.js", settingsSrc], ["simulation-common.js", read("extension/simulation-common.js")],
     ["rank-five-panel.js", rankPanel], ["fixed-simulator.js", fixedSrc], ["guide-navigation.js", navSrc],

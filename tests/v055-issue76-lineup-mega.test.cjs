@@ -1,4 +1,4 @@
-// v0.5.6 (issue #76) 회귀 테스트.
+// v0.5.7 (issue #76) 회귀 테스트.
 // ① 메가야도란 제외 후 lineup-fill(owned/all)에서 메가야도란 미등장 & 다른 메가(메가헤라크로스) 오제외 없음
 // ② includeMega:false 시 메가·원시폼 제외, 일반 야도란 정상 추천 (직접 고정한 메가 자리는 그대로 계산)
 // ③ "현재 화면"과 lineup-fill 이 같은 조합을 같은 승률로 평가 (야도란→메가야도란 폼 후보 포함)
@@ -77,7 +77,7 @@ function panelHarness() {
     },
     performance: {now: () => Date.now()}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0,
     clearInterval() {}, navigator: {}, URL, $: selector => getEl(selector),
-    chrome: {runtime: {getManifest: () => ({version: "0.5.6"})}},
+    chrome: {runtime: {getManifest: () => ({version: "0.5.7"})}},
     pokemonIcons: {label: (node, id, text) => { node.textContent = text; return node; }},
   });
   for (const file of panelModules) vm.runInContext(read("extension/" + file), ctx, {filename: file});
@@ -416,12 +416,12 @@ test("④ 진단 JSON extensionVersion 이 Chrome·Safari 모두에서 null 이 
     vm.runInContext(simPopup, ctx, {filename: "simulation-popup.js"});
     return ctx;
   };
-  const chromeCtx = mk({chrome: {runtime: {getManifest: () => ({version: "0.5.6"})}}});
-  assert.equal(vm.runInContext("simulationExtensionVersion()", chromeCtx), "0.5.6");
-  const safariShim = mk({chrome: {runtime: {getManifest: () => ({version: "0.5.6"})}}});
-  assert.equal(vm.runInContext("simulationExtensionVersion()", safariShim), "0.5.6");
-  const fallback = mk({chrome: {}, PKC_EXTENSION_VERSION: "0.5.6"});
-  assert.equal(vm.runInContext("simulationExtensionVersion()", fallback), "0.5.6");
+  const chromeCtx = mk({chrome: {runtime: {getManifest: () => ({version: "0.5.7"})}}});
+  assert.equal(vm.runInContext("simulationExtensionVersion()", chromeCtx), "0.5.7");
+  const safariShim = mk({chrome: {runtime: {getManifest: () => ({version: "0.5.7"})}}});
+  assert.equal(vm.runInContext("simulationExtensionVersion()", safariShim), "0.5.7");
+  const fallback = mk({chrome: {}, PKC_EXTENSION_VERSION: "0.5.7"});
+  assert.equal(vm.runInContext("simulationExtensionVersion()", fallback), "0.5.7");
   assert.ok(simPopup.includes("extensionVersion:simulationExtensionVersion()"));
   // Safari 유저스크립트 인라인 패널의 chrome shim 이 설치 버전을 노출한다.
   assert.ok(safari.includes("runtime: {getManifest: () => ({version: version ?? null})}"));
@@ -437,7 +437,7 @@ test("④ 진단 JSON extensionVersion 이 Chrome·Safari 모두에서 null 이 
     },
   };
   const ctx = vm.createContext({console, JSON, Math, Date, Intl, Number, String, Array, Object, Set, Map, RegExp, Error, Boolean,
-    document: doc, chrome: {runtime: {getManifest: () => ({version: "0.5.6"})}}, navigator: {}});
+    document: doc, chrome: {runtime: {getManifest: () => ({version: "0.5.7"})}}, navigator: {}});
   vm.runInContext(simPopup, ctx, {filename: "simulation-popup.js"});
   const parent = makeNode("div");
   ctx.__parent = parent;
@@ -445,7 +445,7 @@ test("④ 진단 JSON extensionVersion 이 Chrome·Safari 모두에서 null 이 
   const area = created.find(n => n.tagName === "TEXTAREA");
   assert.ok(area, "진단 textarea 가 없다");
   const parsed = JSON.parse(area.value);
-  assert.equal(parsed.extensionVersion, "0.5.6");
+  assert.equal(parsed.extensionVersion, "0.5.7");
 });
 
 /* ---------------- ⑤ 전체 도감 V 풀 · 라디오 · 탐색 버튼 · 진행률 ---------------- */

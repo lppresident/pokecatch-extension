@@ -505,9 +505,16 @@
       </div>
       <p id="lineup-editor-context" class="detail"></p>
       <details id="lineup-find-menu" class="lineup-find-menu">
-        <summary id="lineup-find-summary">탐색 옵션 · 가정 (전체 도감 V: 이로치·포록) ▾</summary>
+        <summary id="lineup-find-summary">탐색 옵션 · 후보 풀 · 가정 ▾</summary>
         <div class="lineup-find-actions">
-          <p id="lineup-find-hint" class="detail">전체 도감 V = 미보유 포함 · 최종진화체만 · Lv.100 / 랭크 V 가정. 이로치 가정·공격형 포록은 전체 도감 V 후보에 적용돼요.</p>
+          <p id="lineup-find-hint" class="detail">후보 풀에서 고른 풀에서 아래 탐색 버튼이 찾아요. 내 보유 V · Lv.100 = 보유 개체를 Lv.100 · 랭크 V로 가정(대여 개체는 실제 유지), 전체 도감 V = 미보유 포함 · 최종진화체만 · Lv.100 / 랭크 V 가정. 이로치 가정·공격형 포록은 전체 도감 V 후보에 적용돼요.</p>
+          <fieldset id="lineup-pool" class="lineup-pool" role="radiogroup" aria-label="탐색 후보 풀">
+            <legend>탐색 후보 풀</legend>
+            <label><input type="radio" name="lineup-search-pool" id="lineup-pool-owned" value="owned" checked> 내 보유 · 설정 기준</label>
+            <label><input type="radio" name="lineup-search-pool" id="lineup-pool-ownedV" value="ownedV"> 내 보유 V · Lv.100</label>
+            <label><input type="radio" name="lineup-search-pool" id="lineup-pool-all" value="all"> 전체 도감 V · Lv.100 (미보유 포함)</label>
+            <p id="lineup-pool-note" class="detail"></p>
+          </fieldset>
           <div class="rank-five-options">
             <label><input type="checkbox" id="lineup-all-shiny"> 이로치 가정</label>
             <label><input type="checkbox" id="lineup-all-taste"> 공격형 포록</label>
@@ -526,13 +533,6 @@
       </div>
       <p id="lineup-summary" class="detail"></p>
       <p id="lineup-error" class="detail" role="status"></p>
-      <fieldset id="lineup-pool" class="lineup-pool" role="radiogroup" aria-label="탐색 후보 풀">
-        <legend>탐색 후보 풀</legend>
-        <label><input type="radio" name="lineup-search-pool" id="lineup-pool-owned" value="owned" checked> 내 보유 · 설정 기준</label>
-        <label><input type="radio" name="lineup-search-pool" id="lineup-pool-ownedV" value="ownedV"> 내 보유 V (레벨 유지)</label>
-        <label><input type="radio" name="lineup-search-pool" id="lineup-pool-all" value="all"> 전체 도감 V · Lv.100 (미보유 포함)</label>
-        <p id="lineup-pool-note" class="detail"></p>
-      </fieldset>
       <div class="lineup-actions">
         <button type="button" id="lineup-all-v">전원 V</button>
         <button type="button" id="lineup-restore">원본 복원</button>
