@@ -905,3 +905,38 @@ test("키우미집의 이상한사탕 파란 테두리는 비효율 육성 대�
   assert.equal(doc.querySelector("[data-pkc-daycare-candy]"),null);
   stop();
 });
+
+test("입소 중인 우선 육성 카드에 현재 가족 생산자 전체 기준 ETA를 표시한다", () => {
+  const doc = createDocument('<input id="daycare-adventure-xp"><div id="daycare-xp-body"></div>');
+  const panel = loadPanelContext(doc);
+  const mon = (uid, id, level, fav = false) => ({uid, id, level, fav, xp: 0, rank: 3, shiny: true, reg: "kalos"});
+  const gallade = mon("gallade", 475, 55, true);
+  const megaGardevoir = mon("mega-gardevoir", 72821, 100);
+  panel.__save = kalosSave({
+    team: [], mons: [mon("gardevoir", 282, 65, true), mon("ralts", 280, 99)],
+    pension: {open: {slots: 4}, mons: [gallade, megaGardevoir, mon("mega-gallade", 74751, 100)].map(mon => ({mon}))},
+  });
+  const render = () => vm.runInContext("renderDaycareXp(daycareSnapshotFromSave(__save), {document})", panel);
+  const tile = uid => doc.querySelector(`[data-daycare-uid="${uid}"]`);
+  const eta = uid => tile(uid).querySelector(".daycare-current-eta");
+  const hours = analysis => analysis.families.flatMap(family => family.targets).find(target => target.uid === gallade.uid).beforeH;
+
+  const initial = render();
+  assert.equal(eta(gallade.uid), null);
+  tile(gallade.uid).click();
+  tile("gardevoir").click();
+  assert.equal(eta("gardevoir"), null, "PC에 있는 우선 육성 개체는 입소 ETA를 표시하지 않는다");
+  const label = `Lv.100까지 약 ${hours(initial).toFixed(1)}h`;
+  assert.equal(eta(gallade.uid).textContent, label);
+  doc.getElementById("daycare-adventure-xp").value = "800";
+  render();
+  assert.equal(eta(gallade.uid).textContent, label, "현재 입소 ETA에는 모험 XP나 가상 교체를 섞지 않는다");
+
+  panel.__save.pension.mons = panel.__save.pension.mons.filter(slot => slot.mon.uid !== megaGardevoir.uid);
+  const afterWithdrawal = render();
+  assert.ok(hours(afterWithdrawal) > hours(initial), "Lv.100 메가가디안도 엘레이드에게 가족 XP를 준다");
+  assert.equal(eta(gallade.uid).textContent, `Lv.100까지 약 ${hours(afterWithdrawal).toFixed(1)}h`);
+
+  tile(gallade.uid).click();
+  assert.equal(eta(gallade.uid), null);
+});
