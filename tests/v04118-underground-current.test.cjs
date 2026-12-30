@@ -24,6 +24,7 @@ function workerContext() {
       pkcDrainTask, slotTeamsTask, expeditionCurrentTask, expeditionCurrentContext, expeditionCurrentMemberKey,
       expeditionCurrentCombatKey, expeditionOrderVerificationTask, expeditionOrderPasses,
       expeditionOrderVerifySeeds, expeditionOrderSearchSeed, expeditionOrderThreshold,
+      adaptiveExpeditionPlan, dailyExpeditionRequests,
       setTrials: value => { trials = value; }})
   `, context, {filename: "simulation-worker.js"});
   return {context, api, messages};
@@ -31,6 +32,39 @@ function workerContext() {
 const {context, api, messages} = workerContext();
 const themeKey = Object.keys(api.themes)[0];
 const member = (id, uid, extra = {}) => ({...api.expeditionBaselineMon(id), rosterIndex: id, uid, key: uid, expedition: true, ...extra});
+
+test("one remaining expedition compares immediate departure with all saved themes that open today", () => {
+  const [a,b,d,e,f,g,h] = Object.keys(api.themes);
+  const candidates = [3,6,9].map(id=>({mon:member(id,"last"+id)}));
+  const compare = (floors, laterToday=true, remaining=1) => {
+    const bays = [
+      {bay:0,busy:true,theme:e,nextTheme:b,readyAt:120000,nextToday:laterToday},
+      {bay:1,busy:true,theme:f,nextTheme:d,readyAt:180000,nextToday:laterToday},
+      {bay:2,busy:false,theme:a},
+      {bay:3,busy:true,theme:g,nextTheme:h,readyAt:240000,nextToday:laterToday},
+    ];
+    return api.pkcDrainTask(api.adaptiveExpeditionPlan({
+      data:{kind:"expedition-daily",bays}, remaining, from:1, starts:[1],
+      requests:api.dailyExpeditionRequests(bays,remaining), entries:candidates, keys:[a,b,d,h],
+      ranked:new Map([a,b,d,h].map(theme=>[theme,candidates])),
+      id:entry=>entry.mon.rosterIndex, score:()=>1, compatible:()=>true, report:()=>{},
+      sample:function* (theme, _team, count) {
+        return {mean:floors[theme], trials:count, clearedFloors:Array(count).fill(floors[theme])};
+      },
+    }));
+  };
+  const scores = {[a]:280,[b]:339,[d]:322,[h]:316};
+  const waiting = compare(scores);
+  assert.equal(waiting.plans.length,1);
+  assert.equal(waiting.plans[0].stage,"next");
+  assert.equal(waiting.plans[0].bay,0);
+  assert.equal(waiting.plans[0].readyAt,120000);
+  assert.equal(waiting.expectedFloors,339);
+  assert.deepEqual(Array.from(waiting.departureAlternatives, row=>row.bay),[2,0,1,3]);
+  assert.equal(compare({...scores,[a]:350}).plans[0].stage,"now");
+  assert.equal(compare({...scores,[a]:339}).plans[0].stage,"now");
+  assert.equal(compare(scores,false).plans[0].theme,a);
+});
 
 test("expedition-current matches slotTeamsTask.currentTeams mean and range for the same team, theme, autoSwitch and seed", () => {
   for (const order of [[3, 6, 9], [9, 3, 6]]) {
