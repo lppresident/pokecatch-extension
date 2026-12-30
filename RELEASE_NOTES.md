@@ -1,3 +1,13 @@
+## 사이트 탭별 딥링크 주소 — 경로 주소·링크 복사 (2026-12-30 · 사이트 코드 변경 · 확장 버전 범프 없음)
+
+- 사이트 상단 탭 6개에 공유할 수 있는 **경로 주소**를 추가했습니다: `/briefing/` · `/locations/` · `/mega-tiers/` · `/rankings/` · `/guides/` · `/download/`. GitHub Pages는 정적 호스팅이라 서버 라우팅이 없으므로, 각 폴더의 `index.html`이 루트 페이지의 해당 탭 해시(`../#<해시>`)로 보내는 스텁입니다.
+- 스텁은 `location.replace("../" + location.search + "#<해시>")`로 쿼리스트링을 보존하고, 스크립트가 꺼져 있으면 `<noscript>` 안의 `<meta http-equiv="refresh">`와 본문 링크 폴백으로 이동합니다. 상대경로(`../`)만 씁니다.
+- 기존 해시 주소(`#briefing` 등)와 `navigation.js`의 해시 라우팅·`hashchange`·콘텐츠 렌더 완료(`pokecatch-guide-content-ready`) 뒤 라우팅은 그대로입니다. 해시 없는 루트는 지금처럼 `#briefing`을 보여 주고 주소창에도 `#briefing`을 남깁니다(`history.replaceState`, 기록 추가 없음).
+- 각 탭 섹션 헤더 오른쪽에 작은 **링크 복사** 버튼을 붙였습니다(`navigation.js`가 주입 · `.section-link-copy`). 지금 탭의 경로 주소를 복사하고, 클립보드가 막혀 있으면 예전 복사 방식 → 프롬프트 순으로 안내합니다.
+- 사이트 버전은 이미 오늘 날짜(`2026.12.30`)라 그대로이고, 확장 버전(`v0.5.9`)·ZIP·Safari 유저스크립트는 바꾸지 않았습니다(버전 규칙: 사이트 코드 변경 → 사이트 버전만).
+- `tests/site-tab-deeplink-urls.test.cjs` 회귀 테스트 10건 추가. `node --test tests/*.test.cjs` 393건·`python3 scripts/verify-release.py` 통과.
+- 목록·규칙: README "탭별 딥링크 주소 (2026-12-30)".
+
 ## 버전 정책 — 확장 버전과 사이트 버전 분리 (2026-12-30 · 확장 버전 범프 없음)
 
 - 공략·패치노트 카드를 `content/guide-board.json`으로 분리하고 사이트가 열 때 `fetch`로 읽어 렌더합니다. **콘텐츠만 추가할 때는 JSON만 고치면 되고 버전을 올리지 않습니다.**

@@ -18,6 +18,8 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ```
 .
 ├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.9 반영)
+├── briefing/ locations/ mega-tiers/ rankings/ guides/ download/
+│                                      # 탭별 딥링크 스텁 — 각 폴더의 index.html이 루트의 ../#<해시>로 보낸다(경로 주소)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── type-stat-top5.css / type-stat-top5.js / type-stat-top5-data.json  # 공략 모음 · 18타입 종합 스텟 TOP 5 (화력+내구 가중치, 432카드 JSON 동적 렌더링, 생성 스크립트 scripts/audit_type_stat_top5_v06354.js)
@@ -68,6 +70,24 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 - 사이트는 열 때 `content/guide-board.json`을 `fetch(…, {cache: "no-cache"})`로 읽어 렌더한다 — 캐시돼도 서버에 재검증(ETag)을 보내 새 콘텐츠가 바로 보인다.
 - fetch 실패(오프라인·로컬 `file://`)에서는 게시판에 안내와 **다시 불러오기** 버튼이 나온다.
+
+## 탭별 딥링크 주소 (2026-12-30)
+
+상단 탭 6개는 기존 해시 주소(`#briefing` 등)와 함께 **경로 주소**로도 바로 열 수 있습니다. GitHub Pages는 정적 호스팅이라 서버 라우팅이 없으므로, 각 슬러그 폴더의 `index.html`은 루트 페이지의 해당 해시로 보내는 얇은 스텁입니다.
+
+| 탭 | 경로 주소(공유용) | 기존 해시 주소 | 스텁 폴더 |
+| --- | --- | --- | --- |
+| 오늘 브리핑 | https://lppresident.github.io/pokecatch-extension/briefing/ | `#briefing` | `briefing/index.html` |
+| 맵·포켓몬 찾기 | https://lppresident.github.io/pokecatch-extension/locations/ | `#locations` | `locations/index.html` |
+| 메가·전설 | https://lppresident.github.io/pokecatch-extension/mega-tiers/ | `#mega-tiers` | `mega-tiers/index.html` |
+| 18타입 랭킹 | https://lppresident.github.io/pokecatch-extension/rankings/ | `#type-rankings` | `rankings/index.html` |
+| 공략 게시판 | https://lppresident.github.io/pokecatch-extension/guides/ | `#guides` | `guides/index.html` |
+| 확장 다운로드 | https://lppresident.github.io/pokecatch-extension/download/ | `#extension` | `download/index.html` |
+
+- 스텁 `index.html`은 `location.replace("../" + location.search + "#<해시>")` 스크립트(쿼리스트링 보존), `<noscript>` 안의 `<meta http-equiv="refresh">`, 본문 링크 폴백을 함께 둡니다. 모든 경로는 상대경로(`../`)라 하위 경로·로컬에서 열어도 루트 페이지를 가리킵니다.
+- 루트 `index.html`·해시 라우팅(`navigation.js`)은 그대로 동작합니다. 해시 없는 루트는 예전처럼 오늘 브리핑(`#briefing`)을 보여 주며, 주소창에는 `history.replaceState`로 `#briefing`만 남깁니다(뒤로 가기 기록은 늘리지 않음).
+- 각 탭 섹션 헤더 오른쪽의 **링크 복사** 버튼(`navigation.js`가 붙이며 `index.html` 마크업에는 없음 · `.section-link-copy` in `site-improvements.css`)은 그 탭의 경로 주소를 복사합니다. 클립보드가 막혀 있으면 예전 복사(`execCommand`) 방식을 거치고, 그래도 안 되면 주소를 프롬프트로 띄웁니다.
+- 슬러그 표는 `navigation.js`의 `tabDeepLinks` 하나에만 두고, 회귀 테스트(`tests/site-tab-deeplink-urls.test.cjs`)가 스텁·해시·슬러그가 서로 같은지 검사합니다. `download/`는 확장 프로그램 소스 폴더(`extension/`)·다운로드 폴더(`downloads/`)와 겹치지 않도록 고른 슬러그입니다. 슬러그 폴더에는 `index.html`만 두며 확장 ZIP 구성에는 들어가지 않습니다.
 
 ## 가상 편성 탐색 풀 UX·Lv.100 가정 (v0.5.7)
 - 가상 편성이 **0/6(전체 비움)**이어도 하단에 `이 풀에서 전체 팀 찾기 · <풀>` 버튼이 보이고, 누르면 고른 후보 풀에서 전체 팀을 탐색합니다(6/6은 `이 풀에서 팀 다시 찾기` 그대로).
