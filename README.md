@@ -16,7 +16,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.15 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.16 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── type-stat-top5.css / type-stat-top5.js / type-stat-top5-data.json  # 공략 모음 · 18타입 종합 스텟 TOP 5 (화력+내구 가중치, 432카드 JSON 동적 렌더링, 생성 스크립트 scripts/audit_type_stat_top5_v06354.js)
@@ -294,6 +294,19 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 - `downloads/pokecatch-guide-safari.user.js`는 버전별 파일명으로 나누지 **않습니다**. 유저스크립트의 `@updateURL`이 이 고정 주소를 가리키기 때문입니다. 버전별 백업은 Releases 첨부 파일로 남깁니다.
 - `extension/`은 `downloads/pokecatch-guide-extension.zip`을 압축 해제한 것과 **같은 내용**으로 유지합니다. 소스는 `extension/`에서 고치고, 빌드한 ZIP을 `downloads/`에 둡니다.
+
+## 18타입 랭킹 — 확장 팝업 `랭킹` 탭 · 사이트 상단 `18타입 랭킹` 섹션 (v0.5.16)
+
+- **확장 팝업**: 7번째 탭 **`랭킹`**(`data-guide-tab="typerank"`, 툴팁 `타입 랭킹`) 안에서 `공격`(최강 딜러) / `스탯`(종합 스텟) 세그먼트를 고르고, 타입 칩 18개+전체와 `옵션` 접이식(전체/물리/특수 · 메가 포함/제외 · 전설 포함/제외 · 스탯의 공포록 OFF/ON)을 쓴다. 기본값은 사이트와 같은 `전체 · 메가 포함 · 전설 포함 · 공포록 OFF`(공격은 공포록 토글 없음). 게임 연결·로그인과 무관하게 항상 활성이고, 데이터는 `extension/type-rankings-data.js`에 내장한다(네트워크 요청 없음). 탭 표시 라벨은 `화면·보스·도감·교환·전설·육성·랭킹` 7개 한 줄(짧은 라벨, 풀 이름은 `aria-label`·`title`).
+- **사이트**: 상단 `<nav class="guide-nav">`의 **`18타입 랭킹`**(`#type-rankings`) 섹션 — `main > section[id]`라 기존 해시 이동·스크롤 스파이가 그대로 동작한다. 공략 게시판 카드 `#guide-type-top5`·`#guide-type-stat-top5`는 그대로 두고, 새 섹션은 같은 데이터를 재사용한다(공격 = `#guide-type-top5` 정적 카드 복제, 스탯 = `type-stat-top5-data.json`). 렌더러는 `type-rankings.js` + `type-rankings.css`.
+- **행 안의 센 기술**: 모든 랭킹 행(사이트 두 카드·새 섹션·확장 팝업)에 그 포켓몬의 **자속 상위 기술 2개**를 바로 붙인다(`type-stat-top5-data.json`의 `moveNames`·`signatureMoves[id] = [moveNameIdx, typeIdx, cat(0=물리·1=특수), 위력, 명중×10, ...]`). 공격 행은 그 카드의 주력 기술을 빼고, 스탯 행은 보는 뷰(전체=점수순, 물리=물리 기술만, 특수=특수 기술만)에 맞춰 최대 2개. `scripts/audit_type_stat_top5_v06354.js`가 게임 번들(v0.6.354) `MOVES`/`learn`에서 공격 랭킹과 같은 공식(유효위력×명중÷100×자속1.5×공/특공)으로 뽑는다.
+- **공포록 ON 규칙(v0.5.16)**: 높은 쪽 **×1.2(올림)**, 낮은 쪽 **×0.8(버림)** — 예 97 → 117 / 77. 공＝특공 동률이면 **보고 있는 뷰의 스탯을 올림**(전체·물리 뷰 = 공격↑·특공↓, 특수 뷰 = 특공↑·공격↓; 기라티나 100/100 → 공 120↑·특공 80↓, 390.0). 생성기 `scripts/audit_type_stat_top5_v06354.js` · `type-stat-top5.js` · `type-rankings.js` · `extension/type-rankings.js`가 같은 규칙을 쓴다.
+
+### 타입 랭킹 데이터 갱신 (패치·랭킹 재계산 시)
+
+1. 공략 카드 갱신: `#guide-type-top5`(index.html 정적 216카드)와 `type-stat-top5-data.json`(스탯 432카드 + `moveNames`/`signatureMoves`)을 각 생성 스크립트로 다시 만든다 — `POKECATCH_APP=… POKECATCH_LANG=… node scripts/audit_type_stat_top5_v06354.js`.
+2. 확장 데이터 사본: `node scripts/build_type_rankings_data.js` → `extension/type-rankings-data.js` 재생성(`--check`로 최신 여부 확인, 테스트가 검사).
+3. `extension/popup.html`(탭·패널) · `popup.css` · `type-rankings.js`가 바뀌었으면 Safari 유저스크립트 내장 사본(마크업·CSS·데이터·렌더러)도 같은 내용으로 맞추고, `python3 scripts/build-extension.py`로 ZIP 재빌드 후 `python3 scripts/verify-release.py`.
 
 ## 설치 (사용자 안내)
 
