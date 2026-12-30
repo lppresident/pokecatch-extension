@@ -940,3 +940,91 @@ test("입소 중인 우선 육성 카드에 현재 가족 생산자 전체 기�
   tile(gallade.uid).click();
   assert.equal(eta(gallade.uid), null);
 });
+
+test("팀 컴퓨터의 PC 카드와 모험팀 카드에 같은 파란 테두리를 붙인다", () => {
+  const mon = {uid:"slow",id:475,level:95,xp:0,rank:5,shiny:true,fav:true,reg:"kalos"};
+  const save = kalosSave({team:[],mons:[mon]});
+  const doc = createDocument(`<div id="screen-team" class="active">
+    <div id="pc-grid"><div class="pc-cell" data-uid="slow"></div><div class="pc-cell ghost" data-uid="slow"></div></div>
+    <div id="team-slots"></div>
+  </div>`);
+  let draw;
+  const overlay = loadDaycare({document:doc, localStorage:{getItem:()=>JSON.stringify(save)}, setInterval:fn=>(draw=fn,1), clearInterval:()=>{}});
+  vm.runInContext(read("extension/daycare-xp-in-game.js"),overlay);
+  const stop = vm.runInContext("watchDaycareXpRecommendation(document)",overlay);
+  const marker = "[data-pkc-daycare-candy]";
+  assert.equal(doc.querySelectorAll(marker).length,1);
+  assert.equal(doc.querySelector(marker).dataset.uid,"slow");
+  doc.getElementById("pc-grid").replaceChildren();
+  doc.getElementById("team-slots").innerHTML = '<div class="slot" data-team-uid="slow"></div>';
+  save.team = ["slow"];
+  draw();
+  assert.equal(doc.querySelector(marker).dataset.teamUid,"slow");
+  doc.getElementById("screen-team").classList.remove("active");
+  draw();
+  assert.equal(doc.querySelector(marker),null);
+  stop();
+});
+
+test("현재 화면의 육성 패널은 측정·육성과 같은 입력과 우선 육성 상태를 유지한다", () => {
+  const doc = createDocument(`<div id="current-sim-host"></div><div id="current-daycare-host" hidden></div>
+    <div id="meter-daycare-host"><details id="daycare-xp"><input id="daycare-adventure-xp">
+      <button type="button" aria-pressed="true">엘레이드</button></details></div>`);
+  const popup = read("extension/popup.js");
+  const start = popup.indexOf("function placeDaycarePanel(");
+  const finish = popup.indexOf("function renderLegendHistory(",start);
+  const context = vm.createContext({game:{daycareContext:"team"}, $: selector=>doc.querySelector(selector), refreshDaycareXp(){}});
+  vm.runInContext(popup.slice(start,finish),context);
+  const panel = doc.getElementById("daycare-xp");
+  const input = doc.getElementById("daycare-adventure-xp");
+  input.value = "1234";
+  assert.equal(vm.runInContext('placeDaycarePanel("current")',context),true);
+  assert.equal(panel.parentElement.id,"current-daycare-host");
+  assert.equal(doc.getElementById("current-sim-host").hidden,true);
+  vm.runInContext('placeDaycarePanel("meter")',context);
+  assert.equal(panel.parentElement.id,"meter-daycare-host");
+  assert.equal(input.value,"1234");
+  assert.equal(panel.querySelector("button").getAttribute("aria-pressed"),"true");
+  assert.equal(vm.runInContext('game.daycareContext = null; placeDaycarePanel("current")',context),false);
+  assert.equal(doc.getElementById("current-sim-host").hidden,false);
+});
+
+test("입력 공란이면 800만을 적용하고 직접 입력한 XP로 Lv.5 개체의 배치가 달라진다", () => {
+  const doc = createDocument('<input id="daycare-adventure-xp"><div id="daycare-xp-body"></div>');
+  const panel = loadPanelContext(doc);
+  const mon = (uid,id,level,fav) => ({uid,id,level,fav,shiny:true,rank:0,reg:"kalos",xp:0});
+  const target = mon("small",475,5,true);
+  panel.__save = kalosSave({team:[],mons:[],pension:{open:{slots:4},mons:[target,mon("adult",282,100,false)].map(mon=>({mon}))}});
+  const render = () => vm.runInContext('daycarePriorityUids.add("small"); renderDaycareXp(daycareSnapshotFromSave(__save), {document})',panel);
+  const plan = () => doc.getElementById("daycare-xp-plan").textContent;
+  assert.equal(vm.runInContext('daycarePensionXpH(5,10,1)',panel),17280);
+  render();
+  assert.match(plan(), /모험팀 1\/6.*빈자리 · ✦ 엘레이드 Lv\.5 넣기/);
+  assert.match(plan(), /모험 8,000,000/);
+  doc.getElementById("daycare-adventure-xp").value="0.01";
+  render();
+  assert.match(plan(), /입소 변경 추천 없음/);
+  assert.doesNotMatch(plan(), /엘레이드 Lv\.5 넣기/);
+});
+
+test("키우미집과 현재 모험팀이 모두 찼을 때도 가족 생산자와 육성 개체의 맞교대를 비교한다", () => {
+  const panel = loadPanelContext(createDocument('<div id="daycare-xp-body"></div>'));
+  const mon = (uid,id,level,fav=false) => ({uid,id,level,fav,shiny:true,rank:0,reg:"kalos",xp:0});
+  const trainee = mon("small",475,5,true);
+  const producer = mon("gardevoir",282,100);
+  const team = [mon("lead",6,100), producer, mon("b",25,100),mon("c",130,100),mon("d",197,100),mon("e",248,100)];
+  panel.__save = kalosSave({team:team.map(mon=>mon.uid), mons:team,
+    pension:{open:{slots:4},mons:[trainee,mon("mega",74751,100),mon("alt",72821,100),mon("ditto",132,100)].map(mon=>({mon}))}});
+  const plan = vm.runInContext(`(() => {
+    const snapshot = daycareSnapshotFromSave(__save);
+    const priority = new Set(["small"]);
+    const analysis = daycareAnalyze(snapshot,{priorityUids:priority});
+    const result = daycareAdventurePlan(snapshot,analysis,priority,8_000_000);
+    return {swap:result.changes.map(({mon,out})=>[out?.uid,mon.uid]), pension:result.pension.map(mon=>mon.uid),
+      team:result.team.map(mon=>mon.uid), faster:result.eta.get("small") < result.passive.get("small")};
+  })()`,panel);
+  assert.deepEqual(JSON.parse(JSON.stringify(plan.swap)),[["gardevoir","small"]]);
+  assert.deepEqual(Array.from(plan.pension),["gardevoir","mega","alt","ditto"]);
+  assert.deepEqual(Array.from(plan.team),["lead","small","b","c","d","e"]);
+  assert.equal(plan.faster,true);
+});
