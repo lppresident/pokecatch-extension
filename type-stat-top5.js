@@ -2,6 +2,7 @@
 
 // 18타입 종합 스텟 TOP 5 (화력+내구 가중치) — 전체/물리/특수 · 메가 포함/제외 · 전설 포함/제외 · 공포록 OFF/ON
 // 카드 432장(18타입 × 3 × 2 × 2 × 2)은 type-stat-top5-data.json에서 읽어 현재 조합만 동적으로 그린다.
+// v0.5.16: 공포록 ON = 높은 쪽 ×1.2(올림)·낮은 쪽 ×0.8(버림), 공＝특공 동률이면 보는 뷰의 스탯을 올림 · 행마다 자속 상위 기술(센 기술) 2개 표시.
 (() => {
   const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => (
     {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]
@@ -9,25 +10,59 @@
   const round1 = (x) => Math.round(x * 10) / 10;
   const fmt = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
 
-  // 공포록 ON: 공격/특수공격 중 높은 쪽 ×1.2, 낮은 쪽 ×0.8 (같으면 1.0 그대로)
-  function adjustStats(stats, prok) {
+  // 공포록 보정: +20%는 올림, −20%는 버림 (게임에서 관측한 표시 규칙 — 예: 97 → 117 / 77).
+  // 정수 곱셈 뒤 나눠 부동소수 오차를 피한다(×12/10, ×8/10).
+  const prokUp = (n) => Math.ceil(n * 12 / 10);
+  const prokDown = (n) => Math.floor(n * 8 / 10);
+
+  // 공포록 ON: 높은 쪽 ×1.2(올림), 낮은 쪽 ×0.8(버림).
+  // 공＝특공 동률이면 보는 뷰의 스탯을 올림 — 전체·물리 뷰는 공격↑·특공↓, 특수 뷰는 특공↑·공격↓
+  function adjustStats(stats, cat, prok) {
     let atk = stats.atk;
     let spa = stats.spa;
     if (prok === "on") {
-      if (atk > spa) { atk = round1(atk * 1.2); spa = round1(spa * 0.8); }
-      else if (spa > atk) { spa = round1(spa * 1.2); atk = round1(atk * 0.8); }
+      if (atk > spa) { atk = prokUp(atk); spa = prokDown(spa); }
+      else if (spa > atk) { atk = prokDown(atk); spa = prokUp(spa); }
+      else if (cat === "spec") { atk = prokDown(atk); spa = prokUp(spa); }
+      else { atk = prokUp(atk); spa = prokDown(spa); }
     }
     return {hp: stats.hp, atk, spa, def: stats.def, spd: stats.spd};
   }
 
   // 전체 = HP + max(공, 특공) + 방×0.5 + 특방×0.5 / 물리 = HP + 공 + … / 특수 = HP + 특공 + … (스피드 ×0)
   function scoreOf(stats, cat, prok) {
-    const s = adjustStats(stats, prok);
+    const s = adjustStats(stats, cat, prok);
     const attack = cat === "phys" ? s.atk : cat === "spec" ? s.spa : Math.max(s.atk, s.spa);
     return round1(s.hp + attack + s.def * 0.5 + s.spd * 0.5);
   }
 
-  globalThis.typeStatTop5 = {adjustStats, scoreOf};
+  // 자속 상위 기술(센 기술): signatureMoves[id] = [moveNameIdx, typeIdx, cat(0=물리·1=특수), 위력, 명중×10, ...]
+  // 보는 뷰에 맞춰 최대 2개 — 전체는 점수순 그대로, 물리는 물리 기술만, 특수는 특수 기술만.
+  function signatureFor(json, id, view) {
+    const mv = json && json.signatureMoves && json.signatureMoves[id];
+    if (!mv || !mv.length) return [];
+    const out = [];
+    for (let i = 0; i < mv.length && out.length < 2; i += 5) {
+      const cat = mv[i + 2];
+      if (view === "phys" && cat !== 0) continue;
+      if (view === "spec" && cat !== 1) continue;
+      out.push({name: json.moveNames[mv[i]], type: json.typeOrder[mv[i + 1]], cat, power: mv[i + 3], acc: mv[i + 4] / 10});
+    }
+    return out;
+  }
+  function moveChipsHtml(json, id, view) {
+    const moves = signatureFor(json, id, view);
+    if (!moves.length) return "";
+    return '<span class="ts-moves">' + moves.map((m) => {
+      const typeName = json.typeKo[m.type] || m.type;
+      const catName = m.cat === 0 ? "물리" : "특수";
+      const acc = (Number.isInteger(m.acc) ? String(m.acc) : m.acc.toFixed(1));
+      return `<span class="ts-mv" title="${esc(m.name)} · 위력 ${m.power} · 명중 ${acc}% · ${catName} · ${esc(typeName)}">`
+        + `<i class="type-dot" style="--type-color:${json.typeColor[m.type] || "#b0acbd"}"></i>${esc(m.name)} <b>${m.power}</b><small>${m.cat === 0 ? "물" : "특"}</small></span>`;
+    }).join("") + "</span>";
+  }
+
+  globalThis.typeStatTop5 = {adjustStats, scoreOf, signatureFor};
 
   if (typeof document === "undefined") return;
   const post = document.querySelector("#guide-type-stat-top5");
@@ -76,7 +111,7 @@
 
   function statsHtml(p, cat, prok) {
     const base = {hp: p.s[0], atk: p.s[1], def: p.s[2], spa: p.s[3], spd: p.s[4]};
-    const a = adjustStats(base, prok);
+    const a = adjustStats(base, cat, prok);
     const items = [`<span class="ts-stat">HP ${fmt(a.hp)}</span>`];
     if (prok === "on") {
       const tie = a.atk === a.spa;
@@ -113,7 +148,7 @@
       + `<span class="ts-pos"><span class="ts-rank" data-rank="${rank}">${rank}</span>${tieBadge}</span>`
       + `<span class="ts-icon" data-ts-icon="${id}" data-ts-fallback="${p.num}" aria-hidden="true"></span>`
       + `<span class="ts-main"><span class="ts-name">${esc(p.n)}<span class="ts-types">${dots}</span></span>`
-      + `<span class="ts-stats">${statsHtml(p, activeCat, prok)}</span></span>`
+      + `<span class="ts-stats">${statsHtml(p, activeCat, prok)}</span>${moveChipsHtml(data, id, activeCat)}</span>`
       + `<span class="ts-score"><b>${score.toFixed(1)}</b><small>종합</small></span>`
       + `<span class="ts-bar" aria-hidden="true"><i style="--w:${pct.toFixed(1)}%"></i></span>`
       + `</li>`;

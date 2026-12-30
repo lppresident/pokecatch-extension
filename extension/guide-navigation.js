@@ -1,8 +1,8 @@
 "use strict";
 
-// v0.5.0: six equal top-level tabs (design §3.1).
-// current · boss · dex · trade · legends · meter
-const guideTabOrder = ["current", "boss", "dex", "trade", "legends", "meter"];
+// v0.5.0: equal top-level tabs (design §3.1) — v0.5.16: 7th tab 'typerank' (타입 랭킹).
+// current · boss · dex · trade · legends · meter · typerank
+const guideTabOrder = ["current", "boss", "dex", "trade", "legends", "meter", "typerank"];
 let activeGuideTab = "current";
 const guideTabHook = {handler: null, ready: false};
 
@@ -59,10 +59,10 @@ function setGuideTab(tab, {notify = true, focus = false} = {}) {
 }
 
 // Legacy callers ("game", "dex", "trade", "legends", "meter") keep working.
+// v0.5.16: 'typerank'는 게임 연결과 무관한 탭이라 게임이 끊겨도 화면으로 되돌리지 않는다.
 function showGuideView(view) {
   if (view === "game") {
-    if (activeGuideTab !== "current" && activeGuideTab !== "boss") setGuideTab("current");
-    else if (activeGuideTab === "dex" || activeGuideTab === "trade" || activeGuideTab === "legends" || activeGuideTab === "meter") setGuideTab("current");
+    if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank") setGuideTab("current");
     return;
   }
   if (view === "boss") { setGuideTab("boss"); return; }
