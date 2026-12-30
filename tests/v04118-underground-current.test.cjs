@@ -559,21 +559,21 @@ test("game destination floor is available independently of reward preview, witho
   assert.equal(ctx.expeditionActualFloor({...row,theme:"volcanic"},result.expeditionPreview),null);
 });
 
-test("manual current calculation sends exactly one bay and keeps other completed results",()=>{
+test("전체 계산은 완성된 슬롯을 한 요청에 보내고 취소 시 완료 결과를 유지한다",()=>{
   const {context,api}=panelState();
   const a=rowFor(0,"dark",["a","b","c"]), b=rowFor(1,"volcanic",["d","e","f"]);
-  setSnapshot(context,[a,b]);
+  const incomplete=rowFor(2,"dark",["g","h"]);
+  setSnapshot(context,[a,b,incomplete]);
   api.reconcileExpeditionCurrent();
   const state=api.expeditionCurrentState;
-  state.rows.set(0,{signature:api.expeditionRowSignature(a),status:"done",row:{mean:222,trials:100}});
   let payload;
   context.createSimulationWorker=()=>({postMessage(data){payload=data;},terminate(){}});
-  vm.runInContext(slice("function startExpeditionCurrent(bay)", "function failExpeditionCurrent("),context);
-  assert.equal(context.startExpeditionCurrent(),false,"no implicit all-bay calculation");
-  assert.equal(context.startExpeditionCurrent(1),true);
-  assert.deepEqual(Array.from(payload.bays, row=>row.bay),[1]);
-  assert.equal(state.rows.get(0).row.mean,222);
-  assert.equal(context.startExpeditionCurrent(0),false,"single active worker");
+  vm.runInContext(slice("function startExpeditionCurrent()", "function failExpeditionCurrent("),context);
+  assert.equal(context.startExpeditionCurrent(),true);
+  assert.deepEqual(Array.from(payload.bays, row=>row.bay),[0,1]);
+  assert.equal(state.rows.has(2),false);
+  assert.equal(context.startExpeditionCurrent(),false,"single active worker");
+  state.rows.set(0,{signature:api.expeditionRowSignature(a),status:"done",row:{mean:222,trials:100}});
   api.cancelExpeditionCurrent();
   assert.equal(state.rows.get(0).row.mean,222);
   assert.equal(state.rows.has(1),false);

@@ -42,10 +42,10 @@ function watchDaycareXpRecommendation(doc) {
       const result = readResult();
       const additions = result?.additionPlan?.flatMap(plan => plan.added) ?? [];
       const replacement = result?.replacementPlan ?? null;
-      const recommendations = additions.length ? additions : replacement?.candidate ? [replacement.candidate] : [];
+      const recommendations = replacement?.candidate ? [...additions, replacement.candidate] : additions;
       const recommendedUids = new Set(recommendations.map(mon => mon.uid));
       const replaceUids = new Set(replacement?.occupant?.uid ? [replacement.occupant.uid] : []);
-      for (const cell of doc.querySelectorAll("#pen-grid .pc-cell[data-uid], #pen-res .pen-res[data-uid]")) {
+      for (const cell of doc.querySelectorAll("#pen-grid .pc-cell[data-uid], #pen-res .pen-res[data-uid], #pen-mini .pen-res[data-uid]")) {
         const uid = cell.dataset.uid;
         if (recommendedUids.has(uid)) next.set(cell, "recommended");
         else if (replaceUids.has(uid)) next.set(cell, "replace");

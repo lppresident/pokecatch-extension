@@ -575,19 +575,22 @@ async function refreshGame(force = false) {
   }
 }
 
-async function simulateExpeditionBay(bay) {
-  if (mode !== "expedition" || expeditionTab() !== "current" || expeditionCurrentWorker || manualSimulationRequest) return;
-  manualSimulationRequest = true;
-  try {
-    if (await refreshGame(true) && mode === "expedition" && expeditionTab() === "current" &&
-        !expeditionCurrentWorker) startExpeditionCurrent(bay);
-  } finally {
-    manualSimulationRequest = false;
-  }
-}
-
 async function simulateFromGame(growth = false) {
-  if (mode === "expedition" && expeditionTab() === "current") return;
+  if (mode === "expedition" && expeditionTab() === "current") {
+    if (expeditionCurrentWorker) {
+      cancelExpeditionCurrent();
+      renderExpeditionCurrent();
+      return;
+    }
+    if (manualSimulationRequest) return;
+    manualSimulationRequest = true;
+    try {
+      if (await refreshGame(true)) startExpeditionCurrent();
+    } finally {
+      manualSimulationRequest = false;
+    }
+    return;
+  }
   if (simulationWorker) {
     if (mode === "expedition") expeditionAutoArmed = false;
     return clearSimulation();

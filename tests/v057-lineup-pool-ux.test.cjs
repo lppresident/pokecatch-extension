@@ -499,3 +499,74 @@ test("④ 예전 v0.4.118 초안 복원은 동작하지만 하단 안내 문구�
   assert.equal(out.note, "", "v0.4.118 안내 문구를 넣지 않는다");
   assert.ok(!out.status.includes("v0.4.118"), "하단 상태에 v0.4.118 문구가 뜨면 안 된다: " + out.status);
 });
+
+test("가상 편성에서 전원 V·공격형 포록·슬롯 비우기·원본 복원을 실행한다", () => {
+  const h = panelWithMon();
+  const out = h.run(`(() => {
+    const physical = __mon({id:214, rosterIndex:1, rank:2});
+    const special = __mon({id:80, rosterIndex:2, rank:3});
+    const lent = __mon({id:25, rosterIndex:3, rank:1, lent:true});
+    openLineupEditor({context:__ctx(), roster:[physical,special,lent], team:[{id:1},{id:2},{id:3}]});
+    rankNode("lineup-all-v").click();
+    rankNode("lineup-offensive-taste").click();
+    const edited = lineupEffectiveMembers().map(mon => [mon.rank, mon.taste?.up.atk, mon.taste?.up.spa, mon.taste?.h]);
+    rankNode("lineup-clear-slots").click();
+    const empty = lineupEffectiveMembers().length;
+    rankNode("lineup-restore").click();
+    return {edited, empty, restored:lineupEffectiveMembers().map(mon=>[mon.rank,mon.taste])};
+  })()`);
+  assert.deepEqual(json(out), {edited:[[5,25,0,"spa"],[5,0,25,"atk"],[1,null,null,null]],empty:0,restored:[[2,null],[3,null],[1,null]]});
+});
+
+test("전체 도감 탐색 중 가정을 변경하면 기존 워커 결과가 편성을 덮어쓰지 않는다", () => {
+  const h = panelWithMon();
+  const out = h.run(`(() => {
+    openLineupEditor({context:__ctx(),source:"blank"});
+    lineupStartSearch("all");
+    const worker = workers[0];
+    const mon = worker.requests[0].candidates[0];
+    const toggle = rankNode("lineup-all-shiny");
+    toggle.checked = true;
+    toggle.dispatch("change");
+    worker.onmessage({data:{result:{scenarios:[{best:{team:[{id:mon.rosterIndex}]}}]}}});
+    return {terminated:worker.terminated, slots:lineupEffectiveMembers().length};
+  })()`);
+  assert.deepEqual(json(out), {terminated:true, slots:0});
+});
+
+test("메가진화 후보는 보정된 원본과 같은 레벨·랭크를 쓰며 고정 개체를 다시 평가하지 않는다", () => {
+  const w = workerHarness();
+  w.ctx.__meta = {};
+  const data = w.run(`(() => {
+    const slow = __mon({id:80, rosterIndex:80, level:64, rank:1, shiny:true});
+    const other = __mon({id:130, rosterIndex:130});
+    const config = {threat:__threat(), opponentTier:6, trials:100, deep:false,
+      screen:{target:64801,zone:64801,size:6,level:100,night:true,chroma:2,
+      formCandidates:[slow],megaInventory:{shinyStones:{slowbronite:1},owned:[]}}};
+    const makeForms = raidFormEntries;
+    raidFormEntries = (pool, inventory, makeEntry) => {
+      const forms = makeForms(pool, inventory, makeEntry);
+      __meta.forms = forms.map(({mon}) => [mon.id,mon.level,mon.rank,mon.rosterIndex]);
+      return forms;
+    };
+    return {whole:{...config,kind:"elite-rank-five",candidates:[slow,other],keepRank:false},
+      fill:{...config,kind:"lineup-fill",modeKind:"elite",candidates:[{...slow,rosterIndex:-1}],fillMons:[other]}};
+  })()`);
+  assert.equal(w.runTask(data.whole).error, undefined);
+  assert.deepEqual(json(w.ctx.__meta.forms), [[70801,100,5,80]]);
+  assert.equal(w.runTask(data.fill).error, undefined);
+  assert.deepEqual(json(w.ctx.__meta.forms), []);
+});
+
+test("같은 개체는 제외하되 별도 개체의 합법적인 메가진화 폼은 비교할 수 있다", () => {
+  const h = panelWithMon();
+  const rows = h.run(`(() => {
+    const fixed = __mon({id:80, rosterIndex:1, rank:5});
+    const other = __mon({id:80, rosterIndex:2, rank:1, level:75});
+    game = {growthInventory:{normalStones:{slowbronite:1}}, ownedDex:[]};
+    candidates = [fixed, other];
+    lineupState.context = __ctx();
+    return lineupFillPool([fixed],"ownedV").map(({mon}) => [mon.rosterIndex,mon.level,mon.rank]);
+  })()`);
+  assert.deepEqual(json(rows), [[2,100,5]]);
+});
