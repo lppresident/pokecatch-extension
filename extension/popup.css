@@ -797,7 +797,12 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 .lineup-pool > #lineup-pool-note { margin: 0; }
 .lineup-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .lineup-actions > button { flex: 1 1 auto; min-height: 34px; padding: 5px 7px; font-size: .82rem; }
-.lineup-actions > #lineup-calculate { flex-basis: 100%; background: var(--amber); color: var(--bg); border-color: var(--amber); font-weight: 760; }
+.lineup-actions > #lineup-clear-slots { color: var(--muted); }
+.lineup-search-actions > button { color: var(--blue); border-color: var(--blue); }
+#lineup-calculate { width: 100%; min-height: 36px; background: var(--amber); color: var(--bg); border-color: var(--amber); font-weight: 760; }
+.daycare-plan-step { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); }
+.daycare-plan-step h4 { margin: 0 0 4px; font-size: .83rem; }
+.daycare-plan-step p { margin: 3px 0; }
 .match-summary { margin: 4px 0 0; font-weight: 700; color: var(--ink); }
 
 @media (max-width: 359px) {

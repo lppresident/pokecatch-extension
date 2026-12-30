@@ -325,7 +325,7 @@
             <p id="sim-eligibility" class="detail"></p>
             <div id="sim-actions">
               <button type="button" id="simulate">최적화</button>
-              <button type="button" id="lineup-blank" hidden>빈 가상 편성</button>
+              <button type="button" id="lineup-blank" hidden>가상 편성</button>
             </div>
             <p id="sim-depth-note" class="detail" hidden></p>
             <p id="sim-status" class="detail" role="status"></p>
@@ -492,8 +492,7 @@
         </details>
       </section>
       <details id="daycare-xp" open>
-        <summary>키우미집 경험치·배치 추천</summary>
-        <p class="detail">저장 데이터를 읽어 가족 단위 입소 배치·파트너 효율·사탕 환산을 계산해요. 읽기 전용이라 게임의 입소·퇴소·사탕·파트너를 바꾸지 않아요.</p>
+        <summary>육성 계획</summary>
         <label for="daycare-adventure-xp">모험 시간당 XP (1마리) <span class="daycare-xp-unit"><input id="daycare-adventure-xp" type="number" min="0" step="any" inputmode="decimal" placeholder="800">만 XP</span></label>
         <div id="daycare-xp-body"></div>
       </details>
@@ -533,13 +532,17 @@
       </div>
       <p id="lineup-summary" class="detail"></p>
       <p id="lineup-error" class="detail" role="status"></p>
-      <div class="lineup-actions">
+      <div class="lineup-actions" role="group" aria-label="편성 편집">
         <button type="button" id="lineup-all-v">전원 V</button>
+        <button type="button" id="lineup-offensive-taste" title="각 개체의 주력 공격 능력치를 올리고 반대 능력치를 내려요">공격형 포록</button>
         <button type="button" id="lineup-restore">원본 복원</button>
-        <button type="button" id="lineup-fill-search" hidden>빈 자리 조합 탐색</button>
-        <button type="button" id="lineup-team-search" hidden>이 풀에서 팀 다시 찾기</button>
-        <button type="button" id="lineup-calculate" class="lineup-calculate">이 편성으로 계산</button>
+        <button type="button" id="lineup-clear-slots">슬롯 전부 비우기</button>
       </div>
+      <div class="lineup-actions lineup-search-actions" role="group" aria-label="추천 후보 찾기">
+        <button type="button" id="lineup-fill-search" hidden>빈자리 후보 찾기</button>
+        <button type="button" id="lineup-team-search" hidden>이 풀에서 팀 다시 찾기</button>
+      </div>
+      <button type="button" id="lineup-calculate" class="lineup-calculate">현재 편성 승률 계산</button>
       <p id="lineup-status" class="detail" role="status"></p>
       <progress id="lineup-progress" aria-label="가상 편성 탐색 진행률" hidden></progress>
       <div id="lineup-results"></div>

@@ -376,7 +376,8 @@ function clearSimulation() {
   $("#farm-analysis-progress").hidden = true;
   $("#farm-compare-progress").hidden = true;
   $("#farm-substitute-progress").hidden = true;
-  $("#simulate").hidden = farm || expeditionCurrentTab;
+  $("#simulate").hidden = farm;
+  $("#simulate").disabled = false;
   const expeditionTabs = $("#exp-view-tabs");
   if (expeditionTabs) {
     expeditionTabs.hidden = !expeditionTeamView;
@@ -1708,59 +1709,46 @@ function expeditionCurrentCard(row, parent) {
   const actual = expeditionActualFloor(row, game?.expeditionPreview);
   const compareLine = (row.busy ? "예정 " + (actual === null ? "미확인" : actual + "층") + " · " : "") +
     "예측 " + (Number.isFinite(metric) ? metric.toFixed(1) + "층" : metricLabel);
-  const calculate = document.createElement("button");
-  calculate.type = "button";
-  calculate.className = "exp-card-toggle exp-card-calculate";
-  const active = expeditionCurrentState.activeBay === row.bay && Boolean(expeditionCurrentWorker);
-  calculate.textContent = active ? "취소" : stored?.status === "done" ? "재계산" : "계산";
-  calculate.disabled = !row.complete || (Boolean(expeditionCurrentWorker) && !active);
-  calculate.addEventListener("click", () => {
-    if (active) { cancelExpeditionCurrent(); renderExpeditionCurrent(); }
-    else void simulateExpeditionBay(row.bay);
-  });
   return expeditionCard(parent, {
     key: `current:${row.bay}`, className: "exp-current-card", bay: row.bay,
     title: expeditionThemeName(row.theme),
-    stateLabel, stateTone, members, metric, metricLabel, hideMetric: true, compareLine, calculate, orderLine, detail,
+    stateLabel, stateTone, members, metric, metricLabel, hideMetric: true, compareLine, orderLine, detail,
   });
-}
-function updateExpeditionCurrentButton() {
-  const button = $("#simulate");
-  if (!button) return;
-  if (mode === "expedition" && !showingGrowth() && !rankFiveForecast() && expeditionTab() === "current") {
-    button.hidden = true;
-  } else button.textContent = simulationButtonLabel(mode);
 }
 function updateExpeditionCurrentStatus() {
   if (mode !== "expedition" || showingGrowth() || rankFiveForecast() || expeditionTab() !== "current") return;
   const status = $("#sim-status");
-  if (!status) return;
-  const rows = expeditionRows();
-  const complete = rows.filter((row) => row.complete);
+  const button = $("#simulate");
+  const bar = $("#sim-progress");
+  const complete = expeditionRows().filter(row => row.complete);
   const state = expeditionCurrentState;
-  updateExpeditionCurrentButton();
+  const progress = state.running ? state.progress : null;
+  if (button) {
+    button.hidden = false;
+    button.disabled = !state.running && !complete.length;
+    button.textContent = state.running ? "계산 취소" : "현재 편성 전체 계산";
+  }
+  if (bar) {
+    bar.hidden = !progress;
+    if (progress) {
+      bar.max = 2 * progress.total;
+      bar.value = progress.done + (progress.phase === "order" ? progress.total : 0);
+    }
+  }
+  if (!status) return;
+  if (progress) {
+    const phase = progress.phase === "order" ? "순서 검증" : "현재 편성 계산";
+    const slot = Number.isInteger(progress.bay) ? ` · ${progress.bay + 1}번 슬롯` : "";
+    status.textContent = `${phase} ${progress.done}/${progress.total}${slot}`;
+    return;
+  }
   if (!complete.length) {
-    status.textContent = "완성된 3마리 편성이 없어 계산할 수 없어요. 게임에서 팀을 저장하거나 채우면 계산할 수 있어요.";
+    status.textContent = "게임에서 3마리 편성을 저장하면 계산할 수 있어요.";
     return;
   }
-  const done = complete.filter((row) => state.rows.get(row.bay)?.status === "done").length;
-  if (state.running && state.progress) {
-    const phase = state.progress.phase === "order" ? "순서 검증" : "현재 편성 계산";
-    status.textContent = state.progress.phase === "order"
-      ? `${phase} ${state.progress.done}/${state.progress.total} 완료 · 기본 결과 먼저 표시`
-      : `${phase} · ${state.activeBay + 1}번 편성`;
-    return;
-  }
-  if (state.failed.size) {
-    status.textContent = `${state.failed.size}개 편성을 계산하지 못했어요. 실패한 항목만 다시 시도할 수 있어요.`;
-    return;
-  }
-  if (done && done === complete.length) {
-    status.textContent = `편성별 1층 출발 재시뮬레이션 · ${selectedSimulationTrials()}회 · 현재 순서 기준`;
-    return;
-  }
-  if (done) { status.textContent = "각 카드에서 계산하거나 다시 계산할 수 있어요."; return; }
-  status.textContent = "각 카드의 계산 버튼으로 원하는 편성을 계산하세요.";
+  const done = complete.filter(row => state.rows.get(row.bay)?.status === "done").length;
+  status.textContent = state.failed.size ? `${state.failed.size}개 슬롯 계산 실패 · 전체 계산으로 다시 시도할 수 있어요.`
+    : done === complete.length ? `${done}개 슬롯 계산 완료` : `계산 가능한 슬롯 ${complete.length}개`;
 }
 function renderExpeditionCurrent() {
   const parent = $("#sim-results");
@@ -1791,13 +1779,13 @@ function renderExpeditionCurrent() {
   updateExpeditionCurrentStatus();
   if (scroller) scroller.scrollTop = scrollTop;
 }
-function startExpeditionCurrent(bay) {
+function startExpeditionCurrent() {
   if (mode !== "expedition" || showingGrowth() || rankFiveForecast() || expeditionTab() !== "current") return false;
   const snapshot = expeditionSnapshot();
   if (!snapshot) return false;
   reconcileExpeditionCurrent();
-  if (!Number.isInteger(bay) || expeditionCurrentWorker) return false;
-  const targets = snapshot.bays.map(expeditionCurrentRow).filter(row => row.complete && row.bay === bay);
+  if (expeditionCurrentWorker) return false;
+  const targets = snapshot.bays.map(expeditionCurrentRow).filter(row => row.complete);
   if (!targets.length) return false;
   let worker;
   try { worker = createSimulationWorker(); } catch {
@@ -1807,7 +1795,6 @@ function startExpeditionCurrent(bay) {
   const requestId = ++expeditionCurrentState.requestId;
   const trials = selectedSimulationTrials();
   expeditionCurrentWorker = worker;
-  expeditionCurrentState.activeBay = bay;
   expeditionCurrentState.running = true;
   expeditionCurrentState.progress = {phase: "base", done: 0, total: targets.length};
   expeditionCurrentState.calcKey = expeditionCurrentCalcKey();
@@ -1826,7 +1813,12 @@ function startExpeditionCurrent(bay) {
     console.warn("PokéCatch Guide / expedition-current worker", event?.message ?? event);
     failExpeditionCurrent("현재 편성 계산을 마치지 못했어요. 잠시 후 다시 시도해 주세요.");
   };
-  worker.postMessage(payload);
+  try {
+    worker.postMessage(payload);
+  } catch {
+    failExpeditionCurrent("현재 편성 계산을 시작하지 못했어요.");
+    return false;
+  }
   renderExpeditionCurrent();
   return true;
 }
@@ -2379,7 +2371,7 @@ function renderSimulation(kind, result) {
     if (slot.plan.lootBonus > 0) lines.push(`대여 보너스 · 전리품 +${Math.round(slot.plan.lootBonus * 100)}% (팀 내 최대값)`);
     const compareMean = keepCurrent ? null : (expeditionSlotCurrentMean(slot) ?? expeditionCurrentMeanForTheme(slot.theme, trials, slot.bay));
     expeditionCard($("#sim-results"), {key:cardKey, className:"exp-recommend-card", bay:slot.bay, title,
-      stateLabel:keepCurrent ? "현재 팀 유지" : assigned.length > 1 ? "갱도 전체 배정" : "추천팀",
+      stateLabel:keepCurrent ? "현재 팀 유지" : assigned.length > 1 ? "슬롯 전체 배정" : "추천팀",
       members:slot.plan.team.map(expeditionMemberFromId), metric:slot.plan.mean,
       compare:compareMean!=null ? {current:compareMean,recommended:slot.plan.mean} : null,
       orderLine:expeditionOrderLine(slot.plan.orderComparison), lines,

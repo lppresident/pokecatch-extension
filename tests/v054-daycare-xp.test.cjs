@@ -619,7 +619,7 @@ test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실�
   target("t1").click();
   assert.equal(target("t1").getAttribute("aria-pressed"), "true");
   assert.equal(target("f2").getAttribute("aria-pressed"), "false", "같은 가족의 다른 개체는 선택하지 않는다");
-  assert.match(doc.getElementById("daycare-xp-plan").textContent, /우선 육성 계획.*모험팀 유지 · 피카츄 Lv\.50.*파트너 유지 · 피카츄 Lv\.50/);
+  assert.match(doc.getElementById("daycare-xp-plan").textContent, /우선 육성 계획.*모험팀 1\/6.*파트너유지 · 피카츄 Lv\.50/);
   target("t1").click();
   assert.equal(target("t1").getAttribute("aria-pressed"), "false");
   assert.match(doc.getElementById("daycare-xp-plan").textContent, /효율순 추천 배치/);
@@ -694,6 +694,7 @@ test("UI: 자리가 꽉 차 교체만 추천될 때도 후보 금색·교체 대
     <div id="screen-pension" class="active">
       <div id="pen-sum"><span class="pen-ditto-status"></span></div>
       <div id="pen-res"><button class="pen-res" data-uid="p2"><span class="pen-lvl">Nv.20</span></button></div>
+      <div id="pen-mini"><button class="pen-res" data-uid="p2">피츄</button></div>
       <div id="pen-grid">
         <div class="pc-cell" data-uid="p1"><span class="lvl">Nv.100 ✦</span></div>
         <div class="pc-cell" data-uid="f2"><span class="lvl">Nv.30</span></div>
@@ -715,6 +716,7 @@ test("UI: 자리가 꽉 차 교체만 추천될 때도 후보 금색·교체 대
   const stop = vm.runInContext("watchDaycareXpRecommendation(document)", overlay);
   assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='p1']").getAttribute("data-pkc-daycare"), "recommended");
   assert.equal(doc.querySelector("#pen-res .pen-res[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
+  assert.equal(doc.querySelector("#pen-mini .pen-res[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
   assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='f2']").getAttribute("data-pkc-daycare"), null);
   stop();
 });
@@ -797,9 +799,9 @@ test("Safari 유저스크립트·팝업·매니페스트가 같은 계산기와 
   assert.deepEqual([...popup.matchAll(/data-guide-tab="([^"]+)"/g)].map(match => match[1]),
     ["current", "boss", "dex", "trade", "legends", "meter"]);
   // Dev 통합 패키지의 버전은 매니페스트·배포 메타데이터·Safari 헤더가 동일하다.
-  assert.equal(manifest.version, "0.5.7");
-  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.7");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.7$/m);
+  assert.equal(manifest.version, "0.5.8");
+  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.8");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.8$/m);
 });
 
 function scanJsonString(text, start) {
@@ -812,3 +814,28 @@ function scanJsonString(text, start) {
   }
   return {value: JSON.parse(text.slice(start, i + 1)), end: i + 1};
 }
+
+test("모험팀 추천은 우선 육성 개체를 배치하고 키우미집 추천 개체 및 실제 저장 데이터를 건드리지 않는다", () => {
+  const doc = createDocument('<div id="daycare-xp-body"></div>');
+  const panel = loadPanelContext(doc);
+  panel.__save = kalosSave();
+  const planned = vm.runInContext(`(() => {
+    const snapshot = daycareSnapshotFromSave(__save, 1000);
+    const before = JSON.stringify(snapshot);
+    const analysis = daycareAnalyze(snapshot);
+    const plan = daycareAdventurePlan(snapshot, analysis, new Set(["f2"]), 8_000_000);
+    return {team:plan.team.map(mon=>mon.uid), added:plan.changes.map(({mon})=>mon.uid),
+      buddy:plan.buddy?.uid, unchanged:before===JSON.stringify(snapshot)};
+  })()`, panel);
+  assert.deepEqual(JSON.parse(JSON.stringify(planned)), {team:["t1"],added:[],unchanged:true}, "같은 일반 개체는 중복 편성하지 않는다");
+  panel.__save.mons[3].id = 25;
+  panel.__save.mons[3].shiny = true;
+  panel.__save.mons[1].shiny = false;
+  const intended = vm.runInContext(`(() => {
+    const snapshot = daycareSnapshotFromSave(__save, 1000);
+    const analysis = daycareAnalyze(snapshot);
+    const plan = daycareAdventurePlan(snapshot, analysis, new Set(["t1"]), 8_000_000);
+    return {lead:plan.team[0].uid, buddy:plan.buddy?.uid, excluded:plan.team.every(mon=>mon.uid!=="f2")};
+  })()`, panel);
+  assert.deepEqual(JSON.parse(JSON.stringify(intended)), {lead:"t1",buddy:"t1",excluded:true});
+});
