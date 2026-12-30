@@ -4,9 +4,10 @@
  * Poke'Catch — 확장 팝업 '타입 랭킹' 탭 데이터 묶음 생성 스크립트 (v0.5.16)
  *
  * 두 랭킹을 한 파일 `extension/type-rankings-data.js`로 묶는다.
- *   - 공격(18개 타입별 최강 딜러 TOP 5) : index.html의 공략 카드 #guide-type-top5 정적 카드 216장
+ *   - 공격(18개 타입별 최강 딜러 TOP 5) : 공략 카드 #guide-type-top5 정적 카드 216장
+ *                                       — 콘텐츠는 content/guide-board.json (cards[id=guide-type-top5].html)에 있다.
  *                                       (18타입 × 전체/물리/특수 × 메가 포함/제외 × 전설 포함/제외, 각 1~8위)
- *                                       — 사이트 생성 스크립트(타입별 최강 딜러 재검증)가 index.html을 갱신하면 그대로 따라온다.
+ *                                       — 사이트 생성 스크립트(타입별 최강 딜러 재검증)가 갱신하면 그대로 따라온다.
  *   - 스탯(18타입 종합 스텟 TOP 5)      : type-stat-top5-data.json (432카드 = 18×3×2×2×2, 게임 v0.6.354)
  *                                       — scripts/audit_type_stat_top5_v06354.js 가 만든다.
  *
@@ -22,7 +23,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
-const INDEX = path.join(ROOT, "index.html");
+const CONTENT = path.join(ROOT, "content", "guide-board.json");
 const STAT_JSON = path.join(ROOT, "type-stat-top5-data.json");
 const OUT = path.join(ROOT, "extension", "type-rankings-data.js");
 
@@ -33,11 +34,14 @@ const MEGA = ["include", "exclude"];
 const LEGEND = ["include", "exclude"];
 
 function build() {
-  const index = fs.readFileSync(INDEX, "utf8");
+  const board = JSON.parse(fs.readFileSync(CONTENT, "utf8"));
+  const card = (board.cards || []).find((entry) => entry.id === "guide-type-top5");
+  if (!card) throw new Error("#guide-type-top5 card not found in content/guide-board.json");
+  const index = card.html;
   const stat = JSON.parse(fs.readFileSync(STAT_JSON, "utf8"));
 
   const start = index.indexOf('id="guide-type-top5"');
-  if (start < 0) throw new Error("#guide-type-top5 card not found in index.html");
+  if (start < 0) throw new Error("#guide-type-top5 card id not found in content/guide-board.json");
   const gridAt = index.indexOf("data-t5-grid", start);
   if (gridAt < 0) throw new Error("data-t5-grid not found in #guide-type-top5");
   const gridEnd = index.indexOf("data-t5-empty", gridAt);

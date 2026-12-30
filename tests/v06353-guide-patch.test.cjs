@@ -10,7 +10,8 @@ const root = path.join(__dirname, "..");
 // friend gauge formula, trade wishlist badge, underground type icon size, PC team tile size.
 // plus InsomniacPillow's 12/28 BATTLE TOWER FORMS GUIDE infographic card.
 // No data/CONFIG changes, so the extension data and simulator stay unchanged.
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
 const boardCss = fs.readFileSync(path.join(root, "guide-board.css"), "utf8");
 const dataSrc = fs.readFileSync(path.join(root, "extension/shiny-trade-data.js"), "utf8");

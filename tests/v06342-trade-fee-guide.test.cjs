@@ -12,7 +12,8 @@ const dataContext = vm.createContext({});
 vm.runInContext(dataSrc + "\nglobalThis.shinyTradeData = shinyTradeData;", dataContext);
 const data = dataContext.shinyTradeData;
 const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 
 test("v0.6.342 keeps the v0.6.34/v0.6.341 trade constants and updates only the build label", () => {
   assert.equal(data.build, "94ea9c5723");

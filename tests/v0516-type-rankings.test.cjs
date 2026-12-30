@@ -5,9 +5,10 @@ const path = require("node:path");
 const vm = require("node:vm");
 const {execFileSync} = require("node:child_process");
 const {createDocument} = require("./helpers/mini-dom.cjs");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
 const root = path.join(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
-const index = read("index.html");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 const popupHtml = read("extension/popup.html");
 const popupCss = read("extension/popup.css");
 const popupJs = read("extension/popup.js");

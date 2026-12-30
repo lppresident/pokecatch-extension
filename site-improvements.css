@@ -42,3 +42,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 .footer a { color: var(--aqua); }
 .footer a:hover { color: var(--ink); }
+
+/* 사이트 버전 배지(푸터): 확장 프로그램 버전과 별개 */
+.site-ver { color: var(--aqua); font-variant-numeric: tabular-nums; white-space: nowrap; }

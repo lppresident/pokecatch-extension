@@ -7,7 +7,8 @@
 | 배포 페이지 (GitHub Pages) | https://lppresident.github.io/pokecatch-extension/ |
 | 사파리 유저스크립트 (최신) | https://lppresident.github.io/pokecatch-extension/downloads/pokecatch-guide-safari.user.js |
 | 크롬 확장 ZIP (최신) | https://lppresident.github.io/pokecatch-extension/downloads/pokecatch-guide-extension.zip |
-| 버전 확인 JSON | https://lppresident.github.io/pokecatch-extension/downloads/extension-version.json |
+| 버전 확인 JSON (확장) | https://lppresident.github.io/pokecatch-extension/downloads/extension-version.json |
+| 사이트 버전 JSON | https://lppresident.github.io/pokecatch-extension/site-version.json |
 | Releases (버전별 백업) | https://github.com/lppresident/pokecatch-extension/releases |
 
 GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 회귀 테스트와 설치 파일 검증을 실행합니다.
@@ -21,6 +22,9 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
 ├── type-stat-top5.css / type-stat-top5.js / type-stat-top5-data.json  # 공략 모음 · 18타입 종합 스텟 TOP 5 (화력+내구 가중치, 432카드 JSON 동적 렌더링, 생성 스크립트 scripts/audit_type_stat_top5_v06354.js)
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
+├── site-version.json                  # 사이트 버전 {"version":"YYYY.MM.DD"} — 사이트 코드가 바뀔 때만 올림 (확장 버전과 별개)
+├── content/guide-board.json           # 공략 게시판 카드(패치 카드·공략 카드) — 사이트가 열 때 fetch로 읽어 렌더 (콘텐츠 추가 시 여기만 수정)
+├── guide-content.js                   # 공략 게시판 콘텐츠 런타임 로더 (content/guide-board.json → .gb-posts 렌더 · 실패 안내 · 재시도)
 ├── data.js, app.js, navigation.js, briefing.js, location-index.js, location-search.js,
 │   pokemon-icon-data.js, pokemon-icons.js, guide-art.js, guide-icons.js,
 │   daily-field-data.js, daily-field.js, guide-board.js, visit.js
@@ -36,6 +40,34 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 ├── tests/ 및 scripts/                 # 회귀 테스트·패키지 빌드/검증
 └── README.md
 ```
+
+## 버전 규칙 — 확장·사이트·콘텐츠 분리 (2026-12-30)
+
+버전은 세 가지로 나뉘고, **바꾼 것에 해당하는 버전만** 올린다.
+
+| 바꾼 것 | 올릴 버전 | 할 일 |
+| --- | --- | --- |
+| **공략·패치노트 콘텐츠만 추가** | 없음 | `content/guide-board.json`만 수정한다. 버전 범프·확장 재빌드·사이트 코드 변경 없음. |
+| **사이트 코드 변경** (index.html 마크·CSS·사이트 JS) | 사이트 버전만 | `site-version.json`과 `index.html` 푸터의 `[data-site-version]` 배지를 오늘 날짜(`YYYY.MM.DD`)로 올린다. 확장 버전은 그대로 둔다. |
+| **확장 코드 변경** (extension/ 소스·Safari 유저스크립트·ZIP) | 확장 버전만 | `extension/manifest.json` · `downloads/extension-version.json` · Safari `@version` · `index.html`의 **확장 다운로드 표기**(`nav-ver`·`version-badge`·`dl-ver`·`dl-meta`·유저스크립트 버전)를 올리고 ZIP을 재빌드한다. 사이트 버전은 그대로 둔다. |
+
+- 정말 한 변경에서 사이트와 확장을 함께 고칠 때만 두 버전을 같이 올린다.
+- `index.html`의 확장 다운로드 표기는 **확장 버전**을 보여 주고, 푸터의 `사이트 v….` 배지가 **사이트 버전**이다. 둘은 같을 필요가 없다.
+- `python3 scripts/verify-release.py`는 확장 버전 묶음(manifest·extension-version.json·Safari `@version`·ZIP·index.html 확장 다운로드 표기)과 사이트 버전(`site-version.json` == 푸터 배지)을 따로 검사한다.
+- `scripts/archive-release.sh`(main push 뒤 GitHub Releases 보관)는 확장 설치 파일(ZIP·Safari 유저스크립트)이 그대로면 새 릴리즈를 만들지 않고 끝난다. 확장 설치 파일을 바꾸고 버전을 안 올리면 실패한다.
+
+### 공략·패치노트 콘텐츠 추가하기 (버전 범프 없음)
+
+1. `content/guide-board.json`의 `cards` 배열을 고친다.
+   - 카드 한 장 = `{ "id": "guide-…", "category": "ranking|underground|tower|training|patch", "html": "<details …>…</details>" }`.
+   - **새 공략 카드**는 최신순이 되도록 `#guide-update-notes`와 그 패치 카드들 **뒤**(첫 공략 카드 앞)에 넣는다.
+   - **새 패치 카드**는 `"parent": "guide-update-notes"`를 붙여 `#guide-update-notes` 항목 바로 뒤(맨 위)에 넣는다. 부모 html의 `<!--guide-children-->` 자리에 렌더된다.
+   - `#guide-update-notes` 요약의 "패치 카드 N건 · vX까지"와 `updatedAt`도 그 카드 html 안에서 함께 고친다.
+2. `python3 scripts/verify-release.py`(JSON 스키마·카드 id 중복·index.html에 카드 마크업이 남지 않았는지 검사)와 `node --test tests/*.test.cjs`를 돌린다.
+3. 커밋·푸시·머지하면 끝. 버전·ZIP·Safari 스크립트는 건드리지 않는다.
+
+- 사이트는 열 때 `content/guide-board.json`을 `fetch(…, {cache: "no-cache"})`로 읽어 렌더한다 — 캐시돼도 서버에 재검증(ETag)을 보내 새 콘텐츠가 바로 보인다.
+- fetch 실패(오프라인·로컬 `file://`)에서는 게시판에 안내와 **다시 불러오기** 버튼이 나온다.
 
 ## 가상 편성 탐색 풀 UX·Lv.100 가정 (v0.5.7)
 - 가상 편성이 **0/6(전체 비움)**이어도 하단에 `이 풀에서 전체 팀 찾기 · <풀>` 버튼이 보이고, 누르면 고른 후보 풀에서 전체 팀을 탐색합니다(6/6은 `이 풀에서 팀 다시 찾기` 그대로).
@@ -304,7 +336,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ### 타입 랭킹 데이터 갱신 (패치·랭킹 재계산 시)
 
-1. 공략 카드 갱신: `#guide-type-top5`(index.html 정적 216카드)와 `type-stat-top5-data.json`(스탯 432카드 + `moveNames`/`signatureMoves`)을 각 생성 스크립트로 다시 만든다 — `POKECATCH_APP=… POKECATCH_LANG=… node scripts/audit_type_stat_top5_v06354.js`.
+1. 공략 카드 갱신: `#guide-type-top5`(`content/guide-board.json`의 `guide-type-top5` 카드, 정적 216카드)와 `type-stat-top5-data.json`(스탯 432카드 + `moveNames`/`signatureMoves`)을 각 생성 스크립트로 다시 만든다 — `POKECATCH_APP=… POKECATCH_LANG=… node scripts/audit_type_stat_top5_v06354.js`.
 2. 확장 데이터 사본: `node scripts/build_type_rankings_data.js` → `extension/type-rankings-data.js` 재생성(`--check`로 최신 여부 확인, 테스트가 검사).
 3. `extension/popup.html`(탭·패널) · `popup.css` · `type-rankings.js`가 바뀌었으면 Safari 유저스크립트 내장 사본(마크업·CSS·데이터·렌더러)도 같은 내용으로 맞추고, `python3 scripts/build-extension.py`로 ZIP 재빌드 후 `python3 scripts/verify-release.py`.
 
@@ -325,7 +357,7 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
    - 폴더를 다시 ZIP으로 묶어 `downloads/pokecatch-guide-extension.zip`을 교체합니다. 압축 안 최상위에 `pokecatch-guide-extension/` 폴더가 있고 그 안에 `manifest.json`이 오게 합니다.
    - `downloads/extension-version.json`을 `{"version":"새 버전"}`으로 갱신합니다.
    - 모든 JS 파일 `node --check` 통과 확인.
-3. **페이지** — `index.html`의 버전 배지와 `변경사항` 절을 새 버전으로 갱신합니다.
+3. **페이지** — `index.html`의 확장 다운로드 표기(`nav-ver`·`version-badge`·`dl-ver`·`dl-meta`·유저스크립트 버전)를 새 **확장** 버전으로 갱신하고 `#extension-changelog` 맨 위에 새 버전 항목을 추가합니다. 사이트 버전(`site-version.json`)은 확장 버전과 별개이므로 이때 올리지 않습니다(사이트 코드를 고쳤을 때만 올립니다).
 4. **커밋 & PR** — 회귀 테스트와 패키지를 검증하고 PR을 머지합니다. Pages 설정에 따라 배포됩니다.
 5. **릴리즈(자동)** — main push 회귀 검증 성공 후 `scripts/archive-release.sh`가 버전 태그와 Chrome/Safari 설치 파일을 GitHub Releases에 보관합니다. 기존 태그와 파일은 덮어쓰지 않습니다. [버전별 릴리즈](https://github.com/lppresident/pokecatch-extension/releases).
 6. 배포 확인 — https://lppresident.github.io/pokecatch-extension/ 와 Actions 실행 결과를 확인합니다. Pages 반영에 수십 초~1분 정도 걸릴 수 있습니다.

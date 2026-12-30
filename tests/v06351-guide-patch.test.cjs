@@ -8,7 +8,8 @@ const root = path.join(__dirname, "..");
 // Game v0.6.351 (build 94ea9c5723, app.a01ad7ce1a.js): creator one-time message modal,
 // trade picker grouped by demand, friend list 3h refresh, raid lent join, neverShiny egg rule.
 // No data/CONFIG changes other than DEV_WORD.ALL_BEFORE, so the extension data and simulator stay unchanged.
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
+const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
 const dataSrc = fs.readFileSync(path.join(root, "extension/shiny-trade-data.js"), "utf8");
 const dataContext = vm.createContext({});
