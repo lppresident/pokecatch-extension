@@ -151,17 +151,17 @@ test("Safari update check turns failed or malformed answers into error without t
 
 test("Safari markup carries the update notice, check button and direct userscript link", () => {
   const mount = safariMount();
-  assert.equal(mount.version, "0.5.10");
+  assert.equal(mount.version, "0.5.11");
   assert.equal(mount.site, SITE);
-  assert.match(safari, /^\/\/ @version\s+0\.5\.10$/m);
+  assert.match(safari, /^\/\/ @version\s+0\.5\.11$/m);
   const downloadUrl = safari.match(/^\/\/ @downloadURL\s+(\S+)$/m);
   assert.ok(downloadUrl, "@downloadURL metadata is missing");
   assert.equal(downloadUrl[1], USERSCRIPT_URL);
-  assert.ok(safari.includes(`version: "0.5.10", site: "https://lppresident.github.io/pokecatch-extension"`));
+  assert.ok(safari.includes(`version: "0.5.11", site: "https://lppresident.github.io/pokecatch-extension"`));
 
   const {markup, css} = mount;
   assert.ok(markup.includes('<div class="update-meta" aria-label="유저스크립트 버전">'));
-  assert.ok(markup.includes(`<span id="update-status" role="status">설치 v0.5.10 · 확인 중…</span>`));
+  assert.ok(markup.includes(`<span id="update-status" role="status">설치 v0.5.11 · 확인 중…</span>`));
   assert.ok(markup.includes('<a class="update-history" href="https://lppresident.github.io/pokecatch-extension/#extension-changelog" target="_blank" rel="noopener">업데이트 기록</a>'));
   assert.ok(markup.includes('<button id="check-update" type="button" aria-label="유저스크립트 버전 다시 확인">확인</button>'));
   assert.ok(markup.includes(`<a id="download-update" href="${USERSCRIPT_URL}" target="_blank" rel="noopener noreferrer" hidden>새 유저스크립트 받기</a>`));
