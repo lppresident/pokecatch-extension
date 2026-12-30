@@ -7,7 +7,7 @@ function watchDaycareXpRecommendation(doc, getCandyRatio = () => 5, getPreferenc
   const style = doc.createElement("style");
   style.textContent = `
     #pen-grid .pc-cell[data-pkc-daycare="recommended"],
-    #pc-grid .pc-cell[data-pkc-daycare="recommended"],
+    #pc-grid:not([data-pkc-pc-taste-border]) .pc-cell[data-pkc-daycare="recommended"],
     .slot[data-pkc-daycare="recommended"] {
       outline: 2px solid #e9b94f !important;
       outline-offset: -2px;
@@ -21,12 +21,12 @@ function watchDaycareXpRecommendation(doc, getCandyRatio = () => 5, getPreferenc
       outline-offset: -2px;
       box-shadow: inset 0 0 0 1px #ffd1d1 !important;
     }
-    [data-pkc-daycare-candy]:not([data-pkc-daycare]) {
+    [data-pkc-daycare-candy]:not([data-pkc-daycare], #pc-grid[data-pkc-pc-taste-border] *) {
       outline: 2px solid #6cafff !important;
       outline-offset: -2px;
       box-shadow: inset 0 0 0 1px #bde0ff !important;
     }
-    [data-pkc-daycare-candy][data-pkc-daycare] {
+    [data-pkc-daycare-candy][data-pkc-daycare]:not(#pc-grid[data-pkc-pc-taste-border] *) {
       box-shadow: inset 0 0 0 4px #6cafff !important;
     }
   `;
