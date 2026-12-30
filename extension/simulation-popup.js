@@ -30,6 +30,13 @@ function simulationModeTitle(kind, screen = game.screen) {
 
 const optimizationResults = new Map();
 const expeditionExcludePreference = "pokecatch-guide.expedition-excluded-themes";
+const expeditionRecommendationPreference = "pokecatch-guide.expedition-recommendation";
+function setExpeditionRecommendation(value) {
+  const select = $("#theme");
+  if (!select || ![...select.options].some(option => option.value === value && !option.disabled)) return;
+  select.value = value;
+  try { localStorage.setItem(expeditionRecommendationPreference, value); } catch {}
+}
 let expeditionExcluded = [];
 let syncExpeditionThemeExclusions = () => {};
 function setExpeditionThemeExclusions(values) {
@@ -85,6 +92,14 @@ function bindExpeditionThemeExclusions() {
   }
   syncExpeditionThemeExclusions=sync;
   sync();
+  try {
+    const previous = localStorage.getItem(expeditionRecommendationPreference);
+    if (previous) setExpeditionRecommendation(previous);
+  } catch {}
+  themeSelect.addEventListener("change", () => {
+    setExpeditionRecommendation(themeSelect.value);
+    resetSimulation();
+  });
 }
 
 // v0.5.0: the 육성 비교 / 상시 가상 편성(viewo tab) / Lv.100 가정 views are removed.
@@ -822,10 +837,10 @@ function renderExpeditionLoot(parent, forecasts) {
     const region = document.createElement("div");
     region.className = "sim-table";
     const table = document.createElement("table");
-    table.setAttribute("aria-label", withMining ? "출발층별 평균 원석과 예상 채굴 시간" : "출발층별 평균 원석 획득량");
+    table.setAttribute("aria-label", withMining ? "출발층별 평균 원석과 바위 채굴 시간" : "출발층별 평균 원석 획득량");
     const header = table.createTHead().insertRow();
     const labels = ["출발", ...shownGrades.map(grade => ({uncommon: "조금 드묾", rare: "드묾", legendary: "전설", mega: "지존"}[grade]))];
-    if (withMining) labels.push("예상 채굴");
+    if (withMining) labels.push("바위만");
     for (const label of labels) {
       const column = document.createElement("th");
       column.scope = "col";
@@ -863,7 +878,7 @@ function renderExpeditionLoot(parent, forecasts) {
   detail.append(summary);
   detail.append(buildLootTable(grades));
   parent.append(detail);
-  if (withMining) simulationLine(parent, "예상 채굴은 1층 전투 표본에서 출발층 이후의 바위 시간을 합산한 값이에요. 전투·이동·배속(×1/×3)은 실제 게임 검증 전이라 전체 소요 시간은 표시하지 않아요.");
+  if (withMining) simulationLine(parent, "바위만은 출발층 이후의 채굴 시간이에요. 귀환 시간에는 전투와 이동 시간도 들어가요.");
 }
 
 function renderExpeditionOrderComparison(parent, comparison) {
@@ -1545,6 +1560,12 @@ function expeditionCard(parent, spec) {
     const line = document.createElement("p");
     line.className = "exp-card-compare";
     line.textContent = spec.compareLine;
+    if (Number.isFinite(spec.endAt)) {
+      const timer = document.createElement("span");
+      timer.dataset.expeditionEnd = String(spec.endAt);
+      timer.textContent = expeditionReturnLabel(spec.endAt);
+      line.append(timer);
+    }
     article.append(line);
   }
   if (spec.orderLine) {
@@ -1665,10 +1686,18 @@ function expeditionSlotCurrentMean(slot) {
   return !current.reason && Array.isArray(current.team) && current.team.length === 3 &&
     Number.isFinite(current.mean) ? current.mean : null;
 }
-function expeditionActualFloor(row, preview) {
+function expeditionActualRun(row, preview) {
   if (!row.busy || !Array.isArray(preview?.currentFloors)) return null;
-  const actual = preview.currentFloors.find(run => run.bay === row.bay && run.theme === row.theme);
-  return Number.isSafeInteger(actual?.floor) && actual.floor >= 0 ? actual.floor : null;
+  return preview.currentFloors.find(run => run.bay === row.bay && run.theme === row.theme) ?? null;
+}
+function expeditionReturnLabel(endAt, now = Date.now()) {
+  const seconds = Math.ceil((endAt - now) / 1000);
+  return seconds <= 0 ? " · 귀환 완료" : ` · 남은 시간 ${Math.floor(seconds / 60)}분 ${seconds % 60}초`;
+}
+function tickExpeditionReturnTimes() {
+  for (const timer of document.querySelectorAll(".exp-current-card [data-expedition-end]")) {
+    timer.textContent = expeditionReturnLabel(Number(timer.dataset.expeditionEnd));
+  }
 }
 function expeditionCurrentCard(row, parent) {
   const stored = expeditionCurrentState.rows.get(row.bay);
@@ -1706,13 +1735,13 @@ function expeditionCurrentCard(row, parent) {
     if (row.busy) simulationLine(box, "탐험 중인 팀은 지금 능력치와 현재 순서로 1층부터 다시 계산한 값이에요. 실제 남은 탐험 결과가 아니며 편성이나 탐험을 바꾸지 않아요.");
     else if (!row.complete) simulationLine(box, row.reason === "no-theme" ? "게임에서 테마가 정해지면 계산할 수 있어요." : "게임에서 이 자리에 3마리를 저장하면 계산할 수 있어요.");
   };
-  const actual = expeditionActualFloor(row, game?.expeditionPreview);
-  const compareLine = (row.busy ? "예정 " + (actual === null ? "미확인" : actual + "층") + " · " : "") +
+  const actual = expeditionActualRun(row, game?.expeditionPreview);
+  const compareLine = (row.busy ? "예정 " + (actual?.floor == null ? "미확인" : actual.floor + "층") + " · " : "") +
     "예측 " + (Number.isFinite(metric) ? metric.toFixed(1) + "층" : metricLabel);
   return expeditionCard(parent, {
     key: `current:${row.bay}`, className: "exp-current-card", bay: row.bay,
     title: expeditionThemeName(row.theme),
-    stateLabel, stateTone, members, metric, metricLabel, hideMetric: true, compareLine, orderLine, detail,
+    stateLabel, stateTone, members, metric, metricLabel, hideMetric: true, compareLine, endAt: actual?.endAt, orderLine, detail,
   });
 }
 function updateExpeditionCurrentStatus() {
@@ -2066,7 +2095,7 @@ function renderExpeditionThemeAudit(result) {
     button.type = "button";
     button.textContent = `${themes[recommendation.theme].name} 제외하고 오늘 전체 보기`;
     button.addEventListener("click", () => {
-      $("#theme").value = "daily";
+      setExpeditionRecommendation("daily");
       setExpeditionThemeExclusions([...excludedThemes, recommendation.theme]);
     });
     expeditionCard(parent, {key:`rec:audit:${trials}:recommend:${recommendation.theme}`, className:"exp-recommend-card",

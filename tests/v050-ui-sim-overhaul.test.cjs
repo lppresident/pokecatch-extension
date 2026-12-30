@@ -527,7 +527,7 @@ test("가상 편성 편집기: 빈 자리 탐색·제외·오래된 결과 차�
 });
 
 /* ---------------- UG-01~06: 지하통로 회귀·원석 표·시간 ---------------- */
-test("지하통로: v0.4.118 개편 유지 + 원석 요약/전체 상세 분리 + 전체 시간 미검증 안내", () => {
+test("지하통로: v0.4.118 개편 유지 + 원석 요약/전체 상세 분리 + 바위 채굴과 귀환 시간 안내", () => {
   for (const needle of ["exp-view-tabs", "data-exp-view", "expedition-current", "expeditionRowSignature",
     "expeditionCurrentCalcKey", "renderExpeditionOrderComparison", "theme-audit", "renderExpeditionThemeAudit",
     "expeditionOrderLine", "renderExpeditionCopyComparison"]) {
@@ -541,7 +541,7 @@ test("지하통로: v0.4.118 개편 유지 + 원석 요약/전체 상세 분리 
   assert.ok(simPopup.includes('parent.append(buildLootTable(["rare", "legendary", "mega"]));'));
   assert.ok(simPopup.includes("detail.append(buildLootTable(grades));"));
   assert.ok(simPopup.includes('summary.textContent = "전체 원석 상세 (조금 드묾 포함)";'));
-  assert.ok(simPopup.includes("전체 소요 시간은 표시하지 않아요"));
+  assert.ok(simPopup.includes("귀환 시간에는 전투와 이동 시간도 들어가요."));
   assert.ok(!simPopup.includes("배속(×3) 시간"));
   assert.ok(simPopup.includes("function expeditionLootCount("));
   assert.ok(read("extension/expedition-loot.js").includes("geode"));

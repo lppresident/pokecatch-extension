@@ -72,7 +72,7 @@ const farmMeter = (() => {
       xpRows.push([measured.length === result.teamXp.length && measured.length ? "팀 XP 합계" : "비교 가능한 XP 합계",
         measured.length ? measured.reduce((sum, {xp}) => sum + xp, 0) : null, " XP", null]);
     }
-    const rows = [...xpRows, ...(measuredXp ? [["경험치", result.xp, " XP", null]] : []), ["골드", result.money, "", null],
+    const rows = [...xpRows, ...(Number.isSafeInteger(result.knockouts) ? [["처치", result.knockouts, "회", null]] : []), ...(measuredXp ? [["경험치", result.xp, " XP", null]] : []), ["골드", result.money, "", null],
       ...result.items.map(([id, change]) => [
         Object.hasOwn(farmMeterItemNames, id) ? farmMeterItemNames[id] : Object.hasOwn(farmItemNames, id) ? farmItemNames[id] : id,
         change, "개", id,
@@ -285,7 +285,10 @@ const farmMeter = (() => {
     void perform(async (id, saved) => {
       return advanceFarmMeter(saved, start?.at, uid => readFarmMeterTabSnapshot(id, uid));
     }, (next) => {
-      if (start) newestOpen = next.history[0].id;
+      if (start) {
+        newestOpen = next.history[0].id;
+        if (typeof refreshDaycareXp === "function") refreshDaycareXp();
+      }
     });
   });
   cancel.addEventListener("click", () => {
@@ -322,6 +325,11 @@ const farmMeter = (() => {
   setInterval(renderTimer, 1000);
   return {
     sync,
+    knockoutsPerHour(location) {
+      if (!location) return null;
+      const record = farmMeterHistory(state).find(row => row.trainingLocation === location && row.knockouts > 0 && row.elapsed > 0);
+      return record ? record.knockouts * 3600000 / record.elapsed : null;
+    },
     open,
     close() {
       if (!expanded) return;

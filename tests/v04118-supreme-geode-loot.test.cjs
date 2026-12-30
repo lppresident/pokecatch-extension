@@ -188,8 +188,8 @@ test("원석 표 헤더: 기본 요약은 조금 드묾을 숨긴 출발 | 드�
     {from: 150, uncommon: 2.32, rare: 2.81, legendary: 1.99, mega: 0.17, miningMs: 15000},
     {from: 100, uncommon: 3.1, rare: 3, legendary: 1.5, mega: 0.004, miningMs: 30000},
   ]);
-  assert.equal(withMining.aria, "출발층별 평균 원석과 예상 채굴 시간");
-  assert.deepEqual(withMining.head.map(c => c.text), ["출발", "드묾", "전설", "지존", "예상 채굴"]);
+  assert.equal(withMining.aria, "출발층별 평균 원석과 바위 채굴 시간");
+  assert.deepEqual(withMining.head.map(c => c.text), ["출발", "드묾", "전설", "지존", "바위만"]);
   assert.equal(withMining.head[3].title, "지존의 원석");
   assert.deepEqual(withMining.rows.map(r => r.map(c => c.text)), [
     ["1층", "3.43개", "1.8개", "0.13개", "45초"],
@@ -204,12 +204,12 @@ test("원석 표 헤더: 기본 요약은 조금 드묾을 숨긴 출발 | 드�
   assert.equal(withMining.rows[1][2].title, "이 원석의 최고 기댓값");
   assert.equal(withMining.rows[2][3].className, "");
   assert.equal(withMining.lines.length, 1);
-  assert.match(withMining.lines[0], /예상 채굴/);
-  assert.match(withMining.lines[0], /검증 전/);
+  assert.match(withMining.lines[0], /바위만/);
+  assert.match(withMining.lines[0], /전투와 이동/);
   // 접힌 전체 원석 상세에는 조금 드묾을 포함한 모든 등급이 그대로 보인다.
   assert.equal(withMining.detailTag, "DETAILS");
   assert.match(withMining.detailSummary, /전체 원석 상세/);
-  assert.deepEqual(withMining.detail.head.map(c => c.text), ["출발", "조금 드묾", "드묾", "전설", "지존", "예상 채굴"]);
+  assert.deepEqual(withMining.detail.head.map(c => c.text), ["출발", "조금 드묾", "드묾", "전설", "지존", "바위만"]);
   assert.equal(withMining.detail.head[4].title, "지존의 원석");
   assert.deepEqual(withMining.detail.rows.map(r => r.map(c => c.text)), [
     ["1층", "4.05개", "3.43개", "1.8개", "0.13개", "45초"],

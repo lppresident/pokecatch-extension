@@ -587,7 +587,7 @@ test("UI: 팝업 '측정·육성' 탭 패널이 가족·파트너·사탕·실�
   assert.ok(text.includes("✦ 라이츄 Lv.100"));
   assert.ok(text.includes("Lv.100까지"));
   assert.ok(text.includes("적용 XP/h"));
-  assert.match(text, /모험 Lv\.100까지 약 .*입력값 기준/);
+  assert.match(text, /현재 레벨 XP\/h · 가족 .* · 모험 /);
   assert.equal(vm.runInContext('parseDaycareAdventureXp("800")', panel), 8000000);
   assert.equal(vm.runInContext('parseDaycareAdventureXp("800.5")', panel), 8005000);
   assert.equal(vm.runInContext('parseDaycareAdventureXp("800만")', panel), null);
@@ -838,4 +838,70 @@ test("모험팀 추천은 우선 육성 개체를 배치하고 키우미집 추�
     return {lead:plan.team[0].uid, buddy:plan.buddy?.uid, excluded:plan.team.every(mon=>mon.uid!=="f2")};
   })()`, panel);
   assert.deepEqual(JSON.parse(JSON.stringify(intended)), {lead:"t1",buddy:"t1",excluded:true});
+});
+
+
+test("엘레이드 우선 육성은 Lv.100 가족 생산자를 유지하고 모험 XP에 따라 엘레이드의 입소만 바꾼다", () => {
+  const panel=loadPanelContext(createDocument('<div id="daycare-xp-body"></div>'));
+  const mon = (uid,id,level,fav=false) => ({uid,id,level,fav,shiny:true,rank:5,reg:"kalos",xp:0});
+  const gallade = mon("g",475,55,true);
+  const occupants = [mon("guard",282,100),mon("mega-guard",72821,100),mon("mega-g",74751,100),gallade];
+  panel.__save = kalosSave({team:[], mons:[mon("umbreon",197,50,true)], pension:{mons:occupants.map(mon=>({mon})),open:{slots:4}}});
+  const out = vm.runInContext(`(() => {
+    const snapshot = daycareSnapshotFromSave(__save);
+    const selected = new Set(["g"]);
+    const analysis = daycareAnalyze(snapshot, {priorityUids:selected});
+    const low = daycareAdventurePlan(snapshot,analysis,selected,100_000);
+    const high = daycareAdventurePlan(snapshot,analysis,selected,100_000_000);
+    return {swap:analysis.replacementPlan, lowPension:low.pension.map(m=>m.uid), highPension:high.pension.map(m=>m.uid),
+      highTeam:high.team.map(m=>m.uid), low:low.eta.get("g"), high:high.eta.get("g")};
+  })()`,panel);
+  assert.equal(out.swap,null);
+  assert.deepEqual(Array.from(out.lowPension),["guard","mega-guard","mega-g","g"]);
+  assert.deepEqual(Array.from(out.highPension),["guard","mega-guard","mega-g"]);
+  assert.deepEqual(Array.from(out.highTeam),["g"]);
+  assert.ok(out.high < out.low);
+});
+
+test("동일 레벨·랭크이면 측정한 KO 기준으로 마일스톤이 잦은 조금 드묾에 파트너가 배정된다", () => {
+  const panel=loadPanelContext(createDocument('<div id="daycare-xp-body"></div>'));
+  const mon = (uid,id) => ({uid,id,level:60,fav:true,shiny:false,rank:5,reg:"kalos",xp:0});
+  panel.__save=kalosSave({team:[], mons:[mon("a-legend",245),mon("z-uncommon",475)]});
+  const buddy = vm.runInContext(`(() => {
+    const snapshot=daycareSnapshotFromSave(__save);
+    return daycareAdventurePlan(snapshot,daycareAnalyze(snapshot),new Set(),2_000_000,600).buddy?.uid;
+  })()`,panel);
+  assert.equal(buddy,"z-uncommon");
+});
+
+test("모험·파트너 XP 속도는 한 정산 구간 안에 레벨이 오를 때도 다시 계산한다", () => {
+  const eta=run(`(() => {
+    const recipient = {uid:"g",id:475,level:50,xp:0,rank:5,ia:52,target:true};
+    const rates = {50:daycareXpToNext(50,"kalos",5)*4,51:daycareXpToNext(51,"kalos",5)*2};
+    return daycareSimulateGroup([recipient], [], "kalos", 10, mon=>rates[mon.level]).tickByUid.g;
+  })()`);
+  assert.equal(eta,0.75);
+});
+
+test("키우미집의 이상한사탕 파란 테두리는 비효율 육성 대상에 붙고 사탕이 없어지면 지워진다", () => {
+  const save=kalosSave({
+    team:[], buddy:{uid:null,ko:0},
+    mons:[
+      {uid:"slow",id:475,level:95,xp:0,rank:5,shiny:true,fav:true,reg:"kalos"},
+      {uid:"low",id:197,level:20,xp:0,rank:0,shiny:true,fav:true,reg:"kalos"},
+    ],
+  });
+  const doc=createDocument(`<div id="screen-pension" class="active"><div id="pen-grid">
+    <div class="pc-cell" data-uid="slow"></div><div class="pc-cell" data-uid="low"></div>
+  </div></div>`);
+  let tick;
+  const overlay=loadDaycare({document:doc, localStorage:{getItem:()=>JSON.stringify(save)}, setInterval:fn=>(tick=fn,1), clearInterval:()=>{}});
+  vm.runInContext(read("extension/daycare-xp-in-game.js"),overlay);
+  const stop=vm.runInContext("watchDaycareXpRecommendation(document)",overlay);
+  assert.equal(doc.querySelectorAll("[data-pkc-daycare-candy]").length,1);
+  assert.equal(doc.querySelector("[data-pkc-daycare-candy]").dataset.uid,"slow");
+  save.items["rare-candy"]=0;
+  tick();
+  assert.equal(doc.querySelector("[data-pkc-daycare-candy]"),null);
+  stop();
 });
