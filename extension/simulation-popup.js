@@ -1954,6 +1954,11 @@ function renderDailyExpedition(result) {
     simulationLine(parent,`${objectiveNames[objective]??"도달층 합계"} 우선 · 하루 예상 도달층 합계 ${total.toFixed(1)}층`);
     if (objective!=="floors" && Number.isFinite(result.expectedValue)) simulationLine(parent,`하루 예상 목표 원석 ${expeditionLootCount(result.expectedValue)}`);
   }
+  if (result.departureAlternatives?.length) {
+    const alternatives = result.departureAlternatives.filter(row=>!plans.some(plan=>plan.bay===row.bay));
+    simulationLine(parent, "다른 출발 선택지 · " + alternatives.map(row=>
+      `${row.bay+1}번 ${themes[row.theme].name} ${row.stage==="now"?"지금":"완료 후"} ${row.mean.toFixed(1)}층`).join(" · "));
+  }
   if (fixed+expectedRuns<remaining-.01) simulationLine(parent,`예상 배정 가능 ${+(fixed+expectedRuns).toFixed(1)}/${remaining}회 · ${result.excludedThemes?.length ? "제외 테마 또는 후보 부족으로 미배정" : "일부 출전 조합이 부족해요."}`);
   if (result.raidAware) simulationLine(parent, `레이드 출전 후보 ${result.raidCount??0}마리 · 레이드 종료 시 재사용 가능 가정`);
   for (const plan of [...now,...waiting,...next]) {
@@ -1965,11 +1970,16 @@ function renderDailyExpedition(result) {
     if (objective!=="floors" && plan.bestFrom) lines.push(`${objectiveNames[objective]} 기준 추천 출발 · ${plan.bestFrom}층`);
     if (plan.lootBonus > 0) lines.push(`대여 보너스 · 전리품 +${Math.round(plan.lootBonus * 100)}% (팀 내 최대값)`);
     if(plan.waitRaid) lines.push("레이드 종료 후 출전 가능 여부를 확인하세요.");
-    if(plan.stage==="next") lines.push("현재 출전하지 말고 다음 테마가 확정되면 확인하세요.");
+    if(plan.stage==="next") {
+      if (Number.isFinite(plan.readyAt)) {
+        const ready = new Date(plan.readyAt).toLocaleTimeString("ko-KR", {hour:"numeric", minute:"2-digit"});
+        lines.push(`${ready} 종료 예정 · 보상 수령 후 테마를 확인하세요.`);
+      } else lines.push("탐험 종료 후 보상을 수령하고 테마를 확인하세요.");
+    }
     expeditionCard(parent, {
       key:`rec:daily:${plan.bay}:${plan.theme}:${trials}`, className:"exp-recommend-card",
       bay:plan.bay, title:themes[plan.theme].name,
-      stateLabel:plan.stage==="now"?(plan.waitRaid?"레이드 종료 후":result.raidAware?"즉시 출발":"지금 출전"):"다음(저장됨)",
+      stateLabel:plan.stage==="now"?(plan.waitRaid?"레이드 종료 후":result.raidAware?"즉시 출발":"지금 출전"):"슬롯 완료 후 출발",
       members:plan.team.map(expeditionMemberFromId), metric:mean,
       compare:currentMean!=null ? {current:currentMean,recommended:mean} : null,
       orderLine:expeditionOrderLine(orderComparison), lines,

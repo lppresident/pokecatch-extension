@@ -1,7 +1,7 @@
 "use strict";
 
 // 키우미집 입소 추천 대상은 금색, 교체로 빠지는 입소 개체는 빨간 테두리로 표시한다.
-function watchDaycareXpRecommendation(doc) {
+function watchDaycareXpRecommendation(doc, getCandyRatio = () => 5) {
   const marker = "data-pkc-daycare";
   const candyMarker = "data-pkc-daycare-candy";
   const style = doc.createElement("style");
@@ -28,7 +28,7 @@ function watchDaycareXpRecommendation(doc) {
     }
   `;
   doc.head.append(style);
-  let lastRaw = null, lastResult = null;
+  let lastRaw = null, lastRatio = null, lastResult = null;
   const marked = new Map();
   let candyMarked = new Set();
 
@@ -36,12 +36,14 @@ function watchDaycareXpRecommendation(doc) {
     let raw;
     try { raw = localStorage.getItem("gachamon-save-v1"); } catch { return null; }
     if (!raw) return null;
-    if (raw === lastRaw) return lastResult;
+    const candyRatio = getCandyRatio();
+    if (raw === lastRaw && candyRatio === lastRatio) return lastResult;
     lastRaw = raw;
+    lastRatio = candyRatio;
     try {
       const save = JSON.parse(raw);
       const snapshot = daycareSnapshotFromSave(save);
-      lastResult = daycareAnalyze(snapshot);
+      lastResult = daycareAnalyze(snapshot, {candyRatio});
     } catch { lastResult = null; }
     return lastResult;
   }
@@ -49,20 +51,25 @@ function watchDaycareXpRecommendation(doc) {
   function draw() {
     const next = new Map();
     const nextCandy = new Set();
-    if (!doc.hidden && doc.querySelector("#screen-pension.active")) {
+    const pension = !doc.hidden && doc.querySelector("#screen-pension.active");
+    const team = !doc.hidden && doc.querySelector("#screen-team.active");
+    if (pension || team) {
       const result = readResult();
       const additions = result?.additionPlan?.flatMap(plan => plan.added) ?? [];
       const replacement = result?.replacementPlan ?? null;
       const recommendations = replacement?.candidate ? [...additions, replacement.candidate] : additions;
       const recommendedUids = new Set(recommendations.map(mon => mon.uid));
       const replaceUids = new Set(replacement?.occupant?.uid ? [replacement.occupant.uid] : []);
-      const cells = [...doc.querySelectorAll("#pen-grid .pc-cell[data-uid], #pen-res .pen-res[data-uid], #pen-mini .pen-res[data-uid]")];
-      const candy = daycareRareCandyTarget(result, null, null, new Set(cells.map(cell => cell.dataset.uid)));
+      const selector = pension ? "#pen-grid .pc-cell[data-uid], #pen-res .pen-res[data-uid], #pen-mini .pen-res[data-uid]"
+        : "#screen-team #pc-grid .pc-cell[data-uid]:not(.ghost):not(.ug-out), #screen-team #team-slots .slot[data-team-uid], #team-mini.show .slot[data-team-uid]";
+      const cells = [...doc.querySelectorAll(selector)];
+      const uidOf = cell => cell.dataset.uid ?? cell.dataset.teamUid;
+      const candy = daycareRareCandyTarget(result, null, null, new Set(cells.map(uidOf)));
       for (const cell of cells) {
-        const uid = cell.dataset.uid;
+        const uid = uidOf(cell);
         if (candy?.mon.uid === uid) nextCandy.add(cell);
-        if (recommendedUids.has(uid)) next.set(cell, "recommended");
-        else if (replaceUids.has(uid)) next.set(cell, "replace");
+        if (pension && recommendedUids.has(uid)) next.set(cell, "recommended");
+        else if (pension && replaceUids.has(uid)) next.set(cell, "replace");
       }
     }
     for (const cell of candyMarked) if (!nextCandy.has(cell)) cell.removeAttribute(candyMarker);
