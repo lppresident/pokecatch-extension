@@ -246,6 +246,13 @@
   font-weight: 800;
 }
 
+/* v0.5.16: 자속 상위 기술(센 기술) 칩 — 행 안에 바로 표시 */
+.ts-moves { display: flex; flex-wrap: wrap; gap: 3px 4px; margin-top: 2px; min-width: 0; }
+.ts-mv { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; min-width: 0; padding: 0 5px; border: 1px solid #2c3a57; border-radius: 5px; background: #0d1525; color: #cbd8f0; font-size: .7rem; line-height: 1.6; font-weight: 650; overflow-wrap: anywhere; }
+.ts-mv .type-dot { flex: none; margin: 0; width: .58em; height: .58em; }
+.ts-mv b { flex: none; color: var(--gb-gold); font-weight: 800; font-variant-numeric: tabular-nums; }
+.ts-mv small { flex: none; color: var(--gb-muted); font-size: .62rem; }
+
 @media (max-width: 560px) {
   .ts-grid { grid-template-columns: 1fr; }
   .ts-row { grid-template-columns: 26px 40px minmax(0, 1fr) auto; column-gap: 5px; padding: 6px 7px 5px; }

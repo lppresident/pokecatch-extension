@@ -59,6 +59,8 @@
   <script src="supplemental-info.js" defer></script>
   <script src="mega-rotation.js" defer></script>
   <script src="guide-navigation.js" defer></script>
+  <script src="type-rankings-data.js" defer></script>
+  <script src="type-rankings.js" defer></script>
   <script src="game-alerts.js" defer></script>
   <script src="game-alert-settings.js" defer></script>
   <script src="popup.js" defer></script>
@@ -182,15 +184,16 @@
     </div>
   </header>
   <nav class="guide-shortcuts" id="guide-tabs" role="tablist" aria-label="포케캐치 가이드 탭">
-    <button type="button" role="tab" id="tab-current" data-guide-tab="current" aria-selected="true" aria-controls="panel-current">현재 화면</button>
-    <button type="button" role="tab" id="tab-boss" data-guide-tab="boss" aria-selected="false" aria-controls="panel-boss">보스 분석</button>
-    <button type="button" role="tab" id="open-dex-view" data-guide-tab="dex" aria-selected="false" aria-controls="panel-dex" disabled>내 도감</button>
-    <button type="button" role="tab" id="open-trade-view" data-guide-tab="trade" aria-selected="false" aria-controls="panel-dex" disabled>교환</button>
-    <button type="button" role="tab" id="open-legends" data-guide-tab="legends" aria-selected="false" aria-controls="panel-legends" disabled>전설 기록</button>
-    <button type="button" role="tab" id="open-farm-meter" data-guide-tab="meter" aria-selected="false" aria-controls="panel-meter">
-      <span>측정·육성</span>
+    <button type="button" role="tab" id="tab-current" data-guide-tab="current" aria-selected="true" aria-controls="panel-current" aria-label="현재 화면" title="현재 화면">화면</button>
+    <button type="button" role="tab" id="tab-boss" data-guide-tab="boss" aria-selected="false" aria-controls="panel-boss" aria-label="보스 분석" title="보스 분석">보스</button>
+    <button type="button" role="tab" id="open-dex-view" data-guide-tab="dex" aria-selected="false" aria-controls="panel-dex" aria-label="내 도감" title="내 도감" disabled>도감</button>
+    <button type="button" role="tab" id="open-trade-view" data-guide-tab="trade" aria-selected="false" aria-controls="panel-dex" aria-label="교환" title="교환" disabled>교환</button>
+    <button type="button" role="tab" id="open-legends" data-guide-tab="legends" aria-selected="false" aria-controls="panel-legends" aria-label="전설 기록" title="전설 기록" disabled>전설</button>
+    <button type="button" role="tab" id="open-farm-meter" data-guide-tab="meter" aria-selected="false" aria-controls="panel-meter" aria-label="측정·육성" title="측정·육성">
+      <span>육성</span>
       <span id="farm-meter-indicator" hidden>측정 중 <time id="farm-meter-time" aria-hidden="true"></time></span>
     </button>
+    <button type="button" role="tab" id="open-type-rankings" data-guide-tab="typerank" aria-selected="false" aria-controls="panel-typerank" aria-label="타입 랭킹" title="타입 랭킹">랭킹</button>
   </nav>
   <div id="guide-body" class="guide-body">
     <details id="mega-rotation" hidden>
@@ -499,6 +502,64 @@
           <div id="daycare-xp-body"></div>
         </details>
       </div>
+    </section>
+    <section id="panel-typerank" class="guide-panel" role="tabpanel" aria-labelledby="open-type-rankings" data-guide-panel="typerank" hidden>
+      <section id="type-rankings" class="tr-root" aria-label="18타입 랭킹">
+        <div class="tr-top">
+          <div class="tr-seg" role="tablist" aria-label="랭킹 종류">
+            <button type="button" role="tab" id="tr-mode-attack" data-tr-mode="attack" aria-selected="true" aria-controls="tr-grid">공격</button>
+            <button type="button" role="tab" id="tr-mode-stat" data-tr-mode="stat" aria-selected="false" aria-controls="tr-grid">스탯</button>
+          </div>
+          <span id="tr-top-note" class="tr-top-note">최강 딜러 TOP 5</span>
+        </div>
+        <div class="tr-chips" role="group" aria-label="타입 선택">
+          <button type="button" data-tr-type="all" aria-pressed="true">전체</button>
+          <button type="button" data-tr-type="normal" aria-pressed="false" style="--tc:#A8A77A">노말</button>
+          <button type="button" data-tr-type="fire" aria-pressed="false" style="--tc:#EE8130">불꽃</button>
+          <button type="button" data-tr-type="water" aria-pressed="false" style="--tc:#6390F0">물</button>
+          <button type="button" data-tr-type="electric" aria-pressed="false" style="--tc:#F7D02C">전기</button>
+          <button type="button" data-tr-type="grass" aria-pressed="false" style="--tc:#7AC74C">풀</button>
+          <button type="button" data-tr-type="ice" aria-pressed="false" style="--tc:#96D9D6">얼음</button>
+          <button type="button" data-tr-type="fighting" aria-pressed="false" style="--tc:#C22E28">격투</button>
+          <button type="button" data-tr-type="poison" aria-pressed="false" style="--tc:#A33EA1">독</button>
+          <button type="button" data-tr-type="ground" aria-pressed="false" style="--tc:#E2BF65">땅</button>
+          <button type="button" data-tr-type="flying" aria-pressed="false" style="--tc:#A98FF3">비행</button>
+          <button type="button" data-tr-type="psychic" aria-pressed="false" style="--tc:#F95587">에스퍼</button>
+          <button type="button" data-tr-type="bug" aria-pressed="false" style="--tc:#A6B91A">벌레</button>
+          <button type="button" data-tr-type="rock" aria-pressed="false" style="--tc:#B6A136">바위</button>
+          <button type="button" data-tr-type="ghost" aria-pressed="false" style="--tc:#735797">고스트</button>
+          <button type="button" data-tr-type="dragon" aria-pressed="false" style="--tc:#6F35FC">드래곤</button>
+          <button type="button" data-tr-type="dark" aria-pressed="false" style="--tc:#705746">악</button>
+          <button type="button" data-tr-type="steel" aria-pressed="false" style="--tc:#B7B7CE">강철</button>
+          <button type="button" data-tr-type="fairy" aria-pressed="false" style="--tc:#D685AD">페어리</button>
+        </div>
+        <details id="tr-options" class="tr-options">
+          <summary><span class="tr-options-title">옵션</span><span id="tr-options-summary">전체 · 메가 포함 · 전설 포함</span></summary>
+          <div class="tr-opt-rows">
+            <div class="tr-opt-group tr-cats" role="group" aria-label="기술 분류">
+              <button type="button" data-tr-cat="all" aria-pressed="true">전체</button>
+              <button type="button" data-tr-cat="phys" aria-pressed="false">물리</button>
+              <button type="button" data-tr-cat="spec" aria-pressed="false">특수</button>
+            </div>
+            <div class="tr-opt-group tr-megas" role="group" aria-label="메가 폼 포함 여부">
+              <button type="button" data-tr-mega="include" aria-pressed="true">메가 포함</button>
+              <button type="button" data-tr-mega="exclude" aria-pressed="false">메가 제외</button>
+            </div>
+            <div class="tr-opt-group tr-legends" role="group" aria-label="전설·환상 포함 여부">
+              <button type="button" data-tr-legend="include" aria-pressed="true">전설 포함</button>
+              <button type="button" data-tr-legend="exclude" aria-pressed="false">전설 제외</button>
+            </div>
+            <div class="tr-opt-group tr-proks" id="tr-prok-group" role="group" aria-label="공포록 보정 OFF/ON" hidden>
+              <button type="button" data-tr-prok="off" aria-pressed="true">공포록 OFF</button>
+              <button type="button" data-tr-prok="on" aria-pressed="false">공포록 ON</button>
+            </div>
+          </div>
+        </details>
+        <p id="tr-status" class="tr-status" role="status">18개 타입 · 전체 · 144마리 표시 중</p>
+        <div id="tr-grid" class="tr-grid"></div>
+        <p id="tr-empty" class="tr-empty" hidden>표시할 랭킹이 없어요.</p>
+        <p class="tr-source detail">게임 v0.6.354 (94ea9c5723) 기준 · 공격 = 유효위력×명중×자속 1.5×공/특공 · 스탯 = HP+max(공,특공)+방×0.5+특방×0.5 · 공포록 ON: 높은 쪽 ×1.2(올림)·낮은 쪽 ×0.8(버림), 동률이면 보는 뷰의 스탯을 올림 · 기술 칩 <b>물</b>=물리 <b>특</b>=특수 · <a href="https://lppresident.github.io/pokecatch-extension/#type-rankings" target="_blank" rel="noopener">사이트에서 크게 보기 ↗</a></p>
+      </section>
     </section>
     <section id="lineup-editor" class="lineup-editor" role="dialog" aria-labelledby="lineup-editor-title" hidden>
       <div class="lineup-editor-head">

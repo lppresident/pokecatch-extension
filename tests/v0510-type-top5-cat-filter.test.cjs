@@ -65,7 +65,7 @@ test("TOP 5 카드가 v0.6.354 기준으로 공략 게시판 맨 위(#guide-upda
   assert.ok(top5.includes("2026년 12월 30일 확인"));
   assert.ok(top5.includes("<code>audit_type_top5_v06354.js</code>"));
   assert.ok(!top5.includes("v0.6.331</strong>") && !top5.includes("app.b8edcb9121.js"));
-  assert.ok(index.includes('type-top5.css?v=0.5.13') && index.includes('type-top5.js?v=0.5.13'));
+  assert.ok(index.includes('type-top5.css?v=0.5.16') && index.includes('type-top5.js?v=0.5.16'));
 });
 
 test("전체/물리/특수 3분할 토글과 216장(18타입×3뷰×2메가범위×2전설범위) 카드 구조", () => {
