@@ -26,8 +26,8 @@
   <link rel="stylesheet" href="guide-board.css">
   <link rel="stylesheet" href="site-improvements.css">
   <script src="guide-board.js" defer></script>
-  <link rel="stylesheet" href="type-top5.css?v=0.5.12">
-  <script src="type-top5.js?v=0.5.12" defer></script>
+  <link rel="stylesheet" href="type-top5.css?v=0.5.13">
+  <script src="type-top5.js?v=0.5.13" defer></script>
 </head>
 <body>
   <header class="top" id="top">
@@ -38,7 +38,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.5.12</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.5.13</span></a>
       </nav>
     </div>
   </header>
@@ -2604,24 +2604,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.5.12</span>
+        <span class="version-badge" title="최신 버전">v0.5.13</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.5.12</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.5.13</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.5.12</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.5.13</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.5.12</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.5.13</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -2645,7 +2645,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.5.12</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.5.13</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -2705,7 +2705,12 @@
       <h3 id="extension-update" class="subhead">설치된 확장 업데이트</h3>
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
-                  <details open>
+                        <details open>
+        <summary>v0.5.13 · 18타입 최강 딜러 TOP 5 전설 제외 토글</summary>
+        <p>공략 게시판 <code>#guide-type-top5</code>(18개 타입별 최강 딜러 TOP 5)에 <strong>전설 포함 | 전설 제외</strong> 토글을 추가했습니다. 도감에서 <code>legendary</code>·<code>mythical</code> 플래그가 붙은 전설 51개체 · 환상 44개체(모두 95개체)를 뺀 순위를 전체 / 물리 (공격) / 특수 (특공) · 메가 포함 / 메가 제외 카드와 조합해 볼 수 있습니다.</p>
+        <p>메가 제외 + 전설 제외('일반만')로 두면 통합 1위가 18타입 중 16타입에서 바뀝니다. 비행은 켄호로우·켄호로우 (Femelle) 공동(불새 19,759), 드래곤은 액스라이즈, 에스퍼는 후딘이 1위입니다.</p>
+      </details>
+      <details>
         <summary>v0.5.12 · 18타입 최강 딜러 TOP 5 메가 제외 토글</summary>
         <p>공략 게시판 <code>#guide-type-top5</code>(18개 타입별 최강 딜러 TOP 5)에 <strong>메가 포함 | 메가 제외</strong> 토글을 추가했습니다. 도감에서 <code>mega</code> 플래그가 붙은 메가진화 48종·원시회귀 2종(모두 50종)을 뺀 순위를 전체 / 물리 (공격) / 특수 (특공) 카드와 조합해 볼 수 있습니다.</p>
         <p>메가 제외 기준으로 통합 순위는 18타입 중 14타입(물리 12 · 특수 13)에서 1위가 바뀝니다. 비행은 이벨타르 → 레쿠쟈 → 칠색조, 불꽃은 레시라무, 격투는 노보청, 에스퍼는 테오키스 (어택폼)가 1위입니다.</p>

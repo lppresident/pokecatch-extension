@@ -9,7 +9,7 @@ const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const scriptSrc = fs.readFileSync(path.join(root, "type-top5.js"), "utf8");
 const cssSrc = fs.readFileSync(path.join(root, "type-top5.css"), "utf8");
 
-// v0.5.12: #guide-type-top5(18개 타입별 최강 딜러 TOP 5)에 메가 포함 | 메가 제외 토글을 추가.
+// v0.5.13: #guide-type-top5(18개 타입별 최강 딜러 TOP 5)에 메가 포함 | 메가 제외 토글을 추가.
 // 메가 제외 = 번들 도감에서 mega 플래그가 참인 개체(메가진화 48종 + 원시회귀 2종 = 50종)를 후보에서 빼고
 // 기존과 같은 공식으로 다시 매긴 18타입 × (전체/물리/특수) 카드 54장을 더했다.
 // (v0.5.13 전설 제외 토글이 더해져 카드는 216장 — 이 테스트는 전설 포함 카드만 본다.)
