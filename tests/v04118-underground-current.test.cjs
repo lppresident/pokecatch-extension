@@ -24,7 +24,7 @@ function workerContext() {
       pkcDrainTask, slotTeamsTask, expeditionCurrentTask, expeditionCurrentContext, expeditionCurrentMemberKey,
       expeditionCurrentCombatKey, expeditionOrderVerificationTask, expeditionOrderPasses,
       expeditionOrderVerifySeeds, expeditionOrderSearchSeed, expeditionOrderThreshold,
-      adaptiveExpeditionPlan, dailyExpeditionRequests,
+      dailyExpeditionPlanTask, adaptiveExpeditionPlan, dailyExpeditionRequests,
       setTrials: value => { trials = value; }})
   `, context, {filename: "simulation-worker.js"});
   return {context, api, messages};
@@ -64,6 +64,23 @@ test("one remaining expedition compares immediate departure with all saved theme
   assert.equal(compare({...scores,[a]:350}).plans[0].stage,"now");
   assert.equal(compare({...scores,[a]:339}).plans[0].stage,"now");
   assert.equal(compare(scores,false).plans[0].theme,a);
+});
+
+test("verified daily search compares each known theme with its standalone full search", () => {
+  const [current, later, busy] = Object.keys(api.themes);
+  const candidates = [3,6,9,76,130].map(id=>member(id,"verified"+id));
+  const options = {dexEnd:151, undergroundBest:1, excludedThemes:Object.keys(api.themes).slice(2)};
+  const bays = [{bay:0,busy:false,theme:current}, {bay:1,busy:true,theme:busy,nextTheme:later}];
+  const result = api.pkcDrainTask(api.dailyExpeditionPlanTask({
+    ...options, kind:"expedition-daily", candidates, bays, remaining:1, verifiedSearch:true,
+  },false));
+  const standalone = [current,later].map(theme=>
+    api.pkcDrainTask(api.slotTeamsTask({theme},candidates,151,false)).teams[0].mean);
+  assert.equal(result.plans.length,1);
+  assert.ok(result.expectedFloors>=Math.max(...standalone));
+  for (const [index,theme] of [current,later].entries()) {
+    assert.ok(result.departureAlternatives.find(row=>row.theme===theme).mean>=standalone[index]);
+  }
 });
 
 test("expedition-current matches slotTeamsTask.currentTeams mean and range for the same team, theme, autoSwitch and seed", () => {

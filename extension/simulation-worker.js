@@ -2197,7 +2197,8 @@ function* simulationTask({data}) {
     }
     if (kind === "expedition-daily" || kind === "expedition-themes" || kind === "expedition-raid") {
       const report = searchProgress(["탐험 테마 상성 계산", "오늘 전체 편성 탐색", "팀 간 개체 교환", `추천팀 테마당 ${trials}회 검증`]);
-      const result = yield* dailyExpeditionPlanTask({...data, candidates: autoCandidates, includeMining:true}, level100, report);
+      const result = yield* dailyExpeditionPlanTask({...data, candidates: autoCandidates, includeMining:true,
+        verifiedSearch: kind === "expedition-daily", deep}, level100, report);
       const best = result.plans.reduce((top, plan) => !top || plan.mean > top.mean ? plan : top, null);
       yield* attachExpeditionOrderComparison(best, data, level100, deep);
       self.postMessage({result});

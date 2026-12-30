@@ -351,10 +351,12 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const paths = data.auditPaths ? data.auditPaths(count)
     : dailyCollisionPaths(Object.keys(themes),count,data.bays,activeRequests,excluded);
   const totals = expeditionLootTotals(data.undergroundPlates);
-  const copySamples = new Map();
+  const copySamples = new Map(), verifiedSamples = new Map();
   function* evaluate(theme, team, n, seed) {
-    const {clearedFloors, miningMs, ...result} = yield* sample(theme, team, n, seed,
-      data.includeMining && seed === 0 ? starts : undefined);
+    const verified = verifiedSamples.get(theme)?.get(team.map(id).join(","));
+    const battle = verified ?? (yield* sample(theme, team, n, seed,
+      data.includeMining && seed === 0 ? starts : undefined));
+    const {clearedFloors, miningMs, ...result} = battle;
     // FriendLend: team max loot bonus (max, not sum) multiplies the expedition loot.
     const lootBonus = friendLootBonus(team.map(entry => entry.mon));
     const loot = expeditionLootForecast(clearedFloors, starts, totals, lootBonus, miningMs);
@@ -417,6 +419,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     for (const {choice} of fixed) take(taken, choice);
     for (const request of order) {
       if (assigned.length >= remaining) break;
+      if (fixed.some(row=>row.request===request)) continue;
       const blocked = raidPlanning && immediateBays?.has(request.bay) && request.stage === "now"
         ? new Set([...taken,...raidIds]) : taken;
       const choice = pick(request.theme, blocked);
@@ -463,11 +466,29 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   // greedy selection can miss entire high-performing teams (e.g. saved teams).
   // Mix actual optimizer leaders, coverage counters, and existing teams.
   const byId = new Map(entries.map(entry => [id(entry), entry]));
-  const currentSlots = [];
-  const independentRequests=compareDepartureTimes ? known : now;
+  const currentSlots = [], verifiedSlots = [], verifiedAlternatives = [];
+  const independentRequests=data.verifiedSearch || compareDepartureTimes ? known : now;
   for (const [index, request] of independentRequests.entries()) {
     report(0, index, independentRequests.length);
     yield;
+    if (data.verifiedSearch) {
+      const slot = yield* slotTeamsTask({theme:request.theme}, entries.map(entry=>entry.mon),
+        data.dexEnd, level100, (stage, done, total)=>report(stage, index * total + done, independentRequests.length * total),
+        data.deep, data.autoSwitch, {miningStarts:data.includeMining ? starts : undefined});
+      if (!verifiedSamples.has(request.theme)) verifiedSamples.set(request.theme,new Map());
+      for (const team of slot.teams) verifiedSamples.get(request.theme).set(team.team.join(","),team);
+      const teams = [];
+      for (const result of slot.teams) {
+        const choice = register(request.theme,result.team.map(value=>byId.get(value)));
+        const verified = yield* evaluate(request.theme,choice.team,trials,0);
+        teams.push({team:result.team, mean:verified.value, choice, lent:result.lent, lootBonus:result.lootBonus});
+      }
+      teams.sort((a,b)=>b.mean-a.mean || b.lent-a.lent || b.lootBonus-a.lootBonus);
+      verifiedSlots.push({request,teams});
+      if (request.stage==="now") currentSlots.push({request,teams});
+      if (teams.length && remaining===1) verifiedAlternatives.push(propose([],[],[{request,choice:teams[0].choice}]));
+      continue;
+    }
     const coverageOrder = ranked.get(request.theme);
     let optimizerOrder = coverageOrder;
     try {
@@ -535,6 +556,11 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const anchorCurrent=(yield* assignSlotsTask(currentSlots,Math.min(remaining,now.length),"sum"))
     .flatMap(slot=>slot.plan?[{request:slot.request,choice:slot.plan.choice}]:[]);
   const anchor=propose(next,[],anchorCurrent);
+  if (verifiedSlots.length && remaining>1) {
+    const joint = (yield* assignSlotsTask(verifiedSlots,remaining,"sum"))
+      .flatMap(slot=>slot.plan?[{request:slot.request,choice:slot.plan.choice}]:[]);
+    verifiedAlternatives.push(propose(known,[],joint));
+  }
 
   function rollout(option, path) {
     const taken = new Set(), rows = [];
@@ -602,7 +628,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   // Keep a verified comparison for each possible last departure.
   const lastRunAlternatives=compareDepartureTimes && remaining===1 ? known
     .map(request=>screened.find(option=>option.assigned[0]?.request===request)).filter(Boolean) : [];
-  const finalOptions = yield* screen([...new Set([anchor, ...(readyAnchor?[readyAnchor]:[]), ...lastRunAlternatives,
+  const finalOptions = yield* screen([...new Set([anchor, ...(readyAnchor?[readyAnchor]:[]), ...lastRunAlternatives, ...verifiedAlternatives,
     ...screened.slice(0,data.quickRefresh?2:4)])], paths.length, 2, data.quickRefresh?300:650);
   // Recheck current assignments on identical final seeds before exchanging
   // today's guaranteed performance for uncertain future benefits.
