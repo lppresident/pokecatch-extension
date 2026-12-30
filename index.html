@@ -28,6 +28,8 @@
   <script src="guide-board.js" defer></script>
   <link rel="stylesheet" href="type-top5.css?v=0.5.13">
   <script src="type-top5.js?v=0.5.13" defer></script>
+  <link rel="stylesheet" href="type-stat-top5.css?v=0.5.15">
+  <script src="type-stat-top5.js?v=0.5.15" defer></script>
 </head>
 <body>
   <header class="top" id="top">
@@ -38,7 +40,7 @@
         <a href="#locations">맵·포켓몬 찾기</a>
         <a href="#mega-tiers">메가·전설</a>
         <a href="#guides">공략 게시판</a>
-        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.5.14</span></a>
+        <a href="#extension" class="nav-download">확장 다운로드<span class="nav-ver" aria-label="최신 버전">v0.5.15</span></a>
       </nav>
     </div>
   </header>
@@ -1505,6 +1507,60 @@
             </details>
           </div>
         </details>
+        <details class="gb-post ts-post" id="guide-type-stat-top5" data-guide-category="ranking">
+          <summary>
+            <span class="gb-art"><img class="" src="assets/item-icons/medal-gold.png" alt="" width="48" height="48"></span>
+            <span class="gb-summary">
+              <span class="gb-post-meta"><span>랭킹</span><time datetime="2026-12-30">12/30</time></span>
+              <strong>18타입 종합 스텟 TOP 5</strong><span class="gb-sub">실게임 v0.6.354 기준 · 18타입 × 5위 · 화력+내구 가중치 · 공포록 ON/OFF</span>
+            </span>
+            <span class="gb-impact">v0.6.354</span><span class="gb-expand" aria-hidden="true"></span>
+          </summary>
+          <div class="gb-body ts-body">
+            <p>게임 클라이언트 <strong>v0.6.354</strong>(빌드 <code>94ea9c5723</code>)의 실제 도감 종족값으로 18개 타입 <strong>종합 스텟 TOP 5</strong>를 계산했습니다. 기존 <a href="#guide-type-top5">18개 타입별 최강 딜러 TOP 5</a>가 기술 위력 기준이라면, 이 표는 기술과 무관하게 <strong>종족값만</strong>으로 화력과 내구를 합친 가중치 순위입니다. Lv.100·랭크 0·이로치 보정 없는 종족값 기준이며, <strong>스피드는 가중치 0</strong>, <strong>HP는 가중치 1</strong>입니다.</p>
+            <p><strong>공포록 OFF / ON</strong> — 기본은 종족값 그대로(<strong>공포록 OFF</strong>)입니다. <strong>공포록 ON</strong>을 켜면 각 개체의 <strong>공격·특수공격 중 높은 쪽 ×1.2, 낮은 쪽 ×0.8</strong>을 적용한 뒤 같은 공식으로 다시 매깁니다(게임 번들 <code>CONFIG.TASTES</code> 성격 보정과 같은 최대 +20%·−20%). 공격과 특수공격이 같은 개체(예: 아르세우스 120/120)는 성격이 좋아하는 능력과 싫어하는 능력을 같은 값으로 둘 수 없어 <strong>보정 없이 1.0을 유지</strong>합니다. 전체 보기는 보정 후 더 높은 쪽, 물리 보기는 보정된 공격, 특수 보기는 보정된 특수공격을 씁니다. 공포록 ON으로 통합 1위가 바뀌는 타입은 18개 중 <strong>2개(노말·페어리)</strong>, 물리 2개(물·전기), 특수 5개(불꽃·격투·땅·악·페어리)입니다.</p>
+            <p><strong>메가 제외</strong>를 켜면 도감에서 <code>mega</code> 플래그가 붙은 <strong>50종</strong>(메가진화 48 + 원시 가이오가·원시 그란돈)을, <strong>전설 제외</strong>를 켜면 <code>legendary || mythical</code>이 참인 <strong>95개체</strong>(전설 51 + 환상 44)를 후보에서 빼고 다시 매깁니다. 기존 최강 딜러 TOP 5와 같은 기준이며, 네 가지 토글(전체/물리/특수 · 메가 · 전설 · 공포록)은 모두 조합돼 동작합니다.</p>
+            <p class="ts-formula"><span>종합 점수</span> = HP + <small>(전체 max(공격, 특수공격) / 물리 공격 / 특수 특수공격)</small> + <b>방어 ×0.5</b> + <b>특수방어 ×0.5</b> <small>(스피드 ×0 · HP ×1)</small></p>
+            <div class="ts-tools" data-ts-tools>
+              <div class="ts-toggles">
+                <div class="ts-cats" role="group" aria-label="공격 능력치 선택"><button type="button" data-ts-cat-filter="all" aria-pressed="true">전체</button><button type="button" data-ts-cat-filter="phys" aria-pressed="false">물리 (공격)</button><button type="button" data-ts-cat-filter="spec" aria-pressed="false">특수 (특공)</button></div>
+                <div class="ts-cats ts-megas" role="group" aria-label="메가 폼 포함 여부"><button type="button" data-ts-mega-filter="include" aria-pressed="true">메가 포함</button><button type="button" data-ts-mega-filter="exclude" aria-pressed="false" title="메가진화 48 + 원시 가이오가·원시 그란돈 = 50종 제외">메가 제외</button></div>
+                <div class="ts-cats ts-legends" role="group" aria-label="전설·환상 포함 여부"><button type="button" data-ts-legend-filter="include" aria-pressed="true">전설 포함</button><button type="button" data-ts-legend-filter="exclude" aria-pressed="false" title="전설 51 + 환상 44 = 95개체 제외">전설 제외</button></div>
+                <div class="ts-cats ts-proks" role="group" aria-label="공포록 보정 OFF/ON"><button type="button" data-ts-prok-filter="off" aria-pressed="true" title="종족값 그대로">공포록 OFF</button><button type="button" data-ts-prok-filter="on" aria-pressed="false" title="공/특공 중 높은 쪽 ×1.2 · 낮은 쪽 ×0.8">공포록 ON</button></div>
+              </div>
+              <div class="ts-chips" role="group" aria-label="타입 선택"><button type="button" data-ts-type-filter="all" aria-pressed="true">전체</button><button type="button" data-ts-type-filter="normal" aria-pressed="false" style="--tc:#A8A77A">노말</button><button type="button" data-ts-type-filter="fire" aria-pressed="false" style="--tc:#EE8130">불꽃</button><button type="button" data-ts-type-filter="water" aria-pressed="false" style="--tc:#6390F0">물</button><button type="button" data-ts-type-filter="electric" aria-pressed="false" style="--tc:#F7D02C">전기</button><button type="button" data-ts-type-filter="grass" aria-pressed="false" style="--tc:#7AC74C">풀</button><button type="button" data-ts-type-filter="ice" aria-pressed="false" style="--tc:#96D9D6">얼음</button><button type="button" data-ts-type-filter="fighting" aria-pressed="false" style="--tc:#C22E28">격투</button><button type="button" data-ts-type-filter="poison" aria-pressed="false" style="--tc:#A33EA1">독</button><button type="button" data-ts-type-filter="ground" aria-pressed="false" style="--tc:#E2BF65">땅</button><button type="button" data-ts-type-filter="flying" aria-pressed="false" style="--tc:#A98FF3">비행</button><button type="button" data-ts-type-filter="psychic" aria-pressed="false" style="--tc:#F95587">에스퍼</button><button type="button" data-ts-type-filter="bug" aria-pressed="false" style="--tc:#A6B91A">벌레</button><button type="button" data-ts-type-filter="rock" aria-pressed="false" style="--tc:#B6A136">바위</button><button type="button" data-ts-type-filter="ghost" aria-pressed="false" style="--tc:#735797">고스트</button><button type="button" data-ts-type-filter="dragon" aria-pressed="false" style="--tc:#6F35FC">드래곤</button><button type="button" data-ts-type-filter="dark" aria-pressed="false" style="--tc:#705746">악</button><button type="button" data-ts-type-filter="steel" aria-pressed="false" style="--tc:#B7B7CE">강철</button><button type="button" data-ts-type-filter="fairy" aria-pressed="false" style="--tc:#D685AD">페어리</button></div>
+              <label class="ts-search"><span class="sr-only">검색</span><input type="search" placeholder="포켓몬 이름 검색 (예: 리자몽, 게을킹)" aria-label="포켓몬 이름 검색" autocomplete="off" data-ts-search></label>
+            </div>
+            <p class="ts-status" role="status" data-ts-status>18개 타입 · 전체 · 144마리 표시 중</p>
+            <div class="ts-grid" data-ts-grid></div>
+            <noscript><p class="ts-noscript">이 표는 JavaScript로 그려집니다. 스크립트를 허용하면 18타입 종합 스텟 TOP 5가 표시됩니다.</p></noscript>
+            <p class="ts-empty" data-ts-empty hidden>검색 결과가 없어요. 포켓몬 이름으로 다시 찾아보세요.</p>
+
+            <details class="ts-method" open>
+              <summary>계산식·검증 기준과 주의사항</summary>
+              <ul>
+                <li><strong>공식</strong> — <strong>전체</strong> = <code>HP + max(공격, 특수공격) + 방어×0.5 + 특수방어×0.5</code>, <strong>물리 (공격)</strong> = <code>HP + 공격 + 방어×0.5 + 특수방어×0.5</code>, <strong>특수 (특공)</strong> = <code>HP + 특수공격 + 방어×0.5 + 특수방어×0.5</code>. 스피드 가중치는 0, HP 가중치는 1입니다.</li>
+                <li><strong>공포록 OFF / ON</strong> — 기본 OFF는 번들 도감 종족값 그대로입니다. ON은 각 개체의 공격·특수공격 중 높은 쪽에 <strong>×1.2</strong>, 낮은 쪽에 <strong>×0.8</strong>을 곱한 뒤(소수 1자리 반올림) 위 공식을 적용합니다. 게임 번들 <code>CONFIG.TASTES</code>의 성격 보정(<code>CAP 0.2</code>, <code>DIS0 0.2</code> → 최대 +20% / −20%)과 같은 수치입니다. 공격과 특수공격이 같은 개체는 성격의 up/dn 능력이 서로 달라야 하므로(같은 능력에 +20%와 −20%를 동시에 줄 수 없음) <strong>1.0 그대로</strong> 둡니다. 예: 아르세우스는 120/120이라 ON에서도 360.0 그대로입니다.</li>
+                <li><strong>후보 풀</strong> — 번들 <code>POKEDEX</code> 910개체 중 해당 타입이 붙은 개체 전부입니다. 기존 <code>#guide-type-top5</code>와 같은 규칙으로 <strong>진화 전 개체·폼·메가를 모두 포함</strong>하며, 진화 전 개체를 따로 빼지 않습니다. 실제로 럭키(노말 특수 2위 등)·코뿌리(땅 물리 상위)·레어코일 같은 진화 전 개체도 8위 안에 오릅니다. 타입별 후보는 41마리(얼음)~132마리(물)입니다.</li>
+                <li><strong>메가 포함 / 메가 제외</strong> — 기본은 <strong>메가 포함</strong>입니다. <strong>메가 제외</strong>를 켜면 번들 도감에서 <code>mega</code> 플래그가 참인 메가진화 48종과 원시회귀 2종(원시 가이오가·원시 그란돈), 모두 50종을 후보에서 뺍니다.</li>
+                <li><strong>전설 포함 / 전설 제외</strong> — 기본은 <strong>전설 포함</strong>입니다. <strong>전설 제외</strong>를 켜면 번들 도감에서 <code>legendary || mythical</code>이 참인 95개체(전설 51 + 환상 44)를 후보에서 뺍니다. 게임이 교환 불가·야생 출현 제외 등에서 둘을 한 묶음으로 취급하므로 환상도 함께 뺍니다.</li>
+                <li><strong>동점</strong> — 점수를 소수 1자리로 반올림해 같으면 <strong>공동</strong> 배지(공동 N위)로 표시하고, 같은 점수끼리는 이름순·도감번호순으로 줄을 세웁니다. 예: 얼음 1위 블랙큐레무·화이트큐레무 공동 390.0, 고스트 1위 기라티나·기라티나 (오리진폼) 공동 370.0, 드래곤 1위 블랙큐레무·화이트큐레무 공동 390.0.</li>
+                <li><strong>표시</strong> — 각 행의 스탯 요약은 <code>HP · 공/특공 · 방 · 특방</code>입니다. 공포록 ON이면 보정된 공·특공을 <strong>↑(높은 쪽 ×1.2)</strong>·<strong>↓(낮은 쪽 ×0.8)</strong>와 함께 둘 다 보여 주고, 점수에 쓰인 능력치를 밝게 표시합니다. 공격·특수공격이 같은 개체는 <code>공·특공 120</code>처럼 하나로 표시합니다.</li>
+                <li><strong>소수 처리</strong> — 공포록 보정값과 총점은 소수 1자리로 반올림합니다. 방어·특수방어 가중치가 0.5라 원래 값이 .5 단위이므로 소수 1자리면 정확합니다.</li>
+              </ul>
+              <p class="muted">이 표는 특성·랭크·이로치·포록 성격을 제외한 <strong>종족값 가중치</strong> 순위입니다. 실제 파티 채용은 기술·스피드·상성·랭크를 함께 보세요.</p>
+            </details>
+
+            <h4>공포록 ON/OFF와 일반 조합에서 눈에 띄는 수치</h4>
+            <ul class="ts-fixes">
+              <li><span class="ts-fix-tag" style="--tc:#cbd8f0">전체 1위</span><span>메가·전설 포함 · 공포록 OFF 기준 타입별 1위 — 노말 해피너스 402.5 · 불꽃 원시 그란돈 405.0 · 물 원시 가이오가 405.0 · 전기 메가 전룡 362.5 · 풀 아르세우스 (풀) 360.0 · 얼음 블랙큐레무·화이트큐레무 공동 390.0 · 격투 메가 뮤츠 X 396.0 · 독 아르세우스 (독) 360.0 · 땅 원시 그란돈 405.0 · 비행 메가 레쿠쟈 385.0 · 에스퍼 메가 뮤츠 X 396.0 · 벌레 메가 헤라크로스 375.0 · 바위 메가 마기라스 399.0 · 고스트 기라티나·기라티나 (오리진폼) 공동 370.0 · 드래곤 블랙큐레무·화이트큐레무 공동 390.0 · 악 메가 마기라스 399.0 · 강철 메가 보스로라 365.0 · 페어리 아르세우스 (페어리) 360.0.</span></li>
+              <li><span class="ts-fix-tag" style="--tc:#ffa3b5">공포록 ON</span><span>노말 전체 <strong>해피너스 402.5 → 게을킹 424.5</strong>(해피너스는 공 10·특공 75라 특공이 오르고, 게을킹은 공 160·특공 95라 공격이 오릅니다), 페어리 전체 <strong>아르세우스 (페어리) 360.0 → 메가 가디안 366.0</strong>. 물리 물은 <strong>원시 가이오가 375.0 → 메가 갸라도스 400.5</strong>(원시 가이오가 150/180 특수형 → 메가 갸라도스 155/70 물리형), 불꽃 특수는 <strong>원시 그란돈 375.0 → 레시라무 390.0</strong>(원시 그란돈 180/150 → 레시라무 120/150). 격투 특수는 <strong>메가 뮤츠 X·아르세우스 (격투) 공동 360.0 → 아르세우스 (격투) 360.0</strong>(아르세우스 (격투)는 공·특공 120/120이라 보정 없이 1.0 유지), 악 특수는 <strong>아르세우스 (악) 360.0 → 굴레를 벗어난 후파 379.0</strong>입니다.</span></li>
+              <li><span class="ts-fix-tag" style="--tc:#e9a94c">일반만</span><span>메가 제외 + 전설 제외 기준 전체 1위 — 공포록 OFF: 노말 해피너스 402.5 · 불꽃 불비달마 (달마모드) 350.0 · 물 샤미드 317.5 · 전기 자포코일 302.5 · 풀 나시 300.0 · 얼음 크레베이스 327.0 · 격투 노보청 325.0 · 독 질뻐기 297.5 · 땅 거대코뿌리 347.5 · 비행 망나뇽 322.5 · 에스퍼 불비달마 (달마모드) 350.0 · 벌레 슈바르고 310.0 · 바위 거대코뿌리 347.5 · 고스트 샹델라 295.0 · 드래곤 한카리아스 328.0 · 악 마기라스 339.0 · 강철 메타그로스 325.0 · 페어리 토게키스 310.0. 공포록 ON: 노말 게을킹 424.5 · 불꽃 불비달마 (달마모드) 378.0 · 물 샤미드 339.5 · 전기 자포코일 328.5 · 풀 나시 325.0 · 얼음 크레베이스 350.4 · 격투 노보청 353.0 · 독 질뻐기 318.5 · 땅 거대코뿌리 375.5 · 비행 망나뇽 349.3 · 에스퍼 불비달마 (달마모드) 378.0 · 벌레 슈바르고 337.0 · 바위 거대코뿌리 375.5 · 고스트 샹델라 324.0 · 드래곤 한카리아스 354.0 · 악 마기라스 365.8 · 강철 메타그로스 352.0 · 페어리 토게키스 334.0. 메가·전설까지 모두 빼도 공포록 ON으로 1위가 바뀌는 타입은 통합 1개(노말) · 물리 1개(전기) · 특수 2개(격투·독)이고, 전기 물리는 <strong>저리더프 280.0 → 렌트라·저리더프 공동 303.0</strong>입니다.</span></li>
+            </ul>
+
+            <p class="gb-source">2026년 12월 30일 확인 · <a href="https://pokecatch-online.app/bundle/app.a1d85fb417.js" target="_blank" rel="noopener">게임 클라이언트 v0.6.354 (94ea9c5723) 코드</a> · 데이터 <code>type-stat-top5-data.json</code> · 생성 스크립트 <code>scripts/audit_type_stat_top5_v06354.js</code></p>
+          </div>
+        </details>
         <details class="gb-post t5-post" id="guide-type-top5" data-guide-category="ranking">
           <summary>
             <span class="gb-art"><img class="" src="assets/item-icons/medal-gold.png" alt="" width="48" height="48"></span>
@@ -2604,24 +2660,24 @@
     <section id="extension" aria-labelledby="extension-title">
       <div class="section-head">
         <div><h2 id="extension-title">포케캐치 가이드 확장 프로그램</h2></div>
-        <span class="version-badge" title="최신 버전">v0.5.14</span>
+        <span class="version-badge" title="최신 버전">v0.5.15</span>
       </div>
       <p class="intro">지하탐험·엘리트·일반 포획 레이드 편성 추천과 전설 포획 기록을 게임 탭에서 확인할 수 있습니다.</p>
       <div class="dl-cards">
         <article class="dl-card">
           <span class="dl-tag">데스크톱 · Chrome · Edge · Arc · 웨일</span>
-          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.5.14</span></h3>
+          <h3>확장 프로그램 통합 ZIP <span class="dl-ver">v0.5.15</span></h3>
           <p class="muted">ZIP을 풀어 <code>chrome://extensions</code>의 개발자 모드에서 <code>pokecatch-guide-extension</code> 폴더를 로드합니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-extension.zip" download>확장 프로그램 통합 ZIP 다운로드</a>
         </article>
         <article class="dl-card">
           <span class="dl-tag">모바일 · iPhone Safari · Android Firefox</span>
-          <h3>모바일 유저스크립트 <span class="dl-ver">v0.5.14</span></h3>
+          <h3>모바일 유저스크립트 <span class="dl-ver">v0.5.15</span></h3>
           <p class="muted">Userscripts(아이폰) 또는 Violentmonkey(안드로이드)에서 설치하는 <code>.user.js</code> 파일입니다.</p>
           <a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a>
         </article>
       </div>
-      <p class="muted dl-meta">최신 <strong>v0.5.14</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
+      <p class="muted dl-meta">최신 <strong>v0.5.15</strong> · 데스크톱 Chrome · Edge · Arc · 웨일 · <a href="#safari-userscript">모바일 사용 가이드</a> · <a href="#extension-changelog">업데이트 기록</a> · <a href="https://github.com/lppresident/pokecatch-extension/releases" target="_blank" rel="noopener">GitHub Releases</a></p>
       <details class="fold">
         <summary>설치 방법</summary>
         <ol>
@@ -2645,7 +2701,7 @@
       </details>
       <h3 id="safari-userscript" class="subhead">모바일 사용 가이드</h3>
       <p><a href="#mobile-iphone">아이폰 Safari</a> · <a href="#mobile-android">안드로이드 Firefox</a> · <a href="#mobile-in-game">게임에서 쓰는 법</a></p>
-      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.5.14</span>
+      <p><a class="button primary" href="downloads/pokecatch-guide-safari.user.js">모바일 유저스크립트 열기</a> <span class="muted">v0.5.15</span>
       </p>
       <details class="fold" id="extension-archive">
         <summary>이전 버전 다운로드</summary>
@@ -2706,6 +2762,11 @@
       <p>사이드패널에서 <strong>업데이트 ZIP 받기</strong>를 누르거나 위에서 ZIP을 받으세요. 압축을 풀고 기존에 로드한 폴더에 새 파일을 덮어쓴 뒤, Chrome 또는 Edge 확장 관리 화면에서 포케캐치 가이드의 <strong>새로고침</strong>을 누르세요.</p>
       <h3 id="extension-changelog" class="subhead">확장 프로그램 업데이트 기록</h3>
                         <details open>
+        <summary>v0.5.15 · 18타입 종합 스텟 TOP 5 (화력+내구 가중치·공포록 ON/OFF)</summary>
+        <p>공략 게시판 맨 위(<code>#guide-update-notes</code> 바로 뒤, <code>#guide-type-top5</code> 위)에 두 번째 18타입 랭킹 카드 <code>#guide-type-stat-top5</code>(18타입 종합 스텟 TOP 5)를 추가했습니다. 게임 v0.6.354 도감 종족값으로 <code>HP + (공/특공) + 방어×0.5 + 특수방어×0.5</code>(스피드 ×0) 화력+내구 가중치를 매긴 순위이고, 전체 / 물리 (공격) / 특수 (특공) · 메가 포함 / 제외 · 전설 포함 / 제외 · 공포록 OFF / ON 토글을 모두 조합해 볼 수 있습니다.</p>
+        <p>공포록 ON은 각 개체의 공/특공 중 높은 쪽 ×1.2, 낮은 쪽 ×0.8을 적용한 뒤(같으면 1.0 유지) 다시 매깁니다. 공포록 ON으로 통합 1위가 바뀌는 타입은 2/18(노말 해피너스 402.5 → 게을킹 424.5, 페어리 아르세우스 (페어리) 360.0 → 메가 가디안 366.0), 물리 2/18(물·전기), 특수 5/18(불꽃·격투·땅·악·페어리)입니다. 432카드는 <code>type-stat-top5-data.json</code> + <code>type-stat-top5.js</code> 동적 렌더링입니다.</p>
+      </details>
+      <details>
         <summary>v0.5.14 · 지하탐험 오늘 전체 배정과 프렌드 사파리</summary>
         <p>오늘 전체 배정은 지금 출발할 테마와 저장된 다음 테마를 단독 추천과 같은 탐색으로 검증합니다. 검증된 팀을 기준으로 슬롯 간 개체 중복 없이 배정합니다.</p>
         <p>프렌드 사파리 스톤은 야생 출현 조건에 맞는 밤과 타입 로테이션에서만 표시합니다.</p>

@@ -17,7 +17,7 @@ const data = dataContext.shinyTradeData;
 
 test("#guide-patch-06351 is a patch card inside #guide-update-notes with the mobile summary box", () => {
   const updateStart = index.indexOf('id="guide-update-notes"');
-  const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-top5"', updateStart));
+  const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-stat-top5"', updateStart));
   const cardStart = updateBlock.indexOf('id="guide-patch-06351"');
   assert.ok(cardStart > 0, "patch card missing");
   const firstInner = updateBlock.indexOf('<details class="gb-post"', updateBlock.indexOf('class="gb-body gb-update-list"'));
@@ -64,12 +64,12 @@ test("v0.6.351 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("ab134b0fa7"));
   assert.ok(doc.includes("141건"));
   assert.ok(doc.includes("확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.14");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.14");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.14$/m);
-  assert.ok(safari.includes('version: "0.5.14", site: "https://lppresident.github.io/pokecatch-extension"'));
-  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.14<'));
-  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.14<'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.15");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.15");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.15$/m);
+  assert.ok(safari.includes('version: "0.5.15", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.15<'));
+  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.15<'));
 });
 
 test("v0.6.354 leaves the trade constants unchanged and only moves the build label", () => {

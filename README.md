@@ -16,9 +16,10 @@ GitHub Pages는 저장소의 Pages 설정에 따라 배포됩니다. PR에서 �
 
 ```
 .
-├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.13 반영)
+├── index.html                         # 배포 페이지 — 원본 포케캐치 가이드 사이트 전체를 이관한 페이지 (v0.5.15 반영)
 ├── style.css / location-search.css / pokemon-icons.css / guide-board.css
 ├── type-top5.css / type-top5.js       # 공략 모음 · 18개 타입별 최강 딜러 TOP 5 카드
+├── type-stat-top5.css / type-stat-top5.js / type-stat-top5-data.json  # 공략 모음 · 18타입 종합 스텟 TOP 5 (화력+내구 가중치, 432카드 JSON 동적 렌더링, 생성 스크립트 scripts/audit_type_stat_top5_v06354.js)
 ├── site-improvements.css / site-improvements.js  # GitHub Pages 이관용 보완 (버전 배지·다운로드 카드·모바일 메뉴 등)
 ├── data.js, app.js, navigation.js, briefing.js, location-index.js, location-search.js,
 │   pokemon-icon-data.js, pokemon-icons.js, guide-art.js, guide-icons.js,
