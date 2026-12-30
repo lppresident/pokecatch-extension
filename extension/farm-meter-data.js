@@ -135,7 +135,7 @@ async function advanceFarmMeter(saved, expectedAt, snapshot) {
       money: end.money - start.money, items: measuredFarmingItems(start.items, end.items)};
     if (start.trackTeamXp) result.teamXp = measuredTeamXp(start, end);
     if (start.trainingLocation && start.trainingLocation === end.trainingLocation &&
-        Number.isSafeInteger(start.knockouts) && Number.isSafeInteger(end.knockouts) && end.knockouts > start.knockouts) {
+        Number.isSafeInteger(start.knockouts) && Number.isSafeInteger(end.knockouts) && end.knockouts >= start.knockouts) {
       result.trainingLocation = start.trainingLocation;
       result.knockouts = end.knockouts - start.knockouts;
     }

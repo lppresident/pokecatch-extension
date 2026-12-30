@@ -343,7 +343,9 @@ test("verify-release.py 실제 저장소에서 통과한다", () => {
   const env = {...process.env, PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH || ""}`};
   const out = execFileSync("python3", [path.join(root, "scripts", "verify-release.py")], {encoding: "utf8", env});
   assert.ok(out.startsWith(`확장 v${releaseVersion} · 사이트 `));
-  assert.match(out, /사이트 v\d{4}\.\d{2}\.\d{2}: 286 ZIP files match, \d+ content cards \(\d+ nested\)/);
+  assert.match(out, /사이트 v\d{4}\.\d{2}\.\d{2}: (\d+) ZIP files match, \d+ content cards \(\d+ nested\)/);
+  const sourceFiles = fs.readdirSync(path.join(root, "extension"), {recursive: true, withFileTypes: true});
+  assert.equal(Number(out.match(/(\d+) ZIP files match/)[1]), sourceFiles.filter(file => file.isFile()).length);
   assert.equal(Number(out.match(/(\d+) content cards/)[1]), content.cards.length);
 });
 

@@ -656,7 +656,7 @@ test("UI: 게임 키우미집 화면에서 넣을 후보는 금색, 교체로 �
     clearInterval: () => { intervalFn = null; },
   });
   vm.runInContext(read("extension/daycare-xp-in-game.js"), overlay, {filename: "daycare-xp-in-game.js"});
-  const stop = vm.runInContext("watchDaycareXpRecommendation(document)", overlay);
+  const stop = vm.runInContext("watchDaycareXpRecommendation(document, undefined, () => ({adventureXp: null}))", overlay);
   assert.equal(typeof stop, "function");
   const cells = Object.fromEntries([...doc.querySelectorAll("#pen-grid .pc-cell")]
     .map(cell => [cell.dataset.uid, cell]));
@@ -750,7 +750,7 @@ test("UI: 입소 추천이 여러 가족일 때도 교체 대상이 있으면 �
   const analysis = vm.runInContext("daycareAnalyze(daycareSnapshotFromSave(JSON.parse(localStorage.getItem('gachamon-save-v1')), 1000), {})", overlay);
   assert.equal(analysis.additionPlan.length, 2, "두 가족이 빈 자리에 추천된다");
   assert.equal(analysis.replacementPlan.occupant.uid, "p2");
-  const stop = vm.runInContext("watchDaycareXpRecommendation(document)", overlay);
+  const stop = vm.runInContext("watchDaycareXpRecommendation(document, undefined, () => ({adventureXp: null}))", overlay);
   assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='p1']").getAttribute("data-pkc-daycare"), "recommended");
   assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='p3']").getAttribute("data-pkc-daycare"), "recommended");
   assert.equal(doc.querySelector("#pen-res .pen-res[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
@@ -799,9 +799,9 @@ test("Safari 유저스크립트·팝업·매니페스트가 같은 계산기와 
   assert.deepEqual([...popup.matchAll(/data-guide-tab="([^"]+)"/g)].map(match => match[1]),
     ["current", "boss", "dex", "trade", "legends", "meter", "typerank"]);
   // Dev 통합 패키지의 버전은 매니페스트·배포 메타데이터·Safari 헤더가 동일하다.
-  assert.equal(manifest.version, "0.5.17");
-  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.17");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.17$/m);
+  assert.equal(manifest.version, "0.5.18");
+  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.18");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.18$/m);
 });
 
 function scanJsonString(text, start) {
@@ -827,7 +827,7 @@ test("모험팀 추천은 우선 육성 개체를 배치하고 키우미집 추�
     return {team:plan.team.map(mon=>mon.uid), added:plan.changes.map(({mon})=>mon.uid),
       buddy:plan.buddy?.uid, unchanged:before===JSON.stringify(snapshot)};
   })()`, panel);
-  assert.deepEqual(JSON.parse(JSON.stringify(planned)), {team:["t1"],added:[],unchanged:true}, "같은 일반 개체는 중복 편성하지 않는다");
+  assert.deepEqual(JSON.parse(JSON.stringify(planned)), {team:["t1"],added:[],buddy:"t1",unchanged:true}, "같은 일반 개체는 중복 편성하지 않는다");
   panel.__save.mons[3].id = 25;
   panel.__save.mons[3].shiny = true;
   panel.__save.mons[1].shiny = false;
@@ -1027,4 +1027,56 @@ test("키우미집과 현재 모험팀이 모두 찼을 때도 가족 생산자�
   assert.deepEqual(Array.from(plan.pension),["gardevoir","mega","alt","ditto"]);
   assert.deepEqual(Array.from(plan.team),["lead","small","b","c","d","e"]);
   assert.equal(plan.faster,true);
+});
+
+test("파트너 추천은 처치 미측정과 실측 0회를 구분하고, 같은 레벨에서 측정한 처치의 희귀도 차이를 반영한다", () => {
+  ctx.__save = kalosSave({team: ["legend","uncommon"], buddy: {uid: "legend", ko: 0}, mons: [
+    {uid:"legend", id:480, level:70, rank:0, fav:true, reg:"kalos"},
+    {uid:"uncommon", id:475, level:70, rank:0, fav:true, reg:"kalos"},
+  ]});
+  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save), {koPerHour: 0}).adventure.buddy.uid"), "legend");
+  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save), {koPerHour: 600}).adventure.buddy.uid"), "uncommon");
+  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save)).adventure.buddy.uid"), "uncommon");
+});
+
+test("키우미집과 모험팀 맞교대 중에는 남은 이동만 유지한다", () => {
+  const result = run(`(() => {
+    const pending = {before:{team:["lead","a"], pension:["b"], buddy:null}, after:{team:["lead","b"], pension:["a"], buddy:"b"}};
+    const byUid = new Map([["lead",{place:"team"}],["a",{place:"team"}],["b",{place:"pc"}]]);
+    const partial = {team:["lead","a"],pension:[],buddy:null};
+    return [
+      daycareResumePlacement(partial, pending, byUid)?.after.pension[0],
+      daycareResumePlacement(pending.before, pending, byUid),
+      daycareResumePlacement(pending.after, pending, byUid),
+      daycareResumePlacement({...partial, buddy:"unrelated"}, pending, byUid),
+    ];
+  })()`);
+  assert.deepEqual(Array.from(result), ["a", null, null, null]);
+});
+
+test("팀 컴퓨터 포록 필터는 포록 상태별 테두리와 노출을 갱신하고 끄면 정리한다", () => {
+  const doc = createDocument(`<div id="screen-team" class="active"><div id="pc-grid">
+    <div class="pc-cell" data-uid="atk"></div><div class="pc-cell" data-uid="spa"></div>
+    <div class="pc-cell" data-uid="other"></div><div class="pc-cell" data-uid="partial"></div>
+    <div class="pc-cell" data-uid="untouched" hidden></div></div></div>`);
+  const packed = (uid, taste) => [uid, 25, 10, 0, 0, null, null, {taste}];
+  const save = {fmt:2, mz:{m:[
+    packed("atk",{up:{atk:25}}), packed("spa",{up:{spa:25}}), packed("other",{up:{spe:25}}),
+    packed("partial",{up:{spd:24.9}}), packed("untouched",{up:{atk:0}}),
+  ]}};
+  const context = loadDaycare({document:doc, localStorage:{getItem:() => JSON.stringify(save)}, setInterval:() => 1, clearInterval(){}});
+  vm.runInContext(read("extension/pc-taste-filter.js"), context);
+  const stop = run("watchPcTasteFilter(document)", context);
+  const get = uid => doc.querySelector(`[data-uid="${uid}"]`);
+  for (const category of ["atk","spa","other","partial"]) assert.equal(get(category).getAttribute("data-pkc-taste"), category);
+  assert.equal(get("untouched").hasAttribute("data-pkc-taste"), false);
+  const select = doc.querySelector(".pkc-taste-filter select");
+  select.value = "spa";
+  select.dispatchEvent({type:"change"});
+  assert.equal(get("atk").hasAttribute("data-pkc-taste-hidden"), true);
+  assert.equal(get("spa").hasAttribute("data-pkc-taste-hidden"), false);
+  stop();
+  assert.equal(doc.querySelector(".pkc-taste-filter"), null);
+  assert.equal(doc.querySelector("[data-pkc-taste-hidden]"), null);
+  assert.equal(get("untouched").hasAttribute("hidden"), true);
 });
