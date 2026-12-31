@@ -69,7 +69,7 @@ test("Lv.5 테라키온(랭크 0) 입소 추천: 넣기 줄 바로 밑에 특대
   const analysis = render(panel);
   const lines = pensionLines(doc);
   assert.equal(lines[0], "넣기 · ✦ 테라키온 Lv.5");
-  assert.equal(lines[1], "먹이기 · ✦ 테라키온 Lv.5 → 특대 경험치사탕 1개 (Lv.43, Lv.100까지 −1.0h)");
+  assert.equal(lines[1], "먹이기 · ✦ 테라키온 Lv.5 → 특대 경험치사탕 1개 (Lv.43, Lv.100까지 −1.8h)");
   assert.equal(lines.length, 2, "먹이기 줄은 넣기 줄 바로 밑에 한 줄만 붙는다");
   // 색 구분: 넣기 줄은 계획 줄, 먹이기 줄은 사탕 줄 클래스
   const nodes = doc.querySelectorAll("#daycare-xp-plan .daycare-plan-step")[0].querySelectorAll("p");
@@ -93,31 +93,31 @@ test("Lv.5 테라키온(랭크 0) 입소 추천: 넣기 줄 바로 밑에 특대
   const fed = vm.runInContext(`(() => { const mon = {level: 5, xp: 0}; daycareGainXp(mon, __xp, {region: "kalos", rank: 0, ia: 100}); return mon; })()`, panel);
   assert.equal(fed.level, 43);
   assert.equal(fed.xp, hint.afterXp);
-  // 현재 추천 배치의 afterH 대비 savedH (5분 틱 = 1.0h = 12틱)
+  // 현재 추천 배치의 afterH 대비 savedH (5분 틱 = 1.0h = 12틱 · 이로치 입소 z=5)
   const target = analysis.families[0].targets.find(row => row.uid === "tera");
-  assert.equal(target.afterH, 7.666666666666667);
+  assert.equal(target.afterH, 15);
   assert.equal(hint.baseEtaH, target.afterH, "기준 시간은 추천 배치의 afterH와 같다");
-  assert.equal(hint.etaH, 6.666666666666667);
-  assert.equal(hint.savedH, 1);
-  assert.equal(Math.round((hint.baseEtaH - hint.etaH) * 6) / 6, 12 / 12);
+  assert.equal(hint.etaH, 13.25);
+  assert.equal(hint.savedH, 1.75);
+  assert.equal(hint.baseEtaH - hint.etaH, 21 * 5 / 60, "21틱(5분×21) 단축");
   assert.equal(analysis.entryCandyRule.candyId, "exp-candy-big");
   assert.equal(analysis.entryCandyRule.minSavedH, 0.5);
   assert.equal(analysis.entryCandyRule.maxLevel, 40);
 });
 
-test("Lv.5 테라키온 랭크 V: Lv.27 · Lv.100까지 −2.7h로 계산된다", () => {
+test("Lv.5 테라키온 랭크 V: Lv.27 · Lv.100까지 −5.1h로 계산된다", () => {
   const doc = createDoc("0.001");
   const panel = loadPanel(doc);
   const analysis = render(panel, teraSave({rank: 5}));
   const lines = pensionLines(doc);
   assert.equal(lines[0], "넣기 · ✦ 테라키온 Lv.5");
-  assert.equal(lines[1], "먹이기 · ✦ 테라키온 Lv.5 → 특대 경험치사탕 1개 (Lv.27, Lv.100까지 −2.7h)");
+  assert.equal(lines[1], "먹이기 · ✦ 테라키온 Lv.5 → 특대 경험치사탕 1개 (Lv.27, Lv.100까지 −5.1h)");
   const hint = analysis.entryCandy[0];
   assert.equal(hint.afterLevel, 27);
-  assert.equal(hint.baseEtaH, 56);
-  assert.equal(hint.etaH, 53.333333333333336);
-  assert.equal(hint.savedH, 2.6666666666666665);
-  assert.equal((hint.savedH).toFixed(1), "2.7");
+  assert.equal(hint.baseEtaH, 111.66666666666667);
+  assert.equal(hint.etaH, 106.58333333333333);
+  assert.equal(hint.savedH, 5.083333333333333);
+  assert.equal((hint.savedH).toFixed(1), "5.1");
 });
 
 test("특대 경험치사탕이 없으면(stock.big = 0) 먹이기 줄이 뜨지 않는다", () => {
@@ -130,7 +130,9 @@ test("특대 경험치사탕이 없으면(stock.big = 0) 먹이기 줄이 뜨지
 });
 
 test("고레벨(Lv.66) 입소 추천과 경계(Lv.40 이상·0.5h 미만)에는 먹이기 줄이 뜨지 않는다", () => {
-  for (const [level, rank, shouldShow] of [[66, 0, false], [40, 0, false], [40, 5, false], [39, 0, false], [35, 0, false], [30, 0, true]]) {
+  // z=5로 느려져 Lv.39·35에서도 특대 1개 단축이 0.5h 이상(0.7h·0.8h) — 경계는 Lv.40이다
+  const expected = {39: "(Lv.48, Lv.100까지 −0.7h)", 35: "(Lv.46, Lv.100까지 −0.8h)", 30: "(Lv.45, Lv.100까지 −1.0h)"};
+  for (const [level, rank, shouldShow] of [[66, 0, false], [40, 0, false], [40, 5, false], [39, 0, true], [35, 0, true], [30, 0, true]]) {
     const doc = createDoc("0.001");
     const panel = loadPanel(doc);
     const analysis = render(panel, teraSave({level, rank}));
@@ -138,7 +140,7 @@ test("고레벨(Lv.66) 입소 추천과 경계(Lv.40 이상·0.5h 미만)에는 
     assert.equal(lines[0], `넣기 · ✦ 테라키온 Lv.${level}`);
     if (shouldShow) {
       assert.equal(analysis.entryCandy.length, 1, `Lv.${level} 랭크 ${rank}`);
-      assert.match(lines[1], /^먹이기 · ✦ 테라키온 Lv\.30 → 특대 경험치사탕 1개 \(Lv\.45, Lv\.100까지 −0\.5h\)$/);
+      assert.equal(lines[1], `먹이기 · ✦ 테라키온 Lv.${level} → 특대 경험치사탕 1개 ${expected[level]}`);
     } else {
       assert.deepEqual(plain(analysis.entryCandy), [], `Lv.${level} 랭크 ${rank}`);
       assert.equal(lines.length, 1, `Lv.${level} 랭크 ${rank}에는 먹이기 줄이 없다`);
@@ -153,7 +155,7 @@ test("모험 XP 입력이 없는(우선 육성 계획 daycareXpPlanText) 경로�
   const analysis = render(panel);
   const lines = pensionLines(doc);
   assert.equal(lines[0], "넣기 · ✦ 테라키온 Lv.5 ★ (테라키온 가족)");
-  assert.equal(lines[1], "먹이기 · ✦ 테라키온 Lv.5 → 특대 경험치사탕 1개 (Lv.43, Lv.100까지 −1.0h)");
+  assert.equal(lines[1], "먹이기 · ✦ 테라키온 Lv.5 → 특대 경험치사탕 1개 (Lv.43, Lv.100까지 −1.8h)");
   assert.equal(analysis.entryCandy.length, 1);
   // 기존 함수 daycareXpPlanText도 같은 줄 목록을 돌려준다
   panel.__analysis = analysis;
@@ -180,7 +182,7 @@ test("교체 추천으로 입소하는 저레벨 개체에도 먹이기 줄이 �
   assert.equal(analysis1.replacementPlan.candidate.uid, "tera");
   assert.deepEqual(pensionLines(doc1), [
     "교체 · ✦ 라이츄 Lv.100 자리 → ✦ 테라키온 Lv.5 (테라키온 가족)",
-    "먹이기 · ✦ 테라키온 Lv.5 → 특대 경험치사탕 1개 (Lv.43, Lv.100까지 −1.0h)",
+    "먹이기 · ✦ 테라키온 Lv.5 → 특대 경험치사탕 1개 (Lv.43, Lv.100까지 −1.8h)",
   ]);
   // 모험 계획 경로(빼기 · 넣기 아래)
   const doc2 = createDoc("0.001");
@@ -189,7 +191,7 @@ test("교체 추천으로 입소하는 저레벨 개체에도 먹이기 줄이 �
   assert.deepEqual(pensionLines(doc2), [
     "빼기 · ✦ 라이츄 Lv.100",
     "넣기 · ✦ 테라키온 Lv.5",
-    "먹이기 · ✦ 테라키온 Lv.5 → 특대 경험치사탕 1개 (Lv.43, Lv.100까지 −1.0h)",
+    "먹이기 · ✦ 테라키온 Lv.5 → 특대 경험치사탕 1개 (Lv.43, Lv.100까지 −1.8h)",
   ]);
 });
 
@@ -214,10 +216,10 @@ test("추천 입소 개체가 즐겨찾기 대상이 아니어도 자기 레벨 
   assert.equal(hint.uid, "c");
   assert.equal(hint.level, 5);
   assert.equal(hint.afterLevel, 43);
-  assert.equal(hint.savedH, 0.8333333333333334);
+  assert.equal(hint.savedH, 1.6666666666666667);
   const lines = pensionLines(doc);
   assert.equal(lines[0], "넣기 · ✦ 라이츄 Lv.5");
-  assert.equal(lines[1], "먹이기 · ✦ 라이츄 Lv.5 → 특대 경험치사탕 1개 (Lv.43, Lv.100까지 −0.8h)");
+  assert.equal(lines[1], "먹이기 · ✦ 라이츄 Lv.5 → 특대 경험치사탕 1개 (Lv.43, Lv.100까지 −1.7h)");
 });
 
 test("기존 넣기 줄·배치 계산은 그대로이고, 사탕 보유 여부는 계획에 영향을 주지 않는다", () => {
@@ -225,11 +227,11 @@ test("기존 넣기 줄·배치 계산은 그대로이고, 사탕 보유 여부�
   const withoutCandy = render(loadPanel(createDoc("0.001")), teraSave({stockBig: 0}));
   assert.deepEqual(JSON.parse(JSON.stringify(withCandy.additionPlan)), JSON.parse(JSON.stringify(withoutCandy.additionPlan)));
   assert.equal(withCandy.summary, withoutCandy.summary);
-  assert.equal(withCandy.additionPlan[0].label, "Lv.100까지 7.7h 예상");
+  assert.equal(withCandy.additionPlan[0].label, "Lv.100까지 15.0h 예상");
   const timing = analysis => JSON.parse(JSON.stringify(analysis.families[0].targets.map(t => [t.uid, t.level, t.baseTick, t.planTick, t.beforeH, t.afterH, t.savedH])));
   assert.deepEqual(timing(withCandy), timing(withoutCandy));
-  assert.equal(withCandy.families[0].targets[0].afterH, 7.666666666666667);
-  assert.equal(withCandy.families[0].planSumEtaH, 7.666666666666667);
+  assert.equal(withCandy.families[0].targets[0].afterH, 15);
+  assert.equal(withCandy.families[0].planSumEtaH, 15);
   // 추천 입소 개체가 없으면(모험팀으로 더 빠를 때 등) 넣기 줄도 먹이기 줄도 없다
   const doc = createDoc("800");
   const panel = loadPanel(doc);

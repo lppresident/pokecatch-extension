@@ -1,10 +1,60 @@
 "use strict";
 
 // 키우미집 경험치·가족 배치·파트너(버디) 효율 계산기 — 순수 계산 모듈.
-// Poke'Catch Online v0.6.354 (app.a1d85fb417.js / BUILD 94ea9c5723) 정적 분석 기준.
-// 게임 번들의 Mi(키우미집 틱)·rn(가족 사탕 배분)·da(XP 가산)·Gt(레벨업 요구량)·
-// ls(가족 사탕 기준값)·Qa(경험사탕)·Ls/Ks(파트너 KO 마일스톤)·io(전투 KO XP)를 1:1로 재현한다.
+// Poke'Catch Online v0.6.40 (app.89f6c77a6f.js / BUILD 4e68b45bee) 정적 분석 기준.
+// 게임 번들의 Gl(키우미집 틱·레벨 포인트)·Lr(가족 사탕 배분)·hn(XP 가산)·rn(레벨업 요구량)·
+// cn·go(가족 사탕 기준값)·Or(경험사탕)·Ls/Ks(파트너 KO 마일스톤)·io(전투 KO XP)·SUPPORTS(도우미 18종)를 1:1로 재현한다.
+// v0.6.40: 알 낳기·부화는 메타몽·럭키 등을 도우미(sup:1) 자리에 두어야 동작하고, 맡긴 자리(slots)·
+// 알 자리(eggs)·도우미 자리(support)는 키우미집 레벨 포인트(pts)로 열린다(자리 구매 폐지).
 // 읽기 전용: 저장소·DOM·게임 상태를 바꾸지 않는다.
+const DAYCARE_SUPPORTS = Object.freeze({
+  eggs: {mons: [132], v: [1.03, 1.05, 1.08, 1.12, 1.18, 1.25, 1.3]},
+  hatch: {mons: [113, 440, 242], v: [265, 260, 250, 240, 230, 210, 210], two: [5, 7, 10, 13, 16, 20, 25]},
+  level: {mons: [241, 115, 517, 765], v: [10, 15, 20, 30, 40, 60, 70]},
+  juice: {mons: [357, 420, 669, 213], v: [0.15, 0.3, 0.5, 0.75, 1.1, 1.75, 2.25], every: 20, max: 48},
+  find: {each: 1, mons: [263, 446], v: [60, 50, 40, 30, 20, 15, 12], odds: [[62, 28, 10], [58, 30, 12], [54, 31, 15], [50, 32, 18], [45, 33, 22], [38, 34, 28], [30, 35, 35]], shiny: [0, 0, 0, 1, 1.5, 2, 2.5]},
+  seek: {each: 1, mons: [399, 163, 417, 504, 216, 43, 19, 272, 167, 276, 190, 177, 161, 120, 278, 396],
+    of: {399: "berry-oran", 163: "berry-oran", 417: "berry-pecha", 504: "berry-sitrus", 216: "berry-sitrus", 43: "belue-berry", 19: "cheri-berry", 272: "pinap-berry", 167: "golden-razz-berry", 276: "bluk-berry", 190: "nanab-berry", 177: "enigma-berry", 161: "lansat-berry", 120: "starf-berry", 278: "rowap-berry", 396: "pomeg-berry"},
+    v: {"berry-oran": [30, 24, 18, 12, 8, 5, 4], "berry-pecha": [90, 70, 50, 35, 22, 15, 12], "berry-sitrus": [180, 140, 105, 75, 48, 30, 24], "belue-berry": [4320, 2880, 2160, 1440, 720, 480, 360], "cheri-berry": [360, 300, 240, 195, 150, 120, 90], "pinap-berry": [360, 300, 240, 195, 150, 120, 90], "golden-razz-berry": [480, 420, 360, 300, 240, 180, 135], "bluk-berry": [480, 420, 360, 300, 240, 180, 135], "nanab-berry": [480, 420, 360, 300, 240, 180, 135], "enigma-berry": [480, 420, 360, 300, 240, 180, 135], "lansat-berry": [480, 420, 360, 300, 240, 180, 135], "rowap-berry": [1080, 840, 600, 420, 300, 180, 135], "pomeg-berry": [1080, 840, 600, 420, 300, 180, 135], "starf-berry": [5760, 4320, 2880, 2160, 1440, 720, 540]}},
+  xp: {add: 1, mons: [531], v: [0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.65]},
+  typexp: {add: 1, mons: [682, 307, 36, 226, 322, 200], v: [0.08, 0.16, 0.25, 0.4, 0.55, 0.8, 1],
+    of: {682: ["grass", "bug", "poison"], 307: ["fighting", "psychic", "steel"], 36: ["fairy", "normal", "dragon"], 226: ["water", "ice", "flying"], 322: ["fire", "rock", "ground"], 200: ["ghost", "dark", "electric"]}},
+  money: {each: 1, mons: [325, 366, 52, 198, 509, 707], v: [2000, 4000, 7000, 11000, 17000, 30000, 40000], every: 15},
+  sweet: {each: 1, mons: [108, 316], v: [36, 30, 24, 16, 9, 4, 3]},
+  candy: {each: 1, mons: [684, 582, 415], v: [30, 180, 60, 20, 40, 18, 14], size: ["m", "xl", "xl", "xl", "big", "big", "big"]},
+  geode: {each: 1, mons: [50, 74, 299, 659, 95, 524, 302], v: [20, 16, 12, 8, 6, 3.5, 3], up: [0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.5], top: [0.2, 0.35], badge: "Forêt"},
+  copy: {myth: 1, mons: [151], v: 1},
+  away: {myth: 1, mons: [251], v: 8, fill: 12},
+  wish: {myth: 1, mons: [385], v: 24},
+  spare: {myth: 1, mons: [492], v: [10, 9, 8, 7, 6, 5, 4], gives: [1, 1, 2, 3, 3, 4, 4]},
+  lift: {myth: 1, mons: [494], v: 1},
+  polish: {myth: 1, mons: [719], v: 1, badge: "Forêt"},
+});
+// 도우미 효과 한국어 이름(패널 표시용)과 각 효과의 한 줄 설명 양식.
+const DAYCARE_SUPPORT_NAMES = Object.freeze({
+  eggs: "색다른 알 배율", hatch: "부화 시간·두 알", level: "아기 레벨", juice: "나무열매 효과",
+  find: "나무열매 찾기", seek: "정해진 열매", xp: "경험치 증가", typexp: "타입 경험치",
+  money: "돈", sweet: "이상한사탕", candy: "경험사탕", geode: "원석",
+  copy: "다른 도우미 복제", away: "오프라인 8h→16h", wish: "소원", spare: "가방 나무열매 자동",
+  lift: "다른 도우미 랭크 +1", polish: "원석 희귀도 +1단계",
+});
+const DAYCARE_SUPPORT_SPECIES = (() => {
+  const map = new Map();
+  for (const [key, def] of Object.entries(DAYCARE_SUPPORTS)) for (const id of def.mons) map.set(id, key);
+  return map;
+})();
+// 도우미 타입 경험치(typexp) 판정용 — 확장 game-data.js 종별 타입을 1글자 코드로 압축한 표.
+const DAYCARE_TYPE_NAMES = Object.freeze(["grass", "poison", "fire", "flying", "water", "bug", "normal", "electric", "ground", "fairy", "fighting", "psychic", "rock", "steel", "ice", "ghost", "dragon", "dark"]);
+const DAYCARE_TYPE_TABLE = (() => {
+  const table = {};
+  for (const part of "1:01,2:01,3:01,4:2,5:2,6:23,7:4,8:4,9:4,10:5,11:5,12:53,13:51,14:51,15:51,16:63,17:63,18:63,19:6,20:6,21:63,22:63,23:1,24:1,25:7,26:7,27:8,28:8,29:1,30:1,31:18,32:1,33:1,34:18,35:9,36:9,37:2,38:2,39:69,40:69,41:13,42:13,43:01,44:01,45:01,46:50,47:50,48:51,49:51,50:8,51:8,52:6,53:6,54:4,55:4,56:a,57:a,58:2,59:2,60:4,61:4,62:4a,63:b,64:b,65:b,66:a,67:a,68:a,69:01,70:01,71:01,72:41,73:41,74:c8,75:c8,76:c8,77:2,78:2,79:4b,80:4b,81:7d,82:7d,83:63,84:63,85:63,86:4,87:4e,88:1,89:1,90:4,91:4e,92:f1,93:f1,94:f1,95:c8,96:b,97:b,98:4,99:4,100:7,101:7,102:0b,103:0b,104:8,105:8,106:a,107:a,108:6,109:1,110:1,111:8c,112:8c,113:6,114:0,115:6,116:4,117:4,118:4,119:4,120:4,121:4b,122:b9,123:53,124:eb,125:7,126:2,127:5,128:6,129:4,130:43,131:4e,132:6,133:6,134:4,135:7,136:2,137:6,138:c4,139:c4,140:c4,141:c4,142:c3,143:6,144:e3,145:73,146:23,147:g,148:g,149:g3,150:b,151:b,152:0,153:0,154:0,155:2,156:2,157:2,158:4,159:4,160:4,161:6,162:6,163:63,164:63,165:53,166:53,167:51,168:51,169:13,170:47,171:47,172:7,173:9,174:69,175:9,176:93,177:b3,178:b3,179:7,180:7,181:7,182:0,183:49,184:49,185:c,186:4,187:03,188:03,189:03,190:6,191:0,192:0,193:53,194:48,195:48,196:b,197:h,198:h3,199:4b,200:f,201:b,202:b,203:6b,204:5,205:5d,206:6,207:83,208:d8,209:9,210:9,211:41,212:5d,213:5c,214:5a,215:he,216:6,217:6,218:2,219:2c,220:e8,221:e8,222:4c,223:4,224:4,225:e3,226:43,227:d3,228:h2,229:h2,230:4g,231:8,232:8,233:6,234:6,235:6,236:a,237:a,238:eb,239:7,240:2,241:6,242:6,243:7,244:2,245:4,246:c8,247:c8,248:ch,249:b3,250:23,251:b0,252:0,253:0,254:0,255:2,256:2a,257:2a,258:4,259:48,260:48,261:h,262:h,263:6,264:6,265:5,266:5,267:53,268:5,269:51,270:40,271:40,272:40,273:0,274:0h,275:0h,276:63,277:63,278:43,279:43,280:b9,281:b9,282:b9,283:54,284:53,285:0,286:0a,287:6,288:6,289:6,290:58,291:53,292:5f,293:6,294:6,295:6,296:a,297:a,298:69,299:c,300:6,301:6,302:hf,303:d9,304:dc,305:dc,306:dc,307:ab,308:ab,309:7,310:7,311:7,312:7,313:5,314:5,315:01,316:1,317:1,318:4h,319:4h,320:4,321:4,322:28,323:28,324:2,325:b,326:b,327:6,328:8,329:8g,330:8g,331:0,332:0h,333:63,334:g3,335:6,336:1,337:cb,338:cb,339:48,340:48,341:4,342:4h,343:8b,344:8b,345:c0,346:c0,347:c5,348:c5,349:4,350:4,351:6,352:6,353:f,354:f,355:f,356:f,357:03,358:b,359:h,360:b,361:e,362:e,363:e4,364:e4,365:e4,366:4,367:4,368:4,369:4c,370:4,371:g,372:g,373:g3,374:db,375:db,376:db,377:c,378:e,379:d,380:gb,381:gb,382:4,383:8,384:g3,385:db,386:b,387:0,388:0,389:08,390:2,391:2a,392:2a,393:4,394:4,395:4d,396:63,397:63,398:63,399:6,400:64,401:5,402:5,403:7,404:7,405:7,406:01,407:01,408:c,409:c,410:cd,411:cd,412:5,413:50,414:53,415:53,416:53,417:7,418:4,419:4,420:0,421:0,422:4,423:48,424:6,425:f3,426:f3,427:6,428:6,429:f,430:h3,431:6,432:6,433:b,434:1h,435:1h,436:db,437:db,438:c,439:b9,440:6,441:63,442:fh,443:g8,444:g8,445:g8,446:6,447:a,448:ad,449:8,450:8,451:15,452:1h,453:1a,454:1a,455:0,456:4,457:4,458:43,459:0e,460:0e,461:he,462:7d,463:6,464:8c,465:0,466:7,467:2,468:93,469:53,470:0,471:e,472:83,473:e8,474:6,475:ba,476:cd,477:f,478:ef,479:7f,480:b,481:b,482:b,483:dg,484:4g,485:2d,486:6,487:fg,488:b,489:4,490:4,491:h,492:0,493:6,494:b2,495:0,496:0,497:0,498:2,499:2a,500:2a,501:4,502:4,503:4,504:6,505:6,506:6,507:6,508:6,509:h,510:h,511:0,512:0,513:2,514:2,515:4,516:4,517:b,518:b,519:63,520:63,521:63,522:7,523:7,524:c,525:c,526:c,527:b3,528:b3,529:8,530:8d,531:6,532:a,533:a,534:a,535:4,536:48,537:48,538:a,539:a,540:50,541:50,542:50,543:51,544:51,545:51,546:09,547:09,548:0,549:0,550:4,551:8h,552:8h,553:8h,554:2,555:2,556:0,557:5c,558:5c,559:ha,560:ha,561:b3,562:f,563:f,564:4c,565:4c,566:c3,567:c3,568:1,569:1,570:h,571:h,572:6,573:6,574:b,575:b,576:b,577:b,578:b,579:b,580:43,581:43,582:e,583:e,584:e,585:60,586:60,587:73,588:5,589:5d,590:01,591:01,592:4f,593:4f,594:4,595:57,596:57,597:0d,598:0d,599:d,600:d,601:d,602:7,603:7,604:7,605:b,606:b,607:f2,608:f2,609:f2,610:g,611:g,612:g,613:e,614:e,615:e,616:5,617:5,618:87,619:a,620:a,621:g,622:8f,623:8f,624:hd,625:hd,626:6,627:63,628:63,629:h3,630:h3,631:2,632:5d,633:hg,634:hg,635:hg,636:52,637:52,638:da,639:ca,640:0a,641:3,642:73,643:g2,644:g7,645:83,646:ge,647:4a,648:6b,649:5d,650:0,651:0,652:0a,653:2,654:2,655:2b,656:4,657:4,658:4h,659:6,660:68,661:63,662:23,663:23,664:5,665:5,666:53,667:26,668:26,669:9,670:9,671:9,672:0,673:0,674:a,675:ah,676:6,677:b,678:b,679:df,680:df,681:df,682:9,683:9,684:9,685:9,686:hb,687:hb,688:c4,689:c4,690:14,691:1g,692:4,693:4,694:76,695:76,696:cg,697:cg,698:ce,699:ce,700:9,701:a3,702:79,703:c9,704:g,705:g,706:g,707:d9,708:f0,709:f0,710:f0,711:f0,712:e,713:e,714:3g,715:3g,716:9,717:h3,718:g8,719:c9,720:bf,721:24,17201:7,20101:b,20102:b,20103:b,20104:b,20105:b,20106:b,20107:b,20108:b,20109:b,20110:b,20111:b,20112:b,20113:b,20114:b,20115:b,20116:b,20117:b,20118:b,20119:b,20120:b,20121:b,20122:b,20123:b,20124:b,20125:b,20126:b,20127:b,35101:2,35102:4,35103:e,38601:b,38602:b,38603:b,41201:5,41202:5,41301:58,41302:5d,42101:0,42201:4,42301:48,47901:72,47902:74,47903:7e,47904:73,47905:70,48701:fg,49201:03,49301:2,49302:4,49303:0,49304:7,49305:e,49306:a,49307:1,49308:8,49309:3,49310:b,49311:5,49312:c,49313:f,49314:g,49315:h,49316:d,49317:9,52101:63,55001:4,55501:2b,58501:60,58502:60,58503:60,58601:60,58602:60,58603:60,59201:4f,59301:4f,64101:3,64201:73,64501:83,64601:ge,64602:ge,64801:6a,64901:5d,64902:5d,64903:5d,64904:5d,66601:53,66602:53,66603:53,66604:53,66605:53,66606:53,66607:53,66608:53,66609:53,66610:53,66611:53,66612:53,66613:53,66614:53,66615:53,66616:53,66617:53,66618:53,66619:53,66801:26,66901:9,66902:9,66903:9,66904:9,67001:9,67002:9,67003:9,67004:9,67101:9,67102:9,67103:9,67104:9,67601:6,67602:6,67603:6,67604:6,67605:6,67606:6,67607:6,67608:6,67609:6,67801:b,68101:df,70031:01,70061:2g,70062:23,70091:4,70151:51,70181:63,70651:b,70801:4b,70941:f1,71001:f0,71002:f0,71003:f0,71101:f0,71102:f0,71103:f0,71151:6,71271:53,71301:4h,71421:c3,71501:ba,71502:b,71811:7g,72001:bh,72081:d8,72121:5d,72141:5a,72291:h2,72481:ch,72541:0g,72571:2a,72601:48,72821:b9,73021:hf,73031:d9,73061:d,73081:ab,73101:7,73191:4h,73231:28,73341:g9,73541:f,73591:h,73621:e,73731:g3,73761:db,73801:gb,73811:gb,73821:4,73831:82,73841:g3,74281:6a,74451:g8,74481:ad,74601:0e,74751:ba,75311:69,77191:c9,90025:7,90225:7".split(",")) {
+    const at = part.indexOf(":");
+    const id = Number(part.slice(0, at));
+    table[id] = Array.from(part.slice(at + 1), (ch) => DAYCARE_TYPE_NAMES[parseInt(ch, 18)]);
+  }
+  return table;
+})();
+
 const DAYCARE_XP = Object.freeze({
   chapterTimeRatio: (400 / 10) ** (1 / 13),          // CONFIG.PACE → CHAPTER_TIME_RATIO
   levelGrowth: ((400 / 10) ** (1 / 13)) ** (1 / 8),  // CONFIG.XP_LEVEL_GROWTH = CHAPTER_TIME_RATIO^(1/8)
@@ -30,7 +80,18 @@ const DAYCARE_XP = Object.freeze({
   rankXp: 1.5, rankMax: 5, maxLevel: 100,
   xpScale: 3, candyLevelShare: 3, expCandyMult: 0.6, ace: Object.freeze([14, 8]),
   candyMin: 5, candyMs: 5 * 60000, offlineMs: 8 * 3600 * 1000,
-  shinyCandyMult: 10, pensionSlots: 4,
+  shinyCandyMult: 5, pensionSlots: 4,
+  // v0.6.40 CONFIG.PENSION — 레벨 문턱(누적 pts)·자리 상한·알/부화·색다른 알·중복 사탕.
+  pension: Object.freeze({
+    points: Object.freeze({xp: 1, berry: 4, egg: 250, past: 500}),
+    levels: Object.freeze([[60, "slots"], [800, "eggs"], [2500, "support"], [6000, "slots"], [13000, "eggs"], [25000, "slots"], [44000, "eggs"]]),
+    slots: 4, incubator: 4, support: 2,
+    supportHoldMs: 6 * 3600 * 1000,
+    hatchMin: 270, eggMin: 240, eggLevel: 5,
+    shinyRate: 1 / 512, shinyParentRate: 1 / 16, shinyBerryMult: 2, shinyBerryMax: 4,
+    fun: 50, duplicateCandies: 30,
+    berries: Object.freeze({"berry-oran": 5, "berry-pecha": 15, "berry-sitrus": 30}),
+  }),
   expCandies: Object.freeze({
     "exp-candy-s": Object.freeze({xp: 1000, price: 1200, badges: 0}),
     "exp-candy-m": Object.freeze({xp: 15000, price: 7200, badges: 3}),
@@ -83,13 +144,14 @@ function daycareFamilyCandyXp(level) {     // ls (62674) — 3·B(받는 개체�
   const lvl = Math.trunc(Number(level) || 0);
   return lvl >= 1 && lvl <= 100 ? daycareShareCache[lvl] : Math.round(daycareBaseXp(lvl) * DAYCARE_XP.candyLevelShare);
 }
-// 5분 정산 1회 지급량 (z=1 일반 / 10 이로치 입소) — 이벤트는 5분에 한 번 (rn 62808).
-function daycareFamilyShare(recipientLevel, z = 1, n = 1) {
-  return Math.round(daycareFamilyCandyXp(recipientLevel) * z / Math.max(1, n));
+// 5분 정산 1회 지급량 (Lr) — 이벤트는 5분에 한 번.
+// z = 일반 입소 1 / 색다른 입소 5 (SHINY_CANDY_MULT · v0.6.40에서 10→5), bonus = 도우미 경험치 배율 합(예 0.5 = +50%).
+function daycareFamilyShare(recipientLevel, z = 1, n = 1, bonus = 0) {
+  return Math.round(daycareFamilyCandyXp(recipientLevel) * z * (1 + Math.max(-1, Number(bonus) || 0)) / Math.max(1, n));
 }
-// 고정 L·N 기준 시간당 XP = 12 × round(3·B(L)·z/N) — z를 두 번 곱하지 않는다.
-function daycarePensionXpH(recipientLevel, z = 1, n = 1) {
-  return 12 * daycareFamilyShare(recipientLevel, z, n);
+// 고정 L·N 기준 시간당 XP = 12 × round(3·B(L)·z·(1+bonus)/N) — z를 두 번 곱하지 않는다.
+function daycarePensionXpH(recipientLevel, z = 1, n = 1, bonus = 0) {
+  return 12 * daycareFamilyShare(recipientLevel, z, n, bonus);
 }
 // 경험사탕 Qa (63872). 모든 지역 ace=[14,8] + 단일 성장 구간이라 B·g가 약분되어
 // round(xp·0.6·REGION_XP[현재])와 같지만, 일반식 그대로 계산한다.
@@ -105,6 +167,214 @@ function daycareExpCandyXp(candyId, region = "kanto", badges = 0) {
 }
 function daycareRareCandyValue(level, xp, region = "kanto", rank = 0) {   // ma (62662) = Gt - xp
   return daycareXpToNext(level, region, rank) - Math.max(0, Number(xp) || 0);
+}
+
+/* ---------------- 키우미집 레벨·자리·도우미 (v0.6.40 CONFIG.PENSION) ---------------- */
+
+function daycarePensionLevel(pts) {           // Dl(pts) = 1 + LEVELS.filter(threshold <= pts).length
+  const value = Math.max(0, Number(pts) || 0);
+  let level = 1;
+  for (const [need] of DAYCARE_XP.pension.levels) if (value >= need) level++;
+  return level;
+}
+function daycarePensionLevelInfo(pts) {       // sc() = {lv, pts, from, next}
+  const levels = DAYCARE_XP.pension.levels;
+  const value = Math.max(0, Math.floor(Number(pts) || 0));
+  const lv = daycarePensionLevel(value);
+  return {lv, pts: value, from: lv >= 2 ? levels[lv - 2][0] : 0, next: levels[lv - 1]?.[0] ?? null};
+}
+function daycarePensionUnlocked(cat, pts) {   // nl(cat, pts) — 레벨 문턱으로 열린 자리 수(시작 1)
+  const value = Math.max(0, Number(pts) || 0);
+  let count = 1;
+  for (const [need, kind] of DAYCARE_XP.pension.levels) if (kind === cat && value >= need) count++;
+  return count;
+}
+function daycarePensionCap(cat) {             // xi = {slots: SLOTS, support: SUPPORT, eggs: INCUBATOR}
+  const P = DAYCARE_XP.pension;
+  return cat === "slots" ? P.slots : cat === "support" ? P.support : P.incubator;
+}
+function daycarePensionOpen(cat, {pts = 0, open = {}, used = 0} = {}) {   // Wl(cat)
+  const own = Math.floor(Number(open?.[cat]) || 1);
+  return Math.min(daycarePensionCap(cat), Math.max(1, own, daycarePensionUnlocked(cat, pts), Math.max(0, Math.floor(Number(used) || 0))));
+}
+// il(): 예전 자리 구매(open) 기록을 같은 자리를 열어 주는 레벨 문턱 포인트로 환산한다(Sc).
+function daycarePensionLegacyPts(open) {
+  const levels = DAYCARE_XP.pension.levels;
+  let pts = 0;
+  for (const cat of ["slots", "eggs", "support"]) {
+    const wanted = Math.floor(Number(open?.[cat]) || 1);
+    if (wanted < 2) continue;
+    let seen = 1;
+    for (const [need, kind] of levels) {
+      if (kind !== cat) continue;
+      seen++;
+      if (seen === wanted) { pts = Math.max(pts, need); break; }
+    }
+  }
+  return pts;
+}
+function daycarePensionPts(save) {
+  const P = DAYCARE_XP.pension;
+  const raw = Number(save?.pension?.pts);
+  const hatched = Math.max(0, Math.floor(Number(save?.stats?.hatched) || 0));
+  const base = Number.isFinite(raw) ? raw : hatched * P.points.past;
+  return Math.max(0, Math.floor(Math.max(base, daycarePensionLegacyPts(save?.pension?.open))));
+}
+
+function daycareTypes(id) {                   // x[id].types (확장 game-data.js에서 압축한 표)
+  const value = Number(id);
+  return DAYCARE_TYPE_TABLE[value] ?? DAYCARE_TYPE_TABLE[daycareBaseId(value)] ?? [];
+}
+function daycareSupportKey(id) {              // zl.get(kl(id)) — 도우미 효과 키
+  return DAYCARE_SUPPORT_SPECIES.get(daycareBaseId(id)) ?? null;
+}
+function daycareSupportUnlocked(key, id, ctx = {}) {   // Sl(badge) · Vl(berry)
+  const def = DAYCARE_SUPPORTS[key];
+  if (!def) return false;
+  if (def.badge && !(ctx.badges ?? []).includes(def.badge)) return false;
+  if (key === "seek") {
+    const berry = def.of?.[daycareBaseId(id)];
+    if (berry === "rowap-berry" && !ctx.roaming) return false;
+    if (berry === "pomeg-berry" && !(Number(ctx.unlocked) >= 84)) return false;
+  }
+  return true;
+}
+function daycareSupportValue(key, rank = 0, monId = null) {   // hi → Ur(key, rank, id)
+  const def = DAYCARE_SUPPORTS[key];
+  if (!def) return null;
+  let v = def.v;
+  if (def.of && !Array.isArray(v)) v = v[def.of[daycareBaseId(monId)]];
+  if (Array.isArray(v)) return v[Math.max(0, Math.min(v.length - 1, Math.floor(Number(rank) || 0)))] ?? 0;
+  return v ?? 1;
+}
+function daycareSupportGrade(mon, helpers = []) {   // Ll(mon) — 개체 랭크 + 비크티니(lift) 1
+  const base = Math.max(0, Math.min(5, Math.floor(Number(mon?.rank) || 0)));
+  const inSlots = helpers.some(other => other && other.uid === mon?.uid);
+  const lift = inSlots && helpers.some(other => other && other.uid !== mon.uid && daycareSupportKey(other.id) === "lift");
+  if (!lift) return base;
+  const key = daycareSupportKey(mon.id);
+  // lift(비크티니)가 올리지 못하는 효과: 소원표·타입경험치·정해진 열매(v가 객체)·색다른 메타몽(색다른 알 배율).
+  if (key === "wish" || key === "typexp" || key === "seek" || (key === "eggs" && mon.shiny)) return base;
+  return Math.min(6, base + 1);
+}
+const DAYCARE_BERRY_NAMES = Object.freeze({"berry-oran": "오랭열매", "berry-pecha": "복슝열매", "berry-sitrus": "자뭉열매", "belue-berry": "루베열매", "cheri-berry": "버치열매", "pinap-berry": "파인열매", "golden-razz-berry": "금색라즈열매", "bluk-berry": "블리열매", "nanab-berry": "나나열매", "enigma-berry": "의문열매", "lansat-berry": "랑사열매", "starf-berry": "스타열매", "rowap-berry": "애터열매", "pomeg-berry": "유석열매"});
+const DAYCARE_TYPE_KO = Object.freeze({grass: "풀", poison: "독", fire: "불꽃", flying: "비행", water: "물", bug: "벌레", normal: "노말", electric: "전기", ground: "땅", fairy: "페어리", fighting: "격투", psychic: "에스퍼", rock: "바위", steel: "강철", ice: "얼음", ghost: "고스트", dragon: "드래곤", dark: "악"});
+const DAYCARE_CANDY_SIZE_NAMES = Object.freeze({m: "경험사탕M", xl: "경험사탕XL", big: "경험사탕특대"});
+const DAYCARE_RANK_LABELS = Object.freeze(["0", "I", "II", "III", "IV", "V", "VI"]);
+function daycareFormatMinutes(minutes) {
+  const value = Math.max(0, Number(minutes) || 0);
+  if (value >= 60) {
+    const h = Math.floor(value / 60), m = Math.round(value - h * 60);
+    return m ? `${h}시간 ${m}분` : `${h}시간`;
+  }
+  return `${Math.round(value)}분`;
+}
+function daycareSupportEffectText(entry) {    // 패널용 한 줄 효과 설명
+  const def = DAYCARE_SUPPORTS[entry.key];
+  const grade = Math.max(0, Math.min(6, Number(entry.grade) || 0));
+  const value = Number(entry.value) || 0;
+  switch (entry.key) {
+    case "eggs": return entry.shiny ? `색다른 알 확률 ×${value}` : "메타몽 도우미 — 알 낳기 (색다른 알 배율은 색다른 메타몽만)";
+    case "hatch": return `부화 ${daycareFormatMinutes(value)} · 두 알 ${def.two[grade] ?? 0}%`;
+    case "level": return `아기 부화 레벨 Lv.${value}`;
+    case "juice": return `나무열매 효과 +${Math.round(value * 100)}% (${def.every}분마다 1칸·최대 ${def.max})`;
+    case "find": return `${value}분마다 열매 찾기 (오랭 ${def.odds[grade][0]}% · 복슝 ${def.odds[grade][1]}% · 자뭉 ${def.odds[grade][2]}%${def.shiny[grade] ? ` · 루베 ${def.shiny[grade]}%` : ""})`;
+    case "seek": return `${DAYCARE_BERRY_NAMES[def.of[daycareBaseId(entry.id)]] ?? def.of[daycareBaseId(entry.id)]} ${daycareFormatMinutes(value)}마다 1개`;
+    case "xp": return `맡긴 포켓몬 경험치 +${Math.round(value * 100)}%`;
+    case "typexp": return `${(def.of[daycareBaseId(entry.id)] ?? []).map(type => DAYCARE_TYPE_KO[type] ?? type).join("·")} 경험치 +${Math.round(value * 100)}%`;
+    case "money": return `돈 ${value.toLocaleString("ko-KR")}₽/h`;
+    case "sweet": return `이상한사탕 ${daycareFormatMinutes(value * 60)}마다 1개`;
+    case "candy": return `${DAYCARE_CANDY_SIZE_NAMES[def.size[grade]] ?? "경험사탕"} ${daycareFormatMinutes(value)}마다 1개`;
+    case "geode": return `원석 ${daycareFormatMinutes(value * 60)}마다 1개`;
+    case "copy": return "다른 도우미 효과 복제";
+    case "away": return "오프라인 경험치 상한 8h → 16h";
+    case "wish": return "24시간마다 소원 1회";
+    case "spare": return `${value}분마다 가방 열매 자동 ${def.gives[grade] ?? 1}개`;
+    case "lift": return "다른 도우미 효과 랭크 +1 (최대 VI)";
+    case "polish": return "가져온 원석 희귀도 +1단계";
+    default: return "";
+  }
+}
+// sl() — 실제로 작동하는 도우미 효과 목록. 뮤(copy)는 다른 자리의 도우미 효과를 복제한다.
+function daycareSupportEffects(helpers, ctx = {}) {
+  const list = (Array.isArray(helpers) ? helpers : []).filter(mon => mon && mon.sup);
+  const keyOf = mon => {
+    if (!mon) return null;
+    const key = daycareSupportKey(mon.id);
+    return key && daycareSupportUnlocked(key, mon.id, ctx) ? key : null;
+  };
+  const aggregated = key => Boolean(DAYCARE_SUPPORTS[key]?.each || DAYCARE_SUPPORTS[key]?.add);
+  const entries = [];
+  for (const helper of list) {
+    let source = helper;
+    if (keyOf(helper) === "copy") {
+      source = list.find(other => other !== helper) ?? null;
+      if (!source) continue;
+      const copied = keyOf(source);
+      if (!copied || !aggregated(copied)) continue;
+    }
+    const key = keyOf(source);
+    if (!key) continue;
+    const grade = daycareSupportGrade(source, list);
+    entries.push({uid: helper.uid, sourceUid: source.uid, id: source.id, shiny: Boolean(source.shiny), key, copied: source !== helper,
+      grade, value: daycareSupportValue(key, grade, source.id)});
+  }
+  return entries;
+}
+function daycareSupportSummary(helpers, ctx = {}) {
+  const P = DAYCARE_XP.pension;
+  const entries = daycareSupportEffects(helpers, ctx);
+  const byKey = key => entries.filter(entry => entry.key === key);
+  const first = key => byKey(key)[0] ?? null;
+  const xpEntries = byKey("xp");
+  const typexpEntries = byKey("typexp").map(entry => ({uid: entry.uid, sourceUid: entry.sourceUid, id: entry.id, shiny: entry.shiny,
+    copied: entry.copied, grade: entry.grade, value: Number(entry.value) || 0, types: DAYCARE_SUPPORTS.typexp.of[daycareBaseId(entry.id)] ?? []}));
+  const xpBase = xpEntries.reduce((total, entry) => total + (Number(entry.value) || 0), 0);
+  const hatch = first("hatch");
+  const level = first("level");
+  const juice = first("juice");
+  const away = first("away");
+  const ditto = first("eggs");
+  const find = first("find");
+  const spare = first("spare");
+  const money = byKey("money");
+  const sweet = byKey("sweet");
+  const candy = byKey("candy");
+  const geode = byKey("geode");
+  return {
+    entries: entries.map(entry => ({uid: entry.uid, sourceUid: entry.sourceUid, id: entry.id, shiny: entry.shiny,
+      name: daycareDisplayName(entry.id), key: entry.key, keyName: DAYCARE_SUPPORT_NAMES[entry.key], grade: entry.grade,
+      copied: entry.copied, value: entry.value, text: daycareSupportEffectText(entry)})),
+    xpBase, xpCount: xpEntries.length, typexp: typexpEntries,
+    bonusFor(id) {
+      const types = daycareTypes(id);
+      return xpBase + typexpEntries.reduce((total, entry) => total + (types.some(type => entry.types.includes(type)) ? entry.value : 0), 0);
+    },
+    bonusForAll: xpBase,
+    hatchMinutes: hatch ? Math.min(Number(hatch.value) || P.hatchMin, P.hatchMin) : P.hatchMin,
+    twoPercent: hatch ? (DAYCARE_SUPPORTS.hatch.two[hatch.grade] ?? 0) : 0,
+    hatchUid: hatch?.uid ?? null,
+    babyLevel: level ? Number(level.value) || 0 : 0,
+    babyUid: level?.uid ?? null,
+    juiceBonus: juice ? Number(juice.value) || 0 : 0,
+    juiceEvery: DAYCARE_SUPPORTS.juice.every, juiceMax: DAYCARE_SUPPORTS.juice.max,
+    awayHours: away ? Number(away.value) || 0 : 0, awayUid: away?.uid ?? null,
+    hasDitto: Boolean(ditto), dittoUid: ditto?.uid ?? null,
+    dittoShiny: Boolean(ditto?.shiny), shinyDittoMult: ditto?.shiny ? Number(ditto.value) || 1 : 1,
+    find: find ? {uid: find.uid, minutes: Number(find.value) || 0, odds: DAYCARE_SUPPORTS.find.odds[find.grade], shiny: DAYCARE_SUPPORTS.find.shiny[find.grade]} : null,
+    seek: byKey("seek").map(entry => ({uid: entry.uid, id: entry.id, name: daycareDisplayName(entry.id), berry: DAYCARE_SUPPORTS.seek.of[daycareBaseId(entry.id)],
+      minutes: Number(entry.value) || 0})),
+    money: money.map(entry => ({uid: entry.uid, id: entry.id, name: daycareDisplayName(entry.id), perHour: Number(entry.value) || 0})),
+    moneyPerHour: money.reduce((total, entry) => total + (Number(entry.value) || 0), 0),
+    sweet: sweet.map(entry => ({uid: entry.uid, id: entry.id, name: daycareDisplayName(entry.id), hours: Number(entry.value) || 0})),
+    candy: candy.map(entry => ({uid: entry.uid, id: entry.id, name: daycareDisplayName(entry.id), minutes: Number(entry.value) || 0, size: DAYCARE_SUPPORTS.candy.size[entry.grade]})),
+    geode: geode.map(entry => ({uid: entry.uid, id: entry.id, name: daycareDisplayName(entry.id), hours: Number(entry.value) || 0, grade: entry.grade})),
+    wish: first("wish") ? {uid: first("wish").uid, hours: Number(first("wish").value) || P.supports.wish.v} : null,
+    spare: spare ? {uid: spare.uid, minutes: Number(spare.value) || 0, gives: DAYCARE_SUPPORTS.spare.gives[spare.grade] ?? 1} : null,
+    lift: first("lift") ? {uid: first("lift").uid} : null,
+    polish: first("polish") ? {uid: first("polish").uid} : null,
+    has: key => entries.some(entry => entry.key === key),
+  };
 }
 
 // da (62642) 1:1: 상한(ot)이면 무시, 초과분 이월, level>=ia → xp=0, level>=ot(<ia) → xp=min(xp, Gt-1).
@@ -232,18 +502,37 @@ function daycareSnapshotFromSave(save, now = Date.now()) {
     if (!mon || mon.lent) continue;
     addMon({...mon, place: team.has(mon.uid) ? "team" : "pc"});
   }
+  const pts = daycarePensionPts(save);
+  const level = daycarePensionLevelInfo(pts);
+  const openSource = save.pension?.open && typeof save.pension.open === "object" ? save.pension.open : {};
   const pension = [];
   for (const slot of Array.isArray(save.pension?.mons) ? save.pension.mons : []) {
     const mon = readRow(slot?.mon);
     if (!mon) continue;
     const candyRaw = Number(slot?.candy);
     const candy = Number.isFinite(candyRaw) ? Math.min(DAYCARE_XP.candyMs - 1, Math.max(0, Math.floor(candyRaw))) : 0;
-    const entry = {...mon, place: "pension", candy};
+    const entry = {...mon, place: "pension", candy, sup: Boolean(slot?.sup)};
+    if (entry.sup) {
+      entry.at = Number(slot?.at) || 0;
+      entry.hold = Number(slot?.hold) || 0;
+    }
     pension.push(entry);
     const existing = mons.get(entry.uid);
-    if (existing) Object.assign(existing, entry);   // 입소한 개체는 mons(PC·팀) 목록에서도 pension으로 표시
+    if (existing) Object.assign(existing, entry);   // 입소·도우미 개체는 mons(PC·팀) 목록에서도 pension으로 표시
     else addMon(entry);
   }
+  // Wi(): 첫 실행 이관 — 예전처럼 맡긴 자리에 있던 메타몽(132) 한 마리(색다른 개체 우선)를 도우미 자리로 옮긴다.
+  if (!save.pension?.supIn) {
+    const dittos = pension.filter(entry => !entry.sup && entry.id === 132);
+    const chosen = dittos.find(entry => entry.shiny) ?? dittos[0];
+    if (chosen && !pension.some(entry => entry.sup)) chosen.sup = true;
+  }
+  const eggs = (Array.isArray(save.pension?.eggs) ? save.pension.eggs : []).map((egg, index) => {
+    if (!egg || typeof egg !== "object") return null;
+    const id = Number(egg.id);
+    return {uid: typeof egg.uid === "string" && egg.uid ? egg.uid : "egg" + index, id: Number.isInteger(id) ? id : null,
+      laidAt: Number(egg.laidAt) || 0, hatchAt: Number(egg.hatchAt) || 0};
+  }).filter(Boolean);
   for (const slot of Array.isArray(save.under?.slots) ? save.under.slots : []) {
     for (const row of Array.isArray(slot?.mons) ? slot.mons : []) {
       const mon = readRow(row);
@@ -253,13 +542,22 @@ function daycareSnapshotFromSave(save, now = Date.now()) {
   }
   const itemsRaw = save.items && typeof save.items === "object" ? save.items : {};
   const count = (id) => Math.max(0, Math.floor(Number(itemsRaw[id]) || 0));
-  const openRaw = Number(save.pension?.open?.slots);
-  const openSlots = Math.min(DAYCARE_XP.pensionSlots, Math.max(1, Number.isFinite(openRaw) ? Math.floor(openRaw) : 1, pension.length));
+  const producers = pension.filter(entry => !entry.sup);
+  const helpers = pension.filter(entry => entry.sup);
+  const openSlots = daycarePensionOpen("slots", {pts, open: openSource, used: producers.length});
+  const openEggs = daycarePensionOpen("eggs", {pts, open: openSource, used: eggs.length});
+  const openSupport = daycarePensionOpen("support", {pts, open: openSource, used: helpers.length});
+  const badgeList = Array.isArray(save.adv?.badges) ? save.adv.badges.filter(badge => typeof badge === "string") : [];
+  const roaming = badgeList.some(badge => badge === "Maître Johto" || badge === "Maître Hoenn" || badge === "Maître Sinnoh" || badge === "Maître Unys");
+  const unlocked = Math.max(0, Math.floor(Number(save.adv?.unlocked) || 0));
   return {
     takenAt: now, packed,
-    unlocked: Math.max(0, Math.floor(Number(save.adv?.unlocked) || 0)),
-    badges: Array.isArray(save.adv?.badges) ? save.adv.badges.length : 0,
-    link, openSlots,
+    unlocked,
+    badges: badgeList.length, badgeList, roaming,
+    link, openSlots, openEggs, openSupport,
+    pts, level,
+    eggs,
+    hatched: Math.max(0, Math.floor(Number(save.stats?.hatched) || 0)),
     trainingLocation: save.adv && !save.adv.zone && !save.adv.tower && !save.adv.event && Number.isInteger(save.adv.chapter)
       ? JSON.stringify([save.adv.chapter, save.adv.league?.reg ?? null, link?.side ?? null, link?.to ?? null]) : null,
     mons: monsList,
@@ -340,12 +638,12 @@ function daycareSimulateGroup(recipients, producers, regionKey, maxTicks = 40000
         give(r, missing, tick - remaining);
       }
     }
-    for (const {z} of active) {
+    for (const {z, bonus = 0} of active) {
       if (pending <= 0) break;
       const n = rec.reduce((count, r) => count + Number(r.level < r.ot), 0);
       if (!n) break;
       for (const r of rec) {
-        if (r.level < r.ot) give(r, daycareFamilyShare(r.level, z, n));
+        if (r.level < r.ot) give(r, daycareFamilyShare(r.level, z, n, bonus));
       }
     }
   }
@@ -354,25 +652,27 @@ function daycareSimulateGroup(recipients, producers, regionKey, maxTicks = 40000
 }
 
 /* ---------------- Mi(64305) → rn(62808) → da(62642) 1회 정산 (오프라인 포함) ---------------- */
-// state: {pool: [개체…], slots: [{uid, candy}], link?} — pool·slots는 복사해서 넘긴다(함수는 직접 수정).
-// elapsedMs는 8시간(OFFLINE_MS)으로 잘리고, 슬롯마다 candy ms 잔량을 유지한다.
-// 틱 인덱스마다 슬롯별 rn(family, z, side)을 한 번씩 호출한다 (z=10은 횟수가 아니라 지급량에만).
+// state: {pool: [개체…], slots: [{uid, candy}], link?, bonusByUid?, awayMs?} — pool·slots는 복사해서 넘긴다(함수는 직접 수정).
+// elapsedMs는 오프라인 상한(8시간 OFFLINE_MS + 세레비 도우미 8시간)으로 잘리고, 슬롯마다 candy ms 잔량을 유지한다.
+// 틱 인덱스마다 슬롯별 Lr(family, z·(1+bonus), side)을 한 번씩 호출한다 (z=5는 횟수가 아니라 지급량에만).
 function daycarePensionTick(state, elapsedMs, {region = "kanto"} = {}) {
   const pool = state.pool ?? [];
   const slots = state.slots ?? [];
   const byUid = new Map(pool.map((mon) => [mon.uid, mon]));
   const elapsed = Math.max(0, Number(elapsedMs) || 0);
-  const qt = Math.min(elapsed, DAYCARE_XP.offlineMs);
+  const awayMs = Math.max(0, Number(state.awayMs) || 0);
+  const qt = Math.min(elapsed, DAYCARE_XP.offlineMs + awayMs);
+  const bonusByUid = state.bonusByUid ?? {};
   const events = [];
   if (!qt) return {events: [], ticks: 0};
   for (const slot of slots) {
     const mon = byUid.get(slot.uid);
-    if (!mon || mon.id === 132) continue;             // 메타몽(132)은 가족 사탕 생산 제외 (Mi의 !nr)
+    if (!mon || mon.id === 132 || mon.sup) continue;   // 메타몽(132)·도우미(sup)는 가족 사탕 생산 제외
     slot.candy = Math.max(0, Number(slot.candy) || 0) + qt;
     const k = Math.floor(slot.candy / DAYCARE_XP.candyMs);
     if (k) {
       slot.candy -= k * DAYCARE_XP.candyMs;
-      events.push({mon, k, z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1});
+      events.push({mon, k, z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1, bonus: Number(bonusByUid[mon.uid]) || 0});
     }
   }
   const maxK = events.reduce((max, event) => Math.max(max, event.k), 0);
@@ -389,11 +689,11 @@ function daycarePensionTick(state, elapsedMs, {region = "kanto"} = {}) {
       if (!n) continue;
       const fed = [];
       for (const recipient of recipients) {
-        const go = Math.round(daycareFamilyCandyXp(recipient.level) * event.z / n);
+        const go = Math.round(daycareFamilyCandyXp(recipient.level) * event.z * (1 + (event.bonus || 0)) / n);
         const levels = daycareGainXp(recipient, go, {region, rank: recipient.rank, ia: recipient.ia, ot: recipient.ot ?? recipient.ia});
         fed.push({uid: recipient.uid, amount: go, levels, level: recipient.level, xp: recipient.xp});
       }
-      settled.push({tick: index, producer: event.mon.uid, family, z: event.z, n, fed});
+      settled.push({tick: index, producer: event.mon.uid, family, z: event.z, bonus: event.bonus || 0, n, fed});
     }
   }
   return {events: settled, ticks: maxK};
@@ -639,7 +939,7 @@ function daycareEntryCandyForPension(snapshot, analysis, pension) {
     daycareGainXp(fed, candy.bigXp, {region: regionKey, rank: target.rank, ia: target.ia});
     if (fed.level <= target.level) continue;
     const producers = pension.filter(mon => mon.id !== 132 && group(byUid.get(mon.uid) ?? mon) === key)
-      .map(mon => ({uid: mon.uid, z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1}));
+      .map(mon => ({uid: mon.uid, z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1, bonus: analysis.support?.bonusFor?.(mon.id) ?? 0}));
     const baseTick = daycareSimulateGroup(recipients, producers, regionKey, maxTicks).tickByUid[base.uid];
     const fedTick = daycareSimulateGroup(recipients.map(mon => mon.target ? fed : mon),
       producers, regionKey, maxTicks).tickByUid[base.uid];
@@ -666,7 +966,6 @@ function daycareAnalyze(snapshot, options = {}) {
   const candyRatio = Math.min(30, Math.max(1, Number(options.candyRatio) || 5));
   const candySimTickLimit = Math.max(0, Math.floor(Number(options.candySimTickLimit ?? 6000)));
   const maxH = maxTicks * DAYCARE_XP.candyMin / 60;
-  const openSlots = Math.min(DAYCARE_XP.pensionSlots, Math.max(1, Math.floor(Number(snapshot.openSlots) || 1)));
 
   const pool = snapshot.mons.map((mon) => {
     const family = daycareFamilyRoot(mon.id);
@@ -677,14 +976,25 @@ function daycareAnalyze(snapshot, options = {}) {
   });
   const byUid = new Map(pool.map((mon) => [mon.uid, mon]));
 
-  const pension = (Array.isArray(snapshot.pension) ? snapshot.pension : [])
+  // v0.6.40: pension.mons[]에 sup:1 도우미가 섞여 있다 — 맡긴(생산자)과 도우미를 나눈다.
+  const pensionAll = (Array.isArray(snapshot.pension) ? snapshot.pension : [])
     .map((slot) => {
       const base = byUid.get(slot.uid);
       if (!base) return null;
-      return {...base, place: "pension", candy: Math.max(0, Number(slot.candy) || 0)};
+      return {...base, place: "pension", candy: Math.max(0, Number(slot.candy) || 0),
+        sup: Boolean(slot.sup ?? base.sup), at: Number(slot.at) || 0, hold: Number(slot.hold) || 0};
     })
     .filter(Boolean);
+  const helpers = pensionAll.filter((mon) => mon.sup);
+  const supportContext = {badges: Array.isArray(snapshot.badgeList) ? snapshot.badgeList : [], unlocked, roaming: Boolean(snapshot.roaming)};
+  const support = daycareSupportSummary(helpers, supportContext);
+  const pension = pensionAll.filter((mon) => !mon.sup).map((mon) => ({...mon, bonus: support.bonusFor(mon.id)}));
   const pensionSet = new Set(pension.map((mon) => mon.uid));
+  const pts = Math.max(0, Math.floor(Number(snapshot.pts) || 0));
+  const levelInfo = snapshot.level && Number.isFinite(Number(snapshot.level.lv)) ? snapshot.level : daycarePensionLevelInfo(pts);
+  const openSlots = Math.min(DAYCARE_XP.pension.slots, Math.max(1, Math.floor(Number(snapshot.openSlots) || daycarePensionOpen("slots", {pts, open: snapshot.open, used: pension.length}))));
+  const openSupport = Math.min(DAYCARE_XP.pension.support, Math.max(1, Math.floor(Number(snapshot.openSupport) || daycarePensionOpen("support", {pts, open: snapshot.open, used: helpers.length}))));
+  const openEggs = Math.min(DAYCARE_XP.pension.incubator, Math.max(1, Math.floor(Number(snapshot.openEggs) || daycarePensionOpen("eggs", {pts, open: snapshot.open, used: Array.isArray(snapshot.eggs) ? snapshot.eggs.length : 0}))));
 
   // 수신 그룹: 같은 가족 뿌리 · 같은 링크 side · 상한 미달 (N = 이 수신자 수).
   const groups = new Map();
@@ -721,7 +1031,7 @@ function daycareAnalyze(snapshot, options = {}) {
       let perTick = 0;
       for (const producer of pension) {
         if (producer.ditto || producer.groupKey !== buddyMon.groupKey) continue;
-        perTick += Math.round(daycareFamilyCandyXp(buddyMon.level) * (producer.shiny ? DAYCARE_XP.shinyCandyMult : 1) / Math.max(1, n));
+        perTick += Math.round(daycareFamilyCandyXp(buddyMon.level) * (producer.shiny ? DAYCARE_XP.shinyCandyMult : 1) * (1 + (producer.bonus || 0)) / Math.max(1, n));
       }
       familyXpH = 12 * perTick;
     }
@@ -768,8 +1078,9 @@ function daycareAnalyze(snapshot, options = {}) {
     currentProducersByGroup.get(mon.groupKey).push(mon);
   }
 
+  const producerSpec = (mon) => ({uid: mon.uid, z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1, bonus: mon.bonus ?? support.bonusFor(mon.id)});
   const simulateFor = (group, recipients, producers) =>
-    daycareSimulateGroup(recipients, producers.map((p) => ({uid: p.uid, z: p.shiny ? DAYCARE_XP.shinyCandyMult : 1})), regionKey, maxTicks);
+    daycareSimulateGroup(recipients, producers.map(producerSpec), regionKey, maxTicks);
 
   const sumEtaValue = (sim, targetsInGroup) => targetsInGroup.reduce((sum, t) => sum + etaValue(sim.tickByUid[t.uid]), 0);
   const scoreEta = (sim, targetsInGroup) => targetsInGroup.reduce((sum, t) =>
@@ -840,7 +1151,8 @@ function daycareAnalyze(snapshot, options = {}) {
   // ---- 교체 조합: 현재 입소자 1명을 PC 후보로 바꿀 때의 순이득 ----
   const occupantLoss = new Map();   // occupant uid -> {loss, metamon}
   for (const occupant of pension) {
-    if (occupant.ditto) { occupantLoss.set(occupant.uid, {loss: 0, metamon: true}); continue; }
+    // v0.6.40: 알 낳기는 도우미 자리의 메타몽이 하므로 맡긴 자리의 메타몽 교체는 알 생산을 멈추지 않는다.
+    if (occupant.ditto) { occupantLoss.set(occupant.uid, {loss: 0, metamon: false}); continue; }
     const fam = familyResults.find((f) => f.key === occupant.groupKey);
     if (!fam) { occupantLoss.set(occupant.uid, {loss: 0, metamon: false}); continue; }
     const current = currentProducersByGroup.get(fam.key) ?? [];
@@ -911,8 +1223,7 @@ function daycareAnalyze(snapshot, options = {}) {
       `${added.map((mon) => (mon.shiny ? "✦ " : "") + daycareDisplayName(mon.id) + " Lv." + mon.level).join(", ")} → ${fam.name} 가족 (${planLabel(fam, fam.optionsList[k], gain)})`).join(" · ");
   } else if (freeSlots === 0 && bestReplacement) {
     summary = `교체 추천: ${(bestReplacement.occupant.shiny ? "✦ " : "") + daycareDisplayName(bestReplacement.occupant.id)} 자리 → ` +
-      `${(bestReplacement.candidate.shiny ? "✦ " : "") + daycareDisplayName(bestReplacement.candidate.id)} (${bestReplacement.fam.name} 가족 · ${bestReplacement.label})` +
-      (bestReplacement.metamon ? " · 메타몽 교체 시 알 생산 중단" : "");
+      `${(bestReplacement.candidate.shiny ? "✦ " : "") + daycareDisplayName(bestReplacement.candidate.id)} (${bestReplacement.fam.name} 가족 · ${bestReplacement.label})`;
   } else if (!targets.length) {
     summary = "즐겨찾기(★)한 상한 미달 개체가 없어 배치 최적화를 건너뛰었어요.";
   } else {
@@ -953,7 +1264,7 @@ function daycareAnalyze(snapshot, options = {}) {
     const xpHFor = (producers, level, capped) => {
       if (capped) return 0;
       let perTick = 0;
-      for (const producer of producers) perTick += Math.round(daycareFamilyCandyXp(level) * (producer.shiny ? DAYCARE_XP.shinyCandyMult : 1) / Math.max(1, n));
+      for (const producer of producers) perTick += Math.round(daycareFamilyCandyXp(level) * (producer.shiny ? DAYCARE_XP.shinyCandyMult : 1) * (1 + (producer.bonus ?? support.bonusFor(producer.id))) / Math.max(1, n));
       return 12 * perTick;
     };
     const xpBefore = (level, capped) => xpHFor(fam.currentProducers, level, capped);
@@ -975,7 +1286,7 @@ function daycareAnalyze(snapshot, options = {}) {
           const recipientsCopy = fam.recipients.map((r) => ({uid: r.uid, level: r.level, xp: r.xp, rank: r.rank, ia: r.ia, target: true}));
           const me = recipientsCopy.find((r) => r.uid === target.uid);
           applyState(me);
-          const sim = daycareSimulateGroup(recipientsCopy, planProducers.map((p) => ({uid: p.uid, z: p.shiny ? DAYCARE_XP.shinyCandyMult : 1})), regionKey, maxTicks);
+          const sim = daycareSimulateGroup(recipientsCopy, planProducers.map(producerSpec), regionKey, maxTicks);
           return etaHours(sim.tickByUid[target.uid]);
         };
         const baselineAfter = afterH;
@@ -1029,10 +1340,46 @@ function daycareAnalyze(snapshot, options = {}) {
     };
   });
 
+  const eggsNow = Array.isArray(snapshot.eggs) ? snapshot.eggs : [];
+  const eggPlan = {
+    count: eggsNow.length, capacity: openEggs, layMinutes: DAYCARE_XP.pension.eggMin,
+    ditto: support.hasDitto, dittoUid: support.dittoUid, dittoShiny: support.dittoShiny,
+    hatchMinutes: support.hatchMinutes, twoPercent: support.twoPercent,
+    babyLevel: support.babyLevel, juiceBonus: support.juiceBonus,
+    shinyDittoMult: support.shinyDittoMult,
+    layPerDay: support.hasDitto ? (24 * 60) / DAYCARE_XP.pension.eggMin : 0,
+    eggs: eggsNow.map((egg) => ({...egg, name: egg.id != null ? daycareDisplayName(egg.id) : null,
+      remainMin: egg.hatchAt > 0 ? Math.max(0, (egg.hatchAt - snapshot.takenAt) / 60000) : null,
+      ready: egg.hatchAt > 0 && egg.hatchAt <= snapshot.takenAt})),
+  };
+  const helperRows = helpers.map((mon) => {
+    const entry = support.entries.find((row) => row.uid === mon.uid) ?? null;
+    const holdMs = mon.hold || DAYCARE_XP.pension.supportHoldMs;
+    return {...mon, name: daycareDisplayName(mon.id), key: entry?.key ?? daycareSupportKey(mon.id),
+      keyName: entry?.keyName ?? DAYCARE_SUPPORT_NAMES[daycareSupportKey(mon.id)] ?? null,
+      grade: entry?.grade ?? null, copied: Boolean(entry?.copied), effect: entry?.text ?? null,
+      holdRemainMs: mon.at ? Math.max(0, Math.min(holdMs, mon.at + holdMs - snapshot.takenAt)) : 0};
+  });
+  const helperCandidates = pool
+    .filter((mon) => mon.place === "pc" && !mon.sup && daycareSupportKey(mon.id) &&
+      daycareSupportUnlocked(daycareSupportKey(mon.id), mon.id, supportContext))
+    .map((mon) => {
+      const key = daycareSupportKey(mon.id);
+      const grade = Math.max(0, Math.min(5, Math.floor(Number(mon.rank) || 0)));
+      return {uid: mon.uid, id: mon.id, name: daycareDisplayName(mon.id), shiny: mon.shiny, level: mon.level, rank: mon.rank,
+        key, keyName: DAYCARE_SUPPORT_NAMES[key], grade,
+        effect: daycareSupportEffectText({key, id: mon.id, shiny: mon.shiny, grade, value: daycareSupportValue(key, grade, mon.id)})};
+    })
+    .sort((a, b) => b.grade - a.grade || Number(b.shiny) - Number(a.shiny) || b.level - a.level || a.uid.localeCompare(b.uid));
+
   const result = {
     regionKey, multiplier, unlocked, badges, link, safe: true,
     maxTicks, maxH, koPerHour, candyRatio,
+    level: levelInfo, pts, pointsPerHour: 12 * pension.length,
     openSlots, usedSlots: pension.length, freeSlots,
+    openSupport, usedSupport: helpers.length, freeSupport: Math.max(0, openSupport - helpers.length),
+    openEggs, eggPlan, helpers: helperRows, helperCandidates, support,
+    offlineHours: 8 + support.awayHours,
     pension: pension.map((mon) => ({...mon, name: daycareDisplayName(mon.id), z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1, ditto: mon.ditto})),
     targetsCount: targets.length,
     families: familyResults.map((fam) => {
@@ -1067,10 +1414,17 @@ function daycareAnalyze(snapshot, options = {}) {
     candy: {bigXp, xlXp, sXp: daycareExpCandyXp("exp-candy-s", regionKey, badges), mXp: daycareExpCandyXp("exp-candy-m", regionKey, badges),
       stock, bigPrice: DAYCARE_XP.expCandies["exp-candy-big"].price, xlPrice: DAYCARE_XP.expCandies["exp-candy-xl"].price},
     notes: [
+      "v0.6.40 모델: 5분 정산 1회에 같은 가족·상한 미달 수신자 N명에게 round(3·B(수신자 L)·z·(1+도우미 경험치 배율)/N) XP. z는 색다른 입소 5, 일반 1 (v0.6.40에서 10→5).",
+      "도우미(sup:1)는 경험치를 받지 않고 맡긴 자리와 별개인 도우미 자리(최대 2)를 쓴다. 경험치 도우미(다부니·타입 도우미)는 색다른 입소 지급량에 곱해지고, 타입 도우미는 입소 개체의 타입이 겹칠 때만 적용된다. 한번 놓은 도우미는 6시간 고정.",
+      "키우미집 레벨 포인트: 맡긴 포켓몬 5분 사탕 1회당 +1(시간당 12) · 나무열매 주기(오랭 20·복슝 60·자뭉 120) · 알 부화 +250. 첫 실행 때 지금까지 부화한 알 ×500과 예전에 산 자리(open)가 일괄 반영된다.",
+      "알 낳기는 도우미 자리의 메타몽이 있을 때 240분(4시간)마다 1개, 알 자리가 남아 있을 때만. 부화는 270분(4h30m), 럭키·핑복·해피너스(hatch) 도우미면 210~265분. 같은 도우미로 두 알 확률 5~25%.",
+      "오프라인 상한 8시간(경험치·도구·나무열매 도우미), 세레비(away) 도우미가 있으면 16시간. 알 낳기·주스 충전은 실제 경과 시간 기준.",
+      "색다른 알 확률 = 기본 1/512 → 색다른 부모 1/16 → ×루베열매(알당 ×2, 최대 4) → ×색다른 메타몽(1.03~1.30). 루베열매는 메타몽 도우미가 있어야 먹인다.",
+      "중복 알 가족 사탕 30 · 공원 상호작용 50(아바타 테두리) · 알 자리 최대 4 · 도우미 자리 최대 2 · 맡긴 자리 최대 4 — 모두 v0.6.40 CONFIG.PENSION 값.",
       "코드상 기준 · 실측 미확인: PC 대기 파트너의 KO 마일스톤 지급(코드상 지급), 지하통로 파견 개체의 가족사탕 수신, 링크 모드 from/to 분리.",
       "모험 KO/h는 시간당 KO 수 입력값 기준(가정) · 야생 기본경험치 60·같은 레벨·참전 가정.",
-      "Lv.100(상한) 생산자: 코드상 생산·수신 풀에서 빠져 N을 줄임 + 사용자 실전 관찰(정성, 이로치 ×10 수치까지 독립 실측은 아님). 자동 퇴소 권고 없음.",
-      "가족 뿌리·등급: 확장 진화/등급 데이터 기준(지역폼·특수폼 일부 미검증). 레벨 상한: 확장 teamXpCaps 기준.",
+      "Lv.100(상한) 생산자: 상한 개체는 수신자에서 빠져 N을 줄이고, 생산자는 계속 사탕 1개분(색다른 입소 ×5)을 낸다. 자동 퇴소 권고 없음.",
+      "가족 뿌리·등급: 확장 진화/등급 데이터 기준(지역폼·특수폼 일부 미검증). 레벨 상한: 확장 teamXpCaps 기준. 도우미 해금 조건(포리스트 배지·로밍·칼로스 개방)은 저장 데이터로 판정.",
     ],
   };
   if (!options.skipEntryCandy) {
@@ -1193,7 +1547,7 @@ function daycareAdventurePlan(snapshot, analysis, priorityUids, adventureXp, koP
       if (!trackedSet.has(key)) continue;
       const group = fed ? groups.get(key).map(mon => mon.uid === fed.uid ? fed : mon) : groups.get(key);
       const producers = pension.filter(mon => mon.id !== 132 && familyOf(mon) === key)
-        .map(mon => ({z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1}));
+        .map(mon => ({z: mon.shiny ? DAYCARE_XP.shinyCandyMult : 1, bonus: analysis.support?.bonusFor?.(mon.id) ?? 0}));
       const receivesBattleXp = mon => team.has(mon.uid) || (partner === mon.uid && koPerHour > 0);
       const external = group.some(receivesBattleXp);
       const signature = JSON.stringify([key, producers, group.filter(mon => team.has(mon.uid)).map(mon => mon.uid), group.some(mon => mon.uid === partner) ? partner : null, fed && [fed.uid, fed.level, fed.xp]]);
@@ -1304,7 +1658,7 @@ function daycareAdventurePlan(snapshot, analysis, priorityUids, adventureXp, koP
     const key = familyOf(byUid.get(mon.uid));
     const n = groups.get(key)?.length ?? 1;
     const familyXp = best.pension.filter(producer => producer.id !== 132 && familyOf(producer) === key)
-      .reduce((sum, producer) => sum + daycarePensionXpH(mon.level, producer.shiny ? DAYCARE_XP.shinyCandyMult : 1, n), 0);
+      .reduce((sum, producer) => sum + daycarePensionXpH(mon.level, producer.shiny ? DAYCARE_XP.shinyCandyMult : 1, n, analysis.support?.bonusFor?.(producer.id) ?? 0), 0);
     const directXp = teamUids.has(mon.uid) ? adventureXp : 0;
     return [mon.uid, {familyXp, directXp, partnerXp: rates({uid:mon.uid,id:mon.id,level:mon.level}, teamUids, best.buddy?.uid) - directXp}];
   }));
