@@ -69,7 +69,7 @@ for card in cards:
 assert 'data-guide-category="' not in index_html, "guide cards must live in content/guide-board.json"
 assert '<script src="guide-content.js" defer></script>' in index_html
 
-for name in ("native-guide-data", "native-guide"):
+for name in ("native-guide-data", "native-guide-rankings", "native-guide"):
     assert (extension / f"{name}.js").read_text() in safari, f"Safari guide out of sync: {name}"
 snapshot = json.loads((extension / "native-guide-data.js").read_text().split("const nativeGuideData = ", 1)[1].rstrip().removesuffix(";"))
 assert isinstance(snapshot["updatedAt"], str) and snapshot["cards"], "missing native guide snapshot"
