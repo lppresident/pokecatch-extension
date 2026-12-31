@@ -361,6 +361,13 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #simulation #sim-actions > #lineup-blank {
   flex: 0 0 auto; min-height: 34px; padding: 3px 7px; font-size: 11px; white-space: nowrap;
 }
+#simulation #sim-actions > #sim-exp-cache-clear {
+  flex: 0 0 auto; width: auto; min-width: 0; min-height: 34px; margin: 0; padding: 3px 7px;
+  font-size: 11px; white-space: nowrap;
+}
+#simulation #sim-actions > #sim-exp-cache-clear[hidden] { display: none; }
+.exp-stagger { margin-top: 8px; }
+.exp-stagger > summary { cursor: pointer; color: var(--blue); font-size: .9rem; }
 #main[data-guide-drawer] { display: none !important; }
 .guide-inline-settings {
   margin: 0 0 8px; padding: 0 8px 4px; border: 1px solid var(--line); border-radius: 8px;
