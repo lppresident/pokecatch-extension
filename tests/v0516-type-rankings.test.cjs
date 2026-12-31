@@ -96,9 +96,9 @@ test("extension/type-rankings-data.js: 생성 스크립트와 동일하고 216 �
   assert.deepEqual([...data.typeOrder], TYPE_ORDER);
   for (const [k, v] of Object.entries(statData.typeColor)) assert.equal(data.typeColor[k], String(v).toUpperCase());
   assert.equal(JSON.stringify(data.typeKo), JSON.stringify(statData.typeKo));
-  assert.equal(data.meta.gameVersion, "v0.6.354");
-  assert.equal(data.meta.build, "94ea9c5723");
-  assert.equal(data.meta.bundle, "app.a1d85fb417.js");
+  assert.equal(data.meta.gameVersion, "v0.6.40");
+  assert.equal(data.meta.build, "4e68b45bee");
+  assert.equal(data.meta.bundle, "app.89f6c77a6f.js");
   assert.match(statData.meta.formula.prokOn, /×1\.2\(올림\).*×0\.8\(버림\).*동률이면 보고 있는 뷰의 스탯을 올림/);
   assert.equal(Object.keys(data.attack).length, 216);
   assert.equal(Object.keys(data.stat).length, 432);
@@ -131,7 +131,7 @@ test("extension/type-rankings-data.js: 생성 스크립트와 동일하고 216 �
   }
   assert.ok(withMv > 380, "most pokemon carry signature moves: " + withMv);
   // 공격 행 주력 기술 인덱스도 공용 moves 표에 있다
-  assert.equal(data.moves[data.attack[AK("normal", "all", "include", "include")].rows[0][3]], "메가톤킥");
+  assert.equal(data.moves[data.attack[AK("normal", "all", "include", "include")].rows[0][3]], "묵사발");
   for (const card of Object.values(data.attack)) {
     for (const [id, rank, score, moveIdx, power, acc, kind, atkVal, tie] of card.rows) {
       const p = data.pokemon[String(id)];
@@ -182,11 +182,11 @@ test("공격 데이터: index.html #guide-type-top5 정적 카드 216장과 모�
     totalRows += rows.length;
   }
   assert.equal(totalRows, 1718);
-  // 알려진 값: 사이트 카드와 같은 결과 — 노말 전체 1위 게을킹 24,611(공 160), 비행 전체·메가 제외·전설 제외 1위 켄호로우 19,759 공동 1위
+  // 알려진 값: 사이트 카드와 같은 결과 — v0.6.40 노말 전체 1위 레지기가스 묵사발 24,611(공 160) (게을킹 하락), 비행 전체·메가 제외·전설 제외 1위 켄호로우 19,759 공동 1위
   const normal = data.attack[AK("normal", "all", "include", "include")];
-  assert.deepEqual([...normal.rows[0]], [289, 1, 24611, normal.rows[0][3], 120, 85.5, 0, 160, 0]);
-  assert.equal(data.pokemon[normal.rows[0][0]].n, "게을킹");
-  assert.equal(data.moves[normal.rows[0][3]], "메가톤킥");
+  assert.deepEqual([...normal.rows[0]], [486, 1, 24611, normal.rows[0][3], 120, 85.5, 0, 160, 0]);
+  assert.equal(data.pokemon[normal.rows[0][0]].n, "레지기가스");
+  assert.equal(data.moves[normal.rows[0][3]], "묵사발");
   const fly = data.attack[AK("flying", "all", "exclude", "exclude")];
   assert.equal(data.pokemon[fly.rows[0][0]].n, "켄호로우");
   assert.equal(fly.rows[0][2], 19759);
@@ -226,13 +226,13 @@ test("스탯 데이터: type-stat-top5-data.json 432카드와 같고 공식(HP+m
       assert.equal(Boolean(tie), data.stat[key].rows.filter((r) => r[2] === score).length > 1);
     }
   }
-  // 알려진 값: 스탯 전체·공포록 OFF 노말 1위 해피너스 402.5 → 공포록 ON 게을킹 424.5
+  // 알려진 값: 스탯 전체·공포록 OFF 노말 1위 해피너스 402.5 → 공포록 ON 해피너스 417.5 (v0.6.40 게을킹 공·특공 하락으로 1위 유지)
   const off = data.stat[SK("normal", "all", "include", "include", "off")];
   assert.equal(data.pokemon[off.rows[0][0]].n, "해피너스");
   assert.equal(off.rows[0][2], 402.5);
   const on = data.stat[SK("normal", "all", "include", "include", "on")];
-  assert.equal(data.pokemon[on.rows[0][0]].n, "게을킹");
-  assert.equal(on.rows[0][2], 424.5);
+  assert.equal(data.pokemon[on.rows[0][0]].n, "해피너스");
+  assert.equal(on.rows[0][2], 417.5);
   // 메가·전설 제외 비행 공포록 ON 1위 망나뇽 349.5 (공 134→161↑, 특공 100→80↓)
   const fly = data.stat[SK("flying", "all", "exclude", "exclude", "on")];
   assert.equal(data.pokemon[fly.rows[0][0]].n, "망나뇽");
@@ -345,16 +345,16 @@ test("extension/type-rankings.js: mini-DOM에서 공격/스탯 전환·옵션 �
   assert.equal(summary(), "전체 · 메가 포함 · 전설 포함");
   assert.equal(q("#tr-prok-group").hidden, true);
   assert.equal(q("#tr-top-note").textContent, "최강 딜러 TOP 5");
-  assert.ok(rowText(rows()[0]).includes("게을킹") && rowText(rows()[0]).includes("24,611") && rowText(rows()[0]).includes("공 160"));
-  assert.ok(rowText(rows()[0]).includes("메가톤킥") && rowText(rows()[0]).includes("(120 / 85.5%)"));
+  assert.ok(rowText(rows()[0]).includes("레지기가스") && rowText(rows()[0]).includes("24,611") && rowText(rows()[0]).includes("공 160"));
+  assert.ok(rowText(rows()[0]).includes("묵사발") && rowText(rows()[0]).includes("(120 / 85.5%)"));
   assert.equal(doc.querySelectorAll("#tr-grid .tr-icon .pokemon-icon").length, 144, "아이콘은 폼 id→기본 종 폴백으로 채운다");
 
-  // v0.5.16: 공격 행에도 자속 상위 기술 칩 — 게을킹의 주력 메가톤킥 옆에 탐내다 60
+  // v0.5.16: 공격 행에도 자속 상위 기술 칩 — 레지기가스의 주력 묵사발 옆에 기가임팩트 90
   const firstAtkRow = rows()[0];
   const atkChips = firstAtkRow.querySelectorAll(".tr-moves .tr-mv");
   assert.equal(atkChips.length, 1);
-  assert.ok(atkChips[0].textContent.includes("탐내다") && atkChips[0].textContent.includes("60"));
-  assert.ok(atkChips[0].getAttribute("title").includes("위력 60") && atkChips[0].getAttribute("title").includes("명중 96.4%"));
+  assert.ok(atkChips[0].textContent.includes("기가임팩트") && atkChips[0].textContent.includes("90"));
+  assert.ok(atkChips[0].getAttribute("title").includes("위력 90") && atkChips[0].getAttribute("title").includes("명중 90.9%"));
   assert.ok(atkChips[0].getAttribute("title").includes("물리") && atkChips[0].getAttribute("title").includes("노말"));
 
   // 스탯: 전체·공포록 OFF → 노말 1위 해피너스 402.5, 옵션 요약에 공포록 OFF
@@ -374,13 +374,13 @@ test("extension/type-rankings.js: mini-DOM에서 공격/스탯 전환·옵션 �
   assert.ok(healChips[0].textContent.includes("에코보이스") && healChips[0].textContent.includes("40"));
   assert.ok(healChips[1].textContent.includes("비장의무기") && healChips[1].textContent.includes("140"));
 
-  // 공포록 ON: 노말 1위 게을킹 424.5, ↑/↓ 보정 표시
+  // 공포록 ON: 노말 1위 해피너스 417.5, ↑/↓ 보정 표시 (특공 75→90↑·공 10→8↓)
   q('[data-tr-prok="on"]').click();
   assert.equal(status(), "18개 타입 · 전체 · 공포록 ON · 144마리 표시 중");
   assert.equal(summary(), "전체 · 메가 포함 · 전설 포함 · 공포록 ON");
-  assert.ok(rowText(rows()[0]).includes("게을킹") && rowText(rows()[0]).includes("424.5"));
-  assert.ok(rowText(rows()[0]).includes("공 192↑") && rowText(rows()[0]).includes("특공 76↓"));
-  assert.ok(rows()[0].textContent.includes("공 192↑"));
+  assert.ok(rowText(rows()[0]).includes("해피너스") && rowText(rows()[0]).includes("417.5"));
+  assert.ok(rowText(rows()[0]).includes("특공 90↑") && rowText(rows()[0]).includes("공 8↓"));
+  assert.ok(rows()[0].textContent.includes("특공 90↑"));
 
   // 비행 + 메가 제외 + 전설 제외 + 공포록 ON → 1카드 8마리, 망나뇽 349.5 (공 161↑·특공 80↓)
   q('[data-tr-type="flying"]').click();

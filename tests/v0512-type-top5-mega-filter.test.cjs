@@ -126,12 +126,12 @@ test("메가 제외 재계산 값: 일반 진화체끼리 다시 매긴 순위�
   const grassAll = article("grass", "all", "exclude");
   assert.deepEqual(rowNames(grassAll).slice(0, 2), ["나시", "로즈레이드"]);
   assert.ok(grassAll.includes("동점 공동 1위") && grassAll.includes("<b>20,386</b>"));
-  // 메가 제외 1위가 바뀌는 타입 수: 통합 14 · 물리 12 · 특수 13
+  // 메가 제외 1위가 바뀌는 타입 수: v0.6.40 기준 통합 13 · 물리 12 · 특수 12
   const firstOf = (block) => (block.match(/data-q="([^"]*)"/) || [])[1];
   const changed = (view) => TYPE_ORDER.filter((t) => firstOf(article(t, view, "include")) !== firstOf(article(t, view, "exclude")));
-  assert.equal(changed("all").length, 14);
+  assert.equal(changed("all").length, 13);
   assert.equal(changed("phys").length, 12);
-  assert.equal(changed("spec").length, 13);
+  assert.equal(changed("spec").length, 12);
   assert.ok(changed("all").includes("flying") && changed("all").includes("fire") && changed("all").includes("fighting"));
   assert.ok(!changed("all").includes("normal") && !changed("all").includes("rock"));
 });

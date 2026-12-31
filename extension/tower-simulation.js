@@ -246,6 +246,12 @@ function towerAfterMove(actor) {
 // best move is typeless struggle); otherwise the damaging move hits, may thaw a frozen target
 // and rolls its secondary status (tri-attack picks burn/paralysis/freeze first).
 function towerAct(actor, target, hit, resist, random) {
+  // v0.6.40: 조건부 위력(분화·해수스파우팅·묵사발·바둥바둥·기사회생 등)은 현재 HP 비율로 다시 맞춘다.
+  // bestAttack 은 상태이상만 넣고 HP 비율은 가득 찬 것으로 계산하므로, 공격 직전의 HP 로 보정한다.
+  const hpScale = conditionalPowerRatio(hit, {attacker: actor.state.effect, defender: target.state.effect,
+    attackerHp: actor.hp, attackerMaxHp: actor.unit.hp, defenderHp: target.hp, defenderMaxHp: target.unit.hp},
+    {attacker: actor.state.effect, defender: target.state.effect});
+  if (hpScale !== 1) hit = {...hit, damage: hit.damage * hpScale};
   const finisher = !hit.typeless && hit.damage > 0 && Math.max(1, Math.floor(hit.damage * .85)) >= target.hp;
   if (!finisher) {
     const support = towerSupportMove(actor.unit, target.unit, target.state);
@@ -268,6 +274,7 @@ function towerAct(actor, target, hit, resist, random) {
     target.state.sleep = 0;
     target.state.bit = 0;
   }
+  conditionalCure(hit.key, target.state, target.hp, dealt);
   const effect = hit.status;
   if (effect) {
     const status = effect.effect === "tri"
