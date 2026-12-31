@@ -15,17 +15,19 @@ const styleStart = source.indexOf("style.textContent = `");
 const style = source.slice(styleStart, source.indexOf("`;", styleStart));
 
 test("dex-registration overlays badges without changing .dex-cell height", () => {
-  assert.ok(!/\.dex-cell\[data-pkc-dex-filtered\]\s*\{\s*display:\s*none/.test(style), "filtered cells must stay in their VGrid slot");
   const registration = style.slice(style.indexOf("[data-pkc-dex-registration] {"), style.indexOf("[data-pkc-dex-registration] > span"));
   assert.ok(registration.includes("position: absolute"));
   assert.ok(!registration.includes("margin-top"));
   const level = style.slice(style.indexOf("[data-pkc-dex-level] {"), style.indexOf("@media"));
   assert.ok(level.includes("position: absolute"));
   assert.ok(level.includes("overflow: hidden"));
-  assert.ok(style.includes("opacity: .18"));
-  assert.ok(style.includes("filter: grayscale(1)"));
+  assert.ok(!style.includes("opacity: .18"), "guide filters no longer dim cells in place");
+  assert.ok(!style.includes("data-pkc-dex-filtered"));
+  assert.ok(style.includes("#dex-regions[data-pkc-dex-compact-source] { display: none !important; }"));
+  assert.ok(style.includes(".pkc-cg-dex-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));"));
   assert.ok(style.includes("@media (max-width: 640px)"));
-  assert.ok(style.includes("#dex-regions .dex-cell:has(> [data-pkc-dex-level]) > [data-pkc-dex-registration] { display: none; }"));
+  assert.ok(style.includes("#dex-regions .dex-cell:has(> [data-pkc-dex-level]) > [data-pkc-dex-registration],"));
+  assert.ok(style.includes(".pkc-cg-dex-cell:has(> [data-pkc-dex-level]) > [data-pkc-dex-registration] { display: none; }"));
 });
 
 test("dex-registration watches VGrid block mutations only while the Pokedex is active", () => {
@@ -58,5 +60,6 @@ test("readDexRegistration accepts packed and unpacked save entries", () => {
 test("Safari userscript carries the same dex-registration source", () => {
   const body = source.replace('"use strict";\n\n', "");
   assert.ok(safari.includes(body), "Safari dex-registration block is out of sync");
-  assert.ok(safari.includes("[data-pkc-dex-filtered] {\n      opacity: .18;"));
+  assert.ok(safari.includes("data-pkc-dex-compact-source"));
+  assert.ok(!safari.includes("data-pkc-dex-filtered"));
 });

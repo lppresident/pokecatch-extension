@@ -810,9 +810,9 @@ test("Safari 유저스크립트·팝업·매니페스트가 같은 계산기와 
   assert.deepEqual([...popup.matchAll(/data-guide-tab="([^"]+)"/g)].map(match => match[1]),
     ["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"]);
   // Dev 통합 패키지의 버전은 매니페스트·배포 메타데이터·Safari 헤더가 동일하다.
-  assert.equal(manifest.version, "0.5.24");
-  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.24");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.24$/m);
+  assert.equal(manifest.version, "0.5.25");
+  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.25");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.25$/m);
 });
 
 function scanJsonString(text, start) {
@@ -1098,7 +1098,7 @@ test("키우미집과 모험팀 맞교대 중에는 남은 이동만 유지한�
   assert.deepEqual(Array.from(result), ["a", null, null, null]);
 });
 
-test("팀 컴퓨터 포록 필터는 포록 상태별 테두리와 노출을 갱신하고 끄면 정리한다", () => {
+test("팀 컴퓨터 포록 필터는 포록 상태별 테두리와 컴팩트 그리드를 갱신하고 끄면 원본을 복원한다", () => {
   const doc = createDocument(`<div id="screen-team" class="active">
     <div class="pc-sticky"><div class="pc-filters"><input id="pc-search"></div></div>
     <div id="pc-grid">
@@ -1120,9 +1120,11 @@ test("팀 컴퓨터 포록 필터는 포록 상태별 테두리와 노출을 갱
   assert.equal(get("untouched").hasAttribute("data-pkc-taste"), false);
   const filter = doc.querySelector(".pc-sticky > .pkc-taste-filter");
   const grid = doc.querySelector("#pc-grid");
+  const wrap = doc.querySelector("[data-pkc-cg-pc-wrap]");
   assert.ok(filter, "필터는 게임의 고정 검색 영역에 붙는다");
   assert.equal(doc.querySelector(".pc-sticky").nextElementSibling, grid, "목록 앞에 독립 레이아웃 행을 추가하지 않는다");
-  assert.equal(grid.hasAttribute("data-pkc-pc-taste-border"), false);
+  assert.equal(wrap.hidden, true);
+  assert.equal(grid.hasAttribute("data-pkc-taste-compact-hidden"), false);
   border = "taste";
   tick();
   assert.equal(grid.hasAttribute("data-pkc-pc-taste-border"), true);
@@ -1132,20 +1134,30 @@ test("팀 컴퓨터 포록 필터는 포록 상태별 테두리와 노출을 갱
   const select = filter.querySelector("select");
   select.value = "spa";
   select.dispatchEvent({type:"change"});
-  assert.equal(get("atk").hasAttribute("data-pkc-taste-hidden"), true);
+  assert.equal(grid.hasAttribute("data-pkc-taste-compact-hidden"), true, "필터 중에는 원본 VGrid를 숨긴다");
+  assert.equal(wrap.hidden, false);
+  border = "taste";
+  tick();
+  assert.equal(wrap.hasAttribute("data-pkc-pc-taste-border"), true);
+  border = "xp";
+  tick();
+  assert.deepEqual(doc.querySelectorAll("[data-pkc-cg-uid]").map(cell => cell.dataset.pkcCgUid), ["spa"]);
+  assert.equal(get("atk").hasAttribute("hidden"), false, "원본 셀은 display:none으로 숨기지 않는다");
   assert.equal(get("spa").hasAttribute("data-pkc-taste-hidden"), false);
   select.value = "none";
   select.dispatchEvent({type:"change"});
-  assert.equal(get("partial").hasAttribute("data-pkc-taste-hidden"), true);
-  assert.equal(get("untouched").hasAttribute("data-pkc-taste-hidden"), false);
+  assert.deepEqual(doc.querySelectorAll("[data-pkc-cg-uid]").map(cell => cell.dataset.pkcCgUid), ["untouched"]);
   raw = "{";
   tick();
-  assert.equal(get("atk").hasAttribute("data-pkc-taste-hidden"), false);
+  assert.equal(grid.hasAttribute("data-pkc-taste-compact-hidden"), false);
+  assert.equal(wrap.hidden, true);
+  assert.equal(doc.querySelector("[data-pkc-cg-uid]"), null);
   border = "taste";
   tick();
   stop();
   assert.equal(grid.hasAttribute("data-pkc-pc-taste-border"), false);
   assert.equal(doc.querySelector(".pkc-taste-filter"), null);
-  assert.equal(doc.querySelector("[data-pkc-taste-hidden]"), null);
+  assert.equal(doc.querySelector("[data-pkc-taste]"), null);
+  assert.equal(doc.querySelector("[data-pkc-cg-pc-wrap]"), null);
   assert.equal(get("untouched").hasAttribute("hidden"), true);
 });

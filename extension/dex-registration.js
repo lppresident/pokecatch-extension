@@ -31,12 +31,30 @@ function watchDexRegistration(doc) {
     }
     [data-pkc-dex-active][hidden], [data-pkc-dex-active] button[hidden] { display: none !important; }
     [data-pkc-dex-empty] { margin: 4px 0 0; }
-    /* VGrid places rows at absolute coordinates, so hiding a cell leaves a hole. Dim non-matches in place instead. */
-    #dex-regions .dex-cell[data-pkc-dex-filtered] {
-      opacity: .18; filter: grayscale(1); transition: opacity .12s linear;
+    /* Guide filters no longer dim VGrid cells in place: the original VGrid is hidden and a compact grid is shown. */
+    #dex-regions[data-pkc-dex-compact-source] { display: none !important; }
+    [data-pkc-dex-compact] { margin: 8px 0 16px; }
+    [data-pkc-dex-compact][hidden] { display: none !important; }
+    [data-pkc-dex-compact-head] { margin: 0 0 6px; font: 600 12px/1.35 system-ui, sans-serif; opacity: .85; }
+    .pkc-cg-dex-region { margin: 0 0 10px; }
+    .pkc-cg-dex-region-head { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+    .pkc-cg-dex-region-head h3 { margin: 0; font-size: 13px; color: var(--rc, inherit); }
+    .pkc-cg-dex-count { font-size: 11px; opacity: .8; }
+    .pkc-cg-dex-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s1, 6px); isolation: isolate; }
+    .pkc-cg-dex-cell {
+      position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 4px 2px 14px; background: var(--panel-2, #1c2338); border: 2px solid var(--line, #33405c);
+      border-radius: 10px 10px 10px 24px; color: inherit; font: inherit; text-align: center; cursor: pointer; overflow: hidden;
     }
-    #dex-regions .dex-cell[data-pkc-dex-filtered] > [data-pkc-dex-registration],
-    #dex-regions .dex-cell[data-pkc-dex-filtered] > [data-pkc-dex-level] { opacity: .35; }
+    .pkc-cg-dex-cell:hover { transform: translateY(-2px); border-color: var(--yellow, #ffcb05); }
+    .pkc-cg-dex-spr { display: flex; align-items: center; justify-content: center; width: 100%; pointer-events: none; }
+    .pkc-cg-dex-spr img { width: 56px; max-width: 86%; height: auto; aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; pointer-events: none; }
+    .pkc-cg-dex-name { max-width: 100%; font-size: 10.5px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pkc-cg-dex-num { position: absolute; left: 0; right: 0; bottom: 3px; font-size: 9px; line-height: 1; color: var(--muted, #9aa4b1); }
+    .pkc-cg-dex-cell.unknown .pkc-cg-dex-spr img { filter: brightness(0); opacity: .35; }
+    .pkc-cg-dex-cell.unknown .pkc-cg-dex-name { color: var(--muted, #9aa4b1); }
+    .pkc-cg-dex-cell.seen .pkc-cg-dex-spr img { filter: grayscale(1) brightness(.75); opacity: .5; }
+    .pkc-cg-dex-empty { margin: 6px 0; }
     [data-pkc-dex-empty][hidden] { display: none !important; }
     #dex-regions .dex-cell[data-id] { overflow: hidden; }
     /* Overlay badges: absolute so the cell keeps the height VGrid measured for its row tops. */
@@ -63,7 +81,8 @@ function watchDexRegistration(doc) {
     @media (max-width: 640px) {
       [data-pkc-dex-registration] { right: auto; max-width: calc(100% - 20px); flex-direction: column; gap: 1px; }
       [data-pkc-dex-registration] > span { padding: 0 2px; }
-      #dex-regions .dex-cell:has(> [data-pkc-dex-level]) > [data-pkc-dex-registration] { display: none; }
+      #dex-regions .dex-cell:has(> [data-pkc-dex-level]) > [data-pkc-dex-registration],
+      .pkc-cg-dex-cell:has(> [data-pkc-dex-level]) > [data-pkc-dex-registration] { display: none; }
       [data-pkc-dex-level] {
         left: 0; right: 0; top: auto; bottom: 18px; max-width: none; width: auto;
         text-align: center; font-size: 7.5px; letter-spacing: -.02em; padding: 0 2px;
@@ -97,8 +116,6 @@ function watchDexRegistration(doc) {
   legend.textContent = "도감 등록 이력 · 교환하거나 진화한 포켓몬도 포함";
   const buttons = [];
   const badges = new WeakMap();
-  const filtered = new Set();
-  const levelBadges = new Map();
   let filter = "all";
   let lastRaw;
   let observer;
@@ -109,6 +126,10 @@ function watchDexRegistration(doc) {
   let shinyOwned;
   let breedingGaps;
   let evolutionGaps;
+  let seenNormal;
+  let seenShiny;
+  let compact;
+  let compactSignature = "";
 
   const options = [
     ["shiny", "이로치 미등록", "지방별 이로치 능력치 보너스에 아직 등록되지 않은 종"],
@@ -150,11 +171,185 @@ function watchDexRegistration(doc) {
     draw();
   }
 
-  function clearFilter() {
-    for (const cell of filtered) cell.removeAttribute("data-pkc-dex-filtered");
-    filtered.clear();
-    for (const badge of levelBadges.values()) badge.remove();
-    levelBadges.clear();
+  function clearFilter(grid) {
+    compactSignature = "";
+    if (compact) {
+      compact.hidden = true;
+      compact.replaceChildren();
+    }
+    grid?.removeAttribute("data-pkc-dex-compact-source");
+  }
+
+  function removeCompact() {
+    compact?.remove();
+    compact = null;
+    compactSignature = "";
+  }
+
+  function openDexDetail(grid, region, id) {
+    let dexGrid = region ? grid.querySelector(`.dex-region[data-region="${region}"] .dex-grid`) : null;
+    if (!dexGrid) dexGrid = grid.querySelector(".dex-region .dex-grid");
+    if (!dexGrid) return false;
+    const proxy = doc.createElement("div");
+    proxy.className = "dex-cell";
+    proxy.dataset.id = String(id);
+    proxy.setAttribute("aria-hidden", "true");
+    dexGrid.append(proxy);
+    const view = doc.defaultView;
+    const Ctor = view?.MouseEvent || view?.Event ||
+      (typeof MouseEvent !== "undefined" ? MouseEvent : null) ||
+      (typeof Event !== "undefined" ? Event : null);
+    let event = null;
+    if (Ctor) {
+      try { event = new Ctor("click", {bubbles: true, cancelable: true}); } catch {}
+    }
+    if (!event) event = {type: "click", bubbles: true, cancelable: true};
+    proxy.dispatchEvent(event);
+    proxy.remove();
+    return true;
+  }
+
+  function dexCompactRegionKey(id) {
+    const numeric = Number(id);
+    const keys = ["kanto", "johto", "hoenn", "sinnoh", "unova", "kalos"];
+    const ends = [151, 251, 386, 493, 649, 721];
+    const index = ends.findIndex(end => numeric <= end);
+    return index < 0 ? "other" : keys[index];
+  }
+  function dexRegionInfo(grid, key) {
+    const section = grid.querySelector(`.dex-region[data-region="${key}"]`);
+    const heading = section?.querySelector(".dex-region-head h3")?.textContent?.trim();
+    const styleAttr = section?.getAttribute("style") || "";
+    const color = /--rc:\s*([^;]+)/.exec(styleAttr)?.[1]?.trim() || "";
+    const fallback = {kanto: "관동", johto: "성도", hoenn: "호연", sinnoh: "신오", unova: "하나", kalos: "칼로스", other: "기타"};
+    return {name: heading || fallback[key] || key, color};
+  }
+  function dexCompactSprite(id, shiny) {
+    return `assets/pokemon/${shiny ? "shiny/" : ""}${id}.png?i=2012`;
+  }
+  function makeRegistrationBadge(value) {
+    const badge = doc.createElement("span");
+    badge.dataset.pkcDexRegistration = String(value);
+    badge.title = `일반 ${value & 1 ? "등록" : "미등록"} · 이로치 ${value & 2 ? "등록" : "미등록"}`;
+    for (const [enabled, text, kind] of [[value & 1, "일반 등록", "normal"],
+      [value & 2, "이로치 등록", "shiny"], [value === 0, "미등록", "none"]]) {
+      if (!enabled) continue;
+      const chip = doc.createElement("span");
+      chip.className = "pkc-dex-" + kind;
+      chip.textContent = text;
+      badge.append(chip);
+    }
+    return badge;
+  }
+  function buildCompactCell(row, region, shinyMode) {
+    const cell = doc.createElement("button");
+    cell.type = "button";
+    cell.className = "pkc-cg-dex-cell";
+    cell.dataset.pkcCgDexId = String(row.id);
+    cell.dataset.pkcCgRegion = region;
+    const info = typeof gameData !== "undefined" ? gameData.dex?.[row.id] : null;
+    const name = info?.name ? String(info.name) : "#" + row.id;
+    const formBase = typeof dexSpeciesData !== "undefined" ? dexSpeciesData.formBase?.[row.id] : undefined;
+    const num = String(formBase ?? row.id).padStart(3, "0");
+    const registeredValue = row.value;
+    const caught = shinyMode ? Boolean(registeredValue & 2) : Boolean(registeredValue & 3);
+    let seen = false;
+    try {
+      const seenMap = shinyMode ? seenShiny : seenNormal;
+      seen = Boolean(seenMap && (seenMap[row.id] ?? seenMap[String(row.id)]));
+    } catch {}
+    if (registeredValue) seen = true;
+    cell.classList.add(caught ? "caught" : seen ? "seen" : "unknown");
+    const description = `${name} · N° ${num}${row.detail ? " · " + row.detail : ""}`;
+    cell.setAttribute("title", description);
+    cell.setAttribute("aria-label", description);
+    const spr = doc.createElement("span");
+    spr.className = "pkc-cg-dex-spr";
+    const img = doc.createElement("img");
+    img.src = dexCompactSprite(row.id, shinyMode);
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    spr.append(img);
+    const nameEl = doc.createElement("span");
+    nameEl.className = "pkc-cg-dex-name";
+    nameEl.textContent = name;
+    const numEl = doc.createElement("span");
+    numEl.className = "pkc-cg-dex-num";
+    numEl.textContent = `N° ${num}`;
+    cell.append(spr, nameEl, numEl);
+    cell.append(makeRegistrationBadge(registeredValue));
+    if (row.detail) {
+      const level = doc.createElement("span");
+      level.dataset.pkcDexLevel = "";
+      level.textContent = row.detail;
+      cell.append(level);
+    }
+    return cell;
+  }
+  function ensureCompact(grid) {
+    if (!compact) {
+      compact = doc.createElement("div");
+      compact.dataset.pkcDexCompact = "";
+      compact.hidden = true;
+      compact.addEventListener("click", event => {
+        const card = event.target?.closest?.("[data-pkc-cg-dex-id]");
+        if (!card) return;
+        event.preventDefault?.();
+        event.stopPropagation?.();
+        const source = compact.__grid;
+        if (source?.isConnected) openDexDetail(source, card.dataset.pkcCgRegion, card.dataset.pkcCgDexId);
+      });
+    }
+    compact.__grid = grid;
+    if (grid.nextElementSibling !== compact) grid.after(compact);
+    return compact;
+  }
+  function renderCompact(grid, rows, shinyMode) {
+    const wrap = ensureCompact(grid);
+    wrap.hidden = false;
+    wrap.replaceChildren();
+    const head = doc.createElement("div");
+    head.dataset.pkcDexCompactHead = "";
+    head.textContent = `가이드 필터 · 도감 전체 ${rows.length}종 (게임 검색·필터와 별개)`;
+    wrap.append(head);
+    if (!rows.length) {
+      const empty = doc.createElement("p");
+      empty.className = "pkc-cg-dex-empty";
+      empty.dataset.pkcCgDexEmpty = "";
+      empty.textContent = "조건에 맞는 도감 포켓몬이 없습니다.";
+      wrap.append(empty);
+      return;
+    }
+    const order = ["kanto", "johto", "hoenn", "sinnoh", "unova", "kalos", "other"];
+    const groups = new Map();
+    for (const row of rows) {
+      const key = dexCompactRegionKey(row.id);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    for (const key of order) {
+      const groupRows = groups.get(key);
+      if (!groupRows?.length) continue;
+      const info = dexRegionInfo(grid, key);
+      const section = doc.createElement("section");
+      section.className = "pkc-cg-dex-region";
+      section.dataset.pkcCgRegionKey = key;
+      if (info.color) section.setAttribute("style", `--rc:${info.color}`);
+      const sectionHead = doc.createElement("div");
+      sectionHead.className = "pkc-cg-dex-region-head";
+      const heading = doc.createElement("h3");
+      heading.textContent = info.name;
+      const count = doc.createElement("span");
+      count.className = "pkc-cg-dex-count";
+      count.textContent = `${groupRows.length}종`;
+      sectionHead.append(heading, count);
+      const gridEl = doc.createElement("div");
+      gridEl.className = "pkc-cg-dex-grid";
+      for (const row of groupRows) gridEl.append(buildCompactCell(row, key, shinyMode));
+      section.append(sectionHead, gridEl);
+      wrap.append(section);
+    }
   }
 
   function applyFilter(grid) {
@@ -166,7 +361,7 @@ function watchDexRegistration(doc) {
           .map(({id, maxLevel}) => [id, maxLevel]));
       } catch {}
       if (!levels) {
-        clearFilter();
+        clearFilter(grid);
         if (notice.textContent !== "보유 포켓몬의 레벨을 확인하지 못했어요.") {
           notice.textContent = "보유 포켓몬의 레벨을 확인하지 못했어요.";
         }
@@ -177,52 +372,32 @@ function watchDexRegistration(doc) {
     const breeding = filter === "breedOwned" || filter === "breedMissing";
     const evolving = filter === "evolveOwned";
     if ((breeding || evolving) && !shinyOwned) {
-      clearFilter();
+      clearFilter(grid);
       notice.textContent = "현재 이로치 보유 정보를 확인하지 못했어요.";
       notice.hidden = false;
       return;
     }
     notice.hidden = true;
-    if (filter === "all") return clearFilter();
-    const next = new Set();
-    const nextLevelCards = new Set();
-    for (const cell of grid.querySelectorAll(".dex-cell[data-id]")) {
-      const id = Number(cell.dataset.id);
-      const level = levels?.get(id);
+    if (filter === "all") return clearFilter(grid);
+    const ids = dexGuideFilterIds(filter, {registeredShinySpecies, shinyOwned, breedingGaps, evolutionGaps, levels});
+    const rows = ids.map(id => ({id: Number(id)})).sort((a, b) => a.id - b.id).map(row => {
+      const id = row.id;
       const base = shinyBonusBase(id);
-      const gaps = id !== base ? null
-        : breeding ? breedingGaps.get(base) : evolving ? evolutionGaps.get(base) : null;
-      const matches = filter === "shiny"
-        ? shinyBonusSpecies.has(id) && !registeredShinySpecies.has(base)
-        : breeding ? Boolean(gaps?.length) && (shinyOwned.has(base) === (filter === "breedOwned"))
-        : evolving ? Boolean(gaps?.length) && shinyOwned.has(base)
-        : level !== undefined;
-      if (matches) {
-        if (level !== undefined || gaps?.length) {
-          nextLevelCards.add(cell);
-          let badge = levelBadges.get(cell);
-          if (!badge) {
-            badge = doc.createElement("span");
-            badge.dataset.pkcDexLevel = "";
-            levelBadges.set(cell, badge);
-          }
-          const text = gaps?.length ? `${evolving ? "진화" : "계열"} 미등록 ${gaps.length}종` : `최고 Lv.${level}`;
-          if (badge.textContent !== text) badge.textContent = text;
-          if (badge.parentNode !== cell) cell.append(badge);
-        }
-        continue;
-      }
-      next.add(cell);
-      if (!cell.hasAttribute("data-pkc-dex-filtered")) cell.setAttribute("data-pkc-dex-filtered", "");
+      const gaps = id !== base ? null : breeding ? breedingGaps.get(base) : evolving ? evolutionGaps.get(base) : null;
+      const level = levels?.get(id);
+      const detail = gaps?.length ? `${evolving ? "진화" : "계열"} 미등록 ${gaps.length}종`
+        : level !== undefined ? `최고 Lv.${level}` : "";
+      return {id, value: registered?.get(String(id)) ?? registered?.get(id) ?? 0, detail};
+    });
+    const shinyMode = Boolean(doc.querySelector("#screen-pokedex.active #dex-shiny")?.classList.contains("on"));
+    const signature = JSON.stringify([filter, shinyMode, rows]);
+    if (signature !== compactSignature || compact?.hidden) {
+      compactSignature = signature;
+      renderCompact(grid, rows, shinyMode);
+    } else if (compact && grid.nextElementSibling !== compact) {
+      grid.after(compact);
     }
-    for (const cell of filtered) if (!next.has(cell)) cell.removeAttribute("data-pkc-dex-filtered");
-    filtered.clear();
-    for (const cell of next) filtered.add(cell);
-    for (const [cell, badge] of levelBadges) {
-      if (nextLevelCards.has(cell)) continue;
-      badge.remove();
-      levelBadges.delete(cell);
-    }
+    grid.setAttribute("data-pkc-dex-compact-source", "");
   }
 
   function draw() {
@@ -233,14 +408,23 @@ function watchDexRegistration(doc) {
       legend.remove();
       group.remove();
       active.remove();
-      clearFilter();
+      removeCompact();
       return;
     }
     let raw;
-    try { raw = doc.defaultView.localStorage.getItem("gachamon-save-v1"); } catch { raw = null; }
+    try { raw = doc.defaultView?.localStorage?.getItem("gachamon-save-v1") ?? localStorage.getItem("gachamon-save-v1"); } catch {
+      try { raw = localStorage.getItem("gachamon-save-v1"); } catch { raw = null; }
+    }
     if (raw !== lastRaw) {
       lastRaw = raw;
       registered = readDexRegistration(raw);
+      seenNormal = null;
+      seenShiny = null;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed?.seen && typeof parsed.seen === "object") seenNormal = parsed.seen;
+        if (parsed?.seenShiny && typeof parsed.seenShiny === "object") seenShiny = parsed.seenShiny;
+      } catch {}
       shinyOwned = null;
       try {
         const rows = readGameRoster().ownedDex;
@@ -255,7 +439,7 @@ function watchDexRegistration(doc) {
       legend.remove();
       group.remove();
       active.remove();
-      clearFilter();
+      clearFilter(grid);
       for (const badge of grid.querySelectorAll("[data-pkc-dex-registration]")) badge.remove();
       return;
     }
@@ -330,7 +514,7 @@ function watchDexRegistration(doc) {
   function schedule() {
     if (frame != null || doc.hidden) return;
     const view = doc.defaultView;
-    const raf = view.requestAnimationFrame?.bind(view);
+    const raf = view?.requestAnimationFrame?.bind(view);
     if (raf) {
       frame = raf(() => {
         frame = null;
@@ -363,7 +547,7 @@ function watchDexRegistration(doc) {
     if (observer) { observer.disconnect(); observer = null; observedGrid = null; }
     if (frame != null) {
       const view = doc.defaultView;
-      const cancel = view.cancelAnimationFrame?.bind(view);
+      const cancel = view?.cancelAnimationFrame?.bind(view);
       if (cancel) cancel(frame); else clearTimeout(frame);
       frame = null;
     }
@@ -373,7 +557,18 @@ function watchDexRegistration(doc) {
     legend.remove();
     group.remove();
     active.remove();
-    clearFilter();
+    removeCompact();
+    doc.querySelector("#dex-regions")?.removeAttribute("data-pkc-dex-compact-source");
     style.remove();
   };
+}
+
+// Use full save/data sets, not just the currently mounted VGrid cells.
+function dexGuideFilterIds(filter, {registeredShinySpecies, shinyOwned, breedingGaps, evolutionGaps, levels}) {
+  if (filter === "shiny") return [...shinyBonusSpecies].filter(id => !registeredShinySpecies.has(shinyBonusBase(id)));
+  if (filter === "under100") return [...levels.keys()];
+  const evolving = filter === "evolveOwned";
+  const gaps = evolving ? evolutionGaps : breedingGaps;
+  return [...gaps].filter(([id, missing]) => missing.length &&
+    shinyOwned.has(id) === (filter !== "breedMissing")).map(([id]) => id);
 }

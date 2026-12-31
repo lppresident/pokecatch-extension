@@ -203,11 +203,16 @@ class Element extends Node {
   }
   dispatchEvent(event) {
     if (!event.target) event.target = this;
-    for (const fn of this.listeners.get(event.type) ?? []) fn(event);
+    for (let node = this; node; node = node.parentNode) {
+      if (typeof node.listeners?.get === "function") {
+        for (const fn of node.listeners.get(event.type) ?? []) fn(event);
+      }
+      if (!event.bubbles) break;
+    }
     return !event.defaultPrevented;
   }
   click() {
-    this.dispatchEvent({type: "click", target: this, stopPropagation() {}, preventDefault() {}});
+    this.dispatchEvent({type: "click", target: this, bubbles: true, stopPropagation() {}, preventDefault() {}});
   }
   getClientRects() { return this.isConnected && !this.hidden ? [{}] : []; }
   matches(selector) { return matchesSelector(this, selector, this.ownerDocument); }
