@@ -3910,6 +3910,14 @@ function createRecommendationHints(doc, {compact = false} = {}) {
         grid-column:1/-1;flex-basis:100%;min-width:0;margin:4px 0;
         color:var(--text,#e7edf6);font-size:.86em;text-align:left;
       }
+      /* Desktop picker: #evt-fuse turns into a CSS grid when the game shows the run log
+         (.rp-fuse.rp-log: minmax(0,1fr) 2px minmax(0,1fr)) or the side preview
+         (.rp-fuse.rp-right: auto 2px minmax(0,1fr)). The summary is inserted right after
+         #evt-team, which added a 4th grid item and pushed .rp-div (background: var(--line))
+         into the 1fr right column as a tall blank slate box while #evt-pop-side fell into the
+         2px divider column. Pin the summary to its own full-width row below the slots so the
+         game's three items stay in the first row and the native columns are kept. */
+      .evt-pick .rp-fuse:is(.rp-log, .rp-right) > [data-pkc-rec-summary] { grid-row:2; }
       [data-pkc-rec-summary] > summary {
         cursor:pointer;border-radius:5px;padding:3px 5px;color:inherit;
         overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
