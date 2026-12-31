@@ -17,6 +17,7 @@ const PATCH_IDS = [
   "guide-patch-market", "guide-patch-mega", "guide-patch-activities",
 ];
 const GUIDE_IDS = [
+  "guide-arceus-raid-1230", "guide-daycare-supports-1230", "guide-slaking-nerf-1230",
   "guide-elite-rebalance-v06401", "guide-daycare-v0640", "guide-type-stat-top5", "guide-type-top5", "guide-battle-tower-forms", "guide-underground-top10", "guide-legendary-rank", "guide-mega-top20", "guide-rare-uncommon",
   "guide-underground-teams", "guide-mega-raids", "guide-arceus-boss", "guide-candy-rankup",
   "guide-battle-tower", "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
@@ -148,19 +149,22 @@ test("#guide-update-notes keeps all 22 patch cards as direct children of .gb-upd
   assert.equal(list.children.filter((c) => !["details", "p"].includes(c.tag)).length, 0);
 });
 
-test(".gb-posts holds the update-notes fold and all 17 guide cards directly, newest first", () => {
+test(".gb-posts holds the update-notes fold and all 20 guide cards directly, newest first", () => {
   let posts = null;
   walk(doc, (n) => { if (hasClass(n, "gb-posts")) posts = n; });
   assert.ok(posts, ".gb-posts missing");
   const ids = posts.children.filter((c) => c.tag === "details").map((c) => c.attrs.id);
   assert.deepEqual(ids, ["guide-update-notes", ...GUIDE_IDS]);
-  // 12/31 엘리트 재조정 카드가 공략 카드 중 1번(최상단), 그 아래 12/31 새 키우미집 공략(v0.6.40), 12/30 18타입 종합 스텟 TOP 5, 18타입 최강 딜러 TOP 5, 12/29 배틀타워 폼 가이드가 온다.
-  assert.equal(ids[1], "guide-elite-rebalance-v06401");
-  assert.equal(ids[2], "guide-daycare-v0640");
-  assert.equal(ids[3], "guide-type-stat-top5");
-  assert.equal(ids[4], "guide-type-top5");
-  assert.equal(ids[5], "guide-battle-tower-forms");
-  assert.equal(ids[6], "guide-underground-top10");
+  // 12/31 @destryyy 새 가이드 3종(아르세우스 레이드·키우미집 도우미·게을킹 너프)이 공략 카드 맨 위, 그 아래 12/31 엘리트 재조정 카드, 12/31 새 키우미집 공략(v0.6.40), 12/30 18타입 종합 스텟 TOP 5, 18타입 최강 딜러 TOP 5, 12/29 배틀타워 폼 가이드가 온다.
+  assert.equal(ids[1], "guide-arceus-raid-1230");
+  assert.equal(ids[2], "guide-daycare-supports-1230");
+  assert.equal(ids[3], "guide-slaking-nerf-1230");
+  assert.equal(ids[4], "guide-elite-rebalance-v06401");
+  assert.equal(ids[5], "guide-daycare-v0640");
+  assert.equal(ids[6], "guide-type-stat-top5");
+  assert.equal(ids[7], "guide-type-top5");
+  assert.equal(ids[8], "guide-battle-tower-forms");
+  assert.equal(ids[9], "guide-underground-top10");
 });
 
 test("every gb-post card stays nested inside .gb-posts or the update-notes list", () => {
@@ -170,7 +174,7 @@ test("every gb-post card stays nested inside .gb-posts or the update-notes list"
   walk(doc, (n) => { if (hasClass(n, "gb-posts")) posts = n; });
   const update = byId(doc, "guide-update-notes");
   const list = update.children.find((c) => hasClass(c, "gb-body") && hasClass(c, "gb-update-list"));
-  assert.equal(cards.length, 40);
+  assert.equal(cards.length, 43);
   for (const card of cards) {
     assert.ok(card.parent === posts || card.parent === list, `${card.attrs.id} escaped its board container (parent: ${card.parent.tag}@${card.parent.line})`);
     assert.ok(isAncestor(posts, card), `${card.attrs.id} is outside .gb-posts`);

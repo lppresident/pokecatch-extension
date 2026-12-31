@@ -14,12 +14,15 @@ const card = (id) => {
 };
 
 test("content/guide-board.json: v0.6.401 구버전 공략 카드 6갈래 + 엘리트 재조정 신규 카드가 반영된다", () => {
-  assert.equal(content.updatedAt, "2026-12-31T16:45:00+09:00");
-  assert.equal(content.cards.length, 40);
+  assert.equal(content.updatedAt, "2026-12-31T20:40:00+09:00");
+  assert.equal(content.cards.length, 43);
   const topIds = content.cards.filter((c) => !c.parent).map((c) => c.id);
   assert.equal(topIds[0], "guide-update-notes");
-  assert.equal(topIds[1], "guide-elite-rebalance-v06401", "새 카드는 공략 카드 맨 위");
-  assert.equal(topIds[2], "guide-daycare-v0640");
+  assert.equal(topIds[1], "guide-arceus-raid-1230", "12/31 새 가이드는 공략 카드 맨 위");
+  assert.equal(topIds[2], "guide-daycare-supports-1230");
+  assert.equal(topIds[3], "guide-slaking-nerf-1230");
+  assert.equal(topIds[4], "guide-elite-rebalance-v06401");
+  assert.equal(topIds[5], "guide-daycare-v0640");
   const elite = byId["guide-elite-rebalance-v06401"];
   assert.equal(elite.category, "training");
   assert.equal(elite.parent, undefined);

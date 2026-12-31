@@ -10,7 +10,7 @@ const boardJs = fs.readFileSync(path.join(root, "guide-board.js"), "utf8");
 const boardCss = fs.readFileSync(path.join(root, "guide-board.css"), "utf8");
 
 // v0.4.102: 디스코드 @destryyy 최신 공략 8종 게시 + 공략 게시판 정리.
-// 패치 카드 22건은 맨 위 #guide-update-notes 접이식(기본 닫힘) 안에, 공략 카드 17개는 그 아래에.
+// 패치 카드 22건은 맨 위 #guide-update-notes 접이식(기본 닫힘) 안에, 공략 카드 20개는 그 아래에.
 // 상단 .gb-feature 배너는 제거.
 
 const NEW_CARDS = [
@@ -31,6 +31,9 @@ const PATCH_IDS = [
   "guide-patch-market", "guide-patch-mega", "guide-patch-activities",
 ];
 const GUIDE_IDS = [
+  "guide-arceus-raid-1230",
+  "guide-daycare-supports-1230",
+  "guide-slaking-nerf-1230",
   "guide-elite-rebalance-v06401",
   "guide-daycare-v0640",
   "guide-type-stat-top5",
@@ -67,7 +70,7 @@ test("guide board starts with the update-notes fold and lists guide cards after 
   assert.ok(postsHtml.slice(firstDetails, firstDetails + 200).includes('id="guide-update-notes"'), "update-notes fold must be the first card");
   assert.ok(postsHtml.slice(firstDetails, firstDetails + 200).includes('data-guide-category="patch"'));
   assert.ok(!postsHtml.slice(firstDetails, firstDetails + 400).includes(" open"), "fold must start closed");
-  // 공략 카드 17개가 접이식 뒤에 최신순으로 온다(12/31 엘리트 재조정 카드가 맨 위).
+  // 공략 카드 20개가 접이식 뒤에 최신순으로 온다(12/31 @destryyy 새 가이드 3종이 맨 위).
   const order = [];
   let pos = 0;
   while (true) {
@@ -80,7 +83,7 @@ test("guide board starts with the update-notes fold and lists guide cards after 
   assert.deepEqual(order, GUIDE_IDS);
   // 공략 카드 중 patch 카테고리는 없다.
   assert.equal((guidePart.match(/data-guide-category="patch"/g) || []).length, 0);
-  assert.equal((guidePart.match(/data-guide-category="/g) || []).length, 17);
+  assert.equal((guidePart.match(/data-guide-category="/g) || []).length, 20);
 });
 
 test("all 22 patch cards stay inside #guide-update-notes as nested patch details", () => {

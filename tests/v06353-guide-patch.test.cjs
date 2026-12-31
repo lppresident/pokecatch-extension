@@ -175,7 +175,7 @@ test("battle tower forms assets and #sources entry exist", () => {
   assert.ok(src.includes('href="assets/guide-1229/battle-tower-forms.webp"'));
   assert.ok(src.includes('href="#guide-battle-tower-forms"'));
   assert.ok(src.includes("배틀타워 폼 가이드: InsomniacPillow (12/29)"));
-  assert.equal(count(src, '<div class="source-entry">'), 18);
+  assert.equal(count(src, '<div class="source-entry">'), 21);
 });
 
 test("v0.6.353 bundle evidence and version markers are recorded", () => {
