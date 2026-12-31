@@ -175,7 +175,7 @@ test("battle tower forms assets and #sources entry exist", () => {
   assert.ok(src.includes('href="assets/guide-1229/battle-tower-forms.webp"'));
   assert.ok(src.includes('href="#guide-battle-tower-forms"'));
   assert.ok(src.includes("배틀타워 폼 가이드: InsomniacPillow (12/29)"));
-  assert.equal(count(src, '<div class="source-entry">'), 18);
+  assert.equal(count(src, '<div class="source-entry">'), 21);
 });
 
 test("v0.6.353 bundle evidence and version markers are recorded", () => {
@@ -187,12 +187,12 @@ test("v0.6.353 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("fcec65bbe0"));
   assert.ok(doc.includes("143건"));
   assert.ok(doc.includes("확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.29");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.29");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.29$/m);
-  assert.ok(safari.includes('version: "0.5.29", site: "https://lppresident.github.io/pokecatch-extension"'));
-  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.29<'));
-  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.29<'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.30");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.30");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.30$/m);
+  assert.ok(safari.includes('version: "0.5.30", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.30<'));
+  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.30<'));
   assert.ok(index.includes('<summary>v0.4.117 · 게임 v0.6.353·배틀타워 폼 가이드</summary>'));
 });
 

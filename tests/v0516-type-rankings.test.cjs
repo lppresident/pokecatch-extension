@@ -557,9 +557,9 @@ test("Safari 유저스크립트: 새 탭·패널 마크업, 8열 탭 CSS, 랭킹
   // 패키지 크기: 확장 ZIP과 유저스크립트가 수백 KB 이내로만 늘었다
   const zip = fs.statSync(path.join(root, "downloads", "pokecatch-guide-extension.zip")).size;
   assert.ok(zip < 5.1 * 1024 * 1024, "ZIP size: " + zip);
-  // Safari now includes an offline guide snapshot; cap the payload separately.
+  // Safari embeds full-size offline guide artwork. The three 12/31 cards add ~0.7 MiB; retain original resolution and keep a 7 MiB snapshot budget.
   const guideBytes = fs.statSync(path.join(root, "extension", "native-guide-data.js")).size;
-  assert.ok(guideBytes < 6 * 1024 * 1024);
+  assert.ok(guideBytes < 7 * 1024 * 1024);
   assert.ok(fs.statSync(path.join(root, "downloads", "pokecatch-guide-safari.user.js")).size - guideBytes < 5.6 * 1024 * 1024);
   assert.equal(manifest.version, JSON.parse(read("downloads/extension-version.json")).version);
 });
