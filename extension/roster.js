@@ -265,8 +265,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const name = String(friend.name || "").split("#")[0];
       friendLendGameFriends[friend.uid] = {name, level: friendLendLevel(points), levelName: "", lootHint: null, points, since: friend.since ?? null};
       for (const mon of Array.isArray(friend.lend) ? friend.lend : []) {
-        const id = Number(mon?.id), level = Number(mon?.level);
-        if (!mon || mon.u == null || !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) continue;
+        // v0.6.401 lentNow(): e(종료일) <= 오늘 이거나 f(시작일) > 오늘이면 숨기고, i는 id로 읽는다.
+        if (!mon || mon.e <= today || mon.f > today) continue;
+        const id = Number(mon.id ?? mon.i), level = Number(mon.level);
+        if (mon.u == null || !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) continue;
         if (friendLendLegendary.has(friendLendBaseOf(id))) continue;
         const rawSb = mon.sb;
         // An explicit null is unknown, not zero; the roster uses the +10% shiny fallback.

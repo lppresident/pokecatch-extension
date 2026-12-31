@@ -91,7 +91,8 @@
     if (list.length && !list.every((friend) => friend && typeof friend === "object" && typeof friend.uid === "string" && typeof friend.status === "string")) return false;
     let fl = null;
     try { fl = JSON.parse(localStorage.getItem(SAVE_KEY) || "null")?.fl || null; } catch {}
-    const fresh = Boolean(fl) && fl.day === parisDay();
+    const today = parisDay();
+    const fresh = Boolean(fl) && fl.day === today;
     const fp = fresh && fl.fp && typeof fl.fp === "object" ? fl.fp : {};
     const friends = {}, offers = [];
     for (const friend of list) {
@@ -103,8 +104,10 @@
       const name = String(friend.name || "").split("#")[0];
       friends[friend.uid] = {name, level, levelName: "", lootHint: null, points, since: friend.since ?? null};
       for (const mon of Array.isArray(friend.lend) ? friend.lend : []) {
-        const id = Number(mon?.id), lvl = Number(mon?.level);
-        if (!mon || mon.u == null || !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(lvl) || lvl < 1 || lvl > 100) continue;
+        // v0.6.401 lentNow(): e(종료일) <= 오늘 이거나 f(시작일) > 오늘이면 숨기고, i는 id로 읽는다.
+        if (!mon || mon.e <= today || mon.f > today) continue;
+        const id = Number(mon.id ?? mon.i), lvl = Number(mon.level);
+        if (mon.u == null || !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(lvl) || lvl < 1 || lvl > 100) continue;
         offers.push({
           uid: `f:${friend.uid}:${mon.u}`, monUid: String(mon.u), id, level: lvl, shiny: Boolean(mon.shiny),
           rank: Math.max(0, Math.min(5, Number(mon.rank) || 0)),

@@ -225,7 +225,20 @@ function daycareTypes(id) {                   // x[id].types (확장 game-data.j
   const value = Number(id);
   return DAYCARE_TYPE_TABLE[value] ?? DAYCARE_TYPE_TABLE[daycareBaseId(value)] ?? [];
 }
-function daycareSupportKey(id) {              // zl.get(kl(id)) — 도우미 효과 키
+// v0.6.401: 메가진화 포켓몬은 도우미가 될 수 없다 — 게임 supportKey() br()이 dex[id].mega를 먼저 걸러 null을 돌려준다.
+// 게임 번들 KALOS.megas 50종(DEX mega:true)과 같은 표. 확장 테스트 문맥에는 gameData가 없어 내장한다.
+const DAYCARE_MEGA_IDS = Object.freeze(new Set([70031, 70061, 70062, 70091, 70151, 70181, 70651, 70801, 70941, 71151, 71271,
+  71301, 71421, 71501, 71502, 71811, 72081, 72121, 72141, 72291, 72481, 72541, 72571, 72601, 72821, 73021, 73031, 73061, 73081,
+  73101, 73191, 73231, 73341, 73541, 73591, 73621, 73731, 73761, 73801, 73811, 73821, 73831, 73841, 74281, 74451, 74481, 74601,
+  74751, 75311, 77191]));
+function daycareIsMega(id) {
+  const value = Number(id);
+  if (typeof gameData !== "undefined" && gameData?.dex?.[value]?.mega) return true;
+  if (typeof shinyDexData !== "undefined" && shinyDexData?.megaBase?.[value]) return true;
+  return DAYCARE_MEGA_IDS.has(value);
+}
+function daycareSupportKey(id) {              // br(id) — 도우미 효과 키 (메가진화는 null)
+  if (daycareIsMega(id)) return null;
   return DAYCARE_SUPPORT_SPECIES.get(daycareBaseId(id)) ?? null;
 }
 function daycareSupportUnlocked(key, id, ctx = {}) {   // Sl(badge) · Vl(berry)
@@ -247,14 +260,41 @@ function daycareSupportValue(key, rank = 0, monId = null) {   // hi → Ur(key, 
   if (Array.isArray(v)) return v[Math.max(0, Math.min(v.length - 1, Math.floor(Number(rank) || 0)))] ?? 0;
   return v ?? 1;
 }
-function daycareSupportGrade(mon, helpers = []) {   // Ll(mon) — 개체 랭크 + 비크티니(lift) 1
-  const base = Math.max(0, Math.min(5, Math.floor(Number(mon?.rank) || 0)));
-  const inSlots = helpers.some(other => other && other.uid === mon?.uid);
-  const lift = inSlots && helpers.some(other => other && other.uid !== mon.uid && daycareSupportKey(other.id) === "lift");
-  if (!lift) return base;
-  // Ll() in v0.6.40: a placed Victini adds one rank to its partner.
-  // Compatibility is checked by the game before placing helpers, not in Ll().
-  return Math.min(6, base + 1);
+function daycareSupportBaseRank(mon) {       // Fn(mon) — 0~V 랭크
+  if (!mon || mon.rank == null) return 0;
+  return Math.max(0, Math.min(5, Math.floor(Number(mon.rank) || 0)));
+}
+// v0.6.401 Lc(): 비크티니(lift)가 강화할 수 있는 효과 — 소원(wish)은 가능, 메타몽(eggs)은 색다른 메타몽만,
+// 나머지는 랭크 배열(v가 object)이 있는 효과만. 뮤(copy)·세레비(away)·비크티니(lift)·디안시(polish)는 불가.
+function daycareSupportLiftCompatible(key, shiny) {
+  if (!key) return false;
+  if (key === "wish") return true;
+  if (key === "eggs") return Boolean(shiny);
+  const def = DAYCARE_SUPPORTS[key];
+  return Boolean(def) && typeof def.v === "object";
+}
+// v0.6.401 Fl(mon, excluded) — 배치된 비크티니가 다른 도우미의 랭크를 +1.
+// 게임처럼 excluded(교체·미리보기로 뺄 도우미)를 주면 아직 배치되지 않은 후보도 계산한다.
+// 게임과 같이 undefined일 때만 '배치된 개체만' 규칙을 쓰고, null은 '빼는 개체 없이 미리보기'다.
+function daycareSupportLift(mon, helpers = [], excluded = undefined) {   // Fl(mon, excluded)
+  if (!mon) return 0;
+  const list = (Array.isArray(helpers) ? helpers : []).filter(Boolean);
+  const hasExcluded = excluded !== undefined;
+  const excludedUid = hasExcluded && excluded ? (typeof excluded === "object" ? excluded.uid : excluded) : null;
+  const inSlots = list.some(other => other.uid === mon.uid);
+  if (!hasExcluded && !inSlots) return 0;
+  const liftSlot = list.find(other => {
+    if (hasExcluded && excluded && (other === excluded || (excludedUid != null && other.uid === excludedUid))) return false;
+    if (other.uid === mon.uid) return false;
+    return daycareSupportKey(other.id) === "lift";
+  });
+  if (!liftSlot) return 0;
+  const key = daycareSupportKey(mon.id);
+  if (!key || !daycareSupportLiftCompatible(key, mon.shiny)) return 0;
+  return Number(daycareSupportValue("lift", 0, liftSlot.id)) || 0;
+}
+function daycareSupportGrade(mon, helpers = [], excluded = undefined) {   // Vl(mon, excluded) — 개체 랭크 + 비크티니(lift) 1
+  return daycareSupportBaseRank(mon) + daycareSupportLift(mon, helpers, excluded);
 }
 const DAYCARE_BERRY_NAMES = Object.freeze({"berry-oran": "오랭열매", "berry-pecha": "복슝열매", "berry-sitrus": "자뭉열매", "belue-berry": "루베열매", "cheri-berry": "버치열매", "pinap-berry": "파인열매", "golden-razz-berry": "금색라즈열매", "bluk-berry": "블리열매", "nanab-berry": "나나열매", "enigma-berry": "의문열매", "lansat-berry": "랑사열매", "starf-berry": "스타열매", "rowap-berry": "애터열매", "pomeg-berry": "유석열매"});
 const DAYCARE_TYPE_KO = Object.freeze({grass: "풀", poison: "독", fire: "불꽃", flying: "비행", water: "물", bug: "벌레", normal: "노말", electric: "전기", ground: "땅", fairy: "페어리", fighting: "격투", psychic: "에스퍼", rock: "바위", steel: "강철", ice: "얼음", ghost: "고스트", dragon: "드래곤", dark: "악"});
@@ -314,9 +354,10 @@ function daycareSupportEffects(helpers, ctx = {}) {
     }
     const key = keyOf(source);
     if (!key) continue;
-    const grade = daycareSupportGrade(source, list);
+    const lift = daycareSupportLift(source, list);
+    const grade = daycareSupportBaseRank(source) + lift;
     entries.push({uid: helper.uid, sourceUid: source.uid, id: source.id, shiny: Boolean(source.shiny), key, copied: source !== helper,
-      grade, value: daycareSupportValue(key, grade, source.id)});
+      grade, lift, value: daycareSupportValue(key, grade, source.id)});
   }
   return entries;
 }
@@ -343,7 +384,7 @@ function daycareSupportSummary(helpers, ctx = {}) {
   return {
     entries: entries.map(entry => ({uid: entry.uid, sourceUid: entry.sourceUid, id: entry.id, shiny: entry.shiny,
       name: daycareDisplayName(entry.id), key: entry.key, keyName: DAYCARE_SUPPORT_NAMES[entry.key], grade: entry.grade,
-      copied: entry.copied, value: entry.value, text: daycareSupportEffectText(entry)})),
+      lift: entry.lift ?? 0, copied: entry.copied, value: entry.value, text: daycareSupportEffectText(entry)})),
     xpBase, xpCount: xpEntries.length, typexp: typexpEntries,
     bonusFor(id) {
       const types = daycareTypes(id);
@@ -984,7 +1025,8 @@ function daycareAnalyze(snapshot, options = {}) {
         sup: Boolean(slot.sup ?? base.sup), at: Number(slot.at) || 0, hold: Number(slot.hold) || 0};
     })
     .filter(Boolean);
-  const helpers = pensionAll.filter((mon) => mon.sup);
+  // v0.6.401 ol(): 도우미 효과가 없는 개체(메가진화 등)는 도우미 자리에서 빠진다.
+  const helpers = pensionAll.filter((mon) => mon.sup && daycareSupportKey(mon.id));
   const supportContext = {badges: Array.isArray(snapshot.badgeList) ? snapshot.badgeList : [], unlocked, roaming: Boolean(snapshot.roaming)};
   const support = daycareSupportSummary(helpers, supportContext);
   const pension = pensionAll.filter((mon) => !mon.sup).map((mon) => ({...mon, bonus: support.bonusFor(mon.id)}));
@@ -1356,7 +1398,7 @@ function daycareAnalyze(snapshot, options = {}) {
     const holdMs = mon.hold || DAYCARE_XP.pension.supportHoldMs;
     return {...mon, name: daycareDisplayName(mon.id), key: entry?.key ?? daycareSupportKey(mon.id),
       keyName: entry?.keyName ?? DAYCARE_SUPPORT_NAMES[daycareSupportKey(mon.id)] ?? null,
-      grade: entry?.grade ?? null, copied: Boolean(entry?.copied), effect: entry?.text ?? null,
+      grade: entry?.grade ?? null, lift: entry?.lift ?? 0, copied: Boolean(entry?.copied), effect: entry?.text ?? null,
       holdRemainMs: mon.at ? Math.max(0, Math.min(holdMs, mon.at + holdMs - snapshot.takenAt)) : 0};
   });
   const helperCandidates = pool

@@ -412,3 +412,51 @@ test("REVIEW: a fresh authoritative empty lending list must not retain old unava
   const {result}=readRoster(baseSave(),{cache,cloud});
   assert.equal(result.friendLend.copies.length,0,"friend stopped lending; no offer should remain");
 });
+
+// v0.6.401 FriendLend.lentNow(): 친구 대여 목록은 e(종료일)·f(시작일) 날짜 경계로 걸러지고
+// 새 목록 항목은 i를 id로 싣는다. 파리 자정이 지나면 바뀐 목록이 그대로 보인다.
+test("v0.6.401 lentNow: friend.lend 의 e/f 날짜를 오늘(파리) 기준으로 거르고 i를 id로 읽는다", () => {
+  const today = dayKey();
+  const next = new Date(Date.parse(today + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
+  const prev = new Date(Date.parse(today + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
+  const cloud = cloudFriends({friends: [acceptedFriend({lend: [
+    {u: "keep", id: 25, level: 100, shiny: false, e: next},
+    {u: "expired", id: 26, level: 100, shiny: false, e: today},
+    {u: "future", id: 27, level: 100, shiny: false, f: next},
+    {u: "fromToday", id: 28, level: 100, shiny: false, f: today},
+    {u: "renamed", i: 29, level: 100, shiny: false, f: prev, e: next},
+    {u: "noDates", id: 30, level: 100, shiny: false},
+  ]})]});
+  const {result} = readRoster(baseSave(), {cloud});
+  const byUid = Object.fromEntries(result.friendLend.copies.map(copy => [copy.uid, copy]));
+  assert.deepEqual(Object.keys(byUid).sort(), ["f:friendA:fromToday", "f:friendA:keep", "f:friendA:noDates", "f:friendA:renamed"]);
+  assert.equal(byUid["f:friendA:renamed"].id, 29, "i가 id로 읽힌다");
+  assert.equal(byUid["f:friendA:renamed"].level, 100);
+});
+
+test("v0.6.401 lentNow: cloud_load 수집기도 e/f를 거르고 i를 id로 싣는다", async () => {
+  const today = dayKey();
+  const next = new Date(Date.parse(today + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
+  const store = {};
+  const bodies = new Map([["https://proj.supabase.co/rest/v1/rpc/cloud_load", {save: {}, friends: [{
+    uid: "friendA", status: "accepted", name: "정수#1234", since: "2026-12-01", pts: 50,
+    lend: [
+      {u: "keep", id: 25, level: 100, e: next},
+      {u: "expired", id: 26, level: 100, e: today},
+      {u: "future", id: 27, level: 100, f: next},
+      {u: "renamed", i: 29, level: 100, f: today, e: next},
+    ],
+  }]}]]);
+  const window = {fetch: url => Promise.resolve({clone: () => ({json: () => Promise.resolve(bodies.get(url))})})};
+  const context = vm.createContext({
+    window,
+    localStorage: {getItem: key => store[key] ?? null, setItem: (key, value) => { store[key] = String(value); }},
+    document: {querySelector: () => null, querySelectorAll: () => []},
+    setTimeout, clearTimeout, MutationObserver: class { observe() {} },
+  });
+  vm.runInContext(collectorJs, context);
+  await window.fetch("https://proj.supabase.co/rest/v1/rpc/cloud_load");
+  await new Promise(resolve => setImmediate(resolve));
+  const cache = JSON.parse(store[CACHE_KEY]);
+  assert.deepEqual(cache.offers.map(offer => [offer.uid, offer.id]), [["f:friendA:keep", 25], ["f:friendA:renamed", 29]]);
+});
