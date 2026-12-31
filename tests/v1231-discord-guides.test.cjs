@@ -78,17 +78,17 @@ test("아르세우스 레이드 카드: 5단계·1차 방패·포획 1%·2차 �
   assert.equal((h.match(/<span class="gv-six-rank">/g) || []).length, 6, "six shield dealers");
 });
 
-test("키우미집 도우미 카드: 메타몽 고정·Lv.4 2,500pt·목표별 랭크 V 수치·세레비·진화 금지·두 파트너 주의", () => {
+test("키우미집 도우미 카드: 메타몽 알 생산 조건·Lv.4 2,500pt·목표별 랭크 V 수치·세레비·진화 금지·두 파트너 주의", () => {
   const h = card("guide-daycare-supports-1230");
   for (const text of [
-    "메타몽 없으면 알도 없음", "Lv 4(2,500점)", "랭크 V = 보석 15개", "최소 6시간",
+    "알 생산에는 메타몽 필수", "Lv 4(2,500점)", "랭크 V = 보석 15개", "최소 6시간",
     "지그제구리", "+1개/일", "최대 +6개/일",
     "핑복", "4시간 25분", "3시간 30분", "쌍둥이 5% → 20%",
     "밀탱크", "Lv 10", "Lv 60",
     "다부니", "+5%", "+50%",
     "요가랑", "둔타", "무우마", "+8%", "+80%", "격투·에스퍼·강철", "불꽃·바위·땅", "고스트·악·전기",
     "꼴깍몬", "36시간마다", "4시간마다",
-    "바닐프티 또는 세꿀버리", "중간 · 30분마다", "대 · 18분마다",
+    "바닐프티 또는 세꿀버리", "M · 30분마다", "특대 · 18분마다",
     "나옹", "2,000₽/h", "30,000₽/h",
     "디그다", "20시간마다", "3시간 30분마다", "포리스트배지",
     "세레비", "16시간", "12시간", "진화시키지 마세요", "직구리", "두 파트너 = 메타몽 없음 = 알 없음",
@@ -119,4 +119,23 @@ test("#sources에 12/31 새 가이드 3종 출처 카드와 썸네일이 추가�
     assert.ok(src.includes('href="assets/guide-1231/' + file + '"'), "source link missing: " + file);
     assert.ok(src.includes('href="#' + id + '"'), "source card link missing: " + id);
   }
+});
+
+test("키우미집 조건·특대 보상 정정 및 Safari 내장 공략 동기화", () => {
+  const h = card("guide-daycare-supports-1230");
+  assert.match(h, /알 생산에는 메타몽 필수/);
+  assert.match(h, /알이 필요 없다면 메타몽 없이 경험치·재화 도우미/);
+  assert.match(h, /특대 · 18분마다/);
+  assert.doesNotMatch(h, /메타몽이 첫 도우미 자리를 항상 차지/);
+  const native = fs.readFileSync(path.join(root, "extension/native-guide-data.js"), "utf8");
+  const snapshot = JSON.parse(native.split("const nativeGuideData = ")[1].trim().replace(/;$/, ""));
+  for (const [id, , file] of NEW_CARDS) {
+    assert.ok(snapshot.cards.some(c => c.id === id), "missing offline card: " + id);
+    assert.match(snapshot.art["assets/guide-1231/" + file], /^data:image\/webp;base64,/);
+  }
+  const correction = snapshot.cards.find(c => c.id === "guide-daycare-supports-1230").body;
+  assert.match(correction, /특대 · 18분마다/);
+  assert.match(correction, /알이 필요 없다면 메타몽 없이/);
+  const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
+  assert.ok(safari.includes(native), "Safari native guide snapshot out of sync");
 });
