@@ -56,9 +56,8 @@ function daycareXpPlanText(analysis) {
     return lines;
   }
   if (analysis.replacementPlan) {
-    const {occupant, candidate, familyName, metamon} = analysis.replacementPlan;
-    lines.push(`교체 · ${daycareXpMonLabel(occupant)} 자리 → ${daycareXpMonLabel(candidate)} (${familyName} 가족)` +
-      (metamon ? " · 메타몽은 알 생산 전용이라 교체 시 알 생산이 멈춰요" : ""));
+    const {occupant, candidate, familyName} = analysis.replacementPlan;
+    lines.push(`교체 · ${daycareXpMonLabel(occupant)} 자리 → ${daycareXpMonLabel(candidate)} (${familyName} 가족)`);
     const hint = hints.get(candidate.uid);
     if (hint) lines.push(daycareEntryCandyText(hint));
     return lines;
@@ -178,6 +177,103 @@ function daycarePlanStep(doc, title) {
 
 let daycarePendingPlacement = null;
 
+function daycareXpRankLabel(grade) {
+  return DAYCARE_RANK_LABELS[Math.max(0, Math.min(6, Number(grade) || 0))] ?? String(grade ?? 0);
+}
+
+// v0.6.40: 키우미집 레벨·포인트와 레벨 문턱으로 열리는 자리(맡긴 4 · 알 4 · 도우미 2).
+function renderDaycareLevelCard(doc, analysis) {
+  const P = DAYCARE_XP.pension;
+  const card = daycareXpEl(doc, "article", {class: "daycare-card", id: "daycare-xp-level"});
+  card.append(daycareXpEl(doc, "h3", {text: "키우미집 레벨·자리"}));
+  const level = analysis.level ?? {lv: 1, pts: 0, from: 0, next: P.levels[0][0]};
+  const progress = level.next != null
+    ? `Lv.${level.lv} · ${daycareXpNumberFormat.format(level.pts)} / ${daycareXpNumberFormat.format(level.next)}점 (다음 Lv.${level.lv + 1})`
+    : `Lv.${level.lv} (최대) · ${daycareXpNumberFormat.format(level.pts)}점`;
+  card.append(daycareXpLine(doc, progress, "daycare-plan-line"));
+  const eggCount = analysis.eggPlan?.count ?? 0;
+  card.append(daycareXpLine(doc, `자리 · 맡긴 ${analysis.usedSlots}/${analysis.openSlots}(최대 ${P.slots}) · 알 ${eggCount}/${analysis.openEggs}(최대 ${P.incubator}) · 도우미 ${analysis.usedSupport}/${analysis.openSupport}(최대 ${P.support})`));
+  card.append(daycareXpLine(doc, `포인트 수입 · 맡긴 ${analysis.usedSlots}마리 시간당 ${daycareXpFormatXp(analysis.pointsPerHour)}점(5분 사탕 1회 +${P.points.xp}) · 알 부화 +${P.points.egg}점 · 오프라인 상한 ${analysis.offlineHours ?? 8}시간`));
+  const kindNames = {slots: "맡긴 자리", eggs: "알 자리", support: "도우미 자리"};
+  card.append(daycareXpLine(doc, "레벨 문턱 · " + P.levels.map(([need, kind], index) => `Lv.${index + 2} ${daycareXpNumberFormat.format(need)}점 ${kindNames[kind]}`).join(" · ")));
+  card.append(daycareXpLine(doc, "자리는 더 이상 사지 않아요 · 예전에 산 자리는 그대로 유지돼요."));
+  return card;
+}
+
+// v0.6.40 CONFIG.PENSION.SUPPORTS 18효과 — 지금 도우미와 PC 도우미 후보.
+function renderDaycareSupportCard(doc, analysis) {
+  const card = daycareXpEl(doc, "article", {class: "daycare-card", id: "daycare-xp-support"});
+  card.append(daycareXpEl(doc, "h3", {text: "도우미"}));
+  const support = analysis.support;
+  if (analysis.helpers.length) {
+    for (const mon of analysis.helpers) {
+      const grade = mon.grade == null ? "" : ` · 랭크 ${daycareXpRankLabel(mon.grade)}${mon.grade === 6 ? " (비크티니 +1)" : ""}`;
+      const hold = mon.holdRemainMs > 0 ? ` · 고정 ${daycareFormatMinutes(Math.ceil(mon.holdRemainMs / 60000))} 남음` : "";
+      card.append(daycareXpLine(doc, `${daycareXpMonLabel(mon)} · ${mon.keyName ?? "효과 없음"}${grade}${mon.copied ? " (뮤 복제)" : ""}${mon.effect ? ` — ${mon.effect}` : ""}${hold}`, "daycare-plan-line"));
+    }
+  } else {
+    card.append(daycareXpLine(doc, "도우미 자리에 놓인 포켓몬이 없어요. (도우미 자리 최대 2 · Lv.4에서 2번째 자리)"));
+  }
+  const bonusParts = [];
+  if (support?.xpBase > 0) bonusParts.push(`모두 +${Math.round(support.xpBase * 100)}%`);
+  for (const entry of support?.typexp ?? []) {
+    const types = (DAYCARE_SUPPORTS.typexp.of[daycareBaseId(entry.id)] ?? []).map(type => DAYCARE_TYPE_KO[type] ?? type).join("·");
+    bonusParts.push(`${types} +${Math.round(entry.value * 100)}%`);
+  }
+  if (bonusParts.length) {
+    card.append(daycareXpLine(doc, `입소 개체 경험치 배율 · ${bonusParts.join(" · ")} — 색다른 입소 지급량에 곱해지고, 타입 도우미는 입소 개체 타입이 겹칠 때만 더해져요`));
+  } else {
+    card.append(daycareXpLine(doc, "경험치 도우미 없음 — 다부니(모두 +5~65%) · 슈쁘·요가랑·픽시·만타인·둔타·무우마(3타입 +8~100%)"));
+  }
+  const sideEffects = [];
+  if (support?.hatchMinutes < DAYCARE_XP.pension.hatchMin) sideEffects.push(`부화 ${daycareFormatMinutes(support.hatchMinutes)}`);
+  if (support?.twoPercent > 0) sideEffects.push(`두 알 ${support.twoPercent}%`);
+  if (support?.babyLevel > 0) sideEffects.push(`아기 레벨 Lv.${support.babyLevel}`);
+  if (support?.juiceBonus > 0) sideEffects.push(`열매 효과 +${Math.round(support.juiceBonus * 100)}%`);
+  if (support?.moneyPerHour > 0) sideEffects.push(`돈 ${daycareXpNumberFormat.format(support.moneyPerHour)}₽/h`);
+  if (support?.awayHours > 0) sideEffects.push(`오프라인 ${8 + support.awayHours}시간`);
+  if (support?.hasDitto) sideEffects.push(`메타몽 → 알 낳기${support.dittoShiny ? ` (색다른 알 ×${support.shinyDittoMult})` : ""}`);
+  if (support?.spare) sideEffects.push(`가방 열매 자동 ${support.spare.minutes}분마다`);
+  if (support?.wish) sideEffects.push("지라치 소원 24시간");
+  if (support?.lift) sideEffects.push("비크티니 랭크 +1");
+  if (support?.polish) sideEffects.push("디안시 원석 희귀도 +1단계");
+  if (sideEffects.length) card.append(daycareXpLine(doc, `다른 효과 · ${sideEffects.join(" · ")}`));
+  card.append(daycareXpLine(doc, "한번 놓은 도우미는 6시간 고정 · 같은 효과는 한 번만(경험치·돈·사탕류·원석·열매 찾기는 두 자리) · 도우미는 경험치를 받지 않아요."));
+  if (analysis.helperCandidates?.length) {
+    const details = daycareXpEl(doc, "details", {class: "daycare-candidates"});
+    details.append(daycareXpEl(doc, "summary", {text: `PC 도우미 후보 ${analysis.helperCandidates.length}마리`}));
+    for (const mon of analysis.helperCandidates.slice(0, 16)) {
+      details.append(daycareXpLine(doc, `${daycareXpMonLabel(mon)} · ${mon.keyName} 랭크 ${daycareXpRankLabel(mon.grade)} — ${mon.effect}`));
+    }
+    card.append(details);
+  }
+  return card;
+}
+
+// v0.6.40: 알 낳기는 도우미 메타몽, 부화 270분, 두 알·색다른 알 확률.
+function renderDaycareEggCard(doc, analysis) {
+  const P = DAYCARE_XP.pension;
+  const egg = analysis.eggPlan;
+  const card = daycareXpEl(doc, "article", {class: "daycare-card", id: "daycare-xp-eggs"});
+  card.append(daycareXpEl(doc, "h3", {text: "알 · 부화"}));
+  if (!egg) return card;
+  card.append(daycareXpLine(doc, `알 자리 ${egg.count}/${egg.capacity} · 알 낳기 ` + (egg.ditto
+    ? `도우미 메타몽 O → ${egg.layMinutes}분마다 1개(하루 최대 ${daycareXpFormatXp(egg.layPerDay)}개, 알 자리가 남아 있을 때만)`
+    : "도우미 자리에 메타몽이 있어야 해요"), "daycare-plan-line"));
+  card.append(daycareXpLine(doc, `부화 ${daycareFormatMinutes(egg.hatchMinutes)}${egg.hatchMinutes < P.hatchMin ? " (부화 도우미)" : ""} · 두 알 ${egg.twoPercent}%`));
+  if (egg.babyLevel > 0) card.append(daycareXpLine(doc, `아기 부화 레벨 Lv.${egg.babyLevel} (기본 Lv.${P.eggLevel})`));
+  const parts = ["기본 1/512", "색다른 부모 1/16"];
+  if (egg.shinyDittoMult > 1) parts.push(`색다른 메타몽 ×${egg.shinyDittoMult}`);
+  parts.push("루베열매 알당 ×2(최대 4)");
+  card.append(daycareXpLine(doc, `색다른 알 확률 · ${parts.join(" × ")}`));
+  if (egg.juiceBonus > 0) card.append(daycareXpLine(doc, `나무열매 효과 +${Math.round(egg.juiceBonus * 100)}% (충전 20분마다 1칸·최대 48칸)`));
+  for (const item of egg.eggs) {
+    const status = item.ready ? " — 부화 완료" : item.remainMin != null ? ` — ${daycareFormatMinutes(Math.ceil(item.remainMin))} 남음` : "";
+    card.append(daycareXpLine(doc, `알 · ${item.name ?? "알"}${status}`, "daycare-plan-line"));
+  }
+  return card;
+}
+
 function renderDaycareXp(snapshot, options = {}) {
   const doc = options.document ?? (typeof document !== "undefined" ? document : null);
   const host = doc?.getElementById("daycare-xp-body");
@@ -212,7 +308,8 @@ function renderDaycareXp(snapshot, options = {}) {
   }
   const regionName = daycareXpRegionNames[analysis.regionKey] ?? analysis.regionKey;
   const head = daycareXpEl(doc, "p", {class: "detail", id: "daycare-xp-status", role: "status"});
-  head.textContent = `${regionName} ×${daycareXpMultiplierLabel(analysis.multiplier)} · 입소 ${analysis.usedSlots}/${analysis.openSlots}자리`;
+  head.textContent = `${regionName} ×${daycareXpMultiplierLabel(analysis.multiplier)} · 입소 ${analysis.usedSlots}/${analysis.openSlots}자리` +
+    ` · 도우미 ${analysis.usedSupport}/${analysis.openSupport}자리 · 키우미집 Lv.${analysis.level?.lv ?? 1}`;
   host.append(head);
   const {adventure, rareCandy} = training;
   const targets = daycareFavoriteTargets(snapshot, analysis);
@@ -270,10 +367,14 @@ function renderDaycareXp(snapshot, options = {}) {
     const action = analysis.buddy.uid === mon.uid ? "유지" : "지정";
     const eta = adventure.eta.get(mon.uid);
     partnerStep.append(daycareXpLine(doc, `${action} · ${daycareXpMonLabel(mon)}${eta == null ? "" : ` · Lv.${mon.ia}까지 약 ${daycareXpFormatHours(eta)}`}`, "daycare-plan-line"));
+    const tier = daycareTier(mon.id);
+    partnerStep.append(daycareXpLine(doc, `${DAYCARE_XP.tierNames[tier]} · ${daycareBuddyGoal(tier, mon.level)}마리 처치마다 보너스 XP`));
     if (analysis.buddyCandy) partnerStep.append(daycareXpLine(doc, daycareEntryCandyText(analysis.buddyCandy), "daycare-candy-line"));
   } else partnerStep.append(daycareXpLine(doc, "파트너 변경 추천 없음"));
+  if (adventureXp && options.koPerHour == null) {
+    partnerStep.append(daycareXpLine(doc, "파트너 보너스를 예상 시간에 반영하려면 평소 사냥하는 곳에서 ‘측정 시작’을 누르고 5분 이상 지난 뒤 ‘측정 종료’를 눌러 주세요."));
+  }
   planCard.append(partnerStep);
-  if (adventureXp && options.koPerHour == null) planCard.append(daycareXpLine(doc, "같은 모험에서 처치 수를 실측하면 시간당 파트너 보너스가 반영돼요."));
   if (adventureXp && adventure.eta.size) {
     const comparison = daycareXpEl(doc, "details", {class:"daycare-candidates"});
     comparison.append(daycareXpEl(doc, "summary", {text:"키우미집과 모험 비교"}));
@@ -298,6 +399,15 @@ function renderDaycareXp(snapshot, options = {}) {
   planCard.append(daycareXpLine(doc, "읽기 전용 · 게임에서 직접 적용"));
   host.append(planCard);
 
+  // 1-2) 키우미집 레벨·자리 카드 (v0.6.40)
+  host.append(renderDaycareLevelCard(doc, analysis));
+
+  // 1-3) 도우미 카드 (v0.6.40 CONFIG.PENSION.SUPPORTS 18효과)
+  host.append(renderDaycareSupportCard(doc, analysis));
+
+  // 1-4) 알 · 부화 카드 (v0.6.40)
+  host.append(renderDaycareEggCard(doc, analysis));
+
   // 2) 가족별 카드
   if (analysis.families.length) {
     const details = daycareXpEl(doc, "details", {class: "daycare-notes"});
@@ -312,11 +422,15 @@ function renderDaycareXp(snapshot, options = {}) {
       const summaryTitle = `${family.name} 가족 · 육성 ${family.targetCount}마리 · ${completion}`;
       const card = daycareXpEl(doc, "details", {class: "daycare-family", open: true});
       card.append(daycareXpEl(doc, "summary", {text: summaryTitle}));
+      const producerLabel = (mon) => {
+        const bonus = analysis.support?.bonusFor?.(mon.id) ?? 0;
+        return daycareXpMonLabel(mon) + (mon.shiny ? ` ×${DAYCARE_XP.shinyCandyMult}` : "") + (bonus > 0 ? ` (경험치 +${Math.round(bonus * 100)}%)` : "");
+      };
       const producers = family.planProducers.length
-        ? family.planProducers.map((mon) => daycareXpMonLabel(mon) + (mon.shiny ? " ×10" : "")).join(", ")
+        ? family.planProducers.map(producerLabel).join(", ")
         : "없음";
       const currentProducerText = family.currentProducers.length
-        ? family.currentProducers.map((mon) => daycareXpMonLabel(mon) + (mon.shiny ? " ×10" : "")).join(", ")
+        ? family.currentProducers.map(producerLabel).join(", ")
         : "없음";
       card.append(daycareXpLine(doc, `현재 입소: ${currentProducerText} · 추천 입소: ${producers}`));
       const list = daycareXpEl(doc, "ul", {class: "daycare-targets"});
@@ -403,11 +517,15 @@ function renderDaycareXp(snapshot, options = {}) {
     ] : []),
     ...(buddy.uid && buddy.id ? [`파트너 마일스톤 1회당 ${daycareXpFormatXp(buddy.milestoneXp)} XP`] : []),
     ...(buddy.active && buddy.pcWaiting ? ["PC 대기 파트너의 KO 마일스톤 지급은 코드상 기준이며 실측 전이에요."] : []),
-    "지급 공식: 입소 슬롯 1개가 5분마다 정산 1회 → 같은 가족·상한 미달 수신자 N명에게 round(3·B(수신자 L)·z/N) XP. z는 입소 개체가 이로치일 때 10 (이벤트 횟수는 그대로, 받는 개체가 이로치여도 ×10 없음).",
+    "지급 공식(v0.6.40): 맡긴 자리 1개가 5분마다 정산 1회 → 같은 가족·상한 미달 수신자 N명에게 round(3·B(수신자 L)·z·(1+도우미 경험치 배율)/N) XP. z는 색다른 입소 5, 일반 1 (10→5로 변경). 받는 개체가 색다른 것은 지급량에 영향 없어요.",
+    "도우미(sup:1)는 맡긴 자리와 별개인 도우미 자리(최대 2)를 써요. 도우미는 경험치를 받지 않고, 한번 놓으면 6시간 고정(지라치는 소원 뒤 24시간). 경험치 도우미 합계는 색다른 입소 지급량에 곱하고, 타입 도우미는 입소 개체 타입이 겹칠 때만 적용돼요.",
+    "키우미집 레벨 포인트: 맡긴 포켓몬 5분 사탕 1회당 +1(한 마리 시간당 12) · 나무열매 주기×4(오랭 20·복슝 60·자뭉 120) · 알 부화 +250. 문턱 60/800/2,500/6,000/13,000/25,000/44,000점에서 자리가 열려요(맡긴 4·알 4·도우미 2). 첫 실행 때 지금까지 부화한 알×500과 예전에 산 자리가 일괄 반영돼요.",
+    "알 낳기는 도우미 자리에 메타몽이 있을 때 240분(4시간)마다 1개(알 자리가 남아 있을 때). 부화 270분(4h30m), 럭키·핑복·해피너스 도우미면 210~265분. 같은 도우미로 두 알 확률 5~25%.",
+    "색다른 알 확률 = 기본 1/512 → 색다른 부모 1/16 → ×루베열매(알당 ×2, 최대 4) → ×색다른 메타몽(1.03~1.30). 오프라인 상한은 8시간, 세레비 도우미가 있으면 16시간이에요.",
     "PC→키우미집 이동은 수신 인원 N을 바꾸지 않아요 (이미 수신 풀 PC+모험팀+키우미집+지하통로에 포함). 입소로 달라지는 건 생산자가 되는 것과 팀·사탕 사용에서 빠지는 것.",
     "새 입소와 교체는 이로치만 추천해요. 기존 입소 개체는 현재 경험치 계산에 반영해요.",
     "특대 사탕 추천은 입소할 개체나 추천 파트너가 Lv.40 미만이고, 특대 경험치사탕 1개로 레벨 상한 도달 시간이 0.5시간 이상 줄 때만 표시해요.",
-    "Lv.100 생산·수신은 사용자 실전 관찰(정성 확인)이며, 이로치 ×10 수치까지 독립 실측한 것은 아니에요.",
+    "입소한 이로치 사탕 ×5와 도우미 경험치 배율은 v0.6.40 코드값 그대로예요(실기기 추가 실측은 안 함).",
     "레벨 상한은 확장 teamXpCaps 표, 가족 뿌리·등급은 확장 진화/등급 데이터 기준(지역폼·특수폼 일부 미검증).",
     "입력한 모험 XP/h는 파트너와 가족 경험치를 제외한 전투 XP예요. 같은 사냥 속도를 가정하며 가족·마일스톤 XP와 다음 레벨 요구량은 레벨업할 때 다시 계산해요.",
     ...analysis.notes.filter(note => !note.includes("모험 KO/h")),
@@ -426,9 +544,11 @@ function daycareXpMultiplierLabel(value) {
 let daycareXpLastSignature = null;
 function renderDaycareXpFromGame(game, options = {}) {
   const snapshot = game?.daycare ?? null;
-  const signature = snapshot ? JSON.stringify([snapshot.mons?.length, snapshot.pension?.length, snapshot.link, snapshot.badges, snapshot.team,
-    snapshot.mons?.map((m) => [m.uid, m.level, m.xp, m.rank, m.fav, m.shiny, m.place]).join(";"), snapshot.openSlots, snapshot.unlocked,
-    snapshot.items, snapshot.buddy, snapshot.pension?.map((p) => [p.uid, p.candy]).join(";"),
+  const signature = snapshot ? JSON.stringify([snapshot.mons?.length, snapshot.pension?.length, snapshot.link, snapshot.badges, snapshot.badgeList, snapshot.team,
+    snapshot.mons?.map((m) => [m.uid, m.level, m.xp, m.rank, m.fav, m.shiny, m.place]).join(";"),
+    snapshot.openSlots, snapshot.openSupport, snapshot.openEggs, snapshot.pts, snapshot.unlocked,
+    snapshot.eggs?.map((egg) => [egg.uid, egg.hatchAt]).join(";"),
+    snapshot.items, snapshot.buddy, snapshot.pension?.map((p) => [p.uid, p.candy, p.sup, p.at, p.hold]).join(";"),
     document.getElementById("daycare-adventure-xp")?.value ?? "", options.candyRatio ?? "", options.koPerHour ?? null]) : "null";
   if (signature === daycareXpLastSignature && !options.force) return globalThis.daycareXpLastResult ?? null;
   daycareXpLastSignature = signature;

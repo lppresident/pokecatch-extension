@@ -77,12 +77,12 @@ test("새 카드가 #guide-update-notes 바로 뒤·#guide-type-top5 바로 위�
   assert.equal((top5.match(/<article class="t5-card"/g) || []).length, 216);
 
   assert.ok(stat.startsWith('<details class="gb-post ts-post" id="guide-type-stat-top5" data-guide-category="ranking">'));
-  assert.ok(stat.includes('<span class="gb-post-meta"><span>랭킹</span><time datetime="2026-12-30">12/30</time></span>'));
+  assert.ok(stat.includes('<span class="gb-post-meta"><span>랭킹</span><time datetime="2026-12-31">12/31</time></span>'));
   assert.ok(stat.includes("<strong>18타입 종합 스텟 TOP 5</strong>"));
-  assert.ok(stat.includes('<span class="gb-sub">실게임 v0.6.354 기준 · 18타입 × 5위 · 화력+내구 가중치 · 공포록 ON/OFF</span>'));
-  assert.ok(stat.includes('<span class="gb-impact">v0.6.354</span>'));
-  assert.ok(stat.includes("https://pokecatch-online.app/bundle/app.a1d85fb417.js"));
-  assert.ok(stat.includes("94ea9c5723") && stat.includes("2026년 12월 30일 확인"));
+  assert.ok(stat.includes('<span class="gb-sub">실게임 v0.6.40 기준 · 18타입 × 5위 · 화력+내구 가중치 · 공포록 ON/OFF</span>'));
+  assert.ok(stat.includes('<span class="gb-impact">v0.6.40</span>'));
+  assert.ok(stat.includes("https://pokecatch-online.app/bundle/app.89f6c77a6f.js"));
+  assert.ok(stat.includes("4e68b45bee") && stat.includes("2026년 12월 31일 확인"));
   assert.ok(stat.includes("<code>type-stat-top5-data.json</code>") && stat.includes("<code>scripts/audit_type_stat_top5_v06354.js</code>"));
   assert.ok(index.includes('type-stat-top5.css?v=2026.12.30') && index.includes('type-stat-top5.js?v=2026.12.30'));
   // 카드 본문은 뼈대만 두고 그리드는 비어 있다(동적 렌더링)
@@ -125,9 +125,9 @@ test("새 카드가 #guide-update-notes 바로 뒤·#guide-type-top5 바로 위�
 });
 
 test("데이터 JSON: 432카드(18타입×3×2×2×2)·메타 수치·후보 풀·정렬/순위/동점 구조", () => {
-  assert.equal(data.meta.gameVersion, "v0.6.354");
-  assert.equal(data.meta.build, "94ea9c5723");
-  assert.equal(data.meta.bundle, "app.a1d85fb417.js");
+  assert.equal(data.meta.gameVersion, "v0.6.40");
+  assert.equal(data.meta.build, "4e68b45bee");
+  assert.equal(data.meta.bundle, "app.89f6c77a6f.js");
   assert.equal(data.meta.dexCount, 910);
   assert.equal(data.meta.megaCount, 50);
   assert.equal(data.meta.legendaryCount, 51);
@@ -173,15 +173,15 @@ test("데이터 JSON: 432카드(18타입×3×2×2×2)·메타 수치·후보 풀
 test("공식 검증: 전체/물리/특수 × 공포록 OFF/ON 점수가 HP+공/특공+방×0.5+특방×0.5 와 일치한다", () => {
   // 알려진 종족값으로 손계산 값
   assert.deepEqual(pct(242).s, [255, 10, 10, 75, 135, 55]); // 해피너스
-  assert.deepEqual(pct(289).s, [150, 160, 100, 95, 65, 100]); // 게을킹
+  assert.deepEqual(pct(289).s, [150, 100, 100, 60, 65, 60]); // 게을킹 (v0.6.40: 공 100 · 특공 60 · 스피드 60)
   assert.deepEqual(pct(73821).s, [100, 150, 90, 180, 160, 90]); // 원시 가이오가
   assert.deepEqual(pct(71301).s, [95, 155, 109, 70, 130, 81]); // 메가 갸라도스
   assert.deepEqual(pct(49306).s, [120, 120, 120, 120, 120, 120]); // 아르세우스 (격투)
 
   assert.equal(expectedScore(pct(242).s, "all", "off"), 402.5);
   assert.equal(expectedScore(pct(242).s, "all", "on"), 417.5);   // 특공 90, 공 8
-  assert.equal(expectedScore(pct(289).s, "all", "off"), 392.5);
-  assert.equal(expectedScore(pct(289).s, "all", "on"), 424.5);   // 공 192, 특공 76
+  assert.equal(expectedScore(pct(289).s, "all", "off"), 332.5);
+  assert.equal(expectedScore(pct(289).s, "all", "on"), 352.5);   // 공 120, 특공 48
   assert.equal(expectedScore(pct(73821).s, "phys", "off"), 375.0);
   assert.equal(expectedScore(pct(73821).s, "phys", "on"), 345.0); // 공격 150→120 (특수형이라 -20%)
   assert.equal(expectedScore(pct(73821).s, "spec", "on"), 441.0); // 특공 180→216
@@ -204,7 +204,7 @@ test("공식 검증: 전체/물리/특수 × 공포록 OFF/ON 점수가 HP+공/�
 
   // 타입별 1위 값이 손계산·공식과 같다
   assert.deepEqual(topLabel("normal", "all", "inc", "inc", "off").slice(0, 3), [242, 1, 402.5]);
-  assert.deepEqual(topLabel("normal", "all", "inc", "inc", "on").slice(0, 3), [289, 1, 424.5]);
+  assert.deepEqual(topLabel("normal", "all", "inc", "inc", "on").slice(0, 3), [242, 1, 417.5]);
   assert.deepEqual(topLabel("water", "phys", "inc", "inc", "off").slice(0, 3), [73821, 1, 375.0]);
   assert.deepEqual(topLabel("water", "phys", "inc", "inc", "on").slice(0, 3), [71301, 1, 400.5]);
   assert.equal(pct(topLabel("fire", "spec", "inc", "inc", "off")[0]).n, "원시 그란돈");
@@ -249,10 +249,10 @@ test("공식 검증: 전체/물리/특수 × 공포록 OFF/ON 점수가 HP+공/�
 
   // 공포록 ON으로 1위가 바뀌는 타입 목록 (메가·전설 포함 / 메가·전설 제외)
   const changed = (cat, mega, legend) => TYPE_ORDER.filter((t) => rowsOf(t, cat, mega, legend, "off")[0][0] !== rowsOf(t, cat, mega, legend, "on")[0][0]);
-  assert.deepEqual(changed("all", "inc", "inc"), ["normal", "ghost"]);
+  assert.deepEqual(changed("all", "inc", "inc"), ["ghost"]);
   assert.deepEqual(changed("phys", "inc", "inc"), ["water", "electric", "ghost"]);
   assert.deepEqual(changed("spec", "inc", "inc"), ["fire", "fighting", "ground", "ghost"]);
-  assert.deepEqual(changed("all", "exc", "exc"), ["normal"]);
+  assert.deepEqual(changed("all", "exc", "exc"), []);
   assert.deepEqual(changed("phys", "exc", "exc"), ["electric"]);
   assert.deepEqual(changed("spec", "exc", "exc"), ["fighting", "poison"]);
   // 메가·전설 제외 기준 일반 1위 예시
@@ -374,18 +374,18 @@ test("type-stat-top5.js: 동적 렌더링·4세트 토글 조합·검색·6~8위
   assert.ok(normalMoves.textContent.includes("비장의무기") && normalMoves.textContent.includes("140"));
   assert.equal(cards().reduce((n, c) => n + c.querySelectorAll(".ts-moves").length, 0), 144);
 
-  // 공포록 ON: 노말 1위가 게을킹 424.5로 바뀌고 보정 수치가 ↑/↓로 보인다
+  // 공포록 ON: 게을킹 하락으로 노말 1위는 해피너스 417.5 유지(특공 75→90↑), 보정 수치가 ↑/↓로 보인다
   prok("on").click();
   assert.equal(prok("on").getAttribute("aria-pressed"), "true");
   assert.equal(prok("off").getAttribute("aria-pressed"), "false");
   assert.equal(status(), "18개 타입 · 전체 · 공포록 ON · 144마리 표시 중");
   const normalOn = visibleCards()[0];
   assert.equal(normalOn.getAttribute("data-ts-prok"), "on");
-  assert.ok(firstRow(normalOn).textContent.includes("게을킹"));
-  assert.ok(firstRow(normalOn).textContent.includes("424.5"));
-  assert.ok(firstRow(normalOn).textContent.includes("공 192↑"));
-  assert.ok(firstRow(normalOn).textContent.includes("특공 76↓"));
-  assert.ok(firstRow(normalOn).textContent.includes("HP 150"));
+  assert.ok(firstRow(normalOn).textContent.includes("해피너스"));
+  assert.ok(firstRow(normalOn).textContent.includes("417.5"));
+  assert.ok(firstRow(normalOn).textContent.includes("특공 90↑"));
+  assert.ok(firstRow(normalOn).textContent.includes("공 8↓"));
+  assert.ok(firstRow(normalOn).textContent.includes("HP 255"));
   assert.ok(normalOn.textContent.includes("공포록 ON"));
 
   // 메가 제외 + 전설 제외까지 켜면 '일반만' 조합
@@ -453,19 +453,19 @@ test("type-stat-top5.js: 동적 렌더링·4세트 토글 조합·검색·6~8위
   assert.equal(status(), '비행 · 물리 · "루기아" 검색 결과 1마리');
   setQuery("");
 
-  // 전체·전체·OFF·포함으로 복귀 후 6~8위에서만 검색되는 럭키(노말 6위) 자동 펼침
+  // 전체·전체·OFF·포함으로 복귀 후 6~8위에서만 검색되는 게을킹(노말 6위) 자동 펼침
   cat("all").click();
   chip("all").click();
   assert.equal(visibleCards().length, 18);
   assert.equal(status(), "18개 타입 · 전체 · 144마리 표시 중");
   const rowsBefore = visibleCards()[0].querySelector(".ts-more").open;
   assert.equal(rowsBefore, false);
-  setQuery("럭키");
+  setQuery("게을킹");
   assert.equal(visibleCards().length, 1);
   assert.equal(visibleCards()[0].getAttribute("data-ts-type"), "normal");
   assert.equal(visibleCards()[0].querySelector(".ts-more").open, true);
-  assert.equal(status(), '18개 타입 · 전체 · "럭키" 검색 결과 1마리');
-  assert.ok(visibleCards()[0].textContent.includes("340.0"));
+  assert.equal(status(), '18개 타입 · 전체 · "게을킹" 검색 결과 1마리');
+  assert.ok(visibleCards()[0].textContent.includes("332.5"));
 
   // 검색어 지우면 18장 복귀
   setQuery("");

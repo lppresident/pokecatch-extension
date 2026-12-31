@@ -16,6 +16,7 @@
   <script src="game-data.js" defer></script>
   <script src="roster.js" defer></script>
   <script src="elite-data.js" defer></script>
+  <script src="elite-tips-data.js" defer></script>
   <script src="elite-threat.js" defer></script>
   <script src="status-data.js" defer></script>
   <script src="status-effects.js" defer></script>
@@ -58,6 +59,7 @@
   <script src="in-game-preferences.js" defer></script>
   <script src="supplemental-info.js" defer></script>
   <script src="mega-rotation.js" defer></script>
+  <script src="legend-mega-raid.js" defer></script>
   <script src="guide-navigation.js" defer></script>
   <script src="type-rankings-data.js" defer></script>
   <script src="type-rankings.js" defer></script>
@@ -201,11 +203,16 @@
       <span id="farm-meter-indicator" hidden>측정 중 <time id="farm-meter-time" aria-hidden="true"></time></span>
     </button>
     <button type="button" role="tab" id="open-type-rankings" data-guide-tab="typerank" aria-selected="false" aria-controls="panel-typerank" aria-label="타입 랭킹" title="타입 랭킹">랭킹</button>
+    <button type="button" role="tab" id="open-guides" data-guide-tab="guides" aria-selected="false" aria-controls="panel-guides" aria-label="공략 게시판" title="공략 게시판">공략</button>
   </nav>
   <div id="guide-body" class="guide-body">
     <details id="mega-rotation" hidden>
       <summary id="mega-rotation-summary">메가스톤 추천 순회</summary>
       <div id="mega-rotation-content"></div>
+    </details>
+    <details id="legend-mega-raid" hidden>
+      <summary id="legend-mega-raid-summary">전설 메가 레이드</summary>
+      <div id="legend-mega-raid-content"></div>
     </details>
     <p id="status" class="status game-status" role="status">포케캐치 게임 탭을 찾는 중…</p>
     <main id="main" hidden>
@@ -565,8 +572,19 @@
         <p id="tr-status" class="tr-status" role="status">18개 타입 · 전체 · 144마리 표시 중</p>
         <div id="tr-grid" class="tr-grid"></div>
         <p id="tr-empty" class="tr-empty" hidden>표시할 랭킹이 없어요.</p>
-        <p class="tr-source detail">게임 v0.6.354 (94ea9c5723) 기준 · 공격 = 유효위력×명중×자속 1.5×공/특공 · 스탯 = HP+max(공,특공)+방×0.5+특방×0.5 · 공포록 ON: 높은 쪽 ×1.2(올림)·낮은 쪽 ×0.8(버림), 동률이면 보는 뷰의 스탯을 올림 · 기술 칩 <b>물</b>=물리 <b>특</b>=특수 · <a href="https://lppresident.github.io/pokecatch-extension/#type-rankings" target="_blank" rel="noopener">사이트에서 크게 보기 ↗</a></p>
+        <p class="tr-source detail">게임 v0.6.40 (4e68b45bee) 기준 · 공격 = 유효위력×명중×자속 1.5×공/특공 · 스탯 = HP+max(공,특공)+방×0.5+특방×0.5 · 공포록 ON: 높은 쪽 ×1.2(올림)·낮은 쪽 ×0.8(버림), 동률이면 보는 뷰의 스탯을 올림 · 기술 칩 <b>물</b>=물리 <b>특</b>=특수 · <a href="https://lppresident.github.io/pokecatch-extension/#type-rankings" target="_blank" rel="noopener">사이트에서 크게 보기 ↗</a></p>
       </section>
+    </section>
+    <section id="panel-guides" class="guide-panel" role="tabpanel" aria-labelledby="open-guides" data-guide-panel="guides" hidden>
+      <div id="guides-webview-bar" class="gv-bar">
+        <span class="gv-title">공략 게시판</span>
+        <button type="button" id="open-guides-site" class="gv-open" title="공략 게시판을 새 탭에서 열기">사이트에서 열기 ↗</button>
+      </div>
+      <div id="guides-webview-host" class="gv-host"></div>
+      <div id="guides-webview-fallback" class="gv-fallback" hidden>
+        <p class="detail">사파리에선 게임 화면 보안 정책상 공략을 여기서 띄울 수 없어요. 새 창으로 열어 주세요.</p>
+        <button type="button" id="open-guides-external" class="gv-open gv-open-primary">공략 게시판 열기 ↗</button>
+      </div>
     </section>
     <section id="lineup-editor" class="lineup-editor" role="dialog" aria-labelledby="lineup-editor-title" hidden>
       <div class="lineup-editor-head">

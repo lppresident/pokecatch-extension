@@ -1664,12 +1664,26 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       if (!mon) continue;
       const candyRaw = Number(slot?.candy);
       const candy = Number.isFinite(candyRaw) ? Math.min(299999, Math.max(0, Math.floor(candyRaw))) : 0;
-      const entry = {...mon, place: "pension", candy};
+      // v0.6.40: pension.mons[] 에 sup:1 도우미가 섞여 저장된다(도우미 자리 · 경험치를 받지 않음).
+      const entry = {...mon, place: "pension", candy, sup: Boolean(slot?.sup)};
+      if (entry.sup) { entry.at = Number(slot?.at) || 0; entry.hold = Number(slot?.hold) || 0; }
       pension.push(entry);
       const existing = mons.get(entry.uid);
       if (existing) Object.assign(existing, entry);
       else add(entry);
     }
+    // Wi(): 첫 실행 이관 — 예전처럼 맡긴 자리에 있던 메타몽(132) 한 마리(색다른 개체 우선)를 도우미 자리로 옮긴다.
+    if (!state.pension?.supIn) {
+      const dittos = pension.filter(entry => !entry.sup && entry.id === 132);
+      const chosen = dittos.find(entry => entry.shiny) ?? dittos[0];
+      if (chosen && !pension.some(entry => entry.sup)) chosen.sup = true;
+    }
+    const eggs = (Array.isArray(state.pension?.eggs) ? state.pension.eggs : []).map((egg, index) => {
+      if (!egg || typeof egg !== "object") return null;
+      const id = Number(egg.id);
+      return {uid: typeof egg.uid === "string" && egg.uid ? egg.uid : "egg" + index, id: Number.isInteger(id) ? id : null,
+        laidAt: Number(egg.laidAt) || 0, hatchAt: Number(egg.hatchAt) || 0};
+    }).filter(Boolean);
     for (const slot of Array.isArray(state.under?.slots) ? state.under.slots : []) {
       for (const row of Array.isArray(slot?.mons) ? slot.mons : []) {
         const mon = readRow(row);
@@ -1679,15 +1693,43 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     }
     const itemsRaw = state.items && typeof state.items === "object" ? state.items : {};
     const count = (id) => Math.max(0, Math.floor(Number(itemsRaw[id]) || 0));
-    const openRaw = Number(state.pension?.open?.slots);
-    const openSlots = Math.min(4, Math.max(1, Number.isFinite(openRaw) ? Math.floor(openRaw) : 1, pension.length));
+    // v0.6.40 CONFIG.PENSION: 자리는 키우미집 레벨 포인트(pts) 문턱으로 열린다. 자리 구매(open) 기록은 문턱 포인트로 환산.
+    const PENSION_LEVELS = [[60, "slots"], [800, "eggs"], [2500, "support"], [6000, "slots"], [13000, "eggs"], [25000, "slots"], [44000, "eggs"]];
+    const legacyPts = (open) => {
+      let best = 0;
+      for (const cat of ["slots", "eggs", "support"]) {
+        const wanted = Math.floor(Number(open?.[cat]) || 1);
+        if (wanted < 2) continue;
+        let seen = 1;
+        for (const [need, kind] of PENSION_LEVELS) {
+          if (kind !== cat) continue;
+          seen++;
+          if (seen === wanted) { best = Math.max(best, need); break; }
+        }
+      }
+      return best;
+    };
+    const ptsRaw = Number(state.pension?.pts);
+    const hatched = Math.max(0, Math.floor(Number(state.stats?.hatched) || 0));
+    const pts = Math.max(0, Math.floor(Math.max(Number.isFinite(ptsRaw) ? ptsRaw : hatched * 500, legacyPts(state.pension?.open))));
+    const unlockedByLevel = (cat) => 1 + PENSION_LEVELS.filter(([need, kind]) => kind === cat && pts >= need).length;
+    const capOf = (cat) => (cat === "slots" ? 4 : cat === "support" ? 2 : 4);
+    const openOf = (cat, used) => Math.min(capOf(cat), Math.max(1, Math.floor(Number(state.pension?.open?.[cat]) || 1), unlockedByLevel(cat), used));
+    const openSlots = openOf("slots", pension.filter(entry => !entry.sup).length);
+    const openSupport = openOf("support", pension.filter(entry => entry.sup).length);
+    const openEggs = openOf("eggs", eggs.length);
+    const levelValue = 1 + PENSION_LEVELS.filter(([need]) => pts >= need).length;
+    const level = {lv: levelValue, pts, from: levelValue >= 2 ? PENSION_LEVELS[levelValue - 2][0] : 0, next: PENSION_LEVELS[levelValue - 1]?.[0] ?? null};
+    const badgeList = Array.isArray(state.adv?.badges) ? state.adv.badges.filter(badge => typeof badge === "string") : [];
+    const roaming = badgeList.some(badge => badge === "Maître Johto" || badge === "Maître Hoenn" || badge === "Maître Sinnoh" || badge === "Maître Unys");
+    const unlocked = Math.max(0, Math.floor(Number(state.adv?.unlocked) || 0));
     return {
       takenAt: Date.now(), packed: packedRows,
-      unlocked: Math.max(0, Math.floor(Number(state.adv?.unlocked) || 0)),
+      unlocked, badgeList, roaming,
       trainingLocation: state.adv && !state.adv.zone && !state.adv.tower && !state.adv.event && Number.isInteger(state.adv.chapter)
         ? JSON.stringify([state.adv.chapter, state.adv.league?.reg ?? null, link?.side ?? null, link?.to ?? null]) : null,
-      badges: Array.isArray(state.adv?.badges) ? state.adv.badges.length : 0,
-      link, openSlots,
+      badges: badgeList.length,
+      link, openSlots, openEggs, openSupport, pts, level, eggs, hatched,
       mons: monsList, pension,
       team: [...teamSet].filter((uid) => mons.has(uid)),
       buddy: {uid: typeof state.buddy?.uid === "string" && state.buddy.uid ? state.buddy.uid : null,

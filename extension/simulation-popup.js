@@ -1268,7 +1268,7 @@ function renderRaidOutput(kind, result, parent, usesAdventureTeam, labelMember, 
   simulationLine(parent, raidTimingNote);
   if (offline) simulationLine(parent, "오프라인 보스전은 1.12초/행동 기준의 승리 전투만 환산한 값이며, 진입·재시도·포획 및 구역 이동 시간은 제외합니다.");
   simulationLine(parent, kind === "elite"
-    ? "게임의 기술 선택과 상태이상, 지형 날씨를 반영한 추정치입니다. 엘리트 단계 초과 랭크는 10%만 반영됩니다."
+    ? "게임의 기술 선택과 상태이상, 지형 날씨를 반영한 시뮬레이션 추정치입니다. 게임 화면의 회귀 모델 예상 승률과 다를 수 있어요. 엘리트 단계 초과 랭크는 10%만 반영됩니다."
     : result.timedMega ? "레이드별 날씨와 보스 배율, 아군에 따른 보스 강화를 반영한 추정치입니다. 승률은 보스를 쓰러뜨린 비율입니다."
       : "보스별 HP와 기술을 반영합니다. 승률은 보스를 쓰러뜨린 비율입니다.");
 }
@@ -2277,12 +2277,14 @@ function renderSimulation(kind, result) {
     }
     if (median < limit) {
       const hurdle = simulationCard(`중앙값 다음 ${next.floor}층 상대`);
-      for (const [id, level, rank] of next.team) {
+      for (const [id, level, rank, shinyStat] of next.team) {
         const line = document.createElement("p");
-        hurdle.append(globalThis.pokemonIcons.label(line, id, `${gameData.dex[id]?.name ?? id} · Lv.${level}${rank ? " · 랭크 " + rank : ""}`));
+        const shinyLabel = shinyStat ? ` · ✦ 색이 다른 보스 +${shinyStat}%` : "";
+        hurdle.append(globalThis.pokemonIcons.label(line, id,
+          `${gameData.dex[id]?.name ?? id} · Lv.${level}${rank ? " · 랭크 " + rank : ""}${shinyLabel}`, Boolean(shinyStat)));
       }
     }
-    simulationLine($("#sim-results"), "이번 주 1층 재출발 기준이에요. 전체 보유 목록에 종·폼 제한과 층별 레벨 조건을 적용했어요. 층 사이 HP와 상태이상(화상·독·마비·수면·얼음·혼란)을 이월하는 간이 전투 모델이며, 상태이상기·1/8 도트 피해·행동 불가는 실게임 규칙대로 반영하고 특수 기술 효과는 생략했어요.");
+    simulationLine($("#sim-results"), "이번 주 1층 재출발 기준이에요. 전체 보유 목록에 종·폼 제한과 층별 레벨 조건을 적용했어요. 201층부터는 편성 앞쪽 1마리가 색이 다른 개체(능력치 +15%)로 나오고, 211층부터 2마리·221층부터 3마리가 색이 달라요. 층 사이 HP와 상태이상(화상·독·마비·수면·얼음·혼란)을 이월하는 간이 전투 모델이며, 상태이상기·1/8 도트 피해·행동 불가는 실게임 규칙대로 반영하고 특수 기술 효과는 생략했어요.");
     return;
   }
   if (kind === "elite-league") {

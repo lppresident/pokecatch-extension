@@ -81,10 +81,77 @@ function fighter(mon, level100 = false, tier = null) {
 
 const noHit = {damage: 0, accuracy: 1};
 
+// v0.6.40 (app.89f6c77a6f.js): CONFIG.POWER_IF / CONFIG.POWER_HP — 조건부 위력 배율 Zn()/Qa().
+//   POWER_IF: 조건(상대·자신 상태이상, 상대 HP 절반 이하)을 만족하면 위력 ×2.
+//             객기(facade)는 fullAtk — 화상 공격력 ×0.75 를 2/0.75 로 상쇄해 순 ×2 가 된다.
+//   POWER_HP: 분화·해수스파우팅 = max(1, 150×자신 HP 비율), 묵사발 = max(1, 120×상대 HP 비율),
+//             바둥바둥·기사회생 = floor(48×자신 HP 비율) 구간표(20~200) ÷ 기준 위력 40.
+//   배율은 기준 위력에 곱해 피해 공식에 넣고, 내림은 최종 피해에서 한 번만 한다.
+//   effects 에 attackerHp·attackerMaxHp·defenderHp·defenderMaxHp 가 없으면 HP 비율은 1(가득 찬 HP)로 본다.
+const conditionalStatusPower = Object.freeze({
+  hex: {foe: ["burn", "poison", "paralysis", "sleep", "freeze"]},
+  venoshock: {foe: ["poison"]},
+  facade: {self: ["burn", "poison", "paralysis"], fullAtk: true},
+  brine: {half: true},
+  "wake-up-slap": {foe: ["sleep"], cure: true},
+  "smelling-salts": {foe: ["paralysis"], cure: true},
+});
+const conditionalHpPower = Object.freeze({
+  eruption: "attacker", "water-spout": "attacker", "crush-grip": "defender", flail: "low", reversal: "low",
+});
+const conditionalHpSteps = Object.freeze([[1, 200], [4, 150], [9, 100], [16, 80], [32, 40], [48, 20]]);
+
+function conditionalHpRatio(hp, maxHp) {
+  if (hp == null || !(maxHp > 0)) return 1;
+  return Math.min(1, Math.max(0, hp / maxHp));
+}
+
+function conditionalPowerScale(key, power, effects) {
+  const hpRule = conditionalHpPower[key];
+  if (hpRule) {
+    const base = Math.max(1, power);
+    if (hpRule === "low") {
+      const steps = Math.floor(48 * conditionalHpRatio(effects?.attackerHp, effects?.attackerMaxHp));
+      const row = conditionalHpSteps.find(([limit]) => steps <= limit) ?? conditionalHpSteps[conditionalHpSteps.length - 1];
+      return row[1] / base;
+    }
+    const ratio = hpRule === "defender"
+      ? conditionalHpRatio(effects?.defenderHp, effects?.defenderMaxHp)
+      : conditionalHpRatio(effects?.attackerHp, effects?.attackerMaxHp);
+    return Math.max(1 / base, ratio);
+  }
+  const rule = conditionalStatusPower[key];
+  if (!rule) return 1;
+  const attacker = effects?.attacker ?? null, defender = effects?.defender ?? null;
+  const active = rule.foe ? rule.foe.includes(defender)
+    : rule.self ? rule.self.includes(attacker)
+    : effects?.defenderHp != null && effects.defenderHp * 2 <= effects.defenderMaxHp;
+  if (!active) return 1;
+  return rule.fullAtk ? 2 / towerStatusStat(attacker, "atk") : 2;
+}
+
+// strike 때 현재 HP·상태로 배율을 다시 맞춘다: bestAttack 이 기준 상태로 계산해 둔 damage 에 대한 보정비.
+function conditionalPowerRatio(hit, current, baseline) {
+  const scale = conditionalPowerScale(hit.key, hit.power, current);
+  const base = conditionalPowerScale(hit.key, hit.power, baseline);
+  return base ? scale / base : scale;
+}
+
+// 잠깨움뺨치기(잠듦)·정신차리기(마비): 명중·피해가 있고 대상이 살아 있을 때만 상태를 푼다 (app.js ya()).
+function conditionalCure(cureKey, targetState, targetHp, dealt) {
+  const rule = conditionalStatusPower[cureKey];
+  if (!rule?.cure || !dealt || targetHp <= 0 || !targetState?.effect || !rule.foe.includes(targetState.effect)) return false;
+  targetState.effect = null;
+  targetState.bit = 0;
+  targetState.sleep = 0;
+  return true;
+}
+
 // effects (optional): active statuses of the combatants, e.g. {attacker: "burn", defender: "sleep"}.
 // The live client applies STATUS_FX.STAT (burn atk ×0.75, poison spa ×0.75, sleep def ×0.75,
 // freeze spd ×0.75) inside the damage formula, so those stats are scaled before the roll.
-function attack(attacker, defender, move, effects = null) {
+// v0.6.40 의 조건부 위력 배율(POWER_IF/POWER_HP)도 여기서 기준 위력에 곱한다.
+function attack(attacker, defender, move, effects = null, selecting = false) {
   const [type, category, power, accuracy, key] = move;
   const effectiveness = matchup(type, defender.types);
   if (!effectiveness) return noHit;
@@ -92,18 +159,19 @@ function attack(attacker, defender, move, effects = null) {
   const attackStat = effects ? attacker.stats[category] * towerStatusStat(effects.attacker, category) : attacker.stats[category];
   const defense = effects ? defender.stats[defenseStat] * towerStatusStat(effects.defender, defenseStat) : defender.stats[defenseStat];
   const stab = attacker.types.includes(type) ? 1.5 : 1;
-  const base = (2 * attacker.level / 5 + 2) * power * attackStat / Math.max(1, defense) / 50 + 2;
+  const powerScale = selecting && conditionalStatusPower[key]?.cure ? 1 : conditionalPowerScale(key, power, effects);
+  const base = (2 * attacker.level / 5 + 2) * power * powerScale * attackStat / Math.max(1, defense) / 50 + 2;
   const effect = towerStatusMove(key);
   const status = effect && towerCanApplyStatus(effect.effect, type, defender.types) ? effect : null;
   return {damage: base * stab * Math.min(4, effectiveness) * 1.06 ** (attacker.level - defender.level),
-    accuracy, category, status, key, type, power, stab, eff: Math.min(4, effectiveness), atk: attackStat, def: defense};
+    accuracy, category, status, key, type, power, powerScale, stab, eff: Math.min(4, effectiveness), atk: attackStat, def: defense};
 }
 
 function bestAttack(attacker, defender, levelScale = 1, effects = null) {
   let best = noHit;
   let score = 0;
   for (const move of attacker.moves) {
-    const power = attack(attacker, defender, move, effects);
+    const power = attack(attacker, defender, move, effects, true);
     const expected = power.damage * power.accuracy;
     if (expected > score) {
       best = power;
@@ -111,7 +179,27 @@ function bestAttack(attacker, defender, levelScale = 1, effects = null) {
     }
   }
   if(!score && attacker.moves.length)best={...attack(attacker,defender,["typeless","atk",50,1-.2*10/110,"struggle"],effects),typeless:true};
-  return {...best, damage: best.damage * levelScale};
+  return {...best, damage: best.damage * levelScale, levelScale};
+}
+
+// Current HP and statuses are needed both to choose conditional moves and to
+// calculate their actual damage. The fixed +2 term is never multiplied by a move-power ratio.
+const conditionalMoveUnits = new WeakMap();
+function hasConditionalMoves(unit) {
+  if (!conditionalMoveUnits.has(unit)) {
+    conditionalMoveUnits.set(unit, Boolean(unit.moves?.some(move => conditionalHpPower[move[4]] || conditionalStatusPower[move[4]])));
+  }
+  return conditionalMoveUnits.get(unit);
+}
+function currentCombatEffects(actor, target) {
+  return {attacker: actor.state.effect, defender: target.state.effect,
+    attackerHp: actor.hp, attackerMaxHp: actor.unit.hp,
+    defenderHp: target.hp, defenderMaxHp: target.unit.hp};
+}
+function actualConditionalHit(actor, target, hit) {
+  if (!hit.damage || !(conditionalHpPower[hit.key] || conditionalStatusPower[hit.key])) return hit;
+  const exact = attack(actor.unit, target.unit, [hit.type, hit.category, hit.power, hit.accuracy, hit.key], currentCombatEffects(actor, target));
+  return {...hit, ...exact, damage: exact.damage * (hit.levelScale ?? 1)};
 }
 
 function damage(hit, random, status, certain = false) {
@@ -272,12 +360,20 @@ function undergroundCombatantRaw(actor, target, hit) {
   return base * hit.stab * hit.eff * 1.06 ** (actor.unit.level - target.unit.level);
 }
 
+// A cached nonconditional hit retains the existing status-stat correction.
+function undergroundCurrentDamage(actor, target, hit) {
+  if (conditionalHpPower[hit.key] || conditionalStatusPower[hit.key]) {
+    return actualConditionalHit(actor, target, hit).damage;
+  }
+  const a = actor.state.effect, d = target.state.effect;
+  return (a === "burn" || a === "poison" || d === "sleep" || d === "freeze") && !hasConditionalMoves(actor.unit)
+    ? undergroundCombatantRaw(actor, target, hit) : hit.damage;
+}
+
 // Fn() in app.js: the minimum possible roll (0.85, no crit) a damaging move can deal.
 function undergroundMinimumDamage(actor, target, hit) {
   if (!hit.damage) return 0;
-  const a = actor.state.effect, d = target.state.effect;
-  const raw = a === "burn" || a === "poison" || d === "sleep" || d === "freeze"
-    ? undergroundCombatantRaw(actor, target, hit) : hit.damage;
+  const raw = undergroundCurrentDamage(actor, target, hit);
   let dealt = Math.max(1, Math.floor(raw * .85));
   if (actor.scale !== 1) dealt = Math.max(1, Math.round(dealt * actor.scale));
   return dealt;
@@ -324,9 +420,7 @@ function undergroundAfterMove(actor) {
 
 function undergroundStrike(actor, target, hit, resist, random) {
   if (!hit.damage || random() > hit.accuracy) return 0;
-  const a = actor.state.effect, d = target.state.effect;
-  const raw = a === "burn" || a === "poison" || d === "sleep" || d === "freeze"
-    ? undergroundCombatantRaw(actor, target, hit) : hit.damage;
+  const raw = undergroundCurrentDamage(actor, target, hit);
   const crit = random() < 1 / 24 ? 1.5 : 1;
   const roll = .85 + random() * .15;
   let dealt = Math.max(1, Math.floor(raw * crit * roll));
@@ -337,6 +431,7 @@ function undergroundStrike(actor, target, hit, resist, random) {
   if (target.state.effect === "freeze" && hit.type === "fire") {
     target.state.effect = null; target.state.bit = 0; target.state.sleep = 0;
   }
+  conditionalCure(hit.key, target.state, target.hp, dealt);
   const effect = statusData.moves[hit.key];
   if (effect?.effect) {
     const status = effect.effect === "tri"
@@ -352,7 +447,9 @@ function undergroundStrike(actor, target, hit, resist, random) {
 
 // Dr() in app.js: KO finisher first; else a power-0 status move with STATUS_MOVE_CHANCE when available; else attack.
 function undergroundMove(actor, target, resist, random) {
-  const hit = actor.hit;
+  const hit = hasConditionalMoves(actor.unit)
+    ? bestAttack(actor.unit, target.unit, 1, currentCombatEffects(actor, target))
+    : actor.hit;
   if (actor.statusMoves.length) {
     const finisher = hit.damage > 0 && undergroundMinimumDamage(actor, target, hit) >= target.hp;
     let support = null;
@@ -1627,7 +1724,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     shinyBonus: screen.chroma ? 0.15 : .1}, false, tier);
   let battleOptions;
   if (elite) {
-    boss.hp = Math.floor(boss.stats.hp * raidLevelHp(cap) * 4.5 * 6 * hpFactor * shinyHp);
+    boss.hp = Math.floor(boss.stats.hp * raidLevelHp(cap) * 4.5 * 2.7 * hpFactor * shinyHp);
     battleOptions = {power: powerFactor * shinyPower};
     if (screen.legendaryMega) {
       battleOptions.burst = threat.rage?.key;

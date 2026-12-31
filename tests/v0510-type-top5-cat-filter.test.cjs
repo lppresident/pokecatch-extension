@@ -10,10 +10,10 @@ const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카�
 const scriptSrc = fs.readFileSync(path.join(root, "type-top5.js"), "utf8");
 const cssSrc = fs.readFileSync(path.join(root, "type-top5.css"), "utf8");
 
-// v0.5.13: 18개 타입별 최강 딜러 TOP 5를 게임 v0.6.354(app.a1d85fb417.js, build 94ea9c5723)로
-// 다시 계산해 공략 게시판 맨 위(#guide-update-notes 바로 뒤)로 옮기고, 전체/물리(공격)/특수(특공)
-// 3개 뷰 카드와 3분할 토글을 추가했다. (v0.5.13 메가 포함/제외 토글 → 18타입 × 3뷰 × 2범위 = 108장,
-// v0.5.13 전설 포함/제외 토글 추가로 18타입 × 3뷰 × 2 × 2 = 216장)
+// v0.5.13: 18개 타입별 최강 딜러 TOP 5를 다시 계산해 공략 게시판 맨 위(#guide-update-notes 바로 뒤)로 옮기고,
+// 전체/물리(공격)/특수(특공) 3개 뷰 카드와 3분할 토글을 추가했다.
+// v0.5.13 메가 포함/제외 토글 → 18타입 × 3뷰 × 2범위 = 108장, 전설 포함/제외 토글 추가로 18타입 × 3뷰 × 2 × 2 = 216장.
+// v0.6.40(빌드 4e68b45bee, app.89f6c77a6f.js) 번들 데이터로 다시 계산해 갱신했다(이전 v0.6.354: app.a1d85fb417.js, build 94ea9c5723).
 
 function sliceDetails(html, startIdx) {
   let depth = 0;
@@ -46,7 +46,7 @@ const rowNames = (html, extra = false) => [...html.matchAll(/<li class="t5-row[^
   .filter((m) => m[0].includes("t5-row-extra") === extra)
   .map((m) => m[1].split(" ")[0]);
 
-test("TOP 5 카드가 v0.6.354 기준으로 공략 게시판 맨 위(#guide-update-notes → #guide-type-stat-top5 바로 뒤)에 온다", () => {
+test("TOP 5 카드가 v0.6.40 기준으로 공략 게시판 맨 위(#guide-update-notes → #guide-type-stat-top5 바로 뒤)에 온다", () => {
   const updateAt = index.indexOf('id="guide-update-notes"');
   const statAt = index.indexOf('id="guide-type-stat-top5"');
   const top5At = index.indexOf('id="guide-type-top5"');
@@ -58,12 +58,12 @@ test("TOP 5 카드가 v0.6.354 기준으로 공략 게시판 맨 위(#guide-upda
   const between = index.slice(statAt, top5At);
   assert.ok(between.lastIndexOf("</details>") > between.lastIndexOf('<details class="gb-post"'), "stat TOP 5 card must close before the type TOP 5 card");
   assert.ok(top5.startsWith('<details class="gb-post t5-post" id="guide-type-top5" data-guide-category="ranking">'));
-  assert.ok(top5.includes('<time datetime="2026-12-30">12/30</time>'));
-  assert.ok(top5.includes('<span class="gb-impact">v0.6.354</span>'));
-  assert.ok(top5.includes("실게임 v0.6.354 코드 검증 · 18타입 × 5위 · 공/특공 분리"));
-  assert.ok(top5.includes("<strong>v0.6.354</strong>(빌드 <code>94ea9c5723</code>)"));
-  assert.ok(top5.includes('href="https://pokecatch-online.app/bundle/app.a1d85fb417.js"'));
-  assert.ok(top5.includes("2026년 12월 30일 확인"));
+  assert.ok(top5.includes('<time datetime="2026-12-31">12/31</time>'));
+  assert.ok(top5.includes('<span class="gb-impact">v0.6.40</span>'));
+  assert.ok(top5.includes("실게임 v0.6.40 코드 검증 · 18타입 × 5위 · 공/특공 분리"));
+  assert.ok(top5.includes("<strong>v0.6.40</strong>(빌드 <code>4e68b45bee</code>)"));
+  assert.ok(top5.includes('href="https://pokecatch-online.app/bundle/app.89f6c77a6f.js"'));
+  assert.ok(top5.includes("2026년 12월 31일 확인"));
   assert.ok(top5.includes("<code>audit_type_top5_v06354.js</code>"));
   assert.ok(!top5.includes("v0.6.331</strong>") && !top5.includes("app.b8edcb9121.js"));
   assert.ok(index.includes('type-top5.css?v=2026.12.30') && index.includes('type-top5.js?v=2026.12.30'));
@@ -203,13 +203,13 @@ test("type-top5.js: 3분할 토글이 타입·검색과 함께 동작한다 (min
   assert.equal(visible()[0].getAttribute("data-t5-type"), "fairy");
   assert.ok(status().startsWith("18개 타입 · 전체 · \"문포스\" 검색 결과"));
 
-  // 6~8위에서만 검색되면 그 카드의 '6~8위' 접이식을 펼친다 (워글 = 노말 통합 6위)
-  search.value = "워글";
+  // 6~8위에서만 검색되면 그 카드의 '6~8위' 접이식을 펼친다 (찌르호크 = 노말 통합 6위)
+  search.value = "찌르호크";
   search.dispatchEvent({type: "input", target: search});
   assert.equal(visible().length, 1);
   assert.equal(visible()[0].getAttribute("data-t5-type"), "normal");
   assert.equal(visible()[0].querySelector(".t5-more").open, true);
-  assert.equal(status(), '18개 타입 · 전체 · "워글" 검색 결과 1마리');
+  assert.equal(status(), '18개 타입 · 전체 · "찌르호크" 검색 결과 1마리');
 });
 
 test("type-top5.css: 3분할 토글 스타일이 있다", () => {

@@ -155,15 +155,16 @@ test("전설 제외 재계산 값: 전설·환상이 빠진 순위와 메가+전
   // 격투 특수(전설 제외): 메가 루카리오 1위(21,535), 메가 제외 + 전설 제외는 루카리오 1위(17,689)
   assert.ok(article("fighting", "spec", "include", "exclude").includes("<b>21,535</b>"));
   assert.ok(article("fighting", "spec", "exclude", "exclude").includes("<b>17,689</b>"));
-  // 전설 제외로 통합 1위가 바뀌는 타입: 9/18 (물리 10 · 특수 10), 메가+전설 모두 제외하면 16/18
+  // 전설 제외로 통합 1위가 바뀌는 타입: v0.6.40 기준 11/18 (물리 11 · 특수 11), 메가+전설 모두 제외하면 17/18
   const firstOf = (block) => (block.match(/data-q="([^"]*)"[^>]*data-t5-id="([^"]*)"/) || [])[2];
   const changed = (view, mega, legend) => TYPE_ORDER.filter((t) => firstOf(article(t, view, "include", "include")) !== firstOf(article(t, view, mega, legend)));
-  assert.equal(changed("all", "include", "exclude").length, 9);
-  assert.equal(changed("phys", "include", "exclude").length, 10);
-  assert.equal(changed("spec", "include", "exclude").length, 10);
+  assert.equal(changed("all", "include", "exclude").length, 11);
+  assert.equal(changed("phys", "include", "exclude").length, 11);
+  assert.equal(changed("spec", "include", "exclude").length, 11);
   assert.ok(changed("all", "include", "exclude").includes("flying") && changed("all", "include", "exclude").includes("fire") && changed("all", "include", "exclude").includes("psychic"));
-  assert.ok(!changed("all", "include", "exclude").includes("normal") && !changed("all", "include", "exclude").includes("grass"));
-  assert.equal(changed("all", "exclude", "exclude").length, 16);
+  assert.ok(changed("all", "include", "exclude").includes("normal"), "게을킹 하락으로 노말도 바뀐다");
+  assert.ok(!changed("all", "include", "exclude").includes("grass") && !changed("all", "include", "exclude").includes("steel"));
+  assert.equal(changed("all", "exclude", "exclude").length, 17);
 });
 
 test("type-top5.js: 전설 제외 토글이 메가·분류·타입·검색과 함께 동작한다 (mini-DOM)", () => {

@@ -176,7 +176,8 @@ function renderEventRules() {
   const screen = game?.screen;
   const detail = mode === "capture" && screen?.megaStone && supplementalOptions.megaInfo ? megaStoneRatesLabel(screen.megaStone.rates) :
     mode === "capture" && screen?.worldBoss ? "포획전 · 승리당 볼 1개 · 1% (열매·게이지 미적용)" :
-    mode === "capture" && screen?.legendaryMega ? "승리당 볼 1개 · 포획 확률 1%" :
+    mode === "capture" && screen?.legendaryMega ? legendMegaRaidRuleLine(screen, mode) :
+    mode === "elite" && screen?.legendaryMega ? legendMegaRaidRuleLine(screen, mode) :
     mode === "elite" && screen?.chroma ? screen.chroma === 2 ? "이로치 포획 · 볼당 1% · 열매·게이지 미적용"
       : "이로치 엘리트전 · 승리 후 포획 레이드 해금" :
     dailyEventModes.includes(mode) && screen?.runs ? `오늘 사용 ${screen.runs.used}/${screen.runs.limit}회` : "";
@@ -431,6 +432,7 @@ function disconnectGame(statusText) {
   renderExpeditionPreview(null);
   renderAdventureRewards(null);
   megaRotation.render(null);
+  legendMegaRaidPanel.render(null);
   const friendLendSummary = $("#friend-lend-summary");
   if (friendLendSummary) { friendLendSummary.hidden = true; friendLendSummary.replaceChildren(); }
 }
@@ -504,6 +506,7 @@ async function readGame(force) {
     liveNext = next;
     syncFarmMeter(tab);
     megaRotation.render(next.megaRotation);
+    await legendMegaRaidPanel.refresh(tab);
     if (next.unchanged) {
       const floorChanged = JSON.stringify(game.expeditionPreview?.currentFloors) !== JSON.stringify(next.expeditionPreview?.currentFloors);
       game.expeditionPreview = next.expeditionPreview;
@@ -593,6 +596,8 @@ async function readGame(force) {
       renderLegendHistory();
     } else if (activeGuideTab === "typerank") {
       // v0.5.16: 타입 랭킹은 게임 연결·#main과 무관하게 항상 보이는 탭이다(패널은 #main 밖).
+    } else if (activeGuideTab === "guides") {
+      // 공략 게시판 탭도 #main과 무관하다(패널은 #main 밖, iframe 웹뷰는 사이트가 스스로 그린다).
     } else {
       $("#main").hidden = false;
       if (activeGuideTab === "dex" || activeGuideTab === "trade") {
@@ -667,6 +672,48 @@ function placeSimulationHost(tab = activeGuideTab) {
 }
 placeSimulationHost();
 
+/* ---------- 공략 게시판 탭 (iframe 웹뷰 / Safari는 외부 열기 안내) ---------- */
+// 크롬 확장은 사이트 공략 게시판을 iframe 웹뷰로 띄운다 — 사이트는 content/guide-board.json을
+// 런타임에 읽으므로 새 공략 카드가 확장 업데이트 없이 따라온다.
+// Safari 유저스크립트(인게임 패널)는 게임 페이지 CSP(frame-src 'self')가 github.io iframe을 막고
+// chrome shim에는 tabs.create가 없어서, 안내 문구와 window.open 버튼만 둔다.
+const GUIDES_BOARD_URL = "https://lppresident.github.io/pokecatch-extension/guides/";
+const guidesWebviewSupported = typeof chrome !== "undefined" && typeof chrome?.tabs?.create === "function";
+
+function openGuidesBoard() {
+  if (guidesWebviewSupported) chrome.tabs.create({url: GUIDES_BOARD_URL});
+  else window.open(GUIDES_BOARD_URL, "_blank", "noopener");
+}
+
+// 탭을 처음 열 때 한 번만 iframe을 만든다(팝업을 열 때마다 매번 사이트를 불러오지 않게).
+function loadGuidesWebview() {
+  if (!guidesWebviewSupported) return;
+  const host = document.getElementById("guides-webview-host");
+  if (!host || host.querySelector("#guides-webview-frame")) return;
+  const frame = document.createElement("iframe");
+  frame.id = "guides-webview-frame";
+  frame.className = "gv-frame";
+  frame.src = GUIDES_BOARD_URL;
+  frame.title = "포케캐치 공략 게시판";
+  frame.loading = "lazy";
+  frame.referrerPolicy = "no-referrer";
+  host.append(frame);
+  host.dataset.guidesWebview = "loaded";
+}
+
+function initGuidesTab() {
+  document.getElementById("open-guides-site")?.addEventListener("click", openGuidesBoard);
+  document.getElementById("open-guides-external")?.addEventListener("click", openGuidesBoard);
+  if (guidesWebviewSupported) return;
+  const bar = document.getElementById("guides-webview-bar");
+  const host = document.getElementById("guides-webview-host");
+  const fallback = document.getElementById("guides-webview-fallback");
+  if (bar) bar.hidden = true;
+  if (host) host.hidden = true;
+  if (fallback) fallback.hidden = false;
+}
+initGuidesTab();
+
 function syncGuideContext(tab) {
   placeSimulationHost(tab);
   placeDaycarePanel(tab);
@@ -701,6 +748,11 @@ function syncGuideContext(tab) {
   }
   if (tab === "typerank") {
     // v0.5.16: 랭킹 탭은 게임 데이터를 읽지 않는다(정적 데이터로 이미 렌더링됨).
+    return;
+  }
+  if (tab === "guides") {
+    // 공략 게시판 탭은 게임 데이터를 읽지 않고, 처음 열 때 웹뷰 iframe을 만든다.
+    loadGuidesWebview();
     return;
   }
   if (tab === "meter") {

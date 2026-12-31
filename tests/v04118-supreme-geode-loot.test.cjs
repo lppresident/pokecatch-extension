@@ -1,6 +1,7 @@
 // v0.4.118 후속: 지하통로 원석 기댓값 표에 지존의 원석(geode tier 4 / key "mega") 추가.
-// 게임 클라이언트 v0.6.354(app.a1d85fb417.js, BUILD 94ea9c5723)의 UNDERGROUND.LOOT와
-// 드롭 필터 Ct(), 정산 Ge()를 기준으로 기대값·해금 조건·층 경계·lootBonus·표시를 검증한다.
+// 게임 클라이언트 v0.6.40(app.89f6c77a6f.js, BUILD 4e68b45bee)의 UNDERGROUND.LOOT와
+// 드롭 필터 Je(), 정산 Xt()를 기준으로 기대값·해금 조건·층 경계·lootBonus·표시를 검증한다.
+// v0.6.40에서 BANDS 8칸(250층), guard 굴림 전용 `g` 배열, money guard:true, 나무열매 3종 → PAST 로 바뀌었다.
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -10,25 +11,38 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const plain = value => JSON.parse(JSON.stringify(value));
 
-// ---------- 게임 번들에서 대조한 값 (v0.6.354) ----------
-// UNDERGROUND.LOOT.ITEMS geode4: kind "geode", tier 4, guard:true, w:[0,0,0,0,0,.1,.3]
-// BANDS [1,25,50,75,100,150,200], WALL_ROLLS 2, GUARD_ROLLS 2, LOOT_MULT 1.2,
-// GUARD_MULT 3, MONEY [..,1000,1000], SHARDS [..,2,2]
-const GUARD_OTHERS = [43, 50.3, 59.15, 54.6, 77.2, 77.7, 77.7];
-const WALL_OTHERS = [820, 785, 750, 729.5, 673, 637, 637];
-const PLATES = [0, .15, .6, .6, 1.2, 1.2, 1.2];
+// ---------- 게임 번들에서 대조한 값 (v0.6.40) ----------
+// UNDERGROUND.LOOT.ITEMS geode4: kind "geode", tier 4, guard:true, w:[0,0,0,0,0,.1,.3,.45], g:[0,0,0,0,0,.13,.38,.57]
+// BANDS [1,25,50,75,100,150,200,250], WALL_ROLLS 2, GUARD_ROLLS 2, LOOT_MULT 1.2, GUARD_EVERY 10,
+// GUARD_MULT 3, MONEY [..,1000,1000,1000], SHARDS [..,2,2,2]
+// 일반(wall) 굴림 = 모든 항목의 w, 수호자(guard) 굴림 = guard:true 항목의 (g ?? w).
+const GUARD_OTHERS = [40.2, 45.8, 52.95, 49.45, 67.8, 68.5, 68.5, 68.5]; // 원석·돈·플레이트 제외
+const WALL_OTHERS = [37, 40.5, 45.75, 43.55, 56.9, 57.9, 57.9, 57.9]; // 원석·돈·조각·플레이트 제외
+const WALL_MONEY_SHARD = [826, 794.8, 763.4, 740.55, 693.3, 656.8, 656.8, 656.8];
+const GUARD_MONEY = [2, 3.2, 4.4, 3.68, 6.7, 6.55, 6.55, 6.55];
+const PLATES = [0, .15, .6, .6, 1.2, 1.2, 1.2, 1.2];
 const GEODES = [
-  [3.2, 2.8, 2, 2, 1, 1, 1],
-  [.6, 2, 2.8, 3.2, 2.8, 2.8, 2.8],
-  [0, 0, 1, 1.6, 2.8, 3.4, 3.4],
-  [0, 0, 0, 0, .9, 2.4, 2.4],
-  [0, 0, 0, 0, 0, .1, .3],
+  [3.2, 2.8, 2, 2, 1, 1, 1, 1],
+  [.6, 2, 2.8, 3.2, 2.8, 2.8, 2.8, 2.8],
+  [0, 0, 1, 1.6, 2.8, 3.4, 3.4, 3.4],
+  [0, 0, 0, 0, .9, 2.4, 2.4, 2.4],
+  [0, 0, 0, 0, 0, .1, .3, .45],
 ];
-const POOLS = band => {
+const GEODE_GUARD = [
+  [3.87, 3.56, 2.62, 2.43, 1.36, 1.27, 1.27, 1.27],
+  [.73, 2.54, 3.67, 3.89, 3.81, 3.56, 3.55, 3.55],
+  [0, 0, 1.31, 1.95, 3.81, 4.33, 4.31, 4.31],
+  [0, 0, 0, 0, 1.22, 3.06, 3.04, 3.04],
+  [0, 0, 0, 0, 0, .13, .38, .57],
+];
+const POOLS = (band, plate = 0) => {
   const geodes = GEODES.map(row => row[band]);
-  const guard = geodes.reduce((sum, weight) => sum + weight, GUARD_OTHERS[band]);
-  return {geodes, guard, wall: guard + WALL_OTHERS[band]};
+  const guardGeodes = GEODE_GUARD.map(row => row[band]);
+  return {geodes, guardGeodes,
+    guard: guardGeodes.reduce((sum, weight) => sum + weight, GUARD_OTHERS[band] + GUARD_MONEY[band] + plate),
+    wall: geodes.reduce((sum, weight) => sum + weight, WALL_OTHERS[band] + WALL_MONEY_SHARD[band] + plate)};
 };
+const bandIncrement = (band, tier, guardFloor) => 2.4 * (band.geodes[tier] / band.wall + (guardFloor ? band.guardGeodes[tier] / band.guard : 0));
 const close = (actual, expected, label) =>
   assert.ok(Math.abs(actual - expected) < 1e-12, `${label}: ${actual} !== ${expected}`);
 
@@ -38,39 +52,43 @@ const loot = vm.runInContext(lootSrc + `
   ({expeditionLootTotals, expeditionLootForecast, averageExpeditionLoot})
 `, vm.createContext({console}), {filename: "expedition-loot.js"});
 
-test("지존의 원석(geode4): 150층 미만 0, 150~199층 가중치 0.1, 200층 이상 0.3 — 게임 UNDERGROUND.LOOT 그대로", () => {
+test("지존의 원석(geode4): 150층 미만 0, 150~199층 w 0.1·g 0.13, 200~249층 w 0.3·g 0.38, 250층~ w 0.45·g 0.57 — 게임 UNDERGROUND.LOOT 그대로", () => {
   const totals = plain(loot.expeditionLootTotals(false));
   assert.equal(totals.length, 1001);
   assert.equal(totals[149].mega, 0);
   assert.equal(totals[100].mega, 0);
   assert.deepEqual(totals[0], {uncommon: 0, rare: 0, legendary: 0, mega: 0});
 
-  const band5 = POOLS(5); // 150~199층: 사다리꼴? no — w = 0.1
-  const band6 = POOLS(6); // 200층 이상: w = 0.3
-  const baseRolls = 2 * 1.2; // WALL_ROLLS × LOOT_MULT (기대 드롭 수 = 1 + (1.2-1) = 1.2배)
-  // 150층은 10층마다 오는 수호자 층(GUARD_ROLLS 2회)까지 더해진다.
-  close(totals[150].mega - totals[149].mega, baseRolls * (0.1 / band5.wall + 0.1 / band5.guard), "150층 증가분");
-  close(totals[151].mega - totals[150].mega, baseRolls * (0.1 / band5.wall), "151층 증가분");
-  close(totals[199].mega - totals[198].mega, baseRolls * (0.1 / band5.wall), "199층 증가분");
-  close(totals[200].mega - totals[199].mega, baseRolls * (0.3 / band6.wall + 0.3 / band6.guard), "200층 경계 증가분");
-  close(totals[201].mega - totals[200].mega, baseRolls * (0.3 / band6.wall), "201층 증가분");
-  close(totals[250].mega, 0.13028671423625968, "250층 누적");
-  // 기존 등급 수식은 그대로 (분모에 geode4 가중치가 이미 들어 있다)
-  close(totals[250].legendary, 1.797065761927406, "250층 전설");
-  close(totals[250].rare, 3.4343610149236556, "250층 드묾");
-  close(totals[250].uncommon, 4.0496077206814265, "250층 조금 드묾");
+  const band5 = POOLS(5); // 150~199층: w = 0.1, g = 0.13
+  const band6 = POOLS(6); // 200~249층: w = 0.3, g = 0.38
+  const band7 = POOLS(7); // 250층~: w = 0.45, g = 0.57
+  // 일반(wall) 굴림은 w, 10층마다 오는 수호자(guard) 층은 2회 더 굴리며 g 가중치를 쓴다.
+  close(totals[150].mega - totals[149].mega, bandIncrement(band5, 4, true), "150층 증가분");
+  close(totals[151].mega - totals[150].mega, bandIncrement(band5, 4, false), "151층 증가분");
+  close(totals[199].mega - totals[198].mega, bandIncrement(band5, 4, false), "199층 증가분");
+  close(totals[200].mega - totals[199].mega, bandIncrement(band6, 4, true), "200층 경계 증가분");
+  close(totals[249].mega - totals[248].mega, bandIncrement(band6, 4, false), "249층 증가분");
+  close(totals[250].mega - totals[249].mega, bandIncrement(band7, 4, true), "250층 경계 증가분");
+  close(totals[251].mega - totals[250].mega, bandIncrement(band7, 4, false), "251층 증가분");
+  // 250층 밴드는 200층 밴드와 같고 geode4 기대확률만 오른다 (0.3→0.45, g 0.38→0.57).
+  assert.ok(band7.geodes[4] / band7.wall > band6.geodes[4] / band6.wall, "250층 일반 굴림 지존 확률 상승");
+  close(totals[250].mega, 0.15322459114442696, "250층 누적");
+  close(totals[250].legendary, 2.038043671007969, "250층 전설");
+  close(totals[250].rare, 3.9162006823711644, "250층 드묾");
+  close(totals[250].uncommon, 4.630883934548301, "250층 조금 드묾");
+  // v0.6.354(v0.6.40 이전) 250층 지존 누적 0.13028671423625968 → 약 +17.6%
+  assert.ok(totals[250].mega > 0.13, "250층 지존 기댓값이 v0.6.354보다 올랐다");
 });
 
-test("지존의 원석: 플레이트가 켜지면 수호자 풀에 플레이트 가중치가 들어가 확률이 함께 낮아진다", () => {
+test("지존의 원석: 플레이트가 켜지면 일반·수호자 풀 모두에 플레이트 가중치가 들어가 확률이 함께 낮아진다", () => {
   const off = plain(loot.expeditionLootTotals(false));
   const on = plain(loot.expeditionLootTotals(true));
   const band5Off = POOLS(5);
-  const guardOn = band5Off.guard + PLATES[5];
-  const wallOn = guardOn + WALL_OTHERS[5];
-  // 프리즘 플레이트는 5번 밴드에서만 확률이 붙는다 (전설의 원석과 같은 풀을 나눠 쓴다)
-  close(on[150].mega - on[149].mega, 2.4 * (0.1 / wallOn + 0.1 / guardOn), "150층(플레이트)");
+  const band5On = POOLS(5, PLATES[5]);
+  // 플레이트는 guard:true 이고 g 가 없으므로(w 사용) 일반·수호자 풀 둘 다에 더해진다.
+  close(on[150].mega - on[149].mega, bandIncrement(band5On, 4, true), "150층(플레이트)");
   assert.ok(on[250].mega < off[250].mega, "플레이트 풀이 커지면 기존 기댓값이 낮아진다");
-  close(off[150].mega - off[149].mega, 2.4 * (0.1 / band5Off.wall + 0.1 / band5Off.guard), "150층(플레이트 없음)");
+  close(off[150].mega - off[149].mega, bandIncrement(band5Off, 4, true), "150층(플레이트 없음)");
 });
 
 test("해금 조건: 게임은 Mega.open()일 때만 geode4를 풀에 넣는다 — 잠기면 지존 0 + 분모에서도 빠진다", () => {
@@ -86,9 +104,9 @@ test("해금 조건: 게임은 Mega.open()일 때만 geode4를 풀에 넣는다 
   assert.ok(locked[150].legendary > enabled[150].legendary);
   assert.ok(locked[250].rare > enabled[250].rare);
   const p5 = POOLS(5);
-  const lockedGuard = p5.guard - 0.1, lockedWall = lockedGuard + WALL_OTHERS[5];
-  close(locked[150].legendary - locked[149].legendary, 2.4 * (2.4 / lockedWall + 2.4 / lockedGuard), "잠금 150층 전설");
-  close(enabled[150].legendary - enabled[149].legendary, 2.4 * (2.4 / p5.wall + 2.4 / p5.guard), "해금 150층 전설");
+  const lockedWall = p5.wall - p5.geodes[4], lockedGuard = p5.guard - p5.guardGeodes[4];
+  close(locked[150].legendary - locked[149].legendary, 2.4 * (2.4 / lockedWall + 3.06 / lockedGuard), "잠금 150층 전설");
+  close(enabled[150].legendary - enabled[149].legendary, 2.4 * (2.4 / p5.wall + 3.06 / p5.guard), "해금 150층 전설");
 });
 
 test("expeditionLootForecast: 시작층 보정은 원석에 적용, 친구 대여 lootBonus 는 원석에 적용되지 않는다", () => {
