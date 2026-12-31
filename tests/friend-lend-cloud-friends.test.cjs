@@ -459,4 +459,22 @@ test("v0.6.401 lentNow: cloud_load 수집기도 e/f를 거르고 i를 id로 싣�
   await new Promise(resolve => setImmediate(resolve));
   const cache = JSON.parse(store[CACHE_KEY]);
   assert.deepEqual(cache.offers.map(offer => [offer.uid, offer.id]), [["f:friendA:keep", 25], ["f:friendA:renamed", 29]]);
+  assert.equal(cache.snapshot.scheduledOffers.length, 4);
+  assert.equal(cache.snapshot.scheduledOffers.find(x => x.monUid === "future").f, next);
+});
+
+test("v0.6.401 cached friend schedule crosses Paris midnight without another cloud response", () => {
+  const today = dayKey();
+  const prev = new Date(Date.parse(today + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
+  const at = Date.parse(prev + "T12:00:00Z");
+  const old = {uid: "f:friendA:old", monUid:"old", id:25, level:100, friendUid:"friendA", e:today};
+  const next = {uid: "f:friendA:next", monUid:"next", id:26, level:100, friendUid:"friendA", f:today};
+  const friends = {friendA:{name:"정수",level:3,points:50}};
+  const cache = {v:1,source:"bridge-rpc",updatedAt:at,offers:[old],friends,
+    snapshot:{at,source:"bridge-rpc",user:"auth-user-1",offers:[old],scheduledOffers:[old,next],friends}};
+  const {result, store} = readRoster(baseSave(), {cache, cloudUser:{user:"auth-user-1"}});
+  assert.deepEqual(Array.from(result.friendLend.copies,x=>x.uid), ["f:friendA:next"]);
+  const persisted=JSON.parse(store[CACHE_KEY]);
+  assert.deepEqual(persisted.offers.map(x=>x.uid), ["f:friendA:next"]);
+  assert.equal(persisted.snapshot.scheduledOffers.length,2);
 });

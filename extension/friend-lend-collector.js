@@ -49,7 +49,7 @@
     }
     return out;
   }
-  function saveMerged(offers, newFriends, source, replaceOffers) {
+  function saveMerged(offers, newFriends, source, replaceOffers, scheduledOffers = null) {
     const cache = readCache();
     const full = source === "bridge-rpc";
     let account = null;
@@ -76,7 +76,7 @@
     }
     const previous = JSON.stringify([cache.offers, cache.friends]);
     const next = JSON.stringify([nextOffers, friends]);
-    const snapshot = full ? {at: Date.now(), source, user: account, offers: nextOffers, friends} : prior;
+    const snapshot = full ? {at: Date.now(), source, user: account, offers: nextOffers, friends, ...(scheduledOffers ? {scheduledOffers} : {})} : prior;
     if (previous === next && JSON.stringify(snapshot) === JSON.stringify(cache.snapshot ?? null)) return false;
     const payload = {v: 1, updatedAt: previous === next ? cache.updatedAt : Date.now(),
       source: previous === next ? cache.source : source, offers: nextOffers, friends, snapshot};
@@ -105,7 +105,7 @@
       friends[friend.uid] = {name, level, levelName: "", lootHint: null, points, since: friend.since ?? null};
       for (const mon of Array.isArray(friend.lend) ? friend.lend : []) {
         // v0.6.401 lentNow(): e(종료일) <= 오늘 이거나 f(시작일) > 오늘이면 숨기고, i는 id로 읽는다.
-        if (!mon || mon.e <= today || mon.f > today) continue;
+        if (!mon) continue;
         const id = Number(mon.id ?? mon.i), lvl = Number(mon.level);
         if (mon.u == null || !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(lvl) || lvl < 1 || lvl > 100) continue;
         offers.push({
@@ -116,10 +116,11 @@
           sb: mon.sb != null && mon.sb !== "" && typeof mon.sb !== "boolean" && Number.isFinite(Number(mon.sb)) ? Math.min(20, Math.max(0, Math.floor(Number(mon.sb)))) : null,
           sbPresent: Object.hasOwn(mon, "sb"),
           friendUid: friend.uid, friendName: name, source: "bridge", points,
+          ...(typeof mon.e === "string" ? {e: mon.e} : {}), ...(typeof mon.f === "string" ? {f: mon.f} : {}),
         });
       }
     }
-    return saveMerged(offers, friends, "bridge-rpc", true);
+    return saveMerged(offers.filter(mon => !(mon.e <= today || mon.f > today)), friends, "bridge-rpc", true, offers);
   }
   try {
     const originalFetch = window.fetch;
