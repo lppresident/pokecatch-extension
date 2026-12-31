@@ -1,0 +1,111 @@
+/* 2026.12.31 — 새 키우미집 공략 카드(#guide-daycare-v0640, v0.6.40) 인포그래픽.
+   18타입 랭킹 카드(ts-·t5-)의 결을 따라 히어로 → 색 섹션 → 랭크 스케일 → 추천 카드 순으로 꾸민다.
+   클래스 접두어는 모두 dcv- 이며 이 카드에만 쓰인다. */
+#guide-daycare-v0640 .dcv-body { gap: 13px; }
+#guide-daycare-v0640 .dcv-body > * { min-width: 0; }
+
+/* 히어로 — 배너 아래 자리 지도 + 랭크 스케일 */
+.dcv-hero { display: grid; gap: 8px; min-width: 0; }
+.dcv-hero-deck { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.dcv-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+.dcv-slot { --dc: #c07ae0; display: grid; justify-items: start; align-content: start; gap: 2px; min-width: 0; padding: 8px 9px 7px; border: 1px solid #2f3d5c; border-top: 3px solid var(--dc); border-radius: 10px; background: linear-gradient(180deg, #17233d, #0e1628); }
+.dcv-slot--egg { --dc: #f08cb8; }
+.dcv-slot--help { --dc: #7cc4ff; }
+.dcv-slot-name { color: var(--gb-muted); font-size: .72rem; font-weight: 700; line-height: 1.3; }
+.dcv-pips { display: inline-flex; gap: 3px; margin: 1px 0 2px; }
+.dcv-pips i { width: 13px; height: 13px; border-radius: 3px; background: linear-gradient(160deg, #ffffff59, transparent 60%), var(--dc); box-shadow: inset 0 0 0 1px #ffffff40; }
+.dcv-slot b { color: var(--gb-ink); font-size: .95rem; font-weight: 840; line-height: 1.2; }
+.dcv-slot small { color: #8fc7ff; font-size: .66rem; line-height: 1.3; }
+
+.dcv-rankbox { display: grid; align-content: center; gap: 5px; min-width: 0; padding: 8px 9px; border: 1px solid #2f3d5c; border-radius: 10px; background: linear-gradient(180deg, #141e36, #0d1424); }
+.dcv-rankbox-cap { color: var(--gb-muted); font-size: .7rem; font-weight: 760; line-height: 1.35; }
+.dcv-ranks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.dcv-rk { display: grid; place-items: center; min-width: 0; height: 26px; border-radius: 7px; background: linear-gradient(160deg, var(--r1), var(--r2)); color: var(--rt); font-variant-numeric: tabular-nums; }
+.dcv-rk b { font-size: .84rem; font-weight: 860; line-height: 1; }
+.dcv-ranks-note { margin: 0; color: #8fa3c7; font-size: .66rem; line-height: 1.4; }
+
+/* 랭크 색 — 0 회색 · I~II 파랑 · III 핑크 · IV~V 빨강 · VI 금색(비크티니 전용) */
+.dcv-rk--0, .dcv-rkc--0 { --r1: #3a4860; --r2: #263248; --rt: #b7c3da; }
+.dcv-rk--1, .dcv-rkc--1,
+.dcv-rk--2, .dcv-rkc--2 { --r1: #9fd8ff; --r2: #69b8f5; --rt: #0b1a2c; }
+.dcv-rk--3, .dcv-rkc--3 { --r1: #ffb5d0; --r2: #f58ab4; --rt: #2a1020; }
+.dcv-rk--4, .dcv-rkc--4 { --r1: #ff9ab4; --r2: #f56f92; --rt: #2a0c14; }
+.dcv-rk--5, .dcv-rkc--5 { --r1: #ff8a9c; --r2: #ef5f79; --rt: #2a0810; }
+.dcv-rk--6, .dcv-rkc--6 { --r1: #ffe08f; --r2: #e9a94c; --rt: #241706; }
+.dcv-rkc { display: inline-grid; place-items: center; min-width: 1.8em; height: 1.55em; padding: 0 .32em; border-radius: 6px; background: linear-gradient(160deg, var(--r1), var(--r2)); color: var(--rt); font-size: .72rem; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
+
+/* 랭크 표: 랭크 V·VI 열을 살짝 강조 */
+.dcv-rt { min-width: 0; }
+.dcv-rt .gv-scroll thead th:last-child { background: linear-gradient(180deg, #4a3a1c, #2c2416); }
+.dcv-rt .gv-scroll thead th:nth-last-child(2) { background: #38212e; }
+.dcv-rt .gv-scroll tbody td:last-child { background: #2b2415; color: var(--gb-gold); font-weight: 800; }
+.dcv-rt .gv-scroll tbody td:nth-last-child(2) { background: #281824; }
+.dcv-rt .gv-scroll tbody td.is-empty { background: #1a1a24; color: #6f7f9c; font-weight: 600; }
+
+/* 랭크 0 → V 스케일 바 */
+.dcv-scale { display: grid; gap: 8px; min-width: 0; padding: 10px; border: 1px solid #3d4e73; border-radius: 12px; background: linear-gradient(180deg, #131d33, #0d1424); box-shadow: 0 8px 20px #04081244; }
+.dcv-scale-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 10px; }
+.dcv-scale-head h4 { margin: 0; color: var(--gb-ink); font-size: .98rem; font-weight: 830; }
+.dcv-scale-head span { color: var(--gb-muted); font-size: .73rem; line-height: 1.4; }
+.dcv-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.dcv-bar { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr) auto; grid-template-areas: "name vals mult" "track track track"; align-items: center; gap: 3px 8px; padding: 6px 8px; border: 1px solid #26314a; border-radius: 8px; background: #101a2e; }
+.dcv-bar-name { grid-area: name; color: var(--gb-ink); font-size: .82rem; font-weight: 790; line-height: 1.25; }
+.dcv-bar-vals { grid-area: vals; color: var(--gb-muted); font-size: .76rem; line-height: 1.5; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dcv-bar-vals small { display: inline-block; padding: 0 4px; border-radius: 4px; background: #263352; color: #cbd8f0; font-size: .62rem; font-weight: 800; line-height: 1.5; }
+.dcv-bar-vals strong { color: var(--gb-gold); font-weight: 820; }
+.dcv-bar-track { grid-area: track; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #ffd88f33, #ffd88f55); overflow: hidden; }
+.dcv-bar-track i { display: block; height: 100%; width: var(--w, 100%); border-radius: 3px; background: linear-gradient(90deg, #5b8fe6, #9fd8ff); }
+.dcv-bar-mult { grid-area: mult; display: grid; justify-items: end; color: var(--gb-gold); font-size: .95rem; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dcv-bar-mult small { color: var(--gb-muted); font-size: .6rem; font-weight: 650; }
+
+/* 색 섹션 — 섹션마다 고유 그라데이션 머리글 */
+.dcv-sec { --dc1: #8a4fc2; --dc2: #2c1d49; display: grid; gap: 9px; min-width: 0; padding: 9px; border: 1px solid #2b3853; border-radius: 12px; background: linear-gradient(180deg, #111a2d, #0c1322 78%); box-shadow: 0 6px 16px #04081240; }
+.dcv-sec > * { min-width: 0; }
+.dcv-sec-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 9px; border: 1px solid #ffffff1f; border-radius: 9px; background: linear-gradient(110deg, var(--dc1), var(--dc2)); }
+.dcv-sec-ico { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: #0b12268c; font-size: 15px; line-height: 1; }
+.dcv-sec-title { display: grid; gap: 1px; min-width: 0; }
+.dcv-sec-title h4 { margin: 0; color: #fff; font-size: .96rem; font-weight: 830; letter-spacing: -.02em; line-height: 1.3; overflow-wrap: anywhere; text-shadow: 0 1px 6px #000a; }
+.dcv-sec-title p { margin: 0; color: #e6eeffd9; font-size: .73rem; line-height: 1.4; overflow-wrap: anywhere; }
+
+.dcv-sec--level { --dc1: #8a4fc2; --dc2: #2f1f4d; }
+.dcv-sec--egg { --dc1: #c2578f; --dc2: #3f1a35; }
+.dcv-sec--find { --dc1: #2f9f74; --dc2: #123a2c; }
+.dcv-sec--fixed { --dc1: #1f8f8a; --dc2: #0f3334; }
+.dcv-sec--xp { --dc1: #3f74d8; --dc2: #1a2a58; }
+.dcv-sec--item { --dc1: #b8862a; --dc2: #3a2a10; }
+.dcv-sec--geode { --dc1: #3c8fd0; --dc2: #16304f; }
+.dcv-sec--myth { --dc1: #9a5ad6; --dc2: #2c1848; }
+.dcv-sec--wish { --dc1: #5b6fd0; --dc2: #1f2a5c; }
+.dcv-sec--pick { --dc1: #d9643f; --dc2: #3d1f16; }
+
+/* 나무열매 4종 칩 (지그제구리 · 먹고자) */
+.dcv-berries { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 5px; }
+.dcv-berries li { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px 3px 5px; border: 1px solid #1f4a3a; border-radius: 999px; background: #0e2a20; color: #c9f3de; font-size: .72rem; font-weight: 760; white-space: nowrap; }
+.dcv-berries img { flex: none; width: 20px; height: 20px; object-fit: contain; image-rendering: pixelated; }
+
+/* 추천 2자리 카드 */
+.dcv-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 7px; }
+.dcv-pick { --pc: #ffd88f; display: grid; align-content: start; gap: 3px; min-width: 0; padding: 9px 10px; border: 1px solid #2f3d5c; border-top: 3px solid var(--pc); border-radius: 10px; background: linear-gradient(180deg, #17233d, #0f1729); }
+.dcv-pick-top { display: flex; align-items: center; justify-content: space-between; gap: 4px 6px; flex-wrap: wrap; }
+.dcv-pick-goal { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: var(--pc); color: #101625; font-size: .7rem; font-weight: 830; line-height: 1.5; white-space: nowrap; }
+.dcv-pick-val { color: var(--gb-gold); font-size: .98rem; font-weight: 860; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dcv-pick h5 { margin: 1px 0 0; color: var(--gb-ink); font-size: .84rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.dcv-pick p { margin: 0; color: var(--gb-muted); font-size: .72rem; line-height: 1.4; overflow-wrap: anywhere; }
+
+@media (max-width: 860px) {
+  .dcv-hero-deck { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .dcv-sec { padding: 7px; gap: 8px; }
+  .dcv-sec-title h4 { font-size: .9rem; }
+  .dcv-sec-title p { font-size: .7rem; }
+  .dcv-slot { padding: 7px 7px 6px; }
+  .dcv-slot-name { font-size: .66rem; }
+  .dcv-slot small { font-size: .6rem; }
+  .dcv-pips i { width: 11px; height: 11px; }
+  .dcv-rankbox { padding: 7px 8px; }
+  .dcv-rk { height: 24px; }
+  .dcv-bar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name mult" "vals vals" "track track"; }
+  .dcv-bar-name { font-size: .8rem; }
+  .dcv-scale { padding: 8px; }
+}

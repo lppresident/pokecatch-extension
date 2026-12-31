@@ -82,3 +82,36 @@ test("모바일 넘침 방지: 표는 gb-table gv-scroll 안에만 두고 카드
   assert.ok(!/<img[^>]*width="(?!48)/.test(card.replace(/width="48" height="48"/g, "")), "unexpected fixed-width images");
   assert.ok(!/style="[^"]*width/.test(card), "no inline fixed widths");
 });
+
+// 2026.12.31 디자인 개편 — 18타입 랭킹 카드(ts-·t5-)의 결을 따라 히어로·색 섹션·랭크 스케일·추천 카드로 꾸민다.
+// 수치·표·문구는 원본 그대로이고, 전용 CSS(daycare-v0640.css)의 클래스는 모두 dcv- 접두어로 이 카드에만 쓴다.
+test("디자인 개편: 히어로·색 섹션·랭크 0~VI 칩·스케일 바·추천 카드 + 전용 CSS(dcv-)", () => {
+  const css = fs.readFileSync(path.join(root, "daycare-v0640.css"), "utf8");
+  const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  assert.ok(indexHtml.includes('<link rel="stylesheet" href="daycare-v0640.css?v=2026.12.31">'));
+  assert.ok(css.includes("#guide-daycare-v0640 .dcv-body"));
+  for (const sel of [".dcv-hero", ".dcv-slots", ".dcv-ranks", ".dcv-rkc", ".dcv-scale", ".dcv-bar", ".dcv-sec", ".dcv-berries", ".dcv-pick"]) {
+    assert.ok(css.includes(sel), "css missing " + sel);
+  }
+  assert.match(css, /@media \(max-width: 560px\)/);
+  // 히어로: 자리 3개(맡긴·알·도우미) + 랭크 0~VI 스케일 7칸
+  assert.equal((card.match(/class="dcv-slot /g) || []).length, 3);
+  assert.equal((card.match(/class="dcv-rk dcv-rk--\d"/g) || []).length, 7);
+  // 랭크 0~VI 표 7개 × 7칸 = 49개 색 칩(머리글만), 값 셀은 그대로
+  assert.equal((card.match(/class="dcv-rkc dcv-rkc--\d"/g) || []).length, 49);
+  // 색 섹션 10개 + 랭크 0→V 스케일 바 6줄 + 추천 카드 4장 + 열매 칩 4개(로컬 아이콘)
+  assert.equal((card.match(/class="dcv-sec dcv-sec--/g) || []).length, 10);
+  assert.equal((card.match(/class="dcv-bar"/g) || []).length, 6);
+  assert.equal((card.match(/class="dcv-pick" style="--pc:/g) || []).length, 4);
+  assert.equal((card.match(/class="dcv-berries"/g) || []).length, 1);
+  assert.equal((card.match(/<img src="assets\/item-icons\/[a-z-]+\.png" alt="" loading="lazy">/g) || []).length, 4);
+  // 원본 표 11개는 dcv-rt(랭크 V·VI 열 강조) 안에 그대로
+  assert.equal((card.match(/class="dcv-rt"/g) || []).length, 7);
+  // dcv- 클래스는 이 카드 전용 — 다른 카드에는 없다
+  for (const other of content.cards.filter((c) => c.id !== "guide-daycare-v0640")) {
+    assert.ok(!other.html.includes("dcv-"), "dcv- class leaked into " + other.id);
+  }
+  for (const f of ["berry-oran.png", "berry-pecha.png", "berry-sitrus.png", "belue-berry.png"]) {
+    assert.ok(fs.existsSync(path.join(root, "assets/item-icons", f)), "berry icon missing: " + f);
+  }
+});
