@@ -79,9 +79,11 @@ test("새 카드가 #guide-update-notes 바로 뒤·#guide-type-top5 바로 위�
   assert.ok(stat.startsWith('<details class="gb-post ts-post" id="guide-type-stat-top5" data-guide-category="ranking">'));
   assert.ok(stat.includes('<span class="gb-post-meta"><span>랭킹</span><time datetime="2026-12-31">12/31</time></span>'));
   assert.ok(stat.includes("<strong>18타입 종합 스텟 TOP 5</strong>"));
-  assert.ok(stat.includes('<span class="gb-sub">실게임 v0.6.40 기준 · 18타입 × 5위 · 화력+내구 가중치 · 공포록 ON/OFF</span>'));
+  assert.ok(stat.includes('<span class="gb-sub">실게임 v0.6.40 기준 (v0.6.401 동일) · 18타입 × 5위 · 화력+내구 가중치 · 공포록 ON/OFF</span>'));
   assert.ok(stat.includes('<span class="gb-impact">v0.6.40</span>'));
   assert.ok(stat.includes("https://pokecatch-online.app/bundle/app.89f6c77a6f.js"));
+  assert.ok(stat.includes("https://pokecatch-online.app/bundle/app.95b6422fe0.js") && stat.includes("facbf5cb7b"));
+  assert.ok(stat.includes("변경 0건") && stat.includes("순위·점수는 v0.6.40과 같습니다"));
   assert.ok(stat.includes("4e68b45bee") && stat.includes("2026년 12월 31일 확인"));
   assert.ok(stat.includes("<code>type-stat-top5-data.json</code>") && stat.includes("<code>scripts/audit_type_stat_top5_v06354.js</code>"));
   assert.ok(index.includes('type-stat-top5.css?v=2026.12.30') && index.includes('type-stat-top5.js?v=2026.12.30'));

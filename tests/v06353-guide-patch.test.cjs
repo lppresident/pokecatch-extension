@@ -45,18 +45,20 @@ function count(text, needle) {
   return text.split(needle).length - 1;
 }
 
-test("#guide-patch-0640, #guide-patch-06354 and #guide-patch-06353 are the newest patch cards inside #guide-update-notes", () => {
+test("#guide-patch-06401, #guide-patch-0640, #guide-patch-06354 and #guide-patch-06353 are the newest patch cards inside #guide-update-notes", () => {
   const updateStart = index.indexOf('id="guide-update-notes"');
   const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-stat-top5"', updateStart));
   const listAt = updateBlock.indexOf('class="gb-body gb-update-list"');
   const firstInner = updateBlock.indexOf('<details class="gb-post"', listAt);
-  assert.ok(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-0640"), "0640 must be first inside the fold");
+  assert.ok(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-06401"), "06401 must be first inside the fold");
   const secondInner = updateBlock.indexOf('<details class="gb-post"', firstInner + 20);
-  assert.ok(updateBlock.slice(secondInner, secondInner + 120).includes("guide-patch-06354"), "06354 must be second inside the fold");
+  assert.ok(updateBlock.slice(secondInner, secondInner + 120).includes("guide-patch-0640"), "0640 must be second inside the fold");
   const thirdInner = updateBlock.indexOf('<details class="gb-post"', secondInner + 20);
-  assert.ok(updateBlock.slice(thirdInner, thirdInner + 120).includes("guide-patch-06353"), "06353 must be third inside the fold");
-  assert.ok(updateBlock.includes("패치 카드 21건"));
-  assert.ok(updateBlock.includes("v0.6.40(12/31)까지"));
+  assert.ok(updateBlock.slice(thirdInner, thirdInner + 120).includes("guide-patch-06354"), "06354 must be third inside the fold");
+  const fourthInner = updateBlock.indexOf('<details class="gb-post"', thirdInner + 20);
+  assert.ok(updateBlock.slice(fourthInner, fourthInner + 120).includes("guide-patch-06353"), "06353 must be fourth inside the fold");
+  assert.ok(updateBlock.includes("패치 카드 22건"));
+  assert.ok(updateBlock.includes("v0.6.401(12/31)까지"));
   assert.ok(updateBlock.includes('<time datetime="2026-12-31">12/31</time>'));
 
   const c353 = cardBlock("guide-patch-06353");

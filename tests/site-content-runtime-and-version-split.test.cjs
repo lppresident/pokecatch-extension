@@ -20,7 +20,7 @@ const boardJs = read("guide-board.js");
 //  · 콘텐츠만 추가 → 버전 범프 없음 / 사이트 코드 변경 → 사이트 버전(site-version.json)만 / 확장 코드 변경 → 확장 버전만.
 
 const PATCH_IDS = [
-  "guide-patch-0640", "guide-patch-06354", "guide-patch-06353", "guide-patch-06352", "guide-patch-06351", "guide-patch-notes",
+  "guide-patch-06401", "guide-patch-0640", "guide-patch-06354", "guide-patch-06353", "guide-patch-06352", "guide-patch-06351", "guide-patch-notes",
   "guide-patch-0635", "guide-patch-06342", "guide-patch-06341", "guide-patch-0634",
   "guide-patch-06332", "guide-patch-06331", "guide-patch-0633", "guide-patch-0632",
   "guide-patch-06313", "guide-patch-06312", "guide-patch-06230", "guide-patch-06292",
@@ -33,7 +33,7 @@ const GUIDE_IDS = [
   "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
 ];
 
-test("content/guide-board.json: 업데이트 노트 + 패치 카드 21장 + 공략 카드 16장, id 중복 없음", () => {
+test("content/guide-board.json: 업데이트 노트 + 패치 카드 22장 + 공략 카드 16장, id 중복 없음", () => {
   assert.equal(content.schemaVersion, 1);
   assert.ok(typeof content.updatedAt === "string" && content.updatedAt.length > 0);
   const cards = content.cards;
@@ -61,20 +61,20 @@ test("content/guide-board.json: 업데이트 노트 + 패치 카드 21장 + 공�
   }
   const updateNotes = cards.find((c) => c.id === "guide-update-notes");
   assert.ok(updateNotes.html.includes("<!--guide-children-->"));
-  assert.ok(updateNotes.html.includes("패치 카드 21건"));
+  assert.ok(updateNotes.html.includes("패치 카드 22건"));
   assert.ok(!nested.some((c) => c.html.includes("<!--guide-children-->")));
 });
 
 test("렌더 결과: details 261개 균형 유지, 카드 문구·순서 보존, index.html에는 카드 마크업이 없다", () => {
   const count = (s, needle) => s.split(needle).length - 1;
   assert.equal(count(composed, "<details"), count(rawIndex, "<details") + count(JSON.stringify(content.cards), "<details"));
-  // 합친 HTML의 게시판 부분은 카드 38장(중첩 패치 21 포함)을 그대로 담는다.
+  // 합친 HTML의 게시판 부분은 카드 39장(중첩 패치 22 포함)을 그대로 담는다.
   const postsStart = composed.indexOf('<div class="gb-posts">');
   const postsEnd = composed.indexOf('      </div>\n    </div>\n      <details class="gb-legacy fold">', postsStart);
   assert.ok(postsStart > 0 && postsEnd > postsStart);
   const postsHtml = composed.slice(postsStart, postsEnd);
   assert.ok(count(postsHtml, '<details class="gb-post') >= 36);
-  assert.ok(count(postsHtml, 'data-guide-category="patch"') >= 22, "outer + 21 patch cards");
+  assert.ok(count(postsHtml, 'data-guide-category="patch"') >= 23, "outer + 22 patch cards");
   assert.ok(count(postsHtml, 'data-guide-category="') >= 37);
   assert.ok(postsHtml.includes("새 패치 카드는 이 #guide-update-notes 안 맨 위"));
   assert.ok(postsHtml.includes("144건") && postsHtml.includes("v0.6.354"));

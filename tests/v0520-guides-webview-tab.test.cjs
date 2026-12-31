@@ -163,7 +163,7 @@ test("확장 CSP·매니페스트: frame 제한 없음(iframe 허용), host_perm
   assert.ok(!/tabs:\s*\{[^}]*create/.test(safari));
 });
 
-test("native Safari guide includes current site cards, supports filtering, and expands sanitized content", () => {
+test("native Safari guide includes the packaged site cards, supports filtering, and expands sanitized content", () => {
   function element(tag) {
     const listeners = {};
     return {tag, children:[], dataset:{}, value:"", attrs:{},
@@ -180,8 +180,18 @@ test("native Safari guide includes current site cards, supports filtering, and e
   vm.runInContext(dataSource + "\n" + native, ctx);
   const data = vm.runInContext("nativeGuideData", ctx);
   const site = JSON.parse(read("content/guide-board.json"));
-  assert.equal(data.cards.length,site.cards.length);
-  assert.equal(data.updatedAt,site.updatedAt);
+  // 사이트 콘텐츠만 단독 배포(버전 범프 없음)할 때는 확장에 패키징된 오프라인 스냅샷을 다시 굽지 않는다(scripts/verify-release.py).
+  // 스냅샷과 사이트 콘텐츠가 같은 시각이면 카드 목록까지 같아야 하고, 사이트가 더 새로우면 스냅샷은 유효한 이전 판이면 된다.
+  if (data.updatedAt === site.updatedAt) {
+    assert.equal(data.cards.length, site.cards.length);
+    assert.deepEqual(data.cards.map((card) => card.id), site.cards.map((card) => card.id));
+  } else {
+    assert.ok(data.cards.length >= 38, "packaged snapshot cards: " + data.cards.length);
+    assert.ok(Date.parse(data.updatedAt) <= Date.parse(site.updatedAt), "packaged snapshot must not be newer than site content");
+    for (const id of ["guide-update-notes", "guide-daycare-v0640", "guide-type-stat-top5", "guide-type-top5"]) {
+      assert.ok(data.cards.some((card) => card.id === id), "packaged snapshot missing " + id);
+    }
+  }
   assert.ok(data.cards.some(card => /<img[^>]+data-native-guide-img=/.test(card.body)));
   assert.ok(Object.values(data.art).every(uri => /^data:image\/(png|webp);base64,/.test(uri)));
   assert.ok(data.css.includes(".gb-post") && data.css.includes(".t5-card"));

@@ -70,16 +70,18 @@ test("v0.6.354 bundle evidence and version markers (v0.5.24) are recorded", () =
   assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.24<'));
 });
 
-test("#guide-patch-0640 is first and #guide-patch-06354 is the next patch card with a key-points box and section bullets", () => {
+test("#guide-patch-06401 is first, #guide-patch-0640 is next and #guide-patch-06354 follows with a key-points box and section bullets", () => {
   const updateStart = index.indexOf('id="guide-update-notes"');
   const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-stat-top5"', updateStart));
   const listAt = updateBlock.indexOf('class="gb-body gb-update-list"');
   const firstInner = updateBlock.indexOf('<details class="gb-post"', listAt);
-  assert.ok(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-0640"), "0640 must be first inside the fold");
-  const nextInner = updateBlock.indexOf('<details class="gb-post"', firstInner + 20);
+  assert.ok(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-06401"), "06401 must be first inside the fold");
+  const secondInner = updateBlock.indexOf('<details class="gb-post"', firstInner + 20);
+  assert.ok(updateBlock.slice(secondInner, secondInner + 120).includes("guide-patch-0640"), "0640 must follow 06401 inside the fold");
+  const nextInner = updateBlock.indexOf('<details class="gb-post"', secondInner + 20);
   assert.ok(updateBlock.slice(nextInner, nextInner + 120).includes("guide-patch-06354"), "06354 must follow 0640 inside the fold");
-  assert.ok(updateBlock.includes("패치 카드 21건"));
-  assert.ok(updateBlock.includes("v0.6.40(12/31)까지"));
+  assert.ok(updateBlock.includes("패치 카드 22건"));
+  assert.ok(updateBlock.includes("v0.6.401(12/31)까지"));
 
   const card = cardBlock("guide-patch-06354");
   assert.ok(card.includes('data-guide-category="patch"'));
