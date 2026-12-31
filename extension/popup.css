@@ -450,6 +450,22 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #mega-rotation-content li > small { margin-inline-start: 5px; color: var(--muted); }
 #mega-rotation-content li .mega-rotation-state { color: var(--amber); }
 #mega-rotation-content .mega-rotation-clock { font-variant-numeric: tabular-nums; }
+#legend-mega-raid {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 0 0 7px;
+  padding: 4px 8px;
+  font-size: .84rem;
+  overflow-wrap: anywhere;
+}
+#legend-mega-raid > summary { cursor: pointer; min-height: 28px; padding: 4px 0; color: var(--blue); font-weight: 650; }
+#legend-mega-raid h3 { margin: 6px 0 3px; color: var(--ink); font-size: .84rem; }
+#legend-mega-raid-content p { color: var(--muted); margin: 3px 0; }
+#legend-mega-raid-content :is(ol,ul) { margin: 0 0 6px; padding-inline-start: 17px; }
+#legend-mega-raid-content li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+#legend-mega-raid-content li > small { margin-inline-start: 5px; color: var(--muted); }
+#legend-mega-raid-content .legend-mega-raid-path { margin: 1px 0 0; }
+#legend-mega-raid-content .legend-mega-raid-status { color: var(--amber); }
 
 
 #exp-daily-note { margin: 5px 0 0; }

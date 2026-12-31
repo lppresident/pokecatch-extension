@@ -176,7 +176,8 @@ function renderEventRules() {
   const screen = game?.screen;
   const detail = mode === "capture" && screen?.megaStone && supplementalOptions.megaInfo ? megaStoneRatesLabel(screen.megaStone.rates) :
     mode === "capture" && screen?.worldBoss ? "포획전 · 승리당 볼 1개 · 1% (열매·게이지 미적용)" :
-    mode === "capture" && screen?.legendaryMega ? "승리당 볼 1개 · 포획 확률 1%" :
+    mode === "capture" && screen?.legendaryMega ? legendMegaRaidRuleLine(screen, mode) :
+    mode === "elite" && screen?.legendaryMega ? legendMegaRaidRuleLine(screen, mode) :
     mode === "elite" && screen?.chroma ? screen.chroma === 2 ? "이로치 포획 · 볼당 1% · 열매·게이지 미적용"
       : "이로치 엘리트전 · 승리 후 포획 레이드 해금" :
     dailyEventModes.includes(mode) && screen?.runs ? `오늘 사용 ${screen.runs.used}/${screen.runs.limit}회` : "";
@@ -431,6 +432,7 @@ function disconnectGame(statusText) {
   renderExpeditionPreview(null);
   renderAdventureRewards(null);
   megaRotation.render(null);
+  legendMegaRaidPanel.render(null);
   const friendLendSummary = $("#friend-lend-summary");
   if (friendLendSummary) { friendLendSummary.hidden = true; friendLendSummary.replaceChildren(); }
 }
@@ -504,6 +506,7 @@ async function readGame(force) {
     liveNext = next;
     syncFarmMeter(tab);
     megaRotation.render(next.megaRotation);
+    await legendMegaRaidPanel.refresh(tab);
     if (next.unchanged) {
       const floorChanged = JSON.stringify(game.expeditionPreview?.currentFloors) !== JSON.stringify(next.expeditionPreview?.currentFloors);
       game.expeditionPreview = next.expeditionPreview;

@@ -205,6 +205,7 @@ function popupHarness({pinned, tabId = 1}) {
     attachedGameTab: null, inlineDailyRegion: null,
     zoneRegions: {}, simulationData: {progress: []}, shinyDexData: null, timedMegaRaids: {}, farmLeagueStarts: {}, adventureItemData: {},
     megaRotation: {enabled: () => false, render() {}},
+    legendMegaRaidPanel: {refresh: async () => null, render() {}},
     readGameRoster: roster.roster,
     fixedSimulationActive: true,
     get fixedBoss() { return state.pinned?.target ?? null; },
