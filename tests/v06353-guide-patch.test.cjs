@@ -109,8 +109,8 @@ test("#guide-battle-tower-forms infographic card sits at the top right below #gu
   assert.ok(block.startsWith('<details class="gb-post" id="guide-battle-tower-forms" data-guide-category="tower"'));
   const summary = block.slice(0, block.indexOf("</summary>") + 10);
   assert.ok(summary.includes("<strong>배틀타워 폼 가이드 — 어떤 폼이 탑에 오르나</strong>"));
-  assert.ok(summary.includes('<time datetime="2026-12-29">12/29</time>'));
-  assert.ok(summary.includes('<span class="gb-impact">v0.6.353</span>'));
+  assert.ok(summary.includes('<time datetime="2026-12-31">12/31</time>'));
+  assert.ok(summary.includes('<span class="gb-impact">v0.6.401</span>'));
   assert.ok(summary.includes('<span class="gb-expand"'));
   const body = block.slice(block.indexOf('<div class="gb-body">'));
   assert.ok(body.includes('class="gv-banner"'));
@@ -131,7 +131,7 @@ test("#guide-battle-tower-forms infographic card sits at the top right below #gu
   assert.equal(count(block, 'class="gv-kpi"'), 6, "3 core rules + 3 floor-level boxes");
   assert.equal(count(block, 'class="gv-warn"'), 1, "banned-elsewhere callout");
   assert.equal(count(block, 'class="gv-notes"'), 1);
-  for (const text of ["가장 강한 1마리", "같은 종은 한 자리", "대체 불가", "아르세우스는 1자리", "다른 팀에서는 금지", "폼마다 각자 한 자리", "6마리 선발", "Lv.100", "28층", "HP는 층 사이에 회복되지 않습니다", "고유(unique)", "키우미집"]) {
+  for (const text of ["가장 강한 1마리", "같은 종은 한 자리", "대체 불가", "아르세우스는 1자리", "다른 팀에서는 금지", "폼마다 각자 한 자리", "6마리 선발", "Lv.100", "28층", "HP는 층 사이에 회복되지 않습니다", "고유(unique)", "키우미집", "201층부터", "211층부터", "221층부터", "TOWER.SHINY", "능력치 15%"]) {
     assert.ok(block.includes(text), "infographic missing " + text);
   }
   for (const species of ["테오키스", "게노세크트", "기라티나", "토네로스", "볼트로스", "랜드로스", "쉐이미", "메로에타", "로토무", "큐레무", "후파"]) {

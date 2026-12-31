@@ -65,7 +65,7 @@ test("eight cards keep their summaries, ids, categories and source links while g
     "guide-rare-uncommon": ["ranking", "조금 드묾·드묾 랭크업 TOP 10"],
     "guide-underground-teams": ["underground", "지하통로 테마별 베스트 팀 (v0.6.33)"],
     "guide-mega-raids": ["training", "메가 레이드 10종 — 메가스톤 획득처"],
-    "guide-arceus-boss": ["training", "아르세우스 월드보스 가이드 (v0.6.33)"],
+    "guide-arceus-boss": ["training", "아르세우스 월드보스 가이드 (v0.6.401)"],
     "guide-candy-rankup": ["training", "랭크업 사탕 선택 — 경험사탕 특대 vs 이상한사탕"],
   };
   for (const id of CARDS) {
@@ -74,7 +74,7 @@ test("eight cards keep their summaries, ids, categories and source links while g
     assert.ok(block.startsWith('<details class="gb-post" id="' + id + '" data-guide-category="' + category + '"'), id + " opener unchanged");
     const summary = block.slice(0, block.indexOf("</summary>") + 10);
     assert.ok(summary.includes("<strong>" + title + "</strong>"), id + " summary title unchanged");
-    assert.ok(summary.includes('<time datetime="2026-12-28">12/28</time>'), id + " date");
+    assert.ok(summary.includes('<time datetime="2026-12-28">12/28</time>') || summary.includes('<time datetime="2026-12-31">12/31</time>'), id + " date");
     assert.ok(summary.includes('<span class="gb-expand"'), id + " expand arrow kept");
     const body = block.slice(block.indexOf('<div class="gb-body">'));
     assert.ok(body.includes('class="gv-banner"'), id + " banner");
@@ -170,8 +170,9 @@ test("underground teams shows 6 theme cards with megas/no-mega rows, attack/sp-a
   assert.equal(count(block, 'class="gv-member"'), 36);
   assert.equal(count(block, 'class="gv-member"'), count(block, 'class="gv-taste is-'));
   assert.equal(count(block, '<em class="gv-best">best</em>'), 3, "침수·화산·고대 best");
-  assert.ok(block.includes('class="gv-warn"') && block.includes("현재 게임은 v0.6.35"));
+  assert.ok(block.includes('class="gv-warn"') && block.includes("현재 게임은 v0.6.401"));
   assert.ok(block.includes("v0.6.33 기준 <strong>6개 테마</strong>"));
+  assert.ok(block.includes("v0.6.40 보상 변경"));
   assert.ok(block.includes("수풀·공업·빙결·유골·아지트·운석"));
   assert.ok(block.includes("12개 구역") && block.includes('href="#guide-underground-top10"'));
   assert.ok(block.includes("<b>375</b>") && block.includes("<b>352</b>") && block.includes("<b>355</b>"));
@@ -194,11 +195,14 @@ test("mega raids card has a 5-KPI strip, 10 raid cards with weather badges, extr
   assert.ok(block.includes('data-guide-pokemon="메가얼음귀신"'));
 });
 
-test("arceus world boss splits shield and catch phases, six first attackers and 24/25/26s fighting teams", () => {
+test("arceus world boss splits first shield, catch, second shield and Elite I-V, with six first attackers and 24/25/26s fighting teams", () => {
   const block = cardBlock("guide-arceus-boss");
-  assert.equal(count(block, 'class="gv-kpi"'), 6);
-  assert.equal(count(block, 'class="gv-phase"'), 2);
-  assert.equal(count(block, 'class="gv-stepnum"'), 2);
+  assert.equal(count(block, 'class="gv-kpi"'), 10, "6 top KPIs + 4 Arceus-team KPIs");
+  assert.equal(count(block, 'class="gv-phase"'), 4);
+  assert.equal(count(block, 'class="gv-stepnum"'), 4);
+  for (const text of ["2차 방패", "3줄", "×1.5", "4연속", "지존의 주얼", "색이 다른 아르세우스", "godStat", "+20%", "적응", "신들의 신", "심판의뭉치", "11,867", "12,970"]) {
+    assert.ok(block.includes(text), "v0.6.401 arceus rule missing: " + text);
+  }
   assert.equal(count(block, 'class="gv-arceus-team '), 3);
   assert.equal(count(block, 'class="gv-team6"'), 3);
   const teams = block.split('class="gv-team6"').slice(1).map((x) => x.slice(0, x.indexOf("</ol>")));
