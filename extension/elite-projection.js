@@ -82,11 +82,12 @@ function projectionMember(settings, index, registered) {
   return {id, profile, rosterIndex: -(index + 1), level:100,
     rank:Math.max(0, Math.min(5, Number.isInteger(Number(settings.rank)) ? Number(settings.rank) : 5)),
     shiny, shinyBonus:shiny ? projectionShinyBonus(id, registered) : undefined,
-    statMult:1, taste:projectionNormalizeTaste(id, settings.taste), bannedMoves:[]};
+    statMult:1, godStat:(id === 493 || id >= 49301 && id <= 49317) && Number.isFinite(Number(settings.godStat)) ? Math.max(0, Math.min(.2, Number(settings.godStat))) : 0,
+    taste:projectionNormalizeTaste(id, settings.taste), bannedMoves:[]};
 }
 
-function projectionAllMembers({shiny = false, maxTaste = false, registered} = {}) {
-  return projectionDex(true).map(({id}, index) => projectionMember({id, rank:5, shiny,
+function projectionAllMembers({shiny = false, maxTaste = false, registered, godStat = 0} = {}) {
+  return projectionDex(true).map(({id}, index) => projectionMember({id, rank:5, shiny, godStat,
     taste:maxTaste ? projectionMaxTaste(id) : null}, index, registered));
 }
 
@@ -95,10 +96,17 @@ function projectionTeamError(members, requireFull = true, context = null) {
   if (members.length > 6) return "최대 6마리까지 편성할 수 있어요.";
   if (context?.worldBoss) {
     if (members.some(mon => mon.lent)) return "월드보스에는 친구 대여 포켓몬을 사용할 수 없어요.";
+    // v0.6.40: Game.can(mon, "zone", 493) — no Arceus form can fight Arceus (capture, shield or elite).
+    if (members.some(mon => arceusBaseOf(mon.id) === 493)) return "아르세우스는 아르세우스와 싸울 수 없어요.";
     for (const [index, mon] of members.entries()) {
-      if (members.slice(0, index).some(other =>
-        (mon.rosterIndex != null && mon.rosterIndex === other.rosterIndex) || !expeditionCompatible(mon, other)))
-        return "같은 개체·폼 또는 함께 출전할 수 없는 조합이 있어요.";
+      for (const other of members.slice(0, index)) {
+        // World boss elite I~V / chroma are ordinary elite battles: one legendary/mega, species apart.
+        if (context.mode === "elite" && mon.profile.legendary && other.profile.legendary) return "전설·환상은 최대 1마리만 출전할 수 있어요.";
+        if (context.mode === "elite" && mon.profile.mega && other.profile.mega) return "메가·원시폼은 최대 1마리만 출전할 수 있어요.";
+        if ((mon.rosterIndex != null && mon.rosterIndex === other.rosterIndex) || !expeditionCompatible(mon, other) ||
+            context.mode === "elite" && !teamSpeciesCompatible(mon, other))
+          return "같은 개체·폼 또는 함께 출전할 수 없는 조합이 있어요.";
+      }
     }
     return null;
   }

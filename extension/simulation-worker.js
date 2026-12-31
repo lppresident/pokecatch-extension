@@ -719,7 +719,7 @@ const expeditionOrderPermutations = [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1],
 
 function expeditionCurrentCombatKey(mon) {
   return [mon.id, mon.level, mon.rank ?? 0, Boolean(mon.shiny), mon.shinyBonus ?? null,
-    Boolean(mon.shinyBonusEstimated), mon.statMult ?? 1, mon.taste ?? null,
+    Boolean(mon.shinyBonusEstimated), mon.statMult ?? 1, mon.godStat ?? 0, mon.taste ?? null,
     Array.isArray(mon.bannedMoves) ? mon.bannedMoves : [], Boolean(mon.lent), mon.lootBonus ?? 0];
 }
 // Ordered identity for the cache key. Exploring teams carry their UID; a roster
@@ -1552,6 +1552,7 @@ function rankFiveFillBenchmark(options) {
 }
 function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeTypes, threat, elite, worldBoss = false, compare, run, trials, deep, progress}) {
   const size = 6;
+  const scoreTargets = Array.isArray(threat?.phases) && threat.phases.length ? threat.phases.map(({type}) => [type]) : [foeTypes];
   const emptyCount = emptySlots.length;
   if (emptyCount < 1 || emptyCount > 5 || fixedEntries.length + emptyCount !== size) {
     return {combos: [], compared: 0, fillMembers: []};
@@ -1584,7 +1585,7 @@ function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeT
   for (const [index, entry] of pool.entries()) {
     if (index % 12 === 0) progress(0, index, pool.length);
     scored.push({entry, clone: yield* runRaidTask(run, Array(size).fill(entry), screenTrials),
-      heuristic: scoreCandidate({...entry.mon, rank: eliteEffectiveRank(entry.mon.rank, threat.tier)}, [foeTypes], true, threat, elite)});
+      heuristic: scoreCandidate({...entry.mon, rank: eliteEffectiveRank(entry.mon.rank, threat.tier)}, scoreTargets, true, threat, elite)});
     yield;
   }
   progress(0, pool.length, pool.length);
@@ -1699,6 +1700,9 @@ function raidBenchmarks(kind, candidates, threat, screen, level100, growthSettin
 }
 function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthSettings, deep = false, progressContext = {}) {
   const {target, foeTypes, tier} = threat;
+  // v0.6.40: a 3-type Arceus elite switches type at the 2/3 and 1/3 HP lines; score
+  // candidates against each of the three types separately (average coverage, worst case).
+  const scoreTargets = Array.isArray(threat.phases) && threat.phases.length ? threat.phases.map(({type}) => [type]) : [foeTypes];
   // v0.5.6 (issue #76): includeMega OFF면 탐색 후보에서 메가·원시폼(profile.mega)과
   // 보유 개체의 메가진화 폼(raidFormEntries)을 뺀다. 사용자가 직접 고정한 자리
   // (exactProjection·fillProjection 의 fixedEntries·currentTeam)는 그대로 계산한다.
@@ -1722,11 +1726,30 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   const boss = fighter({id: screen.target, profile: {...target, types: foeTypes}, level: cap, rank: tier ?? 0,
     shiny: regional || Boolean(screen.chroma || timedRaid && screen.megaShiny),
     shinyBonus: screen.chroma ? 0.15 : .1}, false, tier);
+  // v0.6.40 Arceus world boss elite/chroma uses the 3-type hpx coefficients
+  // ([chromaHP, eliteHP, chromaPower, elitePower], default [1.28, 1.64, 1.18, 1.27]) with the
+  // world-boss step tables _e / Oe; the single-form path multiplies ELITE_ADJ × _e / Oe.
+  const arceusElite = elite && Boolean(screen.worldBoss || arceusBaseOf(screen.target) === 493);
+  const arceusTrio = arceusElite && Array.isArray(screen.trio) && new Set(screen.trio).size === 3 && screen.trio.length === 3
+    ? {types: screen.trio.filter((type) => arceusPlateForm(type)).slice(0, 3),
+       hpx: (Array.isArray(screen.trioHpx) && screen.trioHpx.length === 4 && screen.trioHpx.every(value => Number.isFinite(Number(value)) && Number(value) > 0) ? screen.trioHpx : arceusRules.DEFAULT_HPX)
+         .map((value) => Number(value) || 0)}
+    : null;
   let battleOptions;
   if (elite) {
     boss.hp = Math.floor(boss.stats.hp * raidLevelHp(cap) * 4.5 * 2.7 * hpFactor * shinyHp);
     battleOptions = {power: powerFactor * shinyPower};
-    if (screen.legendaryMega) {
+    if (arceusElite) {
+      const step = screen.chroma ? arceusRules.HP_STEP.length - 1 : Math.max(1, Math.min(5, Number(tier) || 1)) - 1;
+      const hpx = arceusTrio && arceusTrio.types.length === 3 ? arceusTrio.hpx : null;
+      const hpPower = hpx ? (screen.chroma ? hpx[0] : hpx[1]) * arceusRules.HP_STEP[step]
+        : arceusRules.ELITE_BASE_HP * hpFactor * shinyHp * arceusRules.HP_STEP[step];
+      const powerPower = hpx ? (screen.chroma ? hpx[2] : hpx[3]) * arceusRules.POWER_STEP[step]
+        : powerFactor * shinyPower * arceusRules.POWER_STEP[step];
+      boss.hp = Math.floor(boss.stats.hp * raidLevelHp(cap) * 4.5 * hpPower);
+      battleOptions = {power: powerPower, burst: "judgment"};
+      if (hpx) battleOptions.trio = arceusTrio.types.map((type) => ({id: arceusPlateForm(type), type}));
+    } else if (screen.legendaryMega) {
       battleOptions.burst = threat.rage?.key;
       battleOptions.weather = legendaryMegaWeatherDamage[screen.target] ?? {};
     }
@@ -1818,7 +1841,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
       size, compatible, compare: raidGrowthCompare, battle: bench, battleTask: benchTask, previewCount: 10,
       supported: (id) => Boolean(eliteRulesData.learned[id]?.some(([, move]) => eliteRulesData.moves[move]?.power)),
       score: (mon) => scoreCandidate({...project(mon), rank: eliteEffectiveRank(mon.rank, tier)},
-        [foeTypes], false, threat, elite),
+        scoreTargets, false, threat, elite),
       context: {kind, tier, cap, regional, allyCount: allies.length},
     });
   }
@@ -1896,7 +1919,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     if (fromRows.length === size) break;
   }
 
-  const heuristic = elite ? elitePlan(pool.map(({mon}) => mon), foeTypes, {threat}) : null;
+  const heuristic = elite ? elitePlan(pool.map(({mon}) => mon), scoreTargets.length > 1 ? scoreTargets : foeTypes, {threat}) : null;
   const proposed = heuristic?.team.map((mon) => byMon.get(mon)) ?? fromRows;
   const base = proposed.every((entry, index) => proposed.slice(0, index).every((other) => compatible(entry, other)))
     ? proposed : fromRows;

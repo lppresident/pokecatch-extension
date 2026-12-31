@@ -40,9 +40,12 @@ function eliteEffectiveRank(rank, tier) {
 }
 
 function battleStats(mon, assumeLevel100 = false) {
-  const { profile, rank, shiny, shinyBonus = .1, statMult = 1, taste } = mon;
+  const { profile, rank, shiny, shinyBonus = .1, statMult = 1, taste, godStat = 0 } = mon;
   const level = assumeLevel100 ? 100 : mon.level;
-  const boost = (shiny ? 1 + shinyBonus : 1) * statMult * 1.15 ** rank;
+  // v0.6.40: ge(M) = (1 + shinyStat) * (1 + godStat) * statMult * 1.15 ** rank. godStat is the
+  // Arceus "신들의 신" bonus (+1% per distinct rank V form, +20% with all 18) and multiplies
+  // the other bonuses rather than adding to them.
+  const boost = (shiny ? 1 + shinyBonus : 1) * (1 + (Number(godStat) || 0)) * statMult * 1.15 ** rank;
   return Object.fromEntries(Object.entries(profile.stats).map(([key, base]) => {
     const scaled = Math.floor(2 * base * level / 100);
     if (key === "hp") return [key, Math.floor((scaled + level + 10) * boost)];
@@ -114,12 +117,15 @@ function topTeam(candidates, targets, { count, elite = false, assumeLevel100 = f
 }
 
 function elitePlan(candidates, target, {assumeLevel100 = false, threat = null} = {}) {
+  // A 3-type Arceus passes [[typeA], [typeB], [typeC]]; a normal opponent passes one type array.
+  const targets = Array.isArray(target) && Array.isArray(target[0]) ? target : [target];
+  const targetTypes = targets.flat();
   const entries = candidates.map((mon) => {
     const combatant = {...mon, rank: eliteEffectiveRank(mon.rank, threat?.tier)};
     return {
       mon,
-      score: scoreCandidate(combatant, [target], assumeLevel100, threat, true),
-      odds: statusOdds(combatant, target, assumeLevel100, threat),
+      score: scoreCandidate(combatant, targets, assumeLevel100, threat, true),
+      odds: statusOdds(combatant, targetTypes, assumeLevel100, threat),
     };
   });
   const legal = (team, {mon}) => team.every((entry) => eliteTeamCompatible(entry.mon, mon));

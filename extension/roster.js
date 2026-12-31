@@ -625,6 +625,28 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const arceusPicker = picker && (pickerTarget === 493 || pickerSprite?.id === 493) &&
     !teamHeader?.querySelector(".wb-leg");
   const arceusOpen = adventure?.zone?.id === 493 || (!picker && arceusCaptureView) || arceusPicker;
+  // ---- v0.6.40 Arceus (world boss) helpers. readGameRoster is serialized by
+  // chrome.scripting.executeScript, so everything it uses lives inside this function. ----
+  const arceusTypeKeys = new Set(["normal", "fire", "water", "grass", "electric", "ice", "fighting",
+    "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"]);
+  const isArceusId = (id) => id === 493 || (id >= 49301 && id <= 49317);
+  // WorldBoss.trio(): the 3 second-shield types once all are revealed. Prefer the live view
+  // (.wb-capv .mp-chips type badges; unknown ones carry .wb-unk and no data-type), then the
+  // save's wb.fight snapshot (only while it belongs to the current edition window).
+  function readArceusTrio(view, world) {
+    const badges = [...(view?.querySelectorAll(".mp-chips .type") ?? [])];
+    const dom = badges.filter((badge) => !badge.classList.contains("wb-unk") && arceusTypeKeys.has(badge.dataset.type))
+      .map((badge) => badge.dataset.type);
+    const fight = world?.fight;
+    const current = Number(fight?.fallAt) > 0 && Date.now() < Number(fight.fallAt) + 7 * 86400000;
+    const saved = fight?.types;
+    const validSaved = current && Array.isArray(saved) && saved.length === 3 && new Set(saved).size === 3 && saved.every((type) => arceusTypeKeys.has(type));
+    const rawHpx = validSaved && Array.isArray(fight.hpx) && fight.hpx.length === 4 ? fight.hpx.map(Number) : null;
+    const hpx = rawHpx?.every((value) => Number.isFinite(value) && value > 0) ? rawHpx : null;
+    if (badges.length === 3 && dom.length === 3 && new Set(dom).size === 3) return {types: dom, hpx: validSaved && dom.every(type => saved.includes(type)) ? hpx : null};
+    if (validSaved) return {types: saved.slice(), hpx};
+    return null;
+  }
   if (towerOpen) {
     const now = new Date();
     const monday = now.getUTCDate() - (now.getUTCDay() + 6) % 7;
@@ -634,8 +656,26 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const world = state.wb;
     const recentFight = world?.fight && world.fight.n === world.tryEd && Date.now() < world.fight.fallAt + 86400000;
     const throws = recentFight && world.tryEd !== world.caught ? Number(state.legTries?.[493]) || 0 : 0;
-    screen = {mode: "capture", worldBoss: true, encounter: "zone", zone: 493, target: 493, level: 100, size: 6, throws,
-      worldBossPicker: Boolean(arceusPicker), title:"아르세우스"};
+    // v0.6.40: .wb-capv now renders the capture fight, the second shield, Arceus elite I~V and the
+    // chroma capture alike. [data-wbz-elite="1".."5"] is the elite stage, "6" the chroma capture;
+    // inside the adventure zone adv.zone carries elite/chroma (id 493).
+    const wbEliteButton = arceusCaptureView?.querySelector("[data-wbz-elite]");
+    const wbEliteValue = wbEliteButton ? Number(wbEliteButton.dataset.wbzElite) : 0;
+    const zoneState = adventure?.zone?.id === 493 ? adventure.zone : null;
+    const zoneElite = Number(zoneState?.elite) || 0;
+    const zoneChroma = Boolean(zoneState?.chroma);
+    const arceusChroma = wbEliteValue === 6 || zoneChroma;
+    const arceusTier = zoneElite >= 1 && zoneElite <= 5 ? zoneElite
+      : wbEliteValue >= 1 && wbEliteValue <= 5 ? wbEliteValue : 0;
+    const arceusEliteMode = arceusTier >= 1 && arceusTier <= 5 || arceusChroma;
+    screen = arceusEliteMode
+      ? {mode: "elite", worldBoss: true, encounter: "zone", zone: 493, target: 493, level: 100, size: 6,
+        tier: arceusTier >= 1 && arceusTier <= 5 ? arceusTier : 5, chroma: arceusChroma ? 2 : null, throws,
+        worldBossPicker: Boolean(arceusPicker), title:"아르세우스"}
+      : {mode: "capture", worldBoss: true, encounter: "zone", zone: 493, target: 493, level: 100, size: 6, throws,
+        worldBossPicker: Boolean(arceusPicker), title:"아르세우스"};
+    const trio = readArceusTrio(arceusCaptureView, world);
+    if (trio) { screen.trio = trio.types; if (trio.hpx) screen.trioHpx = trio.hpx; }
     const road = adventure?.zone?.id === 493 && !picker ? state.road : null;
     const saved = road?.length ? road : state.eventTeams?.["zone:493"];
     screen.usesAdventureTeam = !saved?.length;
@@ -917,6 +957,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       tier:fixed.tier, chroma:fixed.chroma ?? null, legendaryMega:Boolean(fixed.legendaryMega),
       worldBoss:Boolean(fixed.worldBoss), level:100, size:6, encounter:"zone", region:fixed.region, fixed:true, title:fixed.title,
       night: nightLegendZones.has(Number(fixed.zone ?? fixed.target)), again: Boolean(fixed.again)};
+    // v0.6.40: a pinned world-boss elite also needs the week's 3 types when the save knows them.
+    if (fixed.worldBoss) {
+      const trio = readArceusTrio(raidView?.querySelector(".wb-capv") ?? null, state.wb);
+      if (trio) { screen.trio = trio.types; if (trio.hpx) screen.trioHpx = trio.hpx; }
+    }
     const saved = state.eventTeams?.[`zone:${screen.zone}`];
     screen.usesAdventureTeam = !Array.isArray(saved) || !saved.length;
     selectedTeam = screen.usesAdventureTeam ? state.team ?? [] : saved;
@@ -1611,6 +1656,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen?.tier, screen?.chroma, screen?.night, screen?.leagueStart ?? screen?.chapter, screen?.region, screen?.timedMega,
     screen?.megaShiny, screen?.legendaryMega, screen?.worldBoss, screen?.fixed, screen?.day, screen?.type, screen?.taste, screen?.running, screen?.week,
     screen?.from, screen?.level, screen?.size, screen?.encounter, screen?.megaInChapter, screen?.types, screen?.moves,
+    screen?.trio, screen?.trioHpx,
     screen?.battleWeather, screen?.battleWeatherKey, screen?.raidWeather, screen?.raidWeatherKey,
     screen?.raidPower, screen?.raidHpPower, screen?.raidAllies,
     state.autoSwitch !== false, dexEnd,
@@ -1809,8 +1855,28 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const projectionMons = screen?.mode === "elite" || screen?.legendaryMega
     ? [...(state.pension?.mons ?? []).map(entry => entry?.mon), ...slots.flatMap(slot => slot.mons ?? [])] : [];
   const projectionUids = new Set(projectionMons.map(mon => mon?.uid));
-  const eliteRegion = screen?.legendaryMega ? "kalos" : screen?.fixed ? screen.region :
+  const eliteRegion = screen?.legendaryMega ? "kalos" : screen?.worldBoss ? "sinnoh" : screen?.fixed ? screen.region :
     state.adv?.zone?.region ?? (state.link?.side === "to" ? state.link?.to : state.link?.from);
+  // ---- v0.6.40 Arceus: godStat (“신들의 신” +1%/rank V form, 18 → 20%) and the
+  // same-colour world-boss locks (a form that went on an expedition or used today's
+  // expedition locks every Arceus form of the same shiny state — game ne() / godOut()). ----
+  const arceusRankFive = new Set();
+  const arceusUsedShiny = new Set();
+  const arceusAwayShiny = new Set();
+  for (const row of [...roster, ...slots.flatMap((slot) => slot.mons ?? []), ...tradeMons,
+      ...(state.pension?.mons ?? []).map((entry) => entry?.mon)]) {
+    if (!row || typeof row !== "object") continue;
+    const compressed = Array.isArray(row);
+    const extras = compressed ? row[7] ?? {} : row;
+    const uid = compressed ? row[0] : row.uid;
+    const id = Number(compressed ? row[1] : row.id);
+    if (!isArceusId(id)) continue;
+    const shiny = Boolean(extras.shiny);
+    if (!String(uid).startsWith("f:") && !row.lent && !extras.lent && (Number(extras.rank) || 0) >= 5) arceusRankFive.add(id);
+    if (active.has(uid)) arceusAwayShiny.add(shiny);
+    if (Object.hasOwn(used, uid) && used[uid]) arceusUsedShiny.add(shiny);
+  }
+  const arceusGodStat = arceusRankFive.size >= 18 ? 0.2 : arceusRankFive.size * 0.01;
   const towerRead = new Set();
   for (const row of [...roster, ...towerMons, ...projectionMons]) {
     if (!row || typeof row !== "object") continue;
@@ -1825,8 +1891,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     if (typeof uid !== "string" || !Number.isInteger(id) || !Number.isInteger(level) || level < 1 || level > 100) continue;
     if (towerRead.has(uid)) continue;
     towerRead.add(uid);
-    const usedToday = Object.hasOwn(used, uid) && Boolean(used[uid]);
-    const away = active.has(uid) || candy.has(uid) || tradeUids.has(uid) || projectionUids.has(uid);
+    const usedToday = (Object.hasOwn(used, uid) && Boolean(used[uid])) ||
+      (isArceusId(id) && arceusUsedShiny.has(Boolean(extras.shiny)));
+    const away = active.has(uid) || candy.has(uid) || tradeUids.has(uid) || projectionUids.has(uid) ||
+      (isArceusId(id) && arceusAwayShiny.has(Boolean(extras.shiny)));
     if (Array.isArray(selectedTeam)) comparison.set(uid, captured.length);
     if (reserved.has(uid)) expeditionMembers.set(uid, captured.length);
     const tasteStats = ["atk", "def", "spa", "spd", "spe"];
@@ -1860,6 +1928,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       eventEligible: (!away || screen?.mode === "candy" && selectedTeam.includes(uid) && !active.has(uid) && !tradeUids.has(uid)) &&
         (screen?.mode === "daily-raid" || eligibleRegion(region, state.link?.from)),
       captureEligible: !away && (!captureRegion || eligibleRegion(region, captureRegion)),
+      // v0.6.40: 아르세우스는 아르세우스와 싸울 수 없어요 (Game.can zone 493) — world boss 전 모드 제외.
+      ...(screen?.worldBoss && isArceusId(id) ? {elite: false, eliteProjection: false, captureEligible: false} : {}),
+      // 신들의 신: 랭크 V 아르세우스 폼 수 ×1% (18폼이면 20%) — 색·랭크와 곱연산.
+      ...(isArceusId(id) && !String(uid).startsWith("f:") && !row.lent && !extras.lent ? {godStat: arceusGodStat} : {}),
     });
   }
 
@@ -1954,6 +2026,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
         rankKnown: extras.rank !== undefined && extras.rank !== null && extras.rank !== "" && Number.isFinite(Number(extras.rank)),
         shiny, shinyBonus,
         ...(borrowed ? {shinyBonusEstimated} : {}), statMult, taste,
+        ...(!borrowed && isArceusId(id) ? {godStat: arceusGodStat} : {}),
         reservedBays: [], bannedMoves: Array.isArray(extras.ban) ? extras.ban.filter((key) => typeof key === "string") : [],
         usedToday: false, away: false, raidActive: false, tower: false, farmEligible: false,
         expedition: false, eliteLeague: false, elite: false, eliteProjection: false, eventEligible: false, captureEligible: false,
@@ -2023,7 +2096,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const key = JSON.stringify(["expedition-current-v1", dexEnd, state.autoSwitch !== false,
       rows.map((row) => [row.bay, row.busy, row.theme, row.reason,
         row.members.map((mon) => [mon.guideUid, mon.id, mon.level, mon.rank, Boolean(mon.shiny),
-          mon.shinyBonus ?? null, Boolean(mon.shinyBonusEstimated), mon.statMult ?? 1, mon.taste ?? null,
+          mon.shinyBonus ?? null, Boolean(mon.shinyBonusEstimated), mon.statMult ?? 1, mon.godStat ?? 0, mon.taste ?? null,
           mon.bannedMoves ?? [], Boolean(mon.lent), mon.lootBonus ?? 0])])]);
     return {key, bays: rows, bayCount, autoSwitch: state.autoSwitch !== false, dexEnd};
   }
