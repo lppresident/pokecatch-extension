@@ -169,6 +169,22 @@ function renderBossPicker(matching, current) {
     picker.append(button);
   }
 }
+// v0.6.40: the game's own recommended 12 species for an elite or legendary Mega boss
+// (LegendZones.ELITE_TIPS / MEGA_ZONES[].tips). Shown only in the boss analysis panel.
+function renderBossGameTips(current) {
+  const note = document.getElementById("fixed-simulator-note");
+  if (!note?.parentNode) return;
+  let line = document.getElementById("boss-game-tips");
+  if (!line) {
+    line = document.createElement("p");
+    line.id = "boss-game-tips";
+    line.className = "detail";
+    note.parentNode.insertBefore(line, note.nextSibling);
+  }
+  const names = current?.id && typeof eliteTipNames === "function" ? eliteTipNames(current.id) : [];
+  line.hidden = !names.length;
+  line.textContent = names.length ? "게임 추천 12마리: " + names.join(", ") : "";
+}
 function renderBossAnalysis() {
   const root = document.getElementById("fixed-simulator");
   if (!root) return;
@@ -197,6 +213,7 @@ function renderBossAnalysis() {
     count.hidden = !bossPickerOpen;
   }
   renderBossPicker(matching, current);
+  renderBossGameTips(current);
   const stageSelect = document.getElementById("fixed-stage");
   const stageRow = document.getElementById("fixed-stage-row");
   if (stageRow) stageRow.hidden = league;
