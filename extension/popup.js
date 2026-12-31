@@ -511,7 +511,8 @@ async function readGame(force) {
     liveNext = next;
     syncFarmMeter(tab);
     megaRotation.render(next.megaRotation);
-    await legendMegaRaidPanel.refresh(tab);
+    if ((next.unchanged ? game?.screen : next.screen)?.legendaryMega) await legendMegaRaidPanel.refresh(tab);
+    else if (legendMegaRaidPanel.model()) legendMegaRaidPanel.render(null);
     if (next.unchanged) {
       const floorChanged = JSON.stringify(game.expeditionPreview?.currentFloors) !== JSON.stringify(next.expeditionPreview?.currentFloors);
       game.expeditionPreview = next.expeditionPreview;
@@ -677,11 +678,10 @@ function placeSimulationHost(tab = activeGuideTab) {
 }
 placeSimulationHost();
 
-/* ---------- 공략 게시판 탭 (iframe 웹뷰 / Safari는 외부 열기 안내) ---------- */
+/* ---------- 공략 게시판 탭 (Chrome 웹뷰 / Safari 내장 공략) ---------- */
 // 크롬 확장은 사이트 공략 게시판을 iframe 웹뷰로 띄운다 — 사이트는 content/guide-board.json을
 // 런타임에 읽으므로 새 공략 카드가 확장 업데이트 없이 따라온다.
-// Safari 유저스크립트(인게임 패널)는 게임 페이지 CSP(frame-src 'self')가 github.io iframe을 막고
-// chrome shim에는 tabs.create가 없어서, 안내 문구와 window.open 버튼만 둔다.
+// Safari 유저스크립트는 외부 iframe 대신 내장 공략을 자체 렌더링한다.
 const GUIDES_BOARD_URL = "https://lppresident.github.io/pokecatch-extension/guides/";
 const guidesWebviewSupported = typeof chrome !== "undefined" && typeof chrome?.tabs?.create === "function";
 
@@ -692,8 +692,11 @@ function openGuidesBoard() {
 
 // 탭을 처음 열 때 한 번만 iframe을 만든다(팝업을 열 때마다 매번 사이트를 불러오지 않게).
 function loadGuidesWebview() {
-  if (!guidesWebviewSupported) return;
   const host = document.getElementById("guides-webview-host");
+  if (!guidesWebviewSupported) {
+    if (typeof mountNativeGuide === "function") mountNativeGuide(host);
+    return;
+  }
   if (!host || host.querySelector("#guides-webview-frame")) return;
   const frame = document.createElement("iframe");
   frame.id = "guides-webview-frame";
@@ -708,14 +711,7 @@ function loadGuidesWebview() {
 
 function initGuidesTab() {
   document.getElementById("open-guides-site")?.addEventListener("click", openGuidesBoard);
-  document.getElementById("open-guides-external")?.addEventListener("click", openGuidesBoard);
-  if (guidesWebviewSupported) return;
-  const bar = document.getElementById("guides-webview-bar");
-  const host = document.getElementById("guides-webview-host");
-  const fallback = document.getElementById("guides-webview-fallback");
-  if (bar) bar.hidden = true;
-  if (host) host.hidden = true;
-  if (fallback) fallback.hidden = false;
+
 }
 initGuidesTab();
 

@@ -321,17 +321,17 @@ function selectedRaidKind() {
 }
 
 function raidOpponentStage(screen, kind = screen?.mode) {
-  if (screen?.legendaryMega && kind === "capture") return screen.chroma ? 6 : 7;
+  if ((screen?.legendaryMega || screen?.worldBoss) && kind === "capture") return screen.chroma ? 6 : 7;
   return kind === "elite" ? eliteOpponentStage(screen?.tier, screen?.chroma) : null;
 }
 
 function raidOpponentLabel(stage, mega = false) {
-  return mega && stage === 6 ? "이로치 포획" : mega && stage === 7 ? "일반 포획" : eliteOpponentStageLabel(stage);
+  return mega && stage === 6 ? "이로치 포획" : stage === 7 ? "일반 포획" : eliteOpponentStageLabel(stage);
 }
 
 function raidResultScreen(screen, stage, kind) {
   if (!stage) return screen;
-  return {...screen, mode:kind, tier:stage === 7 ? 1 : Math.min(stage,5),
+  return {...screen, mode:kind, tier:stage === 7 ? (screen.worldBoss ? null : 1) : Math.min(stage,5),
     chroma:stage === 6 ? (screen.chroma || 2) : null};
 }
 

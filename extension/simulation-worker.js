@@ -1700,6 +1700,8 @@ function raidBenchmarks(kind, candidates, threat, screen, level100, growthSettin
 }
 function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthSettings, deep = false, progressContext = {}) {
   const {target, foeTypes, tier} = threat;
+  const worldBossLegal = mon => !screen.worldBoss || (!mon.lent && arceusBaseOf(mon.id) !== 493);
+  if (!screen.exactProjection && !screen.fillProjection) candidates = candidates.filter(worldBossLegal);
   // v0.6.40: a 3-type Arceus elite switches type at the 2/3 and 1/3 HP lines; score
   // candidates against each of the three types separately (average coverage, worst case).
   const scoreTargets = Array.isArray(threat.phases) && threat.phases.length ? threat.phases.map(({type}) => [type]) : [foeTypes];
@@ -1791,8 +1793,8 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     return {mon, unit, main: bestAttack(boss, unit), combatant: eliteCombatant(mon, unit.stats, unit.hp, unit.moves)};
   }
   const entries = growthSettings ? [] : projected.map(makeEntry);
-  const currentEntries = growthSettings ? [] : (screen.currentTeam ?? []).map((mon) => makeEntry(project(mon)));
-  const allies = (screen.raidAllies ?? []).filter((mon) => gameData.dex[mon.id])
+  const currentEntries = growthSettings ? [] : (screen.currentTeam ?? []).filter(worldBossLegal).map((mon) => makeEntry(project(mon)));
+  const allies = (screen.worldBoss ? [] : screen.raidAllies ?? []).filter((mon) => gameData.dex[mon.id])
     .map((mon) => makeEntry({...mon, profile: gameData.dex[mon.id], level: Math.min(cap, mon.level)}).combatant);
   const arenaZone = [38601,38602,38603].includes(Number(screen.zone??screen.target)) ? 386 : screen.zone??screen.target;
   if(elite&&!eliteRulesData.zones[arenaZone]&&!battleOptions.weather){
@@ -1853,7 +1855,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   const excludeSpec = screen.excludeSpec ?? null;
   const formPool = screen.fillProjection ? screen.fillMons ?? []
     : [...(screen.formCandidates ?? []), ...(screen.restrictCandidates ? [] : screen.currentTeam ?? []), ...candidates];
-  const formSources = new Map(formPool.map(mon => [mon.rosterIndex, mon]));
+  const formSources = new Map(formPool.filter(worldBossLegal).map(mon => [mon.rosterIndex, mon]));
   const formEntries = includeMega && screen.megaInventory
     ? raidFormEntries(formSources.values(), screen.megaInventory, mon => makeEntry(project(mon)))
       .filter((entry) => !raidExclusionMatch(entry.mon, excludeSpec))

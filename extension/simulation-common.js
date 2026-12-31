@@ -57,12 +57,21 @@ function raidOpponentSnapshot({kind = "elite", threat = null, screen = null, sta
   }
   if (requested === null) return {kind, stage: null, threat: baseThreat, screen: baseScreen};
   if (worldBoss) {
-    if (requested <= 5) return {kind: "elite", stage: requested,
-      threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};
-    if (requested === 6) return {kind: "elite", stage: 6,
-      threat: {...baseThreat, tier: 5}, screen: {...baseScreen, chroma: baseScreen.chroma || 2}};
-    // Stage 7: the Arceus capture fight — normal-type Lv.100 Arceus.
-    return {kind: "capture", stage: 7, threat: baseThreat, screen: {...baseScreen, chroma: null}};
+    const mode = requested === 7 ? "capture" : "elite";
+    const tier = requested === 7 ? null : Math.min(requested, 5);
+    const normalized = {...baseScreen, mode, tier, chroma: requested === 6 ? baseScreen.chroma || 2 : null};
+    if (baseScreen.mode !== mode) {
+      delete normalized.types;
+      delete normalized.moves;
+    }
+    const rebuilt = typeof makeEliteThreat === "function" ? makeEliteThreat(normalized) : null;
+    const nextThreat = {...(rebuilt ?? baseThreat), tier};
+    if (mode === "capture") {
+      for (const key of ["trio", "phases", "rages"]) delete nextThreat[key];
+      if (nextThreat.target?.types) nextThreat.foeTypes = nextThreat.target.types;
+      if (!rebuilt && baseScreen.mode !== mode) nextThreat.rage = null;
+    }
+    return {kind: mode, stage: requested, threat: nextThreat, screen: normalized};
   }
   if (requested <= 5) return {kind: "elite", stage: requested,
     threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};

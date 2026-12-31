@@ -284,10 +284,10 @@ test("확장 연결: popup.html이 legend-mega-raid.js를 mega-rotation 다음·
   const scriptTag = html.indexOf('<script src="legend-mega-raid.js" defer></script>');
   assert.ok(scriptTag > html.indexOf('<script src="mega-rotation.js" defer></script>'));
   assert.ok(scriptTag < html.indexOf('<script src="popup.js" defer></script>'));
-  assert.ok(html.includes('<details id="legend-mega-raid" hidden>'));
-  assert.ok(html.includes('<summary id="legend-mega-raid-summary">전설 메가 레이드</summary>'));
-  assert.ok(html.includes('<div id="legend-mega-raid-content"></div>'));
-  assert.ok(css.includes("#legend-mega-raid {"));
+  assert.ok(!html.includes('<details id="legend-mega-raid" hidden>'));
+  assert.ok(!html.includes('<summary id="legend-mega-raid-summary">전설 메가 레이드</summary>'));
+  assert.ok(!html.includes('<div id="legend-mega-raid-content"></div>'));
+  assert.ok(!css.includes("#legend-mega-raid {"));
   // renderEventRules의 전설 메가 레이드 줄이 모듈 계산으로 바뀌었다.
   assert.ok(popup.includes('mode === "capture" && screen?.legendaryMega ? legendMegaRaidRuleLine(screen, mode) :'));
   assert.ok(popup.includes('mode === "elite" && screen?.legendaryMega ? legendMegaRaidRuleLine(screen, mode) :'));
@@ -342,9 +342,9 @@ test("Safari 유저스크립트: 새 모듈·마크업·CSS·popup 변경을 모
   const popup = read("extension/popup.js");
   assert.ok(safari.includes(source), "Safari userscript must embed extension/legend-mega-raid.js");
   assert.equal(safari.split("const legendMegaRaidPanel = (() => {").length - 1, 1);
-  assert.ok(safari.includes('id=\\"legend-mega-raid\\" hidden>'));
+  assert.ok(!safari.includes('id=\\"legend-mega-raid\\" hidden>'));
   assert.ok(safari.includes("legend-mega-raid-summary"));
-  assert.ok(safari.includes("#legend-mega-raid {\\n"));
+  assert.ok(!safari.includes("#legend-mega-raid {\\n"));
   assert.ok(safari.includes('mode === "capture" && screen?.legendaryMega ? legendMegaRaidRuleLine(screen, mode) :'));
   assert.ok(safari.includes('mode === "elite" && screen?.legendaryMega ? legendMegaRaidRuleLine(screen, mode) :'));
   assert.ok(!safari.includes('screen?.legendaryMega ? "승리당 볼 1개 · 포획 확률 1%"'));
@@ -353,6 +353,6 @@ test("Safari 유저스크립트: 새 모듈·마크업·CSS·popup 변경을 모
   // 모듈은 Safari 안에서도 popup 본문(renderEventRules)보다 먼저 정의된다.
   assert.ok(safari.indexOf("const legendMegaRaidPanel = (() => {") < safari.indexOf("function renderEventRules()"));
   // 버전은 v0.5.20 그대로(범프 없음).
-  assert.match(safari, /^\/\/ @version\s+0\.5\.22\s*$/m);
+  assert.match(safari, /^\/\/ @version\s+0\.5\.23\s*$/m);
   assert.ok(popup.includes("legendMegaRaidRuleLine(screen, mode)"));
 });
