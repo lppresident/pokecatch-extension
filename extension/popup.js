@@ -790,6 +790,9 @@ $("#expedition-preview").addEventListener("toggle", () => {
 $("#exp-objective").addEventListener("change", resetSimulation);
 $("#exp-keep-bays").addEventListener("change", resetSimulation);
 $("#simulate").addEventListener("click", () => simulateFromGame(false));
+$("#sim-exp-cache-clear")?.addEventListener("click", () => {
+  if (typeof clearExpeditionCache === "function") clearExpeditionCache({recalculate: true});
+});
 for (const tab of document.querySelectorAll("#exp-view-tabs [data-exp-view]")) {
   tab.addEventListener("click", () => {
     if (mode === "expedition") setExpeditionView(tab.dataset.expView);

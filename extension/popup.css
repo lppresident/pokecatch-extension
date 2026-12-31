@@ -361,6 +361,13 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #simulation #sim-actions > #lineup-blank {
   flex: 0 0 auto; min-height: 34px; padding: 3px 7px; font-size: 11px; white-space: nowrap;
 }
+#simulation #sim-actions > #sim-exp-cache-clear {
+  flex: 0 0 auto; width: auto; min-width: 0; min-height: 34px; margin: 0; padding: 3px 7px;
+  font-size: 11px; white-space: nowrap;
+}
+#simulation #sim-actions > #sim-exp-cache-clear[hidden] { display: none; }
+.exp-stagger { margin-top: 8px; }
+.exp-stagger > summary { cursor: pointer; color: var(--blue); font-size: .9rem; }
 #main[data-guide-drawer] { display: none !important; }
 .guide-inline-settings {
   margin: 0 0 8px; padding: 0 8px 4px; border: 1px solid var(--line); border-radius: 8px;
@@ -948,6 +955,14 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 .dex-family-card[data-registered="yes"] .dex-family-shiny { color: #92e9b6; }
 .dex-family-card .dex-family-method { color: var(--blue); }
 .dex-family-card button { font-size: 10px; padding: 4px; margin-top: auto; max-width: 100%; }
+.dex-family-card .dex-family-rarity { display: inline-block; max-width: 100%; padding: 1px 6px; border: 1px solid var(--dex-family-rarity-border, #657084); border-radius: 999px; background: var(--dex-family-rarity-bg, #2a3442); color: var(--dex-family-rarity-ink, #e6edf7); font-size: 10px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+.dex-family-rarity[data-rarity="0"] { --dex-family-rarity-bg: #2c3440; --dex-family-rarity-border: #687382; --dex-family-rarity-ink: #e3eaf3; }
+.dex-family-rarity[data-rarity="1"] { --dex-family-rarity-bg: #213e58; --dex-family-rarity-border: #5888b0; --dex-family-rarity-ink: #cfe6f8; }
+.dex-family-rarity[data-rarity="2"] { --dex-family-rarity-bg: #3b2c53; --dex-family-rarity-border: #906bb4; --dex-family-rarity-ink: #ead9fb; }
+.dex-family-rarity[data-rarity="3"] { --dex-family-rarity-bg: #4b3c20; --dex-family-rarity-border: #b18a45; --dex-family-rarity-ink: #f7e3b5; }
+.dex-family-rarity[data-rarity="4"] { --dex-family-rarity-bg: #20483c; --dex-family-rarity-border: #50a38b; --dex-family-rarity-ink: #c6f0e1; }
+.dex-family-rarity[data-rarity="5"] { --dex-family-rarity-bg: #5a303b; --dex-family-rarity-border: #b96577; --dex-family-rarity-ink: #ffd3dc; }
+.dex-family-rarity[data-rarity="unknown"] { --dex-family-rarity-bg: #2a3442; --dex-family-rarity-border: #4d5b70; --dex-family-rarity-ink: #b9c5d6; }
 .dex-family-location { display: inline-block; margin-top: 9px; font-size: 11px; color: var(--blue); }
 
 /* Chrome desktop: one scroll container for the entire guide. */

@@ -10,7 +10,7 @@ const boardJs = fs.readFileSync(path.join(root, "guide-board.js"), "utf8");
 const boardCss = fs.readFileSync(path.join(root, "guide-board.css"), "utf8");
 
 // v0.4.102: 디스코드 @destryyy 최신 공략 8종 게시 + 공략 게시판 정리.
-// 패치 카드 22건은 맨 위 #guide-update-notes 접이식(기본 닫힘) 안에, 공략 카드 16개는 그 아래에.
+// 패치 카드 22건은 맨 위 #guide-update-notes 접이식(기본 닫힘) 안에, 공략 카드 17개는 그 아래에.
 // 상단 .gb-feature 배너는 제거.
 
 const NEW_CARDS = [
@@ -31,6 +31,7 @@ const PATCH_IDS = [
   "guide-patch-market", "guide-patch-mega", "guide-patch-activities",
 ];
 const GUIDE_IDS = [
+  "guide-elite-rebalance-v06401",
   "guide-daycare-v0640",
   "guide-type-stat-top5",
   "guide-type-top5",
@@ -66,7 +67,7 @@ test("guide board starts with the update-notes fold and lists guide cards after 
   assert.ok(postsHtml.slice(firstDetails, firstDetails + 200).includes('id="guide-update-notes"'), "update-notes fold must be the first card");
   assert.ok(postsHtml.slice(firstDetails, firstDetails + 200).includes('data-guide-category="patch"'));
   assert.ok(!postsHtml.slice(firstDetails, firstDetails + 400).includes(" open"), "fold must start closed");
-  // 공략 카드 16개가 접이식 뒤에 최신순으로 온다(12/31 새 키우미집 공략이 맨 위).
+  // 공략 카드 17개가 접이식 뒤에 최신순으로 온다(12/31 엘리트 재조정 카드가 맨 위).
   const order = [];
   let pos = 0;
   while (true) {
@@ -79,7 +80,7 @@ test("guide board starts with the update-notes fold and lists guide cards after 
   assert.deepEqual(order, GUIDE_IDS);
   // 공략 카드 중 patch 카테고리는 없다.
   assert.equal((guidePart.match(/data-guide-category="patch"/g) || []).length, 0);
-  assert.equal((guidePart.match(/data-guide-category="/g) || []).length, 16);
+  assert.equal((guidePart.match(/data-guide-category="/g) || []).length, 17);
 });
 
 test("all 22 patch cards stay inside #guide-update-notes as nested patch details", () => {
@@ -110,7 +111,7 @@ test("eight new @destryyy guide cards are posted with visible images, sources an
     assert.ok(at > 0, "card missing: " + id);
     const block = sliceDetails(guidePart, guidePart.lastIndexOf("<details", at));
     assert.ok(block.includes('data-guide-category="' + category + '"'), id + " category");
-    assert.ok(block.includes('<time datetime="2026-12-28">12/28</time>'), id + " date");
+    assert.ok(block.includes('<time datetime="2026-12-28">12/28</time>') || block.includes('<time datetime="2026-12-31">12/31</time>'), id + " date");
     assert.ok(block.includes('class="gb-key-points"'), id + " summary box");
     assert.ok(block.includes('src="assets/guide-1228/' + file + '"'), id + " img");
     assert.ok(block.includes('href="assets/guide-1228/' + file + '"'), id + " original link");
@@ -135,7 +136,8 @@ test("new cards record the v0.6.33/v0.6.35 versions, v0.6.35 theme warning and r
   const at = guidePart.indexOf('id="guide-underground-teams"');
   const teams = sliceDetails(guidePart, guidePart.lastIndexOf("<details", at));
   assert.ok(teams.includes("v0.6.33 기준 <strong>6개 테마</strong>"));
-  assert.ok(teams.includes("현재 게임은 v0.6.35"));
+  assert.ok(teams.includes("현재 게임은 v0.6.401"));
+  assert.ok(teams.includes("v0.6.40 보상 변경"));
   assert.ok(teams.includes("수풀·공업·빙결·유골·아지트·운석"));
   assert.ok(teams.includes('href="#guide-underground-top10"'));
   assert.ok(teams.includes("12개 구역"));
@@ -143,7 +145,7 @@ test("new cards record the v0.6.33/v0.6.35 versions, v0.6.35 theme warning and r
     const a = guidePart.indexOf('id="' + id + '"');
     const block = sliceDetails(guidePart, guidePart.lastIndexOf("<details", a));
     assert.ok(block.includes("v0.6.33"), id + " should state v0.6.33");
-    assert.ok(block.includes("12/26 @destryyy 최신판"), id + " should mark latest 12/26");
+    assert.ok(block.includes("12/26 @destryyy"), id + " should mark the 12/26 @destryyy source");
   }
   const c = guidePart.indexOf('id="guide-candy-rankup"');
   const candy = sliceDetails(guidePart, guidePart.lastIndexOf("<details", c));
@@ -311,5 +313,5 @@ test("sources section lists the 12/26~28 renewals and marks the v0.6.01 original
     assert.ok(fs.existsSync(path.join(root, "assets/guide-1208", old)));
   }
   assert.ok(src.includes("@destryyy"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.27");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.28");
 });

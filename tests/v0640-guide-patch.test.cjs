@@ -33,7 +33,7 @@ test("content/guide-board.json: #guide-patch-0640은 #guide-update-notes 자식 
   assert.equal(saved.category, "patch");
   assert.equal(saved.parent, "guide-update-notes");
   assert.ok(content.updatedAt.startsWith("2026-12-31"));
-  assert.equal(content.cards.length, 39);
+  assert.equal(content.cards.length, 40);
   // 업데이트 노트 묶음 요약이 22건 / v0.6.401(12/31)으로 갱신됐다(최신 카드 #guide-patch-06401 · 이 카드는 그 아래).
   const parent = content.cards.find((c) => c.id === "guide-update-notes");
   assert.ok(parent.html.includes('<time datetime="2026-12-31">12/31</time>'));

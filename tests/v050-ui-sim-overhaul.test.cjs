@@ -90,7 +90,7 @@ test("sim-policy: 실제 보유 랭크 I 이상만 자동 추천 후보로 쓰�
   assert.equal(vm.runInContext(`simRecommendEligible({rank: 0}, simCandidateRules({minRecommendRank: 0}))`, ctx), true);
   assert.equal(vm.runInContext(`simRecommendEligible({rank: null}, simCandidateRules({minRecommendRank: 0}))`, ctx), false);
   // 정책 버전은 캐시 키에 들어간다.
-  assert.match(simPopup, /\[kind, level100, trials, gameTab\?\.id, \$\("#sim-opponent-tier"\)\?\.value, SIM_POLICY_VERSION, simCandidateRules\(\)\]/);
+  assert.match(simPopup, /\[kind, level100, trials, gameTab\?\.id, \$\("#sim-opponent-tier"\)\?\.value, SIM_POLICY_VERSION,\s*simCandidateRules\(\), simSettings\.includeFriendLend === true, simulationExtensionVersion\(\)\]/);
   // 워커 측 보충 경로도 rankPolicy가 켜지면 랭크 I 미만·미확인을 자동 후보에서 뺀다.
   assert.ok(simWorker.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules) && megaAllowed(mon)) : candidates;"));
   assert.ok(simWorker.includes("if (rankPolicy && !simRecommendEligible(mon, candidateRules)) continue;"));
@@ -590,9 +590,9 @@ test("제거된 비교 화면·Lv.100 가정·후보 필터·육성 비교 경�
 });
 
 /* ---------------- Safari 동기화 ---------------- */
-test("Safari 유저스크립트 v0.5.27: 새 모듈·7탭 마크업·CSS·버전 동기화", () => {
-  assert.ok(safari.includes("// @version      0.5.27"));
-  assert.ok(safari.includes('version: "0.5.27", site: "https://lppresident.github.io/pokecatch-extension"'));
+test("Safari 유저스크립트 v0.5.28: 새 모듈·7탭 마크업·CSS·버전 동기화", () => {
+  assert.ok(safari.includes("// @version      0.5.28"));
+  assert.ok(safari.includes('version: "0.5.28", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes("function safariSimulationWorker(safariSimulation);") || safari.includes("return safariSimulationWorker(safariSimulation);"));
   for (const [name, source] of [["sim-policy.js", policySrc], ["sim-settings.js", settingsSrc], ["simulation-common.js", read("extension/simulation-common.js")],
     ["rank-five-panel.js", rankPanel], ["fixed-simulator.js", fixedSrc], ["guide-navigation.js", navSrc],
