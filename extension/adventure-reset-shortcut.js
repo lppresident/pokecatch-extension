@@ -35,6 +35,35 @@ function mountAdventureResetShortcut(doc) {
     :root[data-pokecatch-guide-dock] #pkc-adventure-reset {
       right:calc(var(--pkc-dock-space, 0px) + max(10px, env(safe-area-inset-right, 0px)));
     }
+    /* 전체 화면 반투명 모드 — in-game-preferences.js 가 설정 시 <html data-pkc-reset-fullscreen> 를 켠다.
+       - 배경·테두리 모두 반투명, backdrop-filter 없음 → 뒤의 전투·포켓몬 화면이 그대로 보인다.
+       - z-index 46: 게임 콘텐츠(뉴스 바 44 포함)를 덮고 모달(50)·토스트(60) 아래다.
+         꼭 눌러야 하는 상단 바(45)·좌측/하단 내비(40·기본 z 없음)는 아래 규칙으로 47 로 올린다.
+       - Safari 가이드 축소 메뉴 런처(.pkc-mobile-dock 2147483647), 크롬 도킹 패널(:host 2147483647)은
+         그대로 최상위라 화면 전체를 덮어도 설정(축소 메뉴) 열기가 항상 가능하다.
+       - 사이드 독이 열려 있으면(--pkc-dock-space) 독 영역은 덮지 않는다. */
+    :root[data-pkc-reset-fullscreen] #pkc-adventure-reset {
+      z-index: 46; inset: 0;
+      min-height: 0; padding: 0;
+      justify-content: center; align-items: center;
+      border: 1px dashed rgba(128, 210, 255, 0.35); border-radius: 0;
+      background: rgba(24, 36, 56, 0.12); color: rgba(237, 246, 255, 0.8);
+      font: 700 clamp(18px, 4vw, 26px)/1.25 system-ui, sans-serif;
+      letter-spacing: .08em; text-shadow: 0 2px 10px rgba(0, 0, 0, .6);
+      -webkit-tap-highlight-color: transparent;
+    }
+    :root[data-pokecatch-guide-dock][data-pkc-reset-fullscreen] #pkc-adventure-reset {
+      right: var(--pkc-dock-space, 0px);
+    }
+    /* 전체 화면 버튼이 보이는 모험 화면에서만 내비 크롬을 리셋 버튼(46) 위로 올린다.
+       - .topbar(45) → 47, 데스크톱 좌측 #side(sticky, 기본 z 없음)·모바일 고정 #tabs.side-nav(40) → 47.
+       - 모달(50)·토스트(60)·맵 오버레이(.mvd-root 48) 아래라는 원래 순서는 유지된다. */
+    :root[data-pkc-reset-fullscreen]:has(#screen-adventure.active #chapter-btn:enabled .ac-nm) :is(.topbar, #side, .side-nav, .tabs) {
+      z-index: 47;
+    }
+    :root[data-pkc-reset-fullscreen] #pkc-adventure-reset:active {
+      background: rgba(24, 36, 56, 0.2);
+    }
     #pkc-adventure-reset:focus-visible {
       outline: 2px solid #80d2ff; outline-offset: 2px;
     }

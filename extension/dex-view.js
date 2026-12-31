@@ -49,14 +49,15 @@ function dexFamilyStatus(data, target) {
     const evolution = shinyRegistered === false && available && ownedShinies.find(source => reachable.get(source.id).has(row.id));
     const breeding = shinyRegistered === false && available && !evolution && ownedShinies.find(source =>
       source.id !== row.id && shinyDexReachable(source.id, graph.family).has(row.id));
-    const grade = rarity[row.id];
+    const rawGrade = rarity[row.id];
+    const grade = Number.isInteger(rawGrade) && rawGrade >= 0 && rawGrade <= 5 ? rawGrade : undefined;
     const tradable = shinyRegistered === false && available && unlocked && !gameData.dex[row.id]?.legendary
       && Number.isInteger(grade) && grade >= 0 && grade <= 2
       && !shinyTradeData.oneOnly?.includes(row.id)
       && (!shinyTradeData.quests?.includes(row.id) ||
         (data.shinyTrade?.normalDex ?? []).includes(row.id) ||
         (data.shinyTrade?.gifts ?? []).includes(shinyTradeData.questFlags?.[row.id] ?? shinyTradeData.questFlags?.[family]));
-    return {...row, ...stock, normalRegistered, shinyRegistered, available, unlocked,
+    return {...row, ...stock, normalRegistered, shinyRegistered, available, unlocked, grade,
       method: evolution ? "진화 경로 · " + evolution.name : breeding ? "키우미집 후보 · " + breeding.name : null,
       trade: tradable && !evolution && !breeding};
   });
@@ -141,6 +142,12 @@ function setupDexView(data) {
       number.textContent = "No." + String(row.id).padStart(3, "0");
       const name = document.createElement("strong");
       name.textContent = row.name;
+      const rarityLabel = Number.isInteger(row.grade) ? labels[row.grade] : null;
+      card.dataset.rarity = rarityLabel ? String(row.grade) : "unknown";
+      const badge = document.createElement("small");
+      badge.className = "dex-family-rarity";
+      badge.dataset.rarity = rarityLabel ? String(row.grade) : "unknown";
+      badge.textContent = rarityLabel ?? "등급 확인 필요";
       const regular = document.createElement("small");
       regular.textContent = row.normalRegistered === true ? "일반 등록" : row.normalRegistered === false ? "일반 미등록" : "일반 확인 필요";
       const shiny = document.createElement("small");
@@ -148,7 +155,7 @@ function setupDexView(data) {
       shiny.textContent = !row.available ? "이로치 대상 아님" : row.shinyRegistered === true ? "✓ 이로치 등록" : row.shinyRegistered === false ? "이로치 미등록" : "이로치 확인 필요";
       const stock = document.createElement("small");
       stock.textContent = "보유 " + row.normal + " · ✦ " + row.shiny;
-      card.append(number, name, regular, shiny, stock);
+      card.append(number, name, badge, regular, shiny, stock);
       if (!row.unlocked) {
         const lock = document.createElement("small");
         lock.textContent = "지역 미해금";

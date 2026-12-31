@@ -2,8 +2,23 @@
 
 const inGameFeatureNames = ["recommendations", "reset", "rewards", "market", "quests"];
 const inGamePreferenceKey = feature => "pokecatch-guide.in-game." + feature;
+// 모험 리셋 버튼 모드: true 면 화면 전체를 덮는 반투명 버튼, 기본(미설정)은 작은 버튼.
+const inGameResetFullscreenKey = "pokecatch-guide.in-game.resetFullscreen";
 const disabledInGameFeatures = new Set();
 const inGameEnabled = feature => !disabledInGameFeatures.has(feature);
+
+function observeInGameResetFullscreen(storage, update) {
+  let changed = false;
+  storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !Object.hasOwn(changes, inGameResetFullscreenKey)) return;
+    changed = true;
+    update(changes[inGameResetFullscreenKey].newValue === true);
+  });
+  // 기본값은 꺼짐(작은 버튼)이다. 기존 사용자의 화면을 갑자기 전체 화면 버튼으로 덮지 않는다.
+  void storage.local.get([inGameResetFullscreenKey]).then(entries => {
+    if (!changed) update(entries[inGameResetFullscreenKey] === true);
+  }).catch(() => {});
+}
 
 function observeInGamePreferences(storage, update) {
   const features = new Map(inGameFeatureNames.map(feature => [inGamePreferenceKey(feature), feature]));
@@ -36,6 +51,17 @@ function bindInGamePreferences(doc, storage) {
       catch { if (toggle.checked === value) toggle.checked = !value; }
     });
   }
+  const modeToggles = [...doc.querySelectorAll("[data-in-game-mode=\"resetFullscreen\"]")];
+  observeInGameResetFullscreen(storage, enabled => {
+    for (const toggle of modeToggles) toggle.checked = enabled;
+  });
+  for (const toggle of modeToggles) {
+    toggle.addEventListener("change", async () => {
+      const value = toggle.checked === true;
+      try { await storage.local.set({[inGameResetFullscreenKey]: value}); }
+      catch { if (toggle.checked === value) toggle.checked = !value; }
+    });
+  }
 }
 
 function watchInGamePreferences(doc, storage) {
@@ -49,6 +75,11 @@ function watchInGamePreferences(doc, storage) {
     doc.documentElement.toggleAttribute("data-pkc-off-" + feature.toLowerCase(), !enabled);
     if (changed) doc.dispatchEvent(new Event("pkc-in-game-preferences"));
   });
+  // 전체 화면 반투명 모드는 별도 속성으로 켠다. reset 이 꺼지면 위 [data-pkc-off-reset] 규칙
+  // (display:none!important)이 모드와 무관하게 버튼을 숨긴다.
+  observeInGameResetFullscreen(storage, enabled => {
+    doc.documentElement.toggleAttribute("data-pkc-reset-fullscreen", enabled);
+  });
 }
 
 let gameContextSettings;
@@ -61,6 +92,7 @@ function closeContextSettings() {
 function mountInGameSettings(doc) {
   const get = id => doc.getElementById(id);
   const byFeature = feature => doc.querySelector('[data-in-game="' + feature + '"]')?.closest("label");
+  const byMode = mode => doc.querySelector('[data-in-game-mode="' + mode + '"]')?.closest("label");
   const byInfo = feature => doc.querySelector('[data-supplemental="' + feature + '"]')?.closest("label");
   const group = title => {
     const panel = doc.createElement("div");
@@ -128,7 +160,7 @@ function mountInGameSettings(doc) {
     expedition: group("지하통로 표시"),
     battle: group("게임 화면 표시"),
   };
-  put(panels.farm, byFeature("reset"), byFeature("quests"));
+  put(panels.farm, byFeature("reset"), byMode("resetFullscreen"), byFeature("quests"));
   put(panels.expedition, byFeature("rewards"), byInfo("expedition"), get("exp-exclude-settings"));
   const battleLabels = [byFeature("recommendations")].filter(Boolean);
   put(panels.battle, ...battleLabels);

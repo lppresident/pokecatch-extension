@@ -34,6 +34,128 @@ function simulationModeTitle(kind, screen = game.screen) {
 }
 
 const optimizationResults = new Map();
+// v0.5.x: 지하통로 팀 추천 영구 캐시(localStorage). 같은 후보·테마·설정이면 워커를 다시
+// 띄우지 않고 저장된 결과를 그대로 복원한다. 입력이 하나라도 달라지면 키가 달라져 캐시를
+// 쓰지 않는다. '캐시 지우기' 버튼은 저장분을 전부 비운다.
+const expeditionCacheStorageKey = "pokecatch-guide.expedition-cache.v1";
+const expeditionCacheSchema = 2; // invalidate pre-fix stagger forecasts
+const expeditionCacheMaxEntries = 8;
+const expeditionCacheMaxChars = 1500000;      // 전체 직렬화 문자 수 상한(localStorage 약 5MB 안쪽)
+const expeditionCacheMaxEntryChars = 600000;  // 항목 하나 상한 — 넘으면 저장만 건너뛰고 계산 결과는 그대로 보여 준다
+let expeditionCacheState = null;
+
+function isExpeditionSimulationKind(kind) {
+  return kind === "expedition" ||
+    ["expedition-daily", "expedition-raid", "expedition-themes", "expedition-peaks", "expedition-audit"].includes(kind);
+}
+function expeditionParisDayKey(time = Date.now()) {
+  // 친구 대여 리셋은 Europe/Paris 자정(한국 08:00) 기준 — 날짜 경계가 바뀌면 캐시 키가 달라진다.
+  try {
+    return new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit"}).format(time);
+  } catch { return ""; }
+}
+function expeditionCacheTextHash(text) {
+  // FNV-1a 32비트 두 개(다른 시드)를 이어 붙인 64비트 해시. 큰 결과 키를 그대로 저장하지
+  // 않고 저장소 색인으로만 쓴다.
+  let a = 2166136261, b = 5381;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    a = Math.imul(a ^ code, 16777619);
+    b = (Math.imul(b, 33) + code) | 0;
+  }
+  return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+}
+function loadExpeditionCache() {
+  if (expeditionCacheState) return expeditionCacheState;
+  let parsed = null;
+  try { parsed = JSON.parse(localStorage.getItem(expeditionCacheStorageKey) ?? "null"); } catch { parsed = null; }
+  const entries = parsed?.v === expeditionCacheSchema && Array.isArray(parsed.entries)
+    ? parsed.entries.filter(entry => entry && typeof entry === "object" && typeof entry.hash === "string" &&
+        entry.result && Array.isArray(entry.roster) && Number.isFinite(entry.at))
+      .map(entry => ({hash: entry.hash, kind: String(entry.kind ?? ""), at: Number(entry.at),
+        chars: Number(entry.chars) || 0, result: entry.result, roster: entry.roster})) : [];
+  expeditionCacheState = {v: expeditionCacheSchema, entries};
+  return expeditionCacheState;
+}
+function writeExpeditionCache(state) {
+  // QuotaExceeded나 저장소 제한이어도 계산·표시는 그대로 진행한다. 실패하면 오래된 항목부터 비우고 다시 시도.
+  const persist = () => {
+    try { localStorage.setItem(expeditionCacheStorageKey, JSON.stringify(state)); return true; } catch { return false; }
+  };
+  if (persist()) return true;
+  while (state.entries.length > 1) {
+    state.entries.shift();
+    if (persist()) return true;
+  }
+  return false;
+}
+function trimExpeditionCache(state) {
+  while (state.entries.length > expeditionCacheMaxEntries ||
+      state.entries.reduce((sum, entry) => sum + (entry.chars || 0), 0) > expeditionCacheMaxChars) {
+    if (state.entries.length <= 1) break;
+    state.entries.shift(); // 가장 오래된 항목부터 제거
+  }
+}
+function cloneExpeditionCacheRoster(roster) {
+  // 결과의 member id는 계산 당시 후보 배열의 rosterIndex다. 렌더와 카드 동작에 필요한 필드만
+  // 골라 함께 저장하고 profile은 복원할 때 gameData.dex에서 다시 붙인다.
+  return (Array.isArray(roster) ? roster : []).filter(Boolean).map(mon => ({
+    rosterIndex: mon.rosterIndex, id: mon.id, guideUid: mon.guideUid, level: mon.level, rank: mon.rank,
+    rankKnown: mon.rankKnown, shiny: Boolean(mon.shiny), shinyBonus: mon.shinyBonus,
+    shinyBonusEstimated: Boolean(mon.shinyBonusEstimated), statMult: mon.statMult, godStat: mon.godStat ?? 0,
+    taste: mon.taste ?? null, bannedMoves: Array.isArray(mon.bannedMoves) ? [...mon.bannedMoves] : [],
+    lent: Boolean(mon.lent), friendName: mon.friendName ?? null, lootBonus: mon.lootBonus ?? 0,
+    away: Boolean(mon.away), usedToday: Boolean(mon.usedToday), expedition: Boolean(mon.expedition),
+    raidActive: Boolean(mon.raidActive), reservedBays: Array.isArray(mon.reservedBays) ? [...mon.reservedBays] : [],
+  }));
+}
+function restoreExpeditionCacheRoster(roster) {
+  return (Array.isArray(roster) ? roster : [])
+    .map(mon => ({...mon, profile: gameData?.dex?.[mon.id] ?? null}))
+    .filter(mon => mon.profile);
+}
+function readExpeditionCacheEntry(resultKey, kind) {
+  if (!resultKey) return null;
+  const state = loadExpeditionCache();
+  const hash = expeditionCacheTextHash(resultKey);
+  const entry = state.entries.find(row => row.hash === hash && row.kind === kind);
+  if (!entry) return null;
+  const index = state.entries.indexOf(entry);
+  if (index >= 0 && index !== state.entries.length - 1) {
+    state.entries.splice(index, 1);
+    state.entries.push(entry);
+    writeExpeditionCache(state);
+  }
+  return entry;
+}
+function persistExpeditionCacheEntry(resultKey, kind, result, roster) {
+  if (!resultKey || !isExpeditionSimulationKind(kind) || !result) return false;
+  let entry;
+  try {
+    entry = {hash: expeditionCacheTextHash(resultKey), kind, at: Date.now(), result,
+      roster: cloneExpeditionCacheRoster(roster)};
+    const serialized = JSON.stringify(entry);
+    if (!serialized || serialized.length > expeditionCacheMaxEntryChars) return false;
+    entry.chars = serialized.length;
+  } catch { return false; }
+  const state = loadExpeditionCache();
+  state.entries = state.entries.filter(row => !(row.hash === entry.hash && row.kind === kind));
+  state.entries.push(entry);
+  trimExpeditionCache(state);
+  return writeExpeditionCache(state);
+}
+function clearExpeditionCacheStorage() {
+  expeditionCacheState = {v: expeditionCacheSchema, entries: []};
+  try { localStorage.removeItem(expeditionCacheStorageKey); return true; } catch { return false; }
+}
+function expeditionCacheAgeLabel(at) {
+  const minutes = Math.max(0, Math.floor((Date.now() - Number(at)) / 60000));
+  if (minutes < 1) return "방금 전 계산";
+  if (minutes < 60) return `${minutes}분 전 계산`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}시간 전 계산`;
+  return `${Math.floor(hours / 24)}일 전 계산`;
+}
 const expeditionExcludePreference = "pokecatch-guide.expedition-excluded-themes";
 const expeditionRecommendationPreference = "pokecatch-guide.expedition-recommendation";
 function setExpeditionRecommendation(value) {
@@ -133,16 +255,28 @@ function teamComparisonKind() {
 }
 
 function simulationResultKey(kind = teamComparisonKind(), level100 = false,
-    {frozen = false, trials = selectedSimulationTrials()} = {}) {
+    {frozen = false, trials = selectedSimulationTrials(), automatic = false} = {}) {
   const expedition = kind?.startsWith("expedition");
-  const options = [kind, level100, trials, gameTab?.id, $("#sim-opponent-tier")?.value, SIM_POLICY_VERSION, simCandidateRules()];
-  if (expedition) options.push($("#theme")?.value, $("#exp-objective")?.value, $("#exp-keep-bays")?.checked,
-    $("#sim-start")?.value, [...expeditionExcluded].sort());
+  // v0.5.x: 워커가 실제로 읽는 입력을 빠짐없이 넣는다. 친구 대여 포함 여부는 워커
+  // (includeFriendLend·restrictCandidates)와 후보 풀에 영향을 준다.
+  const options = [kind, level100, trials, gameTab?.id, $("#sim-opponent-tier")?.value, SIM_POLICY_VERSION,
+    simCandidateRules(), simSettings.includeFriendLend === true, simulationExtensionVersion()];
+  if (expedition) {
+    const bays = (game?.bays ?? []).map(bay => [bay.bay, Boolean(bay.busy), bay.theme ?? null,
+      bay.nextTheme ?? null, bay.nextToday ?? null, Number.isFinite(bay.readyAt) ? bay.readyAt : null, (bay.team ?? []).map(mon => mon?.rosterIndex ?? null)]);
+    options.push($("#theme")?.value, $("#exp-objective")?.value, $("#exp-keep-bays")?.checked,
+      $("#sim-start")?.value, [...expeditionExcluded].sort(),
+      // 남은 횟수, 자리(테마·다음 테마·저장 팀), 시작층·원석 해금, 도감 끝, 자동 교체, 친구 대여 날짜 경계
+      game?.remaining ?? null, bays, game?.undergroundBest ?? null, Boolean(game?.undergroundPlates),
+      game?.dexEnd ?? null, game?.autoSwitch !== false, expeditionParisDayKey(), expeditionCacheSchema);
+  }
   if (frozen) return JSON.stringify(options);
   const roster = candidates.map(mon => [mon.guideUid, mon.id, mon.level, mon.rank, mon.shiny,
     mon.shinyBonus, mon.shinyBonusEstimated, mon.statMult, mon.godStat ?? 0, mon.taste, mon.bannedMoves, mon.lent,
-    mon.lootBonus, mon.away, mon.usedToday, mon.raidActive, mon[simulatorEligibility(mode)], mon.rankKnown, mon.ivPercent]);
-  return JSON.stringify([options, game?.battleKey, game?.contextKey, roster]);
+    mon.lootBonus, mon.away, mon.usedToday, mon.raidActive, mon[simulatorEligibility(mode)], mon.rankKnown, mon.ivPercent,
+    mon.reservedBays ?? []]);
+  // automatic(quickRefresh·deep=false)은 같은 trials라도 계산 경로가 다르다(자동 갱신은 얕은 탐색).
+  return JSON.stringify([options, automatic === true, game?.battleKey, game?.contextKey, roster]);
 }
 
 const maxSimulationCandidates = 300;
@@ -426,6 +560,8 @@ function clearSimulation() {
   }
   const simActions = $("#sim-actions");
   if (simActions) simActions.hidden = farm;
+  const cacheClear = $("#sim-exp-cache-clear");
+  if (cacheClear) cacheClear.hidden = mode !== "expedition" || expeditionCurrentTab;
   const blankButton = $("#lineup-blank");
   if (blankButton) blankButton.hidden = !(canProjectRankFive() && ["elite", "capture"].includes(mode));
   const rankEntryLibraryPanel = $("#rank-entry-library");
@@ -482,6 +618,7 @@ function restoreExpeditionSnapshot() {
     if (hasSnapshot) simulationLineupSnapshot = snapshot.lineupSnapshot ?? null;
     renderSimulation(snapshot.kind, snapshot.result);
     $("#sim-status").textContent += " · 계산 시점 고정";
+    if (snapshot.cachedAt) $("#sim-status").textContent += " · 저장된 결과 · " + expeditionCacheAgeLabel(snapshot.cachedAt);
     expeditionAutoArmed = true;
   } finally {
     candidates = liveRoster;
@@ -508,6 +645,48 @@ function renderWithCalculationRoster(kind,result,roster,lineupSnapshot = null) {
 function resetSimulation() {
   optimizationResults.clear();
   clearSimulation();
+}
+
+// v0.5.x: 저장된 지하통로 추천 결과를 워커 없이 복원한다. member id는 저장 당시 로스터의
+// rosterIndex이므로 저장해 둔 로스터와 함께 렌더한다.
+function showCachedExpeditionResult(kind, resultKey, entry, {trials = selectedSimulationTrials()}={}) {
+  const roster = restoreExpeditionCacheRoster(entry.roster);
+  if (!roster.length || !entry.result) return false;
+  const result = entry.result;
+  $("#sim-results").replaceChildren();
+  delete $("#sim-results").dataset.raidOutput;
+  if (typeof renderSavedRaid === "function") renderSavedRaid();
+  optimizationResults.set(resultKey, {result, roster, lineupSnapshot: null});
+  if (optimizationResults.size > 8) optimizationResults.delete(optimizationResults.keys().next().value);
+  if (mode === "expedition") {
+    expeditionAutoArmed = true;
+    frozenExpedition = {kind, key: simulationResultKey(kind, false, {frozen: true}), roster, result,
+      tabId: gameTab?.id, lineupSnapshot: null, cachedAt: entry.at};
+  }
+  renderWithCalculationRoster(kind, result, roster, null);
+  $("#simulate").textContent = simulationButtonLabel(mode);
+  const status = $("#sim-status");
+  status.textContent += (status.textContent ? " · " : "") + "저장된 결과 · " + expeditionCacheAgeLabel(entry.at);
+  if (mode === "expedition") status.textContent += " · 계산 시점 고정";
+  return true;
+}
+
+// '캐시 지우기' — 저장된 지하통로 추천 캐시를 전부 비우고, 지하통로 추천 화면이면 바로 다시 계산한다.
+function clearExpeditionCache({recalculate = true} = {}) {
+  const cleared = clearExpeditionCacheStorage();
+  optimizationResults.clear();
+  frozenExpedition = null;
+  expeditionAutoArmed = false;
+  if (mode !== "expedition") return cleared;
+  resetSimulation();
+  if (recalculate && typeof expeditionTab === "function" && expeditionTab() === "recommend" && !simulationWorker) {
+    startSimulation(false);
+    if (!simulationWorker) {
+      const status = $("#sim-status");
+      status.textContent = "캐시를 비웠어요." + (status.textContent ? " · " + status.textContent : "");
+    }
+  }
+  return cleared;
 }
 
 function simulationInputs(growth = false) {
@@ -1965,6 +2144,35 @@ function renderDailyExpedition(result) {
     simulationLine(parent, "다른 출발 선택지 · " + alternatives.map(row=>
       `${row.bay+1}번 ${themes[row.theme].name} ${row.stage==="now"?"지금":"완료 후"} ${row.mean.toFixed(1)}층`).join(" · "));
   }
+  // v0.5.x: 첫 사이클 분할 배정 비교 — 추가 정보로 보여 주고, 기본 추천은 자동 선택된 1개다.
+  if (result.stagger?.rows?.length > 1) {
+    const stagger = result.stagger;
+    const rows = [...stagger.rows].sort((a, b) => a.firstWave - b.firstWave);
+    const chosen = rows.find(row => row.selected);
+    const percent = +(stagger.tolerance * 100).toFixed(1);
+    const rareLoot = row => ["rare", "legendary", "mega"].reduce((total, grade) => total + (row.lootTotal?.[grade] ?? 0), 0);
+    const detail = document.createElement("details");
+    detail.className = "exp-stagger";
+    detail.open = Boolean(chosen && !chosen.baseline);
+    const summary = document.createElement("summary");
+    summary.textContent = chosen && !chosen.baseline
+      ? `분할 배정 추천 · 첫 사이클 ${chosen.firstWave}팀 + 나머지 ${Math.round(chosen.remainingTrips)}회`
+      : `분할 배정 비교 · 전부 한 번에 ${stagger.baselineFirstWave}팀 유지`;
+    detail.append(summary);
+    simulationLine(detail, "첫 사이클에 일부만 먼저 돌리고 완료된 자리의 새 테마를 본 뒤 나머지를 짜는 편이 하루 기대값에 더 좋은지 자동으로 비교해요. 기존·새 테마를 함께 보고 가장 좋은 팀부터 선택한 결과를 비교해요.");
+    simulationLine(detail, `분할안끼리 차이가 ${percent}% 이내면 더 적게 먼저 돌리는 안을 고르고, 지금처럼 전부 한 번에 편성하는 안보다 ${percent}% 넘게 좋을 때만 분할안을 기본 추천으로 올려요.`);
+    for (const row of rows) {
+      const mark = row.selected ? "✓ 선택" : row.baseline ? "기준 · 전부 한 번에" : "대안";
+      simulationLine(detail, `${mark} · 첫 사이클 ${row.firstWave}팀 + 나머지 ${Math.round(row.remainingTrips)}회 · 하루 기대 ${row.expectedFloors.toFixed(1)}층` +
+        (result.objective && result.objective !== "floors" ? ` · 목표값 ${row.expectedValue.toFixed(2)}` : "") +
+        ` · ${stagger.lootFrom ?? 1}층 출발 기대 원석(드묾+) ${expeditionLootCount(rareLoot(row))}` +
+        (row.expectedRuns < remaining - .01 ? ` · 예상 배정 ${row.expectedRuns.toFixed(1)}/${remaining}회` : ""));
+    }
+    if (chosen && !chosen.baseline) {
+      if (chosen.heldOverThemes?.length) simulationLine(detail, `남겨 둔 자리 테마 · ${chosen.heldOverThemes.map(key => themes[key]?.name ?? key).join(" · ")} · 새 테마 시나리오 ${chosen.drawScenarios}개로 추정`);
+    }
+    parent.append(detail);
+  }
   if (fixed+expectedRuns<remaining-.01) simulationLine(parent,`예상 배정 가능 ${+(fixed+expectedRuns).toFixed(1)}/${remaining}회 · ${result.excludedThemes?.length ? "제외 테마 또는 후보 부족으로 미배정" : "일부 출전 조합이 부족해요."}`);
   if (result.raidAware) simulationLine(parent, `레이드 출전 후보 ${result.raidCount??0}마리 · 레이드 종료 시 재사용 가능 가정`);
   for (const plan of [...now,...waiting,...next]) {
@@ -2005,9 +2213,12 @@ function renderDailyExpedition(result) {
     if(conflicts.length) lines.push(`${conflicts.map(row=>`${row.bay+1}번 ${themes[row.theme]?.name??"미정"}`).join(" · ")} · 겹침으로 재추첨 가능 (확정 후 재추천)`);
     lines.push(`후보 ${candidateIds.length}마리 · ${Math.min(unknown*3,candidateIds.length)}마리까지 사용 예정 · 팀 미고정`);
     if (expectedRuns>0) lines.push(`예상 도달층 합계 ${Number(reserve.expectedFloors??0).toFixed(1)}층 · ${reserve.scenarioCount??0}개 테마 순서 비교`);
+    if (reserve.stagger) lines.unshift(`첫 사이클 ${reserve.stagger.firstWave}팀 출전 후 · 남긴 자리 테마 ${reserve.stagger.heldOverThemes.map(key => themes[key]?.name ?? key).join(" · ")}` +
+      (reserve.stagger.heldOverThemes.length ? " · " : "") + `새 테마 ${reserve.stagger.drawScenarios}개 시나리오로 추정`);
     expeditionCard(parent, {
       key:`rec:daily:unknown:${unknown}:${trials}`, className:"exp-recommend-card",
-      title:`테마 미정 · ${unknown}회`, stateLabel:"팀 미정", members:null, metricLabel:`${unknown}회`,
+      title: reserve.stagger ? `분할 후 다음 사이클 편성 · ${unknown}회` : `테마 미정 · ${unknown}회`,
+      stateLabel: reserve.stagger ? `첫 사이클 ${reserve.stagger.firstWave}팀 출전` : "팀 미정", members:null, metricLabel:`${unknown}회`,
       lines,
       detail:(detail)=>{
         if(reserve.loot?.length){simulationLine(detail,"미정 탐험 전체의 예상 보상 합계");renderExpeditionLoot(detail,reserve.loot);}
@@ -2021,7 +2232,8 @@ function renderDailyExpedition(result) {
     const detail=document.createElement("details");const summary=document.createElement("summary");summary.textContent="남은 탐험 전체의 시작층별 보상 합계";detail.append(summary);
     renderExpeditionLoot(detail,result.loot);parent.append(detail);
   }
-  if(fixed || unknown) simulationLine(parent,`도달층은 1층 전투 기준. 표는 시작층별 예상 원석이며, 전체 합계는 모든 팀 같은 시작층 가정이에요. 현재·저장된 다음 팀은 ${trials}회 검증, 미정 경로는 저장 테마의 중복 방지와 이후 균등 추첨을 반영한 추정치이며 실제 등장 순서는 알 수 없어요.`);
+  if(fixed || unknown) simulationLine(parent,`도달층은 1층 전투 기준. 표는 시작층별 예상 원석이며, 전체 합계는 모든 팀 같은 시작층 가정이에요. 현재·저장된 다음 팀은 ${trials}회 검증, 미정 경로는 저장 테마의 중복 방지와 이후 균등 추첨을 반영한 추정치이며 실제 등장 순서는 알 수 없어요.` +
+    (result.stagger ? " 분할 배정은 기존·새 테마의 첫 개방을 비교하고 이후 경로는 균등 추첨으로 가정해요. 실제 완료 순서와 확률은 다를 수 있어요." : ""));
   const liveRaidUids = result.raidAware && typeof game !== "undefined"
     ? new Set((game?.captured??[]).filter(mon=>mon.raidActive).map(mon=>mon.guideUid)) : new Set();
   showCompactRecommendation("지하탐험 · 현재 출발 추천", now.filter(plan => !compactRosterMembers(plan.team).some(mon=>liveRaidUids.has(mon.guideUid))).map(plan => ({
@@ -2536,6 +2748,13 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       : "자동 추천 조건을 충족하는 포켓몬이 없어요. " + simCandidateShortageHint();
     return;
   }
+  const trials = farmTask ? Number($("#farm-trials").value) : automatic ? 100 : selectedSimulationTrials();
+  const resultKey = !farmTask ? simulationResultKey(inputs.kind, false, {trials, automatic}) : null;
+  // v0.5.x: 지하통로 팀 추천은 같은 입력이면 저장된 결과를 즉시 복원한다(워커를 띄우지 않음).
+  if (!farmTask && isExpeditionSimulationKind(inputs.kind) && resultKey) {
+    const cached = readExpeditionCacheEntry(resultKey, inputs.kind);
+    if (cached && showCachedExpeditionResult(inputs.kind, resultKey, cached, {trials})) return;
+  }
   if (farmTask) {
     setFarmWorking(farmTask);
   } else {
@@ -2577,8 +2796,6 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     level100,
     usesAdventureTeam: game.screen.usesAdventureTeam,
   } : null;
-  const trials = farmTask ? Number($("#farm-trials").value) : automatic ? 100 : selectedSimulationTrials();
-  const resultKey = !farmTask ? simulationResultKey(inputs.kind, false, {trials}) : null;
   const expeditionSnapshotKey = mode === "expedition" && resultKey
     ? simulationResultKey(inputs.kind, false, {frozen:true}) : null;
   const calculationTabId = gameTab?.id;
@@ -2650,6 +2867,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     optimizationResults.set(resultKey, {result:data.result,roster:calculationRoster,lineupSnapshot:resultCapture});
     // Context-aware keys may accumulate while the save is changing.
     if (optimizationResults.size > 8) optimizationResults.delete(optimizationResults.keys().next().value);
+    if (isExpeditionSimulationKind(inputs.kind)) persistExpeditionCacheEntry(resultKey, inputs.kind, data.result, calculationRoster);
     if (mode === "expedition" && expeditionSnapshotKey) frozenExpedition = {kind:inputs.kind,key:expeditionSnapshotKey,
       roster:calculationRoster,result:data.result,tabId:calculationTabId,lineupSnapshot:resultCapture};
     const liveRoster = candidates;
