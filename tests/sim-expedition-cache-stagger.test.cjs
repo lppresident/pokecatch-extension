@@ -52,7 +52,7 @@ function harness(store = {}, options = {}) {
     console, JSON, Math, Date, Intl, Number, String, Boolean, Array, Object, Set, Map, RegExp, Error,
     localStorage, $, gameData: {dex: Object.fromEntries(Array.from({length: 40}, (_, i) => [25 + i, {name: "포켓몬" + i, types: ["normal"]}]))},
     performance: {now: () => 0}, setInterval: () => 1, clearInterval() {},
-    chrome: {runtime: {getManifest: () => ({version: "0.5.28"})}},
+    chrome: {runtime: {getManifest: () => ({version: "0.5.29"})}},
     setTimeout, clearTimeout,
   });
   vm.runInContext(`
@@ -213,7 +213,7 @@ test("cache key covers every expedition input the worker reads", () => {
   change("policy version", () => api.h.setPolicy(4), () => api.h.setPolicy(3));
   change("game tab", () => api.h.setTabId(8), () => api.h.setTabId(7));
   change("extension version", () => { api.context.chrome.runtime.getManifest = () => ({version: "9.9.9"}); },
-    () => { api.context.chrome.runtime.getManifest = () => ({version: "0.5.28"}); });
+    () => { api.context.chrome.runtime.getManifest = () => ({version: "0.5.29"}); });
   // Paris day boundary (friend lend reset) changes the day key.
   assert.notEqual(api.h.parisDay(Date.UTC(2026, 11, 31, 22, 59)), api.h.parisDay(Date.UTC(2026, 11, 31, 23, 1)));
   assert.equal(api.h.parisDay(Date.UTC(2026, 11, 31, 22, 59)), "2026-12-31");
