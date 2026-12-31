@@ -35,8 +35,9 @@ test("boss search directly selects one result, independently of region", () => {
   doc.getElementById("boss-picker-toggle").click();
   query.value="아르세우스";
   query.dispatchEvent({type:"input",target:query});
-  assert.deepEqual([...results.querySelectorAll("button")].map(b=>b.textContent),["아르세우스 · 포획전"]);
-  results.querySelectorAll("button")[0].click();
+  // v0.6.40: the world boss now opens elite I~V / chroma as well as the capture fight.
+  assert.deepEqual([...results.querySelectorAll("button")].map(b=>b.textContent),["아르세우스 · 엘리트", "아르세우스 · 포획전"]);
+  [...results.querySelectorAll("button")].find(b=>b.textContent==="아르세우스 · 포획전").click();
   assert.equal(simSettings.bossAnalysis.kind,"capture");
   assert.equal(simSettings.bossAnalysis.target,493);
   doc.getElementById("boss-picker-toggle").click();

@@ -44,13 +44,26 @@ function raidOpponentSnapshot({kind = "elite", threat = null, screen = null, sta
   if (!Number.isInteger(requested) || requested < 1 || requested > 7) requested = null;
   if (requested === null) {
     const rawTier = Number(baseThreat.tier);
-    requested = worldBoss ? 7
+    const screenTier = Number(baseScreen.tier);
+    requested = worldBoss
+      // v0.6.40: the world boss also opens Arceus elite I~V (1~5) and the chroma capture (6).
+      // Only the normal Lv.100 capture fight (stage 7) is the single-type battle.
+      ? kind === "elite"
+        ? (baseScreen.chroma ? 6 : rawTier >= 1 && rawTier <= 5 ? rawTier : screenTier >= 1 && screenTier <= 5 ? screenTier : null)
+        : (baseScreen.chroma ? 6 : 7)
       : kind === "capture" && legendaryMega ? (baseScreen.chroma ? 6 : 7)
       : kind === "elite" ? (baseScreen.chroma ? 6 : rawTier >= 1 && rawTier <= 5 ? rawTier : null)
       : null;
   }
   if (requested === null) return {kind, stage: null, threat: baseThreat, screen: baseScreen};
-  if (worldBoss) return {kind: "capture", stage: 7, threat: baseThreat, screen: {...baseScreen, chroma: null}};
+  if (worldBoss) {
+    if (requested <= 5) return {kind: "elite", stage: requested,
+      threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};
+    if (requested === 6) return {kind: "elite", stage: 6,
+      threat: {...baseThreat, tier: 5}, screen: {...baseScreen, chroma: baseScreen.chroma || 2}};
+    // Stage 7: the Arceus capture fight — normal-type Lv.100 Arceus.
+    return {kind: "capture", stage: 7, threat: baseThreat, screen: {...baseScreen, chroma: null}};
+  }
   if (requested <= 5) return {kind: "elite", stage: requested,
     threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};
   if (requested === 6) return {kind: legendaryMega ? "capture" : "elite", stage: 6,

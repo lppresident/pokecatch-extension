@@ -30,9 +30,16 @@ function readExpeditionDetailSave(raw) {
 function expeditionDetailParticipation(save, identity, uid, today) {
   if (!save || !identity) return null;
   const matches = mon => mon?.id === identity.id && mon.shiny === identity.shiny && mon.level === identity.level;
+  // v0.6.40: 아르세우스는 같은 색이면 어느 폼 하나만 오늘 원정을 다녀와도 전 폼이 사용 처리된다.
+  const arceus = id => id === 493 || (id >= 49301 && id <= 49317);
   const used = save.under?.day === today ? save.under.used ?? {} : {};
   const participated = key => Object.hasOwn(used, key) && Boolean(used[key]);
-  if (matches(save.members.get(uid))) return participated(uid);
+  const sameColourUsed = () => arceus(identity.id) && Object.keys(used).some(key => {
+    const mon = save.members.get(key);
+    return participated(key) && mon && arceus(mon.id) && mon.shiny === identity.shiny;
+  });
+  if (matches(save.members.get(uid))) return participated(uid) || sameColourUsed();
+  if (sameColourUsed()) return true;
 
   const statuses = new Set();
   for (const [key, mon] of save.members) {
