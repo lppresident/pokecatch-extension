@@ -31,6 +31,7 @@ const PATCH_IDS = [
   "guide-patch-market", "guide-patch-mega", "guide-patch-activities",
 ];
 const GUIDE_IDS = [
+  "guide-daycare-v0640",
   "guide-type-stat-top5",
   "guide-type-top5",
   "guide-battle-tower-forms",
@@ -65,7 +66,7 @@ test("guide board starts with the update-notes fold and lists guide cards after 
   assert.ok(postsHtml.slice(firstDetails, firstDetails + 200).includes('id="guide-update-notes"'), "update-notes fold must be the first card");
   assert.ok(postsHtml.slice(firstDetails, firstDetails + 200).includes('data-guide-category="patch"'));
   assert.ok(!postsHtml.slice(firstDetails, firstDetails + 400).includes(" open"), "fold must start closed");
-  // 공략 카드 15개가 접이식 뒤에 최신순으로 온다.
+  // 공략 카드 16개가 접이식 뒤에 최신순으로 온다(12/31 새 키우미집 공략이 맨 위).
   const order = [];
   let pos = 0;
   while (true) {
@@ -78,7 +79,7 @@ test("guide board starts with the update-notes fold and lists guide cards after 
   assert.deepEqual(order, GUIDE_IDS);
   // 공략 카드 중 patch 카테고리는 없다.
   assert.equal((guidePart.match(/data-guide-category="patch"/g) || []).length, 0);
-  assert.equal((guidePart.match(/data-guide-category="/g) || []).length, 15);
+  assert.equal((guidePart.match(/data-guide-category="/g) || []).length, 16);
 });
 
 test("all 20 patch cards stay inside #guide-update-notes as nested patch details", () => {
