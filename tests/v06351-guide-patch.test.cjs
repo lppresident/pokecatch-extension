@@ -34,8 +34,8 @@ test("#guide-patch-06351 is a patch card inside #guide-update-notes with the mob
   for (const text of ["3시간", "수요별로", "즐겨찾기", "rl-", "neverShiny", "DEV_WORD.ALL_BEFORE", "app.a01ad7ce1a.js"]) {
     assert.ok(card.includes(text), "missing " + text);
   }
-  assert.ok(updateBlock.includes("패치 카드 20건"));
-  assert.ok(updateBlock.includes("v0.6.354(12/29)까지"));
+  assert.ok(updateBlock.includes("패치 카드 21건"));
+  assert.ok(updateBlock.includes("v0.6.40(12/31)까지"));
 });
 
 test("#guide-patch-notes records 144 entries at v0.6.354 and demotes older versions to one-line summaries", () => {
