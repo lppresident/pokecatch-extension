@@ -1436,12 +1436,14 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     return {fixed: [...fixed.values()], conditional, mapStones: [...spots.values()], story, drops, collections, timed, rotom};
   }
 
+  const storedUid = mon => Array.isArray(mon) ? mon[0] : mon?.uid;
+  const pensionUids = new Set((state.pension?.mons ?? []).map(entry => storedUid(entry?.mon)).filter(Boolean));
   const active = new Set(slots.flatMap((slot) => Array.isArray(slot.team)
-    ? slot.team : Array.isArray(slot.mons) ? slot.mons.map((mon) => mon?.uid) : []));
+    ? slot.team : Array.isArray(slot.mons) ? slot.mons.map(storedUid).filter(Boolean) : []));
   const candy = new Set((state.candy?.run?.mons ?? []).map((mon) => mon.src));
   const tradeMons = [state.tradeOut?.mon, state.tradeIn?.mon,
     ...(state.worldOuts ?? []).map(entry => entry?.mon), ...(state.mktOut ?? []).map(entry => entry?.mon)].filter(Boolean);
-  const tradeUids = new Set(tradeMons.map(mon => mon.uid));
+  const tradeUids = new Set(tradeMons.map(storedUid).filter(Boolean));
   const adventureTeam = Array.isArray(state.team) ? state.team : [];
   // Read the running battle independently of the visible tab. The road party
   // is the actual deployed party, unlike the saved editor's event teams.
@@ -1659,7 +1661,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen?.trio, screen?.trioHpx,
     screen?.battleWeather, screen?.battleWeatherKey, screen?.raidWeather, screen?.raidWeatherKey,
     screen?.raidPower, screen?.raidHpPower, screen?.raidAllies,
-    state.autoSwitch !== false, dexEnd,
+    state.autoSwitch !== false, dexEnd, [...pensionUids].sort(),
     screen?.mode === "expedition" ? [today, remaining, bayCount, [...occupiedBays].map(([bay, slot]) =>
       [bay, slot.theme, slot.id ?? slot.start ?? null, slot.end ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
     screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions, screen.unlocked, screen.badges, screen.activeRegion] : null];
@@ -1854,7 +1856,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const towerMons = screen?.mode === "tower" ? slots.flatMap(slot => slot.mons ?? []) : [];
   const projectionMons = screen?.mode === "elite" || screen?.legendaryMega
     ? [...(state.pension?.mons ?? []).map(entry => entry?.mon), ...slots.flatMap(slot => slot.mons ?? [])] : [];
-  const projectionUids = new Set(projectionMons.map(mon => mon?.uid));
+  const projectionUids = new Set(projectionMons.map(storedUid).filter(Boolean));
   const eliteRegion = screen?.legendaryMega ? "kalos" : screen?.worldBoss ? "sinnoh" : screen?.fixed ? screen.region :
     state.adv?.zone?.region ?? (state.link?.side === "to" ? state.link?.to : state.link?.from);
   // ---- v0.6.40 Arceus: godStat (“신들의 신” +1%/rank V form, 18 → 20%) and the
@@ -1893,7 +1895,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     towerRead.add(uid);
     const usedToday = (Object.hasOwn(used, uid) && Boolean(used[uid])) ||
       (isArceusId(id) && arceusUsedShiny.has(Boolean(extras.shiny)));
-    const away = active.has(uid) || candy.has(uid) || tradeUids.has(uid) || projectionUids.has(uid) ||
+    const away = active.has(uid) || candy.has(uid) || tradeUids.has(uid) || pensionUids.has(uid) || projectionUids.has(uid) ||
       (isArceusId(id) && arceusAwayShiny.has(Boolean(extras.shiny)));
     if (Array.isArray(selectedTeam)) comparison.set(uid, captured.length);
     if (reserved.has(uid)) expeditionMembers.set(uid, captured.length);

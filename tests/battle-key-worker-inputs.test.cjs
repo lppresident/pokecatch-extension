@@ -289,3 +289,24 @@ test("battleKey: extension roster and Safari copy share the same battle context 
     assert.ok(!block(rosterJs).includes(field), `${field} is display-only and must not reset a calculation`);
   }
 });
+
+test("battleKey: daycare admission and withdrawal invalidate the same-screen raid recommendation", () => {
+  const save = baseSave();
+  save.adv = {zone: {id: 150, foe: 150, level: 100}, node: 0, nodes: []};
+  const {store, context} = captureContext(save);
+  const before = readRoster(context);
+  const row = ["u2", 6, 100, 0, 0, 0, 0, {rank: 5}];
+  save.pension = {mons: [{mon: row, sup: 1}]};
+  store[SAVE_KEY] = JSON.stringify(save);
+  const after = readRoster(context, before.contextKey);
+  assert.notEqual(after.battleKey, before.battleKey);
+  assert.equal(after.captured.find(mon => mon.guideUid === "u2").captureEligible, false);
+  save.pension.mons[0].candy = 120;
+  store[SAVE_KEY] = JSON.stringify(save);
+  assert.equal(readRoster(context, after.contextKey).unchanged, true);
+  save.pension.mons = [];
+  store[SAVE_KEY] = JSON.stringify(save);
+  const returned = readRoster(context, after.contextKey);
+  assert.equal(returned.battleKey, before.battleKey);
+  assert.equal(returned.captured.find(mon => mon.guideUid === "u2").captureEligible, true);
+});
