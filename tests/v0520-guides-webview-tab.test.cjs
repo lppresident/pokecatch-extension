@@ -184,7 +184,7 @@ test("native Safari guide includes the packaged site cards, supports filtering, 
   // 스냅샷과 사이트 콘텐츠가 같은 시각이면 카드 목록까지 같아야 하고, 사이트가 더 새로우면 스냅샷은 유효한 이전 판이면 된다.
   if (data.updatedAt === site.updatedAt) {
     assert.equal(data.cards.length, site.cards.length);
-    assert.deepEqual(data.cards.map((card) => card.id), site.cards.map((card) => card.id));
+    assert.deepEqual(Array.from(data.cards, (card) => card.id), site.cards.map((card) => card.id));
   } else {
     assert.ok(data.cards.length >= 38, "packaged snapshot cards: " + data.cards.length);
     assert.ok(Date.parse(data.updatedAt) <= Date.parse(site.updatedAt), "packaged snapshot must not be newer than site content");

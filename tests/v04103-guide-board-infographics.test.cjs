@@ -291,5 +291,5 @@ test("every data-guide-pokemon slot resolves to a local sprite sheet icon and th
   assert.equal(slots[2].child.src, "assets/mega-sprites/venusaur-mega.png");
   assert.ok(boardCss.includes(".gv-zone-grid") && boardCss.includes(".gv-tier--s") && boardCss.includes(".gv-rank-track"));
   assert.ok(boardCss.includes(".gv-worth-table td.v-mid") && boardCss.includes(".gv-teamcard .gv-team-row"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.24");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.25");
 });
