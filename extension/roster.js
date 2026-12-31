@@ -1504,6 +1504,27 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       seen.add(uid);
     }
   }
+  function combatRosterFingerprint() {
+    let hash = 2166136261;
+    const feed = value => {
+      const str = JSON.stringify(value);
+      for (let i = 0; i < str.length; i++) hash = Math.imul(hash ^ str.charCodeAt(i), 16777619);
+    };
+    for (const row of roster) {
+      if (!row || typeof row !== "object") continue;
+      const packed = Array.isArray(row);
+      const extra = packed ? row[7] ?? {} : row;
+      const uid = packed ? row[0] : row.uid;
+      feed([uid, packed ? row[1] : row.id, packed ? row[2] : row.level,
+        packed ? state.mz?.r?.[row[4]] : row.reg, extra.rank, extra.shiny,
+        extra.statMult, extra.taste, extra.ban, extra.ivs,
+        Boolean(used[uid]), active.has(uid), candy.has(uid), tradeUids.has(uid), raidActive.has(uid)]);
+    }
+    feed([selectedTeam, state.team, state.link?.to, state.mega?.g, state.mega?.s,
+      state.adv?.badges, state.adv?.unlocked, state.adv?.paidLeaders,
+      Object.entries(state.dex ?? {}).filter(([, entry]) => Array.isArray(entry) ? entry[3] : entry?.shiny).map(([id]) => id)]);
+    return hash >>> 0;
+  }
   function expeditionRosterFingerprint() {
     // Watch recommendation inputs, not XP or timers. Avoid returning a full
     // roster on every poll and keep its key small even with hundreds of mons.
@@ -1662,6 +1683,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen?.battleWeather, screen?.battleWeatherKey, screen?.raidWeather, screen?.raidWeatherKey,
     screen?.raidPower, screen?.raidHpPower, screen?.raidAllies,
     state.autoSwitch !== false, dexEnd, [...pensionUids].sort(),
+    screen && screen.mode !== "expedition" ? combatRosterFingerprint() : null,
     screen?.mode === "expedition" ? [today, remaining, bayCount, [...occupiedBays].map(([bay, slot]) =>
       [bay, slot.theme, slot.id ?? slot.start ?? null, slot.end ?? null]), under.next ?? null, expeditionRosterFingerprint()] : null,
     screen?.mode === "farm" ? [screen.speed, screen.completedLeagueRegions, screen.unlocked, screen.badges, screen.activeRegion] : null];
@@ -1966,7 +1988,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       tower: false, farmEligible: false,
       expedition: available && expeditionRegionOk && !replayOwnTeam,
       eliteLeague: available && leagueRegionOk && !replayOwnTeam,
-      elite: available && eliteRegionOk && !replayOwnTeam,
+      elite: available && eliteRegionOk && !replayOwnTeam && !screen?.worldBoss,
       eliteProjection: false,
       eventEligible: false,
       captureEligible: captureBorrow,

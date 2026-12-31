@@ -1,7 +1,7 @@
 // v0.5.20 (이슈 #118): 확장 팝업 8번째 탭 '공략' — 공략 게시판 웹뷰(iframe).
 // 크롬 확장 팝업은 https://lppresident.github.io/pokecatch-extension/guides/ 를 iframe으로 띄우고,
 // Safari 유저스크립트(인게임 패널)는 게임 페이지 CSP(frame-src 'self')·chrome shim(tabs.create 없음) 때문에
-// iframe 대신 안내 문구 + 외부 열기 버튼만 둔다.
+// iframe 대신 내장 공략을 렌더링한다.
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -51,7 +51,8 @@ function loadGuides({chrome, window} = {}) {
     getElementById: (id) => nodes[id] ?? null,
     createElement(tag) { const el = {tagName: tag.toUpperCase()}; created.push(el); return el; },
   };
-  const context = vm.createContext({document, chrome, window, URL, String, Boolean});
+  const mountNativeGuide = host => { if (host.dataset.guidesWebview !== "native") {host.dataset.guidesWebview = "native"; host.append({tagName: "DIV"});} };
+  const context = vm.createContext({document, chrome, window, URL, String, Boolean, mountNativeGuide});
   vm.runInContext(guidesBlock(), context);
   return {nodes, created, context, run: (code) => vm.runInContext(code, context)};
 }
@@ -76,9 +77,6 @@ test("popup.html: 8번째 탭 '공략'(data-guide-tab=guides)과 공략 패널 �
   assert.ok(panel.startsWith('<section id="panel-guides" class="guide-panel" role="tabpanel" aria-labelledby="open-guides" data-guide-panel="guides" hidden>'));
   assert.ok(panel.includes('<button type="button" id="open-guides-site" class="gv-open" title="공략 게시판을 새 탭에서 열기">사이트에서 열기 ↗</button>'));
   assert.ok(panel.includes('<div id="guides-webview-host" class="gv-host"></div>'));
-  assert.ok(panel.includes('<div id="guides-webview-fallback" class="gv-fallback" hidden>'));
-  assert.ok(panel.includes("사파리에선 게임 화면 보안 정책상 공략을 여기서 띄울 수 없어요. 새 창으로 열어 주세요."));
-  assert.ok(panel.includes('<button type="button" id="open-guides-external" class="gv-open gv-open-primary">공략 게시판 열기 ↗</button>'));
   assert.ok(!panel.includes("<iframe"), "iframe은 탭을 처음 열 때 popup.js가 만든다");
   assert.ok(!popupHtml.includes("<iframe"), "정적 마크업에 iframe 없음");
 });
@@ -92,7 +90,7 @@ test("popup.css: 8열 탭 바 + 웹뷰가 본문 높이를 채우는 flex 규칙
   assert.match(popupCss, /#guide-body\[data-guide-embed\]\s*>\s*#panel-guides\[data-guide-panel="guides"\]\s*\{[^}]*flex:\s*1 1 auto[^}]*min-height:\s*0/);
   assert.match(popupCss, /\.gv-host\s*\{[^}]*flex:\s*1 1 auto[^}]*min-height:\s*0/);
   assert.match(popupCss, /\.gv-frame\s*\{[^}]*width:\s*100%[^}]*height:\s*100%[^}]*border:\s*0/);
-  assert.match(popupCss, /\.gv-fallback\s*\{[^}]*display:\s*grid/);
+  assert.match(popupCss, /\.gv-native-tools\s*\{[^}]*display:\s*grid/);
 });
 
 test("guide-navigation: guideTabOrder에 guides가 8번째로 들어가고 게임 연결이 끊겨도 유지된다", () => {
@@ -109,7 +107,6 @@ test("popup.js: 크롬 확장에서는 탭을 처음 열 때만 iframe을 만들
   const env = loadGuides({chrome: {tabs: {create: (info) => opened.push(info)}}, window: {open: () => { throw new Error("window.open should not be used"); }}});
   // 처음에는 iframe이 없다
   assert.equal(env.nodes["guides-webview-host"].children.length, 0);
-  assert.equal(env.nodes["guides-webview-fallback"].hidden, true);
   assert.equal(env.nodes["guides-webview-bar"].hidden, false);
   // 첫 활성화: iframe 한 번 생성
   env.run("loadGuidesWebview()");
@@ -127,24 +124,23 @@ test("popup.js: 크롬 확장에서는 탭을 처음 열 때만 iframe을 만들
   assert.equal(env.nodes["guides-webview-host"].children.length, 1);
   // 상단 버튼: chrome.tabs.create({url})
   env.nodes["open-guides-site"].click();
-  env.nodes["open-guides-external"].click();
-  assert.deepEqual(JSON.parse(JSON.stringify(opened)), [{url: GUIDES_URL}, {url: GUIDES_URL}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(opened)), [{url: GUIDES_URL}]);
 });
 
-test("popup.js: Safari(chrome shim에 tabs.create 없음)는 iframe 없이 안내 문구·외부 열기 버튼만 두고 window.open을 쓴다", () => {
+test("popup.js: Safari는 공략을 패널 내부에 렌더링하고 선택적 사이트 버튼은 window.open을 쓴다", () => {
   const opened = [];
   const env = loadGuides({
     chrome: {tabs: {query: async () => [], get: async () => null}},
     window: {open: (...args) => opened.push(args)},
   });
-  assert.equal(env.nodes["guides-webview-bar"].hidden, true);
-  assert.equal(env.nodes["guides-webview-host"].hidden, true);
-  assert.equal(env.nodes["guides-webview-fallback"].hidden, false);
+  assert.equal(env.nodes["guides-webview-bar"].hidden, false);
+  assert.equal(env.nodes["guides-webview-host"].hidden, false);
   env.run("loadGuidesWebview()");
-  assert.equal(env.nodes["guides-webview-host"].children.length, 0, "Safari에서는 iframe을 만들지 않는다");
-  env.nodes["open-guides-external"].click();
+  env.run("loadGuidesWebview()");
+  assert.equal(env.nodes["guides-webview-host"].children.length, 1);
+  assert.equal(env.nodes["guides-webview-host"].dataset.guidesWebview, "native");
   env.nodes["open-guides-site"].click();
-  assert.deepEqual(JSON.parse(JSON.stringify(opened)), [[GUIDES_URL, "_blank", "noopener"], [GUIDES_URL, "_blank", "noopener"]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(opened)), [[GUIDES_URL, "_blank", "noopener"]]);
 });
 
 test("popup.js: 공략 탭은 게임 데이터를 읽지 않고(syncGuideContext), readGame의 1.5초 갱신도 #main을 건드리지 않는다", () => {
@@ -165,4 +161,46 @@ test("확장 CSP·매니페스트: frame 제한 없음(iframe 허용), host_perm
   const safari = read("downloads/pokecatch-guide-safari.user.js");
   assert.ok(safari.includes("tabs: {query: async () => [tab], get: async () => tab}"));
   assert.ok(!/tabs:\s*\{[^}]*create/.test(safari));
+});
+
+test("native Safari guide includes current site cards, supports filtering, and expands sanitized content", () => {
+  function element(tag) {
+    const listeners = {};
+    return {tag, children:[], dataset:{}, value:"", attrs:{},
+      append(...children) {this.children.push(...children)},
+      replaceChildren(){this.children=[]},
+      setAttribute(k,v){this.attrs[k]=v},
+      addEventListener(k,v){listeners[k]=v},
+      fire(k){listeners[k]?.()},
+    };
+  }
+  const ctx = vm.createContext({document:{createElement:element}});
+  const dataSource = read("extension/native-guide-data.js");
+  const native = read("extension/native-guide.js");
+  vm.runInContext(dataSource + "\n" + native, ctx);
+  const data = vm.runInContext("nativeGuideData", ctx);
+  const site = JSON.parse(read("content/guide-board.json"));
+  assert.equal(data.cards.length,site.cards.length);
+  assert.equal(data.updatedAt,site.updatedAt);
+  assert.ok(data.cards.every(card => !/<(?:script|iframe|object|embed|img|svg)\b|\s(?:on\w+|style)="/i.test(card.body)));
+  const host = element("host");
+  ctx.host = host;
+  vm.runInContext("mountNativeGuide(host); mountNativeGuide(host)",ctx);
+  assert.equal(host.children.length,1);
+  const [toolbar,posts] = host.children[0].children;
+  const [search,filters] = toolbar.children;
+  assert.ok(posts.children.length > 10);
+  const card = posts.children[0];
+  card.open = true; card.fire("toggle");
+  assert.ok(card.children[1].innerHTML.length > 0);
+  filters.children[1].fire("click");
+  assert.equal(filters.children[1].attrs["aria-pressed"],"true");
+  assert.ok(posts.children.length > 0);
+  filters.children[0].fire("click");
+  search.value = "아르세우스"; search.fire("input");
+  assert.ok(posts.children.some(item => item.tag === "details"));
+  search.value = "no-such-term-abc123"; search.fire("input");
+  assert.equal(posts.children[0].textContent,"검색 결과가 없어요.");
+  const safari = read("downloads/pokecatch-guide-safari.user.js");
+  assert.ok(safari.includes(dataSource) && safari.includes(native));
 });

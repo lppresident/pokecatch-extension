@@ -65,6 +65,8 @@
   <script src="type-rankings.js" defer></script>
   <script src="game-alerts.js" defer></script>
   <script src="game-alert-settings.js" defer></script>
+  <script src="native-guide-data.js" defer></script>
+  <script src="native-guide.js" defer></script>
   <script src="popup.js" defer></script>
   <script src="update.js" defer></script>
 </head>
@@ -209,10 +211,6 @@
     <details id="mega-rotation" hidden>
       <summary id="mega-rotation-summary">메가스톤 추천 순회</summary>
       <div id="mega-rotation-content"></div>
-    </details>
-    <details id="legend-mega-raid" hidden>
-      <summary id="legend-mega-raid-summary">전설 메가 레이드</summary>
-      <div id="legend-mega-raid-content"></div>
     </details>
     <p id="status" class="status game-status" role="status">포케캐치 게임 탭을 찾는 중…</p>
     <main id="main" hidden>
@@ -581,10 +579,6 @@
         <button type="button" id="open-guides-site" class="gv-open" title="공략 게시판을 새 탭에서 열기">사이트에서 열기 ↗</button>
       </div>
       <div id="guides-webview-host" class="gv-host"></div>
-      <div id="guides-webview-fallback" class="gv-fallback" hidden>
-        <p class="detail">사파리에선 게임 화면 보안 정책상 공략을 여기서 띄울 수 없어요. 새 창으로 열어 주세요.</p>
-        <button type="button" id="open-guides-external" class="gv-open gv-open-primary">공략 게시판 열기 ↗</button>
-      </div>
     </section>
     <section id="lineup-editor" class="lineup-editor" role="dialog" aria-labelledby="lineup-editor-title" hidden>
       <div class="lineup-editor-head">

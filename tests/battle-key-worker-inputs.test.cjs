@@ -310,3 +310,24 @@ test("battleKey: daycare admission and withdrawal invalidate the same-screen rai
   assert.equal(returned.battleKey, before.battleKey);
   assert.equal(returned.captured.find(mon => mon.guideUid === "u2").captureEligible, true);
 });
+
+test("battleKey: same-screen rank, taste and team order invalidate cached simulation; XP alone does not", () => {
+  const save = baseSave();
+  const {store, context} = captureContext(save);
+  const first = readRoster(context);
+  save.mz.m[0].rank = 2;
+  store[SAVE_KEY] = JSON.stringify(save);
+  const ranked = readRoster(context, first.contextKey);
+  assert.notEqual(ranked.battleKey, first.battleKey);
+  save.mz.m[0].taste = {h:"atk",up:{atk:20,spe:-20}};
+  store[SAVE_KEY] = JSON.stringify(save);
+  const tasted = readRoster(context, ranked.contextKey);
+  assert.notEqual(tasted.battleKey, ranked.battleKey);
+  save.team.reverse();
+  store[SAVE_KEY] = JSON.stringify(save);
+  const ordered = readRoster(context, tasted.contextKey);
+  assert.notEqual(ordered.battleKey, tasted.battleKey);
+  save.mz.m[0].xp = 12345;
+  store[SAVE_KEY] = JSON.stringify(save);
+  assert.equal(readRoster(context, ordered.contextKey).unchanged, true);
+});

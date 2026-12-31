@@ -69,6 +69,13 @@ for card in cards:
 assert 'data-guide-category="' not in index_html, "guide cards must live in content/guide-board.json"
 assert '<script src="guide-content.js" defer></script>' in index_html
 
+for name in ("native-guide-data", "native-guide"):
+    assert (extension / f"{name}.js").read_text() in safari, f"Safari guide out of sync: {name}"
+snapshot = json.loads((extension / "native-guide-data.js").read_text().split("const nativeGuideData = ", 1)[1].rstrip().removesuffix(";"))
+assert isinstance(snapshot["updatedAt"], str) and snapshot["cards"], "missing native guide snapshot"
+# Site-only publication does not require updating the packaged offline snapshot.
+if snapshot["updatedAt"] == content["updatedAt"]:
+    assert [card["id"] for card in snapshot["cards"]] == ids, "native guide content missing"
 prefix = "pokecatch-guide-extension/"
 expected = {prefix + p.relative_to(extension).as_posix(): p for p in extension.rglob("*") if p.is_file()}
 with ZipFile(download / "pokecatch-guide-extension.zip") as archive:

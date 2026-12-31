@@ -397,3 +397,37 @@ test("Arceus godStat is not inherited by unrelated virtual team members", () => 
   assert.equal(make({id: 25, rank: 5, godStat: .2}, 0).godStat, 0);
   assert.equal(make({id: 493, rank: 5, godStat: .2}, 0).godStat, .2);
 });
+
+
+test("Arceus opponent stage switches rebuild the threat and normal capture removes elite phases", () => {
+  const ctx = workerContext();
+  const result = vm.runInContext(`JSON.stringify((() => {
+    const screen = {mode:"elite", worldBoss:true, target:493, zone:493, tier:5, level:100, size:6, trio:["fire","water","grass"],types:["fire"]};
+    const threat = makeEliteThreat(screen);
+    const capture = raidOpponentSnapshot({kind:"elite",screen,threat,stage:7});
+    const elite = raidOpponentSnapshot({kind:"capture",screen:capture.screen,threat:capture.threat,stage:4});
+    return {capture,elite};
+  })())`, ctx);
+  const {capture,elite}=JSON.parse(result);
+  assert.equal(capture.screen.mode,"capture");
+  assert.equal(capture.threat.tier,null);
+  assert.deepEqual(capture.threat.foeTypes,["normal"]);
+  assert.equal(capture.threat.phases,undefined);
+  assert.equal(elite.screen.mode,"elite");
+  assert.equal(elite.threat.tier,4);
+  assert.equal(elite.threat.phases.length,3);
+});
+
+test("Arceus auto recommendation excludes lent mons and Arceus forms", () => {
+  const ctx=workerContext();
+  const result=vm.runInContext(`JSON.stringify((() => {
+    trials=2;
+    const mons=[3,6,49301].map((id,i)=>({id,profile:gameData.dex[id],rosterIndex:i,level:100,rank:5,
+      rankKnown:true,shiny:false,statMult:1,taste:null,bannedMoves:[],lent:i===1}));
+    const screen={mode:"elite",target:493,zone:493,size:6,level:100,worldBoss:true,tier:1,encounter:"zone",currentTeam:[],formCandidates:[],megaInventory:null};
+    return raidBenchmarks("elite",mons,makeEliteThreat(screen),screen,false);
+  })())`,ctx);
+  const out=JSON.parse(result);
+  assert.deepEqual(out.rows.map(row=>row.id),[0]);
+  assert.ok(out.best.team.every(mon=>mon.id===0 || mon.id===3));
+});
