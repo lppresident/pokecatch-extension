@@ -33,7 +33,7 @@ test("diagnostic snapshot uses actual final combatants, leaves search result ide
   const debug=run("raidBenchmarks('elite',lineup,threat,{...screen,diagnosticCapture:true},false)");
   const {diagnostics,...result}=debug;
   assert.deepEqual(result,original);
-  assert.equal(diagnostics.boss.maxHp,28536);
+  assert.equal(diagnostics.boss.maxHp,12248); // v0.6.40: ELITE.BASE.hp 2.7 + ELITE_ADJ 644 tier 4
   assert.equal(diagnostics.boss.finalStats.atk,533);
   assert.equal(diagnostics.current.members[0].shinyBonus,.2);
   assert.equal(diagnostics.current.members[1].shinyBonus,0);
@@ -41,7 +41,7 @@ test("diagnostic snapshot uses actual final combatants, leaves search result ide
   assert.equal(diagnostics.current.members[0].effectiveRank,4.1);
   assert.deepEqual(diagnostics.current.members.map(m=>m.finalStats),run("lineup.map(mon=>fighter(mon,false,4).stats)"));
   assert.ok(diagnostics.current.sample.hits.length>0);
-  assert.equal(diagnostics.current.sample.bossHp,28536);
+  assert.equal(diagnostics.current.sample.bossHp,12248);
   assert.equal(diagnostics.current.sample.survivors.length,6);
   assert.equal(diagnostics.recommended.result.wins,result.best.wins);
   assert.ok(!JSON.stringify(diagnostics).includes("private-"));

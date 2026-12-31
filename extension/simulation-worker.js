@@ -1627,7 +1627,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     shinyBonus: screen.chroma ? 0.15 : .1}, false, tier);
   let battleOptions;
   if (elite) {
-    boss.hp = Math.floor(boss.stats.hp * raidLevelHp(cap) * 4.5 * 6 * hpFactor * shinyHp);
+    boss.hp = Math.floor(boss.stats.hp * raidLevelHp(cap) * 4.5 * 2.7 * hpFactor * shinyHp);
     battleOptions = {power: powerFactor * shinyPower};
     if (screen.legendaryMega) {
       battleOptions.burst = threat.rage?.key;

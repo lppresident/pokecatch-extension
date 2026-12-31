@@ -113,7 +113,8 @@ test("Xerneas 716 shiny V screenshot team: repeatable fixed-seed engine result",
   // The previous 72.3% external model used an incorrect skip-tick assumption; it
   // is not a validated live-game reference. Record the fixed-seed simulation result only.
   // v0.6.354: boss rage now scales with the surviving team count, so the same fixed seed yields 2187 (54.675%).
-  assert.equal(wins, 2187); // deterministic simulator result, not a live win rate.
+  // v0.6.40: Xerneas elite burst moonblast -> geomancy (fairy 130 power); the same fixed inputs now yield 548.
+  assert.equal(wins, 548); // deterministic simulator result, not a live win rate.
 });
 
 test("Safari userscript embeds the same elite battle engine as the extension", () => {

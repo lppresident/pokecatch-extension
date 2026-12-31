@@ -126,28 +126,28 @@ test("elite battle boss rage scales with surviving allies (v0.6.354)", () => {
   assert.ok(safari.includes("charge += 6 / Math.max(1, Math.min(6, alive.length));"));
 });
 
-test("elite and legendary-mega power tables and chapter Mega powers match v0.6.354", () => {
-  assert.equal(Object.keys(simulationData.knobs).length, 70);
-  const untouched = [[1, 1.4], [1, 1.4], [1, 1.4], [1, 1.4], [1, 1.4]];
-  assert.deepEqual(simulationData.knobs["144"], untouched); // 프리져 — unchanged
-  assert.deepEqual(simulationData.knobs["243"], [[1, 1.5], [1, 1.5], [1, 1.5], [1, 1.5], [1, 1.5]]); // 라이코 — unchanged
-  assert.deepEqual(simulationData.knobs["150"][0], [1, 0.559]); // 뮤츠 updated from 0.6 in v0.6.353
-  assert.deepEqual(simulationData.knobs["71501"][0], [0.5, 0.913]);
-  assert.deepEqual(knobs["144"], [0.83, 0.884]);
-  assert.deepEqual(knobs["150"], [0.85, 0.929]);
-  assert.deepEqual(knobs["38601"], [0.8, 1.018]);
-  assert.deepEqual(knobs["716"], [1, 0.796]);
-  assert.deepEqual(knobs["72001"], [1, 0.725]);
-  assert.equal(Object.keys(knobs).length, 71);
-  assert.equal(timed["70801"].power, 0.56);
-  assert.equal(timed["70181"].power, 0.82);
-  assert.equal(timed["73341"].power, 0.755);
-  assert.equal(timed["74481"].power, 0.4);
-  // HP/weather are untouched by the power-only rebalance.
-  assert.equal(timed["70801"].hp, 7.2);
-  assert.equal(timed["70181"].hp, 7.4);
-  assert.equal(timed["73341"].hp, 5.2);
-  assert.equal(timed["74481"].hp, 10);
+test("elite and legendary-mega power tables and chapter Mega powers match v0.6.40 (v0.6.354 base)", () => {
+  // v0.6.40: ELITE_ADJ 89 keys (adds 151/493/49301..17), ELITE_CHROMA 89 keys (adds 493/49301..17); every old entry changed.
+  assert.equal(Object.keys(simulationData.knobs).length, 89);
+  assert.deepEqual(simulationData.knobs["144"][0], [2.322, 0.952]); // 프리져
+  assert.deepEqual(simulationData.knobs["243"][0], [1.609, 1.767]); // 라이코
+  assert.deepEqual(simulationData.knobs["150"][0], [1.061, 1.206]); // 뮤츠
+  assert.deepEqual(simulationData.knobs["71501"][0], [1.011, 0.864]);
+  assert.deepEqual(knobs["144"], [0.843, 0.899]);
+  assert.deepEqual(knobs["150"], [0.792, 0.935]);
+  assert.deepEqual(knobs["38601"], [0.864, 0.883]);
+  assert.deepEqual(knobs["716"], [0.8, 0.88]);
+  assert.deepEqual(knobs["72001"], [0.799, 0.895]);
+  assert.equal(Object.keys(knobs).length, 89);
+  assert.equal(timed["70801"].power, 0.761);
+  assert.equal(timed["70181"].power, 0.731);
+  assert.equal(timed["73341"].power, 0.878);
+  assert.equal(timed["74481"].power, 0.447);
+  // Chapter Mega HP also moved in v0.6.40 (was power-only in v0.6.354).
+  assert.equal(timed["70801"].hp, 5.53);
+  assert.equal(timed["70181"].hp, 5.9);
+  assert.equal(timed["73341"].hp, 4.62);
+  assert.equal(timed["74481"].hp, 8.12);
 });
 
 test("shiny elite static encounters use sb = 15 (CONFIG.ELITE.CHROMA.STAT) in the worker", () => {
@@ -158,9 +158,9 @@ test("shiny elite static encounters use sb = 15 (CONFIG.ELITE.CHROMA.STAT) in th
   // Official patch card documents the 15% shiny stat bonus and the Chinese/Korean cards still render.
   assert.ok(boardCss.includes(".gb-key-points"));
   assert.ok(safari.includes("const shinyEliteKnobs = {"));
-  assert.equal(safari.split('"71501":[0.8,0.858]').length - 1, 1);
-  assert.equal(safari.split('"72001":[1,0.725]').length - 1, 1);
-  assert.equal(safari.split('build: "94ea9c5723"').length - 1, 2);
-  assert.equal(safari.split("PokéCatch v0.6.354 (build 94ea9c5723)").length - 1, 2);
-  assert.equal(data.build, "94ea9c5723");
+  assert.equal(safari.split('"71501":[0.785,0.927]').length - 1, 1);
+  assert.equal(safari.split('"72001":[0.799,0.895]').length - 1, 1);
+  assert.equal(safari.split('build: "4e68b45bee"').length - 1, 2);
+  assert.equal(safari.split("PokéCatch v0.6.40 (build 4e68b45bee)").length - 1, 2);
+  assert.equal(data.build, "4e68b45bee");
 });

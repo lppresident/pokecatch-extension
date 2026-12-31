@@ -73,9 +73,9 @@ test("v0.6.351 bundle evidence and version markers are recorded", () => {
   assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.19<'));
 });
 
-test("v0.6.354 leaves the trade constants unchanged and only moves the build label", () => {
-  assert.equal(data.build, "94ea9c5723");
-  assert.ok(dataSrc.includes("PokéCatch v0.6.354 (build 94ea9c5723)"));
+test("v0.6.40 leaves the trade constants unchanged and only moves the build label", () => {
+  assert.equal(data.build, "4e68b45bee");
+  assert.ok(dataSrc.includes("PokéCatch v0.6.40 (build 4e68b45bee)"));
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyNew)), [[0, 0.15]]);
   assert.equal(data.shinyMore, 3);
   assert.equal(data.shinyOffers, 3);
@@ -83,8 +83,9 @@ test("v0.6.354 leaves the trade constants unchanged and only moves the build lab
   assert.equal(data.shinyLastHalf, 18);
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyDemand)), [0.45, 0.8, 2.5]);
   assert.equal(data.shinyMyst.POP, 2 / 3);
-  assert.equal(safari.split('build: "94ea9c5723"').length - 1, 2);
-  assert.equal(safari.split("PokéCatch v0.6.354 (build 94ea9c5723)").length - 1, 2);
+  assert.equal(safari.split('build: "4e68b45bee"').length - 1, 2);
+  assert.equal(safari.split("PokéCatch v0.6.40 (build 4e68b45bee)").length - 1, 2);
+  assert.ok(!safari.includes('build: "94ea9c5723"'));
   assert.ok(!safari.includes('build: "4683d5b759"'));
 });
 

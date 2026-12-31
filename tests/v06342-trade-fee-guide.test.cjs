@@ -16,8 +16,8 @@ const {loadSiteIndexHtml} = require("./helpers/guide-board-content.cjs");
 const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카드를 브라우저처럼 렌더한 HTML
 
 test("v0.6.342 keeps the v0.6.34/v0.6.341 trade constants and updates only the build label", () => {
-  assert.equal(data.build, "94ea9c5723");
-  assert.ok(dataSrc.includes("PokéCatch v0.6.354 (build 94ea9c5723)"));
+  assert.equal(data.build, "4e68b45bee");
+  assert.ok(dataSrc.includes("PokéCatch v0.6.40 (build 4e68b45bee)"));
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyNew)), [[0, 0.15]]);
   assert.equal(data.shinyMore, 3);
   assert.equal(data.shinyOffers, 3);
@@ -26,9 +26,10 @@ test("v0.6.342 keeps the v0.6.34/v0.6.341 trade constants and updates only the b
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyDemand)), [0.45, 0.8, 2.5]);
 });
 
-test("Safari userscript carries the v0.6.354 build in both data copies and version 0.5.19", () => {
-  assert.equal(safari.split('build: "94ea9c5723"').length - 1, 2);
-  assert.equal(safari.split("PokéCatch v0.6.354 (build 94ea9c5723)").length - 1, 2);
+test("Safari userscript carries the v0.6.40 build in both data copies and version 0.5.19", () => {
+  assert.equal(safari.split('build: "4e68b45bee"').length - 1, 2);
+  assert.equal(safari.split("PokéCatch v0.6.40 (build 4e68b45bee)").length - 1, 2);
+  assert.ok(!safari.includes('build: "94ea9c5723"'));
   assert.ok(!safari.includes('build: "2211e63b0a"'));
   assert.match(safari, /^\/\/ @version\s+0\.5\.19$/m);
   assert.ok(safari.includes('version: "0.5.19", site: "https://lppresident.github.io/pokecatch-extension"'));
