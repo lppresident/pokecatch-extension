@@ -28,7 +28,7 @@ test("content/guide-board.json: #guide-daycare-v0640 카드가 추가되고 upda
   assert.equal(saved.category, "training");
   assert.ok(!saved.parent);
   assert.ok(content.updatedAt.startsWith("2026-12-31"));
-  assert.equal(content.cards.length, 38);
+  assert.equal(content.cards.length, 39);
 });
 
 test("#guide-daycare-v0640은 #guide-update-notes 접이식 바로 뒤, 공략 카드 맨 위에 온다", () => {
@@ -42,15 +42,24 @@ test("#guide-daycare-v0640은 #guide-update-notes 접이식 바로 뒤, 공략 �
   assert.ok(closeAfter > at && closeAfter < statAt, "daycare card must close before type-stat-top5");
 });
 
-test("v0.6.40 카드 뼈대: 육성 카테고리 · 12/31 날짜 · v0.6.40 배지 · 근거 번들", () => {
+test("v0.6.40 카드 뼈대: 육성 카테고리 · 12/31 날짜 · v0.6.401 배지(v0.6.401 규칙 반영) · 근거 번들", () => {
   assert.ok(card.startsWith('<details class="gb-post" id="guide-daycare-v0640" data-guide-category="training">'));
   assert.ok(card.includes('<span class="gb-post-meta"><span>육성</span><time datetime="2026-12-31">12/31</time></span>'));
-  assert.ok(card.includes("<strong>새 키우미집 공략 — 레벨·도우미 랭크별 수치 (v0.6.40)</strong>"));
-  assert.ok(card.includes('<span class="gb-impact">v0.6.40</span>'));
-  assert.ok(card.includes("12/31 v0.6.40 게임 코드 기준"));
-  assert.ok(card.includes("https://pokecatch-online.app/bundle/app.89f6c77a6f.js"));
-  assert.ok(card.includes("4e68b45bee"));
+  assert.ok(card.includes("<strong>새 키우미집 공략 — 레벨·도우미 랭크별 수치 (v0.6.401)</strong>"));
+  assert.ok(card.includes('<span class="gb-impact">v0.6.401</span>'));
+  assert.ok(card.includes("12/31 v0.6.401 게임 코드 기준"));
+  assert.ok(card.includes("https://pokecatch-online.app/bundle/app.95b6422fe0.js"));
+  assert.ok(card.includes("facbf5cb7b"));
+  assert.ok(card.includes("4e68b45bee"), "v0.6.40 대비 0건 차이 확인 문구 유지");
   assert.ok(card.includes("CONFIG.PENSION"));
+  // v0.6.401 규칙: 메가진화 도우미 불가·주얼 환급 · 비크티니 +1 표시 · 도우미 초상화 선택·바꾸기 순서
+  assert.ok(card.includes("gv-callout--v06401"));
+  assert.ok(card.includes("메가진화 포켓몬은 이제 도우미가 될 수 없습니다"));
+  assert.ok(card.includes("랭크를 유지한 채 컴퓨터로"));
+  assert.ok(card.includes("랭크에 쓴 주얼을 환급"));
+  assert.ok(card.includes('다른 도우미 랭크에 <strong>"+1" 배지</strong>'));
+  assert.ok(card.includes("초상화 두 개"));
+  assert.ok(card.includes("도우미 바꾸기는 <strong>새 도우미 → 내보낼 도우미</strong> 순서"));
 });
 
 test("키우미집 핵심 수치가 카드에 들어 있다: 레벨표 · 랭크 0~VI 표 · 알 확률 · 추천", () => {

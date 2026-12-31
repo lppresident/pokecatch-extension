@@ -10,7 +10,7 @@ const index = loadSiteIndexHtml(); // index.html + content/guide-board.json 카�
 // 패치 카드 15개와 공략 카드가 접이식 밖으로 빠져나오던 회귀를 막는다.
 
 const PATCH_IDS = [
-  "guide-patch-0640", "guide-patch-06354", "guide-patch-06353", "guide-patch-06352", "guide-patch-06351", "guide-patch-notes",
+  "guide-patch-06401", "guide-patch-0640", "guide-patch-06354", "guide-patch-06353", "guide-patch-06352", "guide-patch-06351", "guide-patch-notes",
   "guide-patch-0635", "guide-patch-06342", "guide-patch-06341", "guide-patch-0634",
   "guide-patch-06332", "guide-patch-06331", "guide-patch-0633", "guide-patch-0632",
   "guide-patch-06313", "guide-patch-06312", "guide-patch-06230", "guide-patch-06292",
@@ -134,7 +134,7 @@ test("index.html has balanced div/details nesting", () => {
   assert.deepEqual(errors, []);
 });
 
-test("#guide-update-notes keeps all 21 patch cards as direct children of .gb-update-list", () => {
+test("#guide-update-notes keeps all 22 patch cards as direct children of .gb-update-list", () => {
   const update = byId(doc, "guide-update-notes");
   assert.ok(update, "#guide-update-notes missing");
   assert.equal(update.parent && hasClass(update.parent, "gb-posts"), true, "update-notes must be a direct child of .gb-posts");
@@ -144,7 +144,7 @@ test("#guide-update-notes keeps all 21 patch cards as direct children of .gb-upd
   assert.ok(list.children.some((c) => c.tag === "p" && hasClass(c, "muted")), "guide paragraph missing");
   const cards = list.children.filter((c) => c.tag === "details");
   assert.deepEqual(cards.map((c) => c.attrs.id), PATCH_IDS);
-  assert.equal(cards.filter((c) => hasClass(c, "gb-post") && c.attrs["data-guide-category"] === "patch").length, 21);
+  assert.equal(cards.filter((c) => hasClass(c, "gb-post") && c.attrs["data-guide-category"] === "patch").length, 22);
   assert.equal(list.children.filter((c) => !["details", "p"].includes(c.tag)).length, 0);
 });
 
@@ -169,7 +169,7 @@ test("every gb-post card stays nested inside .gb-posts or the update-notes list"
   walk(doc, (n) => { if (hasClass(n, "gb-posts")) posts = n; });
   const update = byId(doc, "guide-update-notes");
   const list = update.children.find((c) => hasClass(c, "gb-body") && hasClass(c, "gb-update-list"));
-  assert.equal(cards.length, 38);
+  assert.equal(cards.length, 39);
   for (const card of cards) {
     assert.ok(card.parent === posts || card.parent === list, `${card.attrs.id} escaped its board container (parent: ${card.parent.tag}@${card.parent.line})`);
     assert.ok(isAncestor(posts, card), `${card.attrs.id} is outside .gb-posts`);

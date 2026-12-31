@@ -60,8 +60,10 @@ test("TOP 5 카드가 v0.6.40 기준으로 공략 게시판 맨 위(#guide-updat
   assert.ok(top5.startsWith('<details class="gb-post t5-post" id="guide-type-top5" data-guide-category="ranking">'));
   assert.ok(top5.includes('<time datetime="2026-12-31">12/31</time>'));
   assert.ok(top5.includes('<span class="gb-impact">v0.6.40</span>'));
-  assert.ok(top5.includes("실게임 v0.6.40 코드 검증 · 18타입 × 5위 · 공/특공 분리"));
+  assert.ok(top5.includes("실게임 v0.6.40 코드 검증 (v0.6.401 동일) · 18타입 × 5위 · 공/특공 분리"));
   assert.ok(top5.includes("<strong>v0.6.40</strong>(빌드 <code>4e68b45bee</code>)"));
+  assert.ok(top5.includes("https://pokecatch-online.app/bundle/app.95b6422fe0.js") && top5.includes("facbf5cb7b"));
+  assert.ok(top5.includes("변경 0건") && top5.includes("순위·점수는 v0.6.40과 같습니다"));
   assert.ok(top5.includes('href="https://pokecatch-online.app/bundle/app.89f6c77a6f.js"'));
   assert.ok(top5.includes("2026년 12월 31일 확인"));
   assert.ok(top5.includes("<code>audit_type_top5_v06354.js</code>"));
