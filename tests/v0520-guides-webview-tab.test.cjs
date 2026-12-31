@@ -182,7 +182,10 @@ test("native Safari guide includes current site cards, supports filtering, and e
   const site = JSON.parse(read("content/guide-board.json"));
   assert.equal(data.cards.length,site.cards.length);
   assert.equal(data.updatedAt,site.updatedAt);
-  assert.ok(data.cards.every(card => !/<(?:script|iframe|object|embed|img|svg)\b|\s(?:on\w+|style)="/i.test(card.body)));
+  assert.ok(data.cards.some(card => /<img[^>]+data-native-guide-img=/.test(card.body)));
+  assert.ok(Object.values(data.art).every(uri => /^data:image\/(png|webp);base64,/.test(uri)));
+  assert.ok(data.css.includes(".gb-post") && data.css.includes(".t5-card"));
+  assert.ok(data.cards.every(card => !/<(?:script|iframe|object|embed|svg)\b|\son\w+="/i.test(card.body)));
   const host = element("host");
   ctx.host = host;
   vm.runInContext("mountNativeGuide(host); mountNativeGuide(host)",ctx);
@@ -203,4 +206,33 @@ test("native Safari guide includes current site cards, supports filtering, and e
   assert.equal(posts.children[0].textContent,"검색 결과가 없어요.");
   const safari = read("downloads/pokecatch-guide-safari.user.js");
   assert.ok(safari.includes(dataSource) && safari.includes(native));
+});
+
+test("rich Safari guide restores picture assets, original board markup and interactive ranking cards", async () => {
+  const {createDocument} = require("./helpers/mini-dom.cjs");
+  const document = createDocument('<div id="host"></div>');
+  const ctx=vm.createContext({document, pokemonIcons:{icon:()=>document.createElement("span")}});
+  for (const name of ["native-guide-data","native-guide-rankings","native-guide"]) vm.runInContext(read("extension/"+name+".js"),ctx);
+  vm.runInContext('mountNativeGuide(document.querySelector("#host"))',ctx);
+  const open = id => {
+    const card=document.querySelector("#"+id);
+    assert.ok(card,id); card.open=true;card.dispatchEvent({type:"toggle",target:card});
+    return card;
+  };
+  const tower=open("guide-battle-tower-forms");
+  const image=tower.querySelectorAll("img").find(img=>img.getAttribute("data-native-guide-img")?.includes("guide-1229"));
+  assert.ok(image);
+  assert.ok(image.src.startsWith("data:image/webp;base64,"));
+  assert.ok(tower.querySelector(".gb-body"));
+  const attack=open("guide-type-top5");
+  assert.equal(attack.querySelectorAll("[data-t5-type]").filter(el=>!el.hidden).length,18);
+  attack.querySelector('[data-t5-cat-filter="phys"]').click();
+  assert.equal(attack.querySelectorAll('[data-t5-cat="phys"]').filter(el=>!el.hidden).length,18);
+  const stats=open("guide-type-stat-top5");
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(stats.dataset.tsReady,"true");
+  assert.equal(stats.querySelectorAll(".ts-card").filter(el=>!el.hidden).length,18);
+  stats.querySelector('[data-ts-prok-filter="on"]').click();
+  assert.equal(stats.querySelectorAll('[data-ts-prok="on"]').filter(el=>!el.hidden).length,18);
+  assert.ok(read("downloads/pokecatch-guide-safari.user.js").includes(read("extension/native-guide-rankings.js")));
 });
