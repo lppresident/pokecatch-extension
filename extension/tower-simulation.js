@@ -39,8 +39,14 @@ function towerFloor(floor, week) {
   }
   const ranks = Math.min(points, enemies.length * 5);
   const enemyLevel = Math.min(rules.LEVEL_MAX, level + (boss ? rules.BOSS_LEVEL : 0));
-  return {level, types, boss, statMult: 1 + OVER_PT * (points - ranks), team: enemies.map(([id], i) =>
-    [id, enemyLevel, Math.floor(ranks / enemies.length) + Number(i < ranks % enemies.length)])};
+  // v0.6.40 CONFIG.TOWER.SHINY: from 201/211/221 the first 1/2/3 team slots are shiny
+  // (app.js E(): qn = SHINY.FLOORS.filter(f => floor >= f).length), carrying the 4th tuple
+  // value sb = SHINY.STAT (the client turns it into shiny:true + sb, +15% stats).
+  const shinyCount = (rules.SHINY?.FLOORS ?? []).filter(from => floor >= from).length;
+  return {level, types, boss, statMult: 1 + OVER_PT * (points - ranks), team: enemies.map(([id], i) => {
+    const rank = Math.floor(ranks / enemies.length) + Number(i < ranks % enemies.length);
+    return i < shinyCount ? [id, enemyLevel, rank, rules.SHINY.STAT] : [id, enemyLevel, rank];
+  })};
 }
 
 function towerEligibleIndices(army, hp, level) {
@@ -306,8 +312,11 @@ function* towerBenchmarksTask(roster, {week, autoSwitch}, count, report) {
   function getFloor(floor) {
     if (floorCache.has(floor)) return floorCache.get(floor);
     const definition = towerFloor(floor, week);
-    const enemies = definition.team.map(([id, level, rank]) => {
-      const unit = fighter({id, level, rank, profile: gameData.dex[id], statMult: definition.statMult});
+    const enemies = definition.team.map(([id, level, rank, shinyStat]) => {
+      // The 4th tuple value marks a shiny opponent with an sb% stat bonus (app.js: shiny:!0,
+      // sb:Jo → (1 + sb/100)), on top of the floor statMult and rank multiplier.
+      const unit = fighter({id, level, rank, profile: gameData.dex[id], statMult: definition.statMult,
+        ...(shinyStat ? {shiny: true, shinyBonus: shinyStat / 100} : {})});
       return {unit, pairs: new Map()};
     });
     const cached = {...definition, enemies};

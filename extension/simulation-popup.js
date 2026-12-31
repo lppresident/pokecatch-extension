@@ -2277,12 +2277,14 @@ function renderSimulation(kind, result) {
     }
     if (median < limit) {
       const hurdle = simulationCard(`중앙값 다음 ${next.floor}층 상대`);
-      for (const [id, level, rank] of next.team) {
+      for (const [id, level, rank, shinyStat] of next.team) {
         const line = document.createElement("p");
-        hurdle.append(globalThis.pokemonIcons.label(line, id, `${gameData.dex[id]?.name ?? id} · Lv.${level}${rank ? " · 랭크 " + rank : ""}`));
+        const shinyLabel = shinyStat ? ` · ✦ 색이 다른 보스 +${shinyStat}%` : "";
+        hurdle.append(globalThis.pokemonIcons.label(line, id,
+          `${gameData.dex[id]?.name ?? id} · Lv.${level}${rank ? " · 랭크 " + rank : ""}${shinyLabel}`, Boolean(shinyStat)));
       }
     }
-    simulationLine($("#sim-results"), "이번 주 1층 재출발 기준이에요. 전체 보유 목록에 종·폼 제한과 층별 레벨 조건을 적용했어요. 층 사이 HP와 상태이상(화상·독·마비·수면·얼음·혼란)을 이월하는 간이 전투 모델이며, 상태이상기·1/8 도트 피해·행동 불가는 실게임 규칙대로 반영하고 특수 기술 효과는 생략했어요.");
+    simulationLine($("#sim-results"), "이번 주 1층 재출발 기준이에요. 전체 보유 목록에 종·폼 제한과 층별 레벨 조건을 적용했어요. 201층부터는 편성 앞쪽 1마리가 색이 다른 개체(능력치 +15%)로 나오고, 211층부터 2마리·221층부터 3마리가 색이 달라요. 층 사이 HP와 상태이상(화상·독·마비·수면·얼음·혼란)을 이월하는 간이 전투 모델이며, 상태이상기·1/8 도트 피해·행동 불가는 실게임 규칙대로 반영하고 특수 기술 효과는 생략했어요.");
     return;
   }
   if (kind === "elite-league") {
