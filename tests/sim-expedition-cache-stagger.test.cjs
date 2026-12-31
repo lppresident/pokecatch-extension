@@ -151,7 +151,7 @@ function harness(store = {}, options = {}) {
     frozenExpedition: () => h.frozenExpedition,
     cacheState: () => h.cacheState(),
   };
-  vm.runInContext(cacheBlock + "\n" + keyBlock + "\n" + restoreBlock + "\n" + startBlock, context);
+  vm.runInContext(slice(popupSrc, "function simulationExtensionVersion(", "function renderRaidDiagnostics(") + "\n" + cacheBlock + "\n" + keyBlock + "\n" + restoreBlock + "\n" + startBlock, context);
   return api;
 }
 
@@ -202,6 +202,8 @@ test("cache key covers every expedition input the worker reads", () => {
   change("remaining", () => api.setGame({remaining: 1}), () => api.setGame({remaining: 2}));
   change("bays", () => api.setGame({bays: [{bay: 0, busy: false, theme: "volcanic", team: []}]}),
     () => api.setGame({bays: [{bay: 0, busy: false, theme: "dark", team: []}]}));
+  change("readyAt", () => api.setGame({bays: [{bay:0, busy:false, theme:"dark", team:[], readyAt:123456}]}),
+    () => api.setGame({bays: [{bay:0, busy:false, theme:"dark", team:[]}]}));
   change("dexEnd", () => api.setGame({dexEnd: 251}), () => api.setGame({dexEnd: 151}));
   change("autoSwitch", () => api.setGame({autoSwitch: false}), () => api.setGame({autoSwitch: true}));
   change("undergroundBest", () => api.setGame({undergroundBest: 40}), () => api.setGame({undergroundBest: 0}));
@@ -257,6 +259,25 @@ test("cache hit restores the saved result without a worker and keeps the calcula
   assert.equal(second.optimizationResults().size, 1);
   assert.equal(second.frozenExpedition().result.plans[0].mean, 321);
   assert.equal(second.candidates().length, 4, "live roster restored after cached render");
+});
+
+test("old cache schema is ignored even for the exact same input", () => {
+  const store = cacheStore(), list = roster();
+  const first = harness(store);
+  first.setCandidates(list);
+  first.queueInputs(dailyInputs(list));
+  first.start();
+  first.workers[0].onmessage({data:{result:dailyResult()}});
+  const key = "pokecatch-guide.expedition-cache.v1";
+  const stale = JSON.parse(store[key]);
+  assert.equal(stale.v, 2);
+  stale.v = 1;
+  store[key] = JSON.stringify(stale);
+  const second = harness(store);
+  second.setCandidates(list);
+  second.queueInputs(dailyInputs(list));
+  second.start();
+  assert.equal(second.calls.workers, 1, "old forecast needs recalculation");
 });
 
 test("a changed input misses the cache and recomputes", () => {
@@ -368,16 +389,16 @@ function workerContext() {
 const {api: workerApi} = workerContext();
 const themeKeys = Object.keys(workerApi.themes);
 
-function runStagger({remaining, bayCount, floors = [], entries = 30, laterBays = []}) {
-  const keys = themeKeys.slice();
+function runStagger({remaining, bayCount, floors = [], entries = 30, laterBays = [], starts = [1], excludedThemes = []}) {
+  const keys = themeKeys.filter(key => !excludedThemes.includes(key));
   const values = {};
-  keys.forEach((key, index) => { values[key] = floors[index] ?? 300; });
+  themeKeys.forEach((key, index) => { values[key] = floors[index] ?? 300; });
   const candidates = Array.from({length: entries}, (_, i) => ({mon: {
     ...workerApi.expeditionBaselineMon(3), rosterIndex: 100 + i, uid: "u" + i, key: "u" + i, expedition: true}}));
-  const bays = Array.from({length: bayCount}, (_, bay) => ({bay, busy: false, theme: keys[bay]}));
+  const bays = Array.from({length: bayCount}, (_, bay) => ({bay, busy: false, theme: themeKeys[bay]}));
   bays.push(...laterBays);
   return workerApi.pkcDrainTask(workerApi.adaptiveExpeditionPlan({
-    data: {kind: "expedition-daily", bays}, remaining, from: 1, starts: [1],
+    data: {kind: "expedition-daily", bays, excludedThemes}, remaining, from: 1, starts,
     requests: workerApi.dailyExpeditionRequests(bays, remaining), entries: candidates, keys,
     ranked: new Map(keys.map(theme => [theme, candidates])),
     id: entry => entry.mon.rosterIndex, score: () => 1, compatible: () => true, report: () => {},
@@ -387,17 +408,20 @@ function runStagger({remaining, bayCount, floors = [], entries = 30, laterBays =
   }));
 }
 
-test("stagger draw paths are balanced and skip blocked themes", () => {
-  const keys = ["a", "b", "c", "d", "e"];
-  const draws = workerApi.staggerExpeditionDraws(keys, 2, new Set(["b", "e"]));
-  assert.equal(draws.length, 3);
-  assert.ok(draws.every(row => row.length === 2));
-  assert.deepEqual(Array.from(draws, row => row.join("")), ["ac", "cd", "da"]);
-  assert.deepEqual(Array.from(workerApi.staggerExpeditionDraws(keys, 1, new Set()), row => row[0]), keys);
-  assert.deepEqual(Array.from(workerApi.staggerExpeditionDraws(["a"], 1, new Set(["a"]))), []);
-  assert.deepEqual(Array.from(workerApi.staggerExpeditionDraws(keys, 1, new Set()), row => Array.from(row)), [["a"], ["b"], ["c"], ["d"], ["e"]]);
+test("stagger draws respect own/shown/saved themes and enumerate nonadjacent conditional pairs", () => {
+  const keys = ["a", "b", "c", "d", "e", "f"];
+  const bays = [{bay:0,theme:"a",busy:false},{bay:1,theme:"b",busy:false}];
+  const draws = workerApi.staggerExpeditionDraws(keys, bays, [0,1]);
+  const pairs = Array.from(draws, state => state.map(bay => bay.theme).join(""));
+  assert.equal(new Set(pairs).size, 12, "all 4x3 distinct conditional pairs are covered");
+  assert.ok(pairs.includes("ce") && pairs.includes("ec"), "nonadjacent ordered pairs included");
+  assert.ok(pairs.every(pair => !pair.includes("a") && !pair.includes("b") && pair[0] !== pair[1]));
+  const busy = [...bays, {bay:2,theme:"c",busy:true,nextTheme:"d"}];
+  const single = workerApi.staggerExpeditionDraws(keys, busy, [0]);
+  assert.deepEqual(Array.from(single, state => state[0].theme).sort(), ["e","f"]);
+  assert.ok(single.every(state => state[1].theme === "b" && state[2].busy && state[2].nextTheme === "d"));
+  assert.deepEqual(Array.from(workerApi.staggerExpeditionDraws(keys, busy, [])), []);
 });
-
 test("stagger comparison is skipped when only one trip remains and rows cover every first-wave size", () => {
   const one = runStagger({remaining: 1, bayCount: 2});
   assert.equal(one.stagger, undefined, "remaining=1 has no split");
@@ -429,7 +453,7 @@ test("stagger selection rule: expected value first, within 0.5% fewer first-wave
     const baseline = rows.find(row => row.baseline);
     const alternatives = rows.filter(row => !row.baseline);
     const max = Math.max(...alternatives.map(row => row.expectedFloors));
-    const within = alternatives.filter(row => row.expectedFloors >= max - max * tolerance)
+    const within = alternatives.filter(row => row.expectedFloors >= max - max * tolerance && row.expectedFloors > baseline.expectedFloors * (1 + tolerance))
       .sort((a, b) => a.firstWave - b.firstWave || b.expectedFloors - a.expectedFloors);
     const expected = within.length && within[0].expectedFloors > baseline.expectedFloors * (1 + tolerance) ? within[0] : baseline;
     assert.equal(rows.find(row => row.selected), expected,
@@ -442,34 +466,35 @@ test("stagger selection rule: expected value first, within 0.5% fewer first-wave
   assert.equal(tied.plans.length, 4, "default full assignment is unchanged");
   checkRule(tied);
 
-  // Close to baseline (within 0.5%) → baseline stays.
-  const close = runStagger({remaining: 5, bayCount: 4, floors: [280, 339, 322, 316]});
-  assert.equal(close.stagger.selectedFirstWave, 4);
-  checkRule(close);
-
-  // A fresh draw that is clearly better makes the split option win.
-  const better = runStagger({remaining: 5, bayCount: 4, floors: [280, 300, 300, 300, 800]});
-  assert.equal(better.stagger.selectedFirstWave, 1, "stagger is promoted only when it beats the baseline by > 0.5%");
-  assert.equal(better.plans.length, 1, "only the first cycle teams are dispatched now");
-  assert.equal(better.reserve.count, 4, "remaining trips stay open for the next cycle");
-  assert.equal(better.reserve.stagger.firstWave, 1);
-  assert.deepEqual(Array.from(better.reserve.stagger.heldOverThemes).sort(), ["crystal", "dark", "flooded"].sort());
-  const chosen = better.stagger.rows.find(row => row.selected);
-  assert.ok(Math.abs(better.expectedFloors - chosen.expectedFloors) < 1e-6, "result expectation matches the selected row");
+  // If the four visible themes are weak and new themes are strong, waiting
+  // can discover a better theme even with exactly four trips remaining.
+  const weak = runStagger({remaining:4, bayCount:4, floors:themeKeys.map(()=>100)});
+  const better = runStagger({remaining:4, bayCount:4, floors:themeKeys.map((_,i)=>i<4?100:900)});
+  assert.equal(weak.stagger.selectedFirstWave, 4);
+  assert.ok(better.stagger.selectedFirstWave < 4, "fresh themes can now replace held-over themes");
+  assert.ok(better.expectedFloors > 400);
+  assert.equal(better.plans.length, better.stagger.selectedFirstWave);
+  assert.equal(better.reserve.count, 4 - better.stagger.selectedFirstWave);
+  assert.ok(Math.abs(better.expectedFloors - better.stagger.rows.find(row => row.selected).expectedFloors) < 1e-6);
   checkRule(better);
-  const within = better.stagger.rows.filter(row => !row.baseline && row.expectedFloors > chosen.expectedFloors * (1 - tolerance));
-  assert.ok(within.some(row => row.firstWave === 1), "the chosen row is the fewest-first among near-equal options");
 
-  // Among near-equal stagger rows the smaller first wave wins.
-  const near = runStagger({remaining: 5, bayCount: 4, floors: [300, 300, 300, 300, 800]});
-  const alternatives = near.stagger.rows.filter(row => !row.baseline);
-  const max = Math.max(...alternatives.map(row => row.expectedFloors));
-  const nearEqual = alternatives.filter(row => row.expectedFloors >= max - max * tolerance);
-  assert.ok(nearEqual.length >= 2, "test setup has at least two near-equal stagger options");
-  assert.equal(near.stagger.rows.find(row => row.selected).firstWave, Math.min(...nearEqual.map(row => row.firstWave)));
-  checkRule(near);
+  // With a future trip, all-at-once gets the same fresh-theme selection
+  // opportunity; a strong new theme doesn't automatically make split win.
+  checkRule(runStagger({remaining:5, bayCount:4, floors:[280,300,300,300,800]}));
+
 });
 
+test("stagger loot is one common start floor; excluded fresh themes are not rerolled", () => {
+  const base = runStagger({remaining:4,bayCount:4,starts:[1],floors:themeKeys.map((_,i)=>i<4?100:900)});
+  const many = runStagger({remaining:4,bayCount:4,starts:[1,25,50,100,150],floors:themeKeys.map((_,i)=>i<4?100:900)});
+  assert.equal(many.stagger.lootFrom, 1);
+  assert.deepEqual(JSON.stringify(many.stagger.rows.map(row => row.lootTotal)), JSON.stringify(base.stagger.rows.map(row => row.lootTotal)));
+  const chosen = many.stagger.rows.find(row => row.selected);
+  for (const grade of ["rare","legendary","mega","uncommon"]) assert.ok(Math.abs(chosen.lootTotal[grade] - many.loot.find(row=>row.from===1)[grade]) < 1e-6);
+  const excluded = runStagger({remaining:4,bayCount:4,floors:themeKeys.map((_,i)=>i<4?100:900),excludedThemes:themeKeys.slice(4)});
+  assert.equal(excluded.stagger.selectedFirstWave, 4, "excluded strong themes cannot increase split value");
+  assert.ok(excluded.stagger.rows.filter(row => !row.baseline).every(row => row.expectedFloors <= 400));
+});
 test("stagger comparison only runs for expedition-daily (not raid-aware or audit scenarios)", () => {
   const planSrc = fs.readFileSync(path.join(root, "extension/expedition-daily-plan.js"), "utf8");
   assert.ok(planSrc.includes('if (data.kind === "expedition-daily" && !data.auditPaths && remaining > 1) {'),
@@ -483,8 +508,8 @@ test("daily expedition result renders the stagger comparison and keeps the exist
   assert.ok(popupSrc.includes("분할 배정 추천"), "recommended split title");
   assert.ok(popupSrc.includes("기대 원석(드묾+)"), "expected loot in the comparison");
   assert.ok(popupSrc.includes("분할 후 다음 사이클 편성"), "reserve card label when a split is recommended");
-  assert.ok(popupSrc.includes("분할 배정의 새 테마 경로도 같은 균등 추첨 가정으로 계산한 추정치예요."), "help text");
+  assert.ok(popupSrc.includes("분할 배정은 기존·새 테마의 첫 개방을 비교하고 이후 경로는 균등 추첨으로 가정해요."), "help text");
   assert.ok(popupSrc.includes("결과의 member id는 계산 당시 후보 배열의 rosterIndex다."), "cache restore comment");
   assert.ok(safari.includes("function staggerExpeditionDraws("), "Safari worker copies the stagger helper");
-  assert.ok(fs.readFileSync(path.join(root, "extension/expedition-daily-plan.js"), "utf8").includes("staggerExpeditionDraws(keys, k, new Set([...heldOverThemes, ...nextThemes, ...excluded]))"));
+  assert.ok(fs.readFileSync(path.join(root, "extension/expedition-daily-plan.js"), "utf8").includes("staggerExpeditionDraws(allThemes, data.bays ?? [], waveBays, limit)"));
 });

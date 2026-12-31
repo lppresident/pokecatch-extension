@@ -253,18 +253,69 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}, shared = ex
   return {plans, remaining, from, trials, excludedThemes};
 }
 
-// v0.5.x (분할 배정 비교): 첫 사이클에 보낸 k개 자리가 완료되면 각 자리에 새 테마가
-// 열린다. 게임은 동시에 열린 자리끼리 같은 테마를 겹치지 않게 뽑으므로
-// (expeditionThemeConflicts), 남겨 둔 자리·진행 중인 자리·제외 테마를 뺀 테마들로
-// 균등하게 k개를 고른 조합을 돌려 본다. 확률 예측이 아니라 계획용 가정이다.
-function staggerExpeditionDraws(keys, count, blocked = new Set()) {
-  const usable = keys.filter(key => !blocked.has(key));
-  if (!usable.length || count <= 0) return [];
-  const draws = [];
-  for (let shift = 0; shift < usable.length; shift++) {
-    draws.push(Array.from({length: count}, (_, i) => usable[(shift + i) % usable.length]));
+// The same priority/fallback rule is used by the existing daily collision
+// planner and by the first-wave forecast. Exclusions affect dispatch, not draws.
+function expeditionDrawOptions(keys, groups) {
+  for (let n = groups.length; n >= 0; n--) {
+    const blocked = new Set(groups.slice(0, n).flat());
+    const available = keys.filter(key => !blocked.has(key));
+    if (available.length) return available;
   }
-  return draws;
+  return [];
+}
+function expeditionBayThemeOptions(keys, state, bay, opening = false) {
+  const others = state.filter(other => other.bay !== bay.bay);
+  const shown = others.map(other => other.theme).filter(Boolean);
+  const saved = others.map(other => other.busy ? other.nextTheme : other.theme).filter(Boolean);
+  if (!opening) return expeditionDrawOptions(keys, [[bay.theme], shown, saved]);
+  const value = bay.busy ? bay.nextTheme : bay.theme;
+  const collision = others.some(other => other.theme === value && (other.busy || other.bay < bay.bay));
+  return value && keys.includes(value) && !collision ? [value] : expeditionDrawOptions(keys, [shown, saved]);
+}
+
+// Enumerate the conditional draws (including collision rerolls) while small;
+// systematic probability sampling bounds larger trees. Unlike cyclic shifts,
+// the second draw depends on the first and can explore nonadjacent pairs.
+// Collection order is a planning assumption: use the first-wave dispatch order.
+function staggerExpeditionDraws(keys, bays, firstWave, limit = 36) {
+  if (!keys.length || !firstWave.length) return [];
+  let branches = [{state: bays.map(bay => ({...bay})), weight: 1}];
+  const sampled = rows => {
+    let i = 0, cumulative = rows[0].weight;
+    const total = rows.reduce((sum, row) => sum + row.weight, 0);
+    return Array.from({length: limit}, (_, j) => {
+      const point = (j + .5) * total / limit;
+      while (i < rows.length - 1 && point >= cumulative) cumulative += rows[++i].weight;
+      return {state: rows[i].state, weight: 1 / limit};
+    });
+  };
+  const advance = (bayId, opening) => {
+    const expanded = [];
+    for (const {state, weight} of branches) {
+      const bay = state.find(row => row.bay === bayId);
+      if (!bay) continue;
+      const choices = expeditionBayThemeOptions(keys, state, bay, opening);
+      for (const theme of choices) {
+        expanded.push({weight: weight / choices.length, state: state.map(row => row.bay !== bayId ? row :
+          opening ? {...row, busy: false, theme, nextTheme: null} : {...row, busy: true, nextTheme: theme})});
+      }
+    }
+    // Identical states can result from rerolls; combine probability before
+    // capping so repeated paths do not crowd out different scenarios.
+    const combined = new Map();
+    for (const row of expanded) {
+      const key = JSON.stringify(row.state.map(bay => [bay.bay, bay.busy, bay.theme, bay.nextTheme]));
+      if (combined.has(key)) combined.get(key).weight += row.weight;
+      else combined.set(key, row);
+    }
+    const rows = [...combined.values()];
+    branches = rows.length > limit ? sampled(rows) : rows;
+  };
+  for (const bay of firstWave) advance(bay, false);
+  for (const bay of firstWave) advance(bay, true);
+  if (!branches.length) return [];
+  const equal = branches.every(row => Math.abs(row.weight - branches[0].weight) < 1e-12);
+  return (equal ? branches : sampled(branches)).map(row => row.state);
 }
 
 // Equal weights are a planning assumption, not a prediction of the game's
@@ -299,11 +350,8 @@ function dailyCollisionPaths(keys,count,bays,requests,excluded = new Set()) {
   for(const [i,base] of baseline.entries()) {
     const state=(bays??[]).map(bay=>({...bay}));
     const draw=(groups)=>{
-      for(let n=groups.length;n>=0;n--){
-        const blocked=new Set(groups.slice(0,n).flat());
-        const available=keys.filter(key=>!blocked.has(key));
-        if(available.length)return available[Math.min(available.length-1,Math.floor(random()*available.length))];
-      }
+      const available=expeditionDrawOptions(keys,groups);
+      return available[Math.min(available.length-1,Math.floor(random()*available.length))];
     };
     const others=bay=>state.filter(other=>other.bay!==bay.bay);
     const shown=bay=>others(bay).map(other=>other.theme).filter(Boolean);
@@ -692,7 +740,9 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   let stagger = null;
   if (data.kind === "expedition-daily" && !data.auditPaths && remaining > 1) {
     const nowAssigned = best.assigned.filter(({request}) => request.stage === "now");
-    if (nowAssigned.length >= 2) {
+    if (nowAssigned.length >= 2 && !requests.some(row => row.savedTheme) &&
+        !data.bays?.some(bay => bay.busy && bay.nextToday !== false &&
+          !best.assigned.some(({request}) => request.bay === bay.bay))) {
       const nextAssigned = best.assigned.filter(({request}) => request.stage !== "now");
       const metricChoice = choice => {
         const verified = confirmed.get(choice) ?? choice.preview;
@@ -700,66 +750,89 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
       };
       const nowOrdered = [...nowAssigned].sort((a, b) =>
         metricChoice(b.choice) - metricChoice(a.choice) || known.indexOf(a.request) - known.indexOf(b.request));
+      // Start-floor forecasts are alternatives, not additive rewards. Compare
+      // every plan on the same (floor-one) basis and label it in the UI.
       const lootOf = result => {
-        const total = Object.fromEntries(grades.map(grade => [grade, 0]));
-        for (const entry of result?.loot ?? []) for (const grade of grades) total[grade] += Number(entry?.[grade]) || 0;
-        return total;
+        const row = result?.loot?.find(entry => entry.from === from);
+        return Object.fromEntries(grades.map(grade => [grade, Number(row?.[grade]) || 0]));
       };
-      const bestFuture = best.future.flat(), bestDivisor = Math.max(1, paths.length);
-      const baselineLoot = Object.fromEntries(grades.map(grade => [grade, 0]));
-      for (const {choice} of best.assigned) {
-        const loot = lootOf(confirmed.get(choice) ?? choice.preview);
-        for (const grade of grades) baselineLoot[grade] += loot[grade];
-      }
-      for (const choice of bestFuture) {
-        const loot = lootOf(choice.preview);
-        for (const grade of grades) baselineLoot[grade] += loot[grade] / bestDivisor;
-      }
-      const baselineRow = {
-        firstWave: nowAssigned.length, remainingTrips: best.runs,
-        expectedRuns: best.assigned.length + best.runs,
-        expectedFloors: sum(best.assigned, ({choice}) => confirmed.get(choice)?.mean ?? choice.preview?.mean ?? 0) +
-          sum(bestFuture, choice => choice.preview?.mean ?? 0) / bestDivisor,
-        expectedValue: sum(best.assigned, ({choice}) => confirmed.get(choice)?.value ?? choice.preview?.value ?? 0) +
-          sum(bestFuture, choice => choice.preview?.value ?? 0) / bestDivisor,
-        lootTotal: baselineLoot, baseline: true, selected: true,
-      };
-      const rows = [baselineRow];
-      const optionFor = new Map([[baselineRow, {option: best, paths, tripsLeft: count}]]);
+      for (const {choice} of best.assigned) yield* verify(choice);
+      const rows = [], optionFor = new Map();
       const drawTrials = data.quickRefresh ? 6 : 10;
-      for (let k = 1; k < nowAssigned.length; k++) {
+      const allThemes = Object.keys(themes);
+      const staggerPreviews = new Map();
+      function* previewChoice(choice) {
+        if (!staggerPreviews.has(choice)) {
+          const preview = choice.preview?.trials >= drawTrials ? choice.preview :
+            yield* evaluate(choice.theme, choice.team, drawTrials, 4000);
+          // Do not mutate the baseline's previews after its totals are recorded.
+          staggerPreviews.set(choice, {...choice, preview});
+        }
+        return staggerPreviews.get(choice);
+      }
+      for (let k = 1; k <= nowAssigned.length; k++) {
         const wave1Now = nowOrdered.slice(0, k), heldOver = nowOrdered.slice(k);
         const heldOverThemes = heldOver.map(({request}) => request.theme).filter(Boolean);
-        const nextThemes = nextAssigned.map(({request}) => request.theme).filter(Boolean);
-        const draws = staggerExpeditionDraws(keys, k, new Set([...heldOverThemes, ...nextThemes, ...excluded]));
+        const waveBays = wave1Now.map(({request}) => request.bay).sort((a,b) => a-b);
         const tripsLeft = remaining - k - nextAssigned.length;
-        if (!draws.length || tripsLeft <= 0) continue;
-        const pathList = draws.map((draw, index) => {
-          const path = [...heldOverThemes, ...draw];
-          while (path.length < tripsLeft) path.push(keys[(index + path.length) % keys.length]);
-          return path.slice(0, tripsLeft);
-        });
+        const limit = data.quickRefresh ? 18 : 36;
+        const firstDraws = tripsLeft > 0 ? staggerExpeditionDraws(allThemes, data.bays ?? [], waveBays, limit) : [[]];
+        if (!firstDraws.length) continue;
+        // If later cycles are needed, cross the first-wave outcomes with more
+        // than one balanced tail. Preserve equal first-outcome weights.
+        const repeats = tripsLeft > firstDraws[0].filter(bay => !bay.busy).length
+          ? Math.max(1, Math.floor(limit / firstDraws.length)) : 1;
+        const draws = Array.from({length:firstDraws.length * repeats}, (_, i) => firstDraws[i % firstDraws.length]);
         const assigned = [...wave1Now, ...nextAssigned]
           .sort((a, b) => known.indexOf(a.request) - known.indexOf(b.request));
         const option = {assigned, future: [], runs: 0, tripsLeft};
-        const baseTaken = new Set();
+        const baseTaken = new Set(), pathList = [];
         for (const {choice} of assigned) take(baseTaken, choice);
-        for (const path of pathList) {
-          const taken = new Set(baseTaken), pathRows = [];
-          for (const theme of path) {
-            const choice = pick(theme, taken);
-            if (!choice) break;
-            pathRows.push(choice);
-            take(taken, choice);
+        const laterPaths = dailyExpeditionPaths(allThemes, tripsLeft);
+        for (const [index, state] of draws.entries()) {
+          const taken = new Set(baseTaken), pathRows = [], path = [];
+          // See all currently open themes together, before committing to the
+          // next team. Existing and freshly drawn themes compete on actual
+          // preview value; don't silently truncate the new draws.
+          const open = state.filter(bay => !bay.busy && allThemes.includes(bay.theme));
+          const conflicts = expeditionThemeConflicts(state);
+          const available = open.filter(bay => !excluded.has(bay.theme) && !conflicts.has(bay.bay));
+          while (available.length && pathRows.length < tripsLeft) {
+            let bestChoice = null, bestIndex = -1;
+            for (const [i, bay] of available.entries()) {
+              const choice = pick(bay.theme, taken);
+              if (!choice) continue;
+              const preview = yield* previewChoice(choice);
+              if (!bestChoice || preview.preview.value > bestChoice.preview.value) {
+                bestChoice = preview;
+                bestIndex = i;
+              }
+              yield;
+            }
+            if (!bestChoice) break;
+            available.splice(bestIndex, 1);
+            pathRows.push(bestChoice);
+            path.push(bestChoice.theme);
+            take(taken, bestChoice);
           }
+          // Further independent cycles use the existing balanced draw model.
+          // An excluded/blocked opening consumes a planning opportunity, not
+          // a team; do not silently reroll it into an allowed theme.
+          const laterCount = Math.max(0, tripsLeft - open.length);
+          if (pathRows.length && !available.length) {
+            for (const theme of (laterPaths[index % laterPaths.length] ?? []).slice(0, laterCount)) {
+              if (excluded.has(theme)) continue;
+              const choice = pick(theme, taken);
+              if (!choice) break;
+              const preview = yield* previewChoice(choice);
+              pathRows.push(preview);
+              path.push(theme);
+              take(taken, preview);
+              yield;
+            }
+          }
+          pathList.push(path);
           option.future.push(pathRows);
-          yield;
-        }
-        const previews = new Set([...assigned.map(({choice}) => choice), ...option.future.flat()]);
-        for (const choice of previews) {
-          if (!confirmed.has(choice) && (!choice.preview || choice.preview.trials < drawTrials)) {
-            choice.preview = yield* evaluate(choice.theme, choice.team, drawTrials, 4000);
-          }
           yield;
         }
         const divisor = Math.max(1, pathList.length);
@@ -774,33 +847,34 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
           for (const grade of grades) lootTotal[grade] += loot[grade] / divisor;
         }
         const row = {
-          firstWave: k, remainingTrips: option.runs, expectedRuns: assigned.length + option.runs,
+          firstWave: k, remainingTrips: tripsLeft, expectedRuns: assigned.length + option.runs,
           expectedFloors: sum(assigned, ({choice}) => confirmed.get(choice)?.mean ?? choice.preview?.mean ?? 0) +
             sum(option.future, pathRows => sum(pathRows, choice => choice.preview?.mean ?? 0)) / divisor,
           expectedValue: sum(assigned, ({choice}) => confirmed.get(choice)?.value ?? choice.preview?.value ?? 0) +
             sum(option.future, pathRows => sum(pathRows, choice => choice.preview?.value ?? 0)) / divisor,
-          heldOverThemes, drawScenarios: pathList.length, lootTotal, baseline: false, selected: false,
+          heldOverThemes, drawScenarios: pathList.length, lootTotal, baseline: k === nowAssigned.length, selected: false,
         };
         optionFor.set(row, {option, paths: pathList, tripsLeft});
         rows.push(row);
       }
+      const baselineRow = rows.find(row => row.baseline);
       const staggerRows = rows.filter(row => !row.baseline);
-      if (staggerRows.length) {
+      if (baselineRow && staggerRows.length) {
+        const baseMetric = staggerMetric(baselineRow);
         const bestMetric = Math.max(...staggerRows.map(staggerMetric));
         const within = staggerRows.filter(row => staggerMetric(row) >=
-          bestMetric - Math.max(1e-9, Math.abs(bestMetric) * staggerTolerance));
+          bestMetric - Math.max(1e-9, Math.abs(bestMetric) * staggerTolerance) &&
+          staggerMetric(row) > baseMetric + Math.max(1e-9, Math.abs(baseMetric) * staggerTolerance));
         within.sort((a, b) => a.firstWave - b.firstWave || staggerMetric(b) - staggerMetric(a));
-        const candidate = within[0], baseMetric = staggerMetric(baselineRow);
-        // 기존 '전부 한 번에' 편성이 오차 범위 안이면 기존 기본 동작을 유지한다.
-        if (staggerMetric(candidate) > baseMetric + Math.max(1e-9, Math.abs(baseMetric) * staggerTolerance)) {
-          baselineRow.selected = false;
-          candidate.selected = true;
-          const picked = optionFor.get(candidate);
-          planPaths = picked.paths;
-          best = {...picked.option, selectedStagger: candidate};
-        }
-        stagger = {tolerance: staggerTolerance, selectedFirstWave: rows.find(row => row.selected).firstWave,
-          baselineFirstWave: baselineRow.firstWave, rows};
+        // Compare all first-wave sizes with the same policy, including "all at
+        // once". Keep its immediate teams when it wins, and use its new forecast.
+        const candidate = within[0] ?? baselineRow;
+        candidate.selected = true;
+        const picked = optionFor.get(candidate);
+        planPaths = picked.paths;
+        best = {...picked.option, staggerForecast: true, selectedStagger: candidate.baseline ? null : candidate};
+        stagger = {tolerance: staggerTolerance, selectedFirstWave: candidate.firstWave,
+          baselineFirstWave: baselineRow.firstWave, lootFrom: from, rows};
       }
     }
   }
@@ -836,7 +910,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     return [{theme,mean:sum(matching,rows=>rows[0]?.preview.mean??0)/matching.length}];
   });
   const selectedStagger = best.selectedStagger ?? null;
-  const reserve = {count: selectedStagger ? Math.max(0, remaining - best.assigned.length) : count,
+  const reserve = {count: best.staggerForecast ? Math.max(0, remaining - best.assigned.length) : count,
     conflicts, candidateIds, shortlistIds, nextByTheme, scenarioCount: planPaths.length,
     ...(selectedStagger ? {stagger: {firstWave: selectedStagger.firstWave, baselineFirstWave: stagger?.baselineFirstWave ?? selectedStagger.firstWave,
       heldOverThemes: selectedStagger.heldOverThemes, drawScenarios: selectedStagger.drawScenarios}} : {}),
