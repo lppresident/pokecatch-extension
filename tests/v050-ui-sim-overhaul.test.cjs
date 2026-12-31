@@ -195,12 +195,12 @@ test("sim-settings: v0.4.118 저장 키를 무손실 보존하며 한 번만 마
 });
 
 /* ---------------- UI-01~04: 6탭·헤더·보스 분석 독립 ---------------- */
-test("popup.html: 헤더·7개 동등 탭·보스 분석 패널 분리·제거된 컨트롤", () => {
+test("popup.html: 헤더·8개 동등 탭·보스 분석 패널 분리·제거된 컨트롤", () => {
   const tabs = [...html.matchAll(/<button[^>]*data-guide-tab="([a-z]+)"[^>]*>/g)].map(match => match[1]);
-  assert.deepEqual(tabs, ["current", "boss", "dex", "trade", "legends", "meter", "typerank"]);
+  assert.deepEqual(tabs, ["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"]);
   for (const tab of tabs) assert.ok(html.includes(`aria-controls="panel-${tab === "trade" ? "dex" : tab}"`), tab);
   const tabBar = html.slice(html.indexOf('id="guide-tabs"'), html.indexOf('</nav>', html.indexOf('id="guide-tabs"')));
-  assert.equal((tabBar.match(/role="tab"/g) ?? []).length, 7);
+  assert.equal((tabBar.match(/role="tab"/g) ?? []).length, 8);
   assert.ok(html.includes('<nav class="guide-shortcuts" id="guide-tabs" role="tablist"'));
   // 헤더: 포케캐치 가이드 [사이트 ↗] [⚙] [접기]
   const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
@@ -247,8 +247,8 @@ test("popup.html: 헤더·7개 동등 탭·보스 분석 패널 분리·제거�
   }
 });
 
-test("popup.css: 7열 탭·가로 넘침 방지·단일 세로 스크롤 본문·32~36px 목표", () => {
-  assert.match(css, /#guide-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(7,\s*minmax\(0,\s*1fr\)\)/);
+test("popup.css: 8열 탭·가로 넘침 방지·단일 세로 스크롤 본문·32~36px 목표", () => {
+  assert.match(css, /#guide-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(8,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /#guide-tabs\s*\{[^}]*min-width:\s*0/);
   assert.match(css, /#guide-tabs > button\s*\{[^}]*min-width:\s*0/);
   assert.match(css, /\.guide-body\s*\{[^}]*min-height:\s*0/);
@@ -266,17 +266,18 @@ test("popup.css: 7열 탭·가로 넘침 방지·단일 세로 스크롤 본문�
   assert.match(css, /body\[data-guide-collapsed\]\s+\.guide-body/);
 });
 
-test("guide-navigation: 7탭 전환·내 도감/교환 공유 패널·재화 실측 열기/닫기·호환 매핑", () => {
+test("guide-navigation: 8탭 전환·내 도감/교환 공유 패널·재화 실측 열기/닫기·호환 매핑", () => {
   const makeNode = (dataset = {}) => ({
     dataset, hidden: false, attrs: {}, focus() {}, children: [],
     setAttribute(name, value) { this.attrs[name] = value; },
     toggleAttribute(name, force) { if (force) this.attrs[name] = ""; else delete this.attrs[name]; },
     hasAttribute(name) { return Object.hasOwn(this.attrs, name); },
   });
-  const buttons = ["current", "boss", "dex", "trade", "legends", "meter", "typerank"].map(tab => makeNode({guideTab: tab}));
-  const panels = ["current", "boss", "legends", "dex", "meter", "typerank"].map(name => makeNode({guidePanel: name}));
+  const buttons = ["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"].map(tab => makeNode({guideTab: tab}));
+  const panels = ["current", "boss", "legends", "dex", "meter", "typerank", "guides"].map(name => makeNode({guidePanel: name}));
   const nodes = {
     "dex-view": makeNode(), "dex-list": makeNode(), "shiny-trade": makeNode(), "main": makeNode(), "farm-meter": makeNode(),
+    "guide-body": makeNode(),
   };
   let opened = 0, closed = 0;
   const document = {
@@ -296,8 +297,8 @@ test("guide-navigation: 7탭 전환·내 도감/교환 공유 패널·재화 실
   assert.equal(vm.runInContext("guideTabHooksReady()", ctx), true);
   assert.equal(vm.runInContext('setGuideTab("boss")', ctx), "boss");
   assert.deepEqual(calls, [["boss", "current"]]);
-  assert.deepEqual(panels.map(panel => panel.hidden), [true, false, true, true, true, true]);
-  assert.deepEqual(buttons.map(button => button.attrs["aria-selected"]), ["false", "true", "false", "false", "false", "false", "false"]);
+  assert.deepEqual(panels.map(panel => panel.hidden), [true, false, true, true, true, true, true]);
+  assert.deepEqual(buttons.map(button => button.attrs["aria-selected"]), ["false", "true", "false", "false", "false", "false", "false", "false"]);
   assert.equal(nodes["dex-view"].hidden, true);
   vm.runInContext('setGuideTab("trade")', ctx);
   assert.equal(nodes["dex-view"].hidden, false);
@@ -323,6 +324,15 @@ test("guide-navigation: 7탭 전환·내 도감/교환 공유 패널·재화 실
   assert.equal(nodes["main"].hasAttribute("data-guide-drawer"), false);
   vm.runInContext('showGuideView("game")', ctx);
   assert.equal(vm.runInContext("currentGuideTab()", ctx), "typerank");
+  // v0.5.20: 공략 게시판 탭(guides)도 게임이 끊겨도 화면으로 되돌리지 않고, 본문에 웹뷰용 표시를 단다.
+  assert.equal(vm.runInContext('setGuideTab("guides")', ctx), "guides");
+  assert.equal(panels[6].hidden, false);
+  assert.equal(nodes["main"].hasAttribute("data-guide-drawer"), false);
+  assert.equal(nodes["guide-body"].hasAttribute("data-guide-embed"), true);
+  vm.runInContext('showGuideView("game")', ctx);
+  assert.equal(vm.runInContext("currentGuideTab()", ctx), "guides");
+  vm.runInContext('setGuideTab("boss")', ctx);
+  assert.equal(nodes["guide-body"].hasAttribute("data-guide-embed"), false);
   vm.runInContext('showGuideView("dex")', ctx);
   assert.equal(vm.runInContext("currentGuideTab()", ctx), "dex");
   assert.equal(vm.runInContext('setGuideTab("nope")', ctx), "current");

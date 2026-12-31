@@ -259,10 +259,10 @@ test("스탯 데이터: type-stat-top5-data.json 432카드와 같고 공식(HP+m
 test("popup.html: 7번째 탭 '랭킹'(data-guide-tab=typerank)과 타입 랭킹 패널 — 짧은 라벨 + 풀 이름 aria-label/title, 항상 활성", () => {
   const bar = popupHtml.slice(popupHtml.indexOf('id="guide-tabs"'), popupHtml.indexOf("</nav>", popupHtml.indexOf('id="guide-tabs"')));
   const buttons = [...bar.matchAll(/<button[^>]*data-guide-tab="([a-z]+)"[^>]*>([\s\S]*?)<\/button>/g)];
-  assert.deepEqual(buttons.map((b) => b[1]), ["current", "boss", "dex", "trade", "legends", "meter", "typerank"]);
+  assert.deepEqual(buttons.map((b) => b[1]), ["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"]);
   const labelOf = (m) => (/^\s*<span>([^<]+)<\/span>/.exec(m[2]) ? /^\s*<span>([^<]+)<\/span>/.exec(m[2])[1] : m[2].replace(/<[^>]+>/g, "").trim());
   const expectLabels = {current: ["화면", "현재 화면"], boss: ["보스", "보스 분석"], dex: ["도감", "내 도감"],
-    trade: ["교환", "교환"], legends: ["전설", "전설 기록"], meter: ["육성", "측정·육성"], typerank: ["랭킹", "타입 랭킹"]};
+    trade: ["교환", "교환"], legends: ["전설", "전설 기록"], meter: ["육성", "측정·육성"], typerank: ["랭킹", "타입 랭킹"], guides: ["공략", "공략 게시판"]};
   for (const m of buttons) {
     const [short, full] = expectLabels[m[1]];
     assert.equal(labelOf(m), short, m[1] + " visible label");
@@ -306,16 +306,16 @@ test("popup.html: 7번째 탭 '랭킹'(data-guide-tab=typerank)과 타입 랭킹
   const iRank = popupHtml.indexOf('<script src="type-rankings.js" defer></script>');
   const iPopup = popupHtml.indexOf('<script src="popup.js" defer></script>');
   assert.ok(iData > 0 && iRank > iData && iPopup > iRank);
-  // 7탭: CSS 그리드 7열, 가로 스크롤 없음
-  assert.match(popupCss, /#guide-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(7,\s*minmax\(0,\s*1fr\)\)/);
+  // 8탭: CSS 그리드 8열, 가로 스크롤 없음
+  assert.match(popupCss, /#guide-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(8,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(popupCss, /#guide-tabs\s*\{[^}]*overflow:\s*hidden/);
   assert.ok(popupCss.includes(".tr-root { display: grid;"));
   assert.ok(popupCss.includes("#tr-options-summary {"));
 });
 
 test("popup.js·guide-navigation: typerank는 게임 연결과 무관하게 stays — disconnectGame이 화면으로 되돌리지 않고 readGame도 #main을 건드리지 않는다", () => {
-  assert.match(navSrc, /const guideTabOrder = \["current", "boss", "dex", "trade", "legends", "meter", "typerank"\];/);
-  assert.ok(navSrc.includes('if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank") setGuideTab("current");'));
+  assert.match(navSrc, /const guideTabOrder = \["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"\];/);
+  assert.ok(navSrc.includes('if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank" && activeGuideTab !== "guides") setGuideTab("current");'));
   assert.ok(popupJs.includes('} else if (activeGuideTab === "typerank") {'));
   assert.ok(popupJs.includes('if (tab === "typerank") {'));
   // 탭 버튼 클릭 바인딩은 data-guide-tab 전체를 돌아 typerank도 포함한다.
@@ -530,10 +530,11 @@ test("사이트 index.html: 상단 nav '18타입 랭킹' → #type-rankings, mai
   assert.ok(read("scripts/audit_type_stat_top5_v06354.js").includes("prokUp") && read("scripts/audit_type_stat_top5_v06354.js").includes("Math.ceil(n * 12 / 10)"));
 });
 
-test("Safari 유저스크립트: 새 탭·패널 마크업, 7열 탭 CSS, 랭킹 데이터·렌더러 내장, guideTabOrder·showGuideView 갱신", () => {
+test("Safari 유저스크립트: 새 탭·패널 마크업, 8열 탭 CSS, 랭킹 데이터·렌더러 내장, guideTabOrder·showGuideView 갱신", () => {
   const {markup, css} = safariMount();
-  // 탭 바: 짧은 라벨 7개 + 풀 이름 aria-label/title
+  // 탭 바: 짧은 라벨 8개 + 풀 이름 aria-label/title
   assert.ok(markup.includes('<button type="button" role="tab" id="open-type-rankings" data-guide-tab="typerank" aria-selected="false" aria-controls="panel-typerank" aria-label="타입 랭킹" title="타입 랭킹">랭킹</button>'));
+  assert.ok(markup.includes('<button type="button" role="tab" id="open-guides" data-guide-tab="guides" aria-selected="false" aria-controls="panel-guides" aria-label="공략 게시판" title="공략 게시판">공략</button>'));
   assert.ok(markup.includes('aria-label="측정·육성" title="측정·육성">\n      <span>육성</span>'));
   assert.ok(markup.includes('aria-label="현재 화면" title="현재 화면">화면</button>'));
   assert.ok(!markup.includes(">현재 화면</button>"), "탭 표시 라벨은 짧은 이름");
@@ -543,15 +544,15 @@ test("Safari 유저스크립트: 새 탭·패널 마크업, 7열 탭 CSS, 랭킹
   assert.ok(markup.includes('id="tr-prok-group"'));
   assert.ok(markup.indexOf('id="panel-typerank"') < markup.indexOf('<section id="lineup-editor"'));
   // CSS
-  assert.ok(css.includes("#guide-tabs {\n  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px;"));
+  assert.ok(css.includes("#guide-tabs {\n  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px;"));
   assert.ok(css.includes(".tr-root { display: grid; gap: 8px; min-width: 0; }"));
   assert.ok(css.includes("#tr-options-summary {"));
   assert.ok(css.includes(".tr-moves {") && css.includes(".tr-mv {"));
   // 스크립트 내장(바이트 동일)
   assert.ok(safari.includes(dataSrc.replace(/\n+$/, "")), "type-rankings-data.js must be embedded verbatim");
   assert.ok(safari.includes(rankSrc.replace(/\n+$/, "")), "type-rankings.js must be embedded verbatim");
-  assert.ok(safari.includes('const guideTabOrder = ["current", "boss", "dex", "trade", "legends", "meter", "typerank"];'));
-  assert.ok(safari.includes('if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank") setGuideTab("current");'));
+  assert.ok(safari.includes('const guideTabOrder = ["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"];'));
+  assert.ok(safari.includes('if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank" && activeGuideTab !== "guides") setGuideTab("current");'));
   assert.ok(safari.indexOf("globalThis.__PKC_TYPE_RANKINGS__") < safari.lastIndexOf('bindSupplementalInfo(document, chrome.storage'));
   // 패키지 크기: 확장 ZIP과 유저스크립트가 수백 KB 이내로만 늘었다
   const zip = fs.statSync(path.join(root, "downloads", "pokecatch-guide-extension.zip")).size;

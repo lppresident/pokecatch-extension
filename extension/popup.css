@@ -118,10 +118,10 @@ select { width: 100%; }
 .expedition-preview-currency { color: var(--amber); text-align: center; font-weight: bold; }
 .expedition-preview-rewards b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-/* v0.5.0: compact header + equal top-level tabs (design §3.1) — v0.5.16부터 7탭(짧은 라벨 7개가 한 줄) */
+/* v0.5.0: compact header + equal top-level tabs (design §3.1) — v0.5.16부터 7탭(짧은 라벨 7개가 한 줄) — 8번째 '공략' 탭까지 한 줄(8열) */
 .guide-body select, .guide-body input { max-width: 100%; min-width: 0; }
 #guide-tabs {
-  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px;
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px;
   flex: none; min-width: 0; margin: 0 -2px 6px; padding: 0 2px 4px; border-bottom: 1px solid var(--line);
   overflow: hidden;
 }
@@ -1047,3 +1047,19 @@ body[data-docked] .guide-header .brand > .mark, body[data-docked] .guide-header 
   .tr-name { font-size: .82rem; }
   .tr-score b { font-size: .8rem; }
 }
+
+/* 공략 게시판 탭 — 크롬 확장은 사이트를 iframe 웹뷰로 꽉 채우고, 사파리는 외부 열기 안내 */
+#guide-body[data-guide-embed] { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+body[data-guide-collapsed] #guide-body[data-guide-embed] { display: none; }
+#guide-body[data-guide-embed] > #status { display: none; }
+#guide-body[data-guide-embed] > #panel-guides[data-guide-panel="guides"] { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 6px; padding-bottom: 8px; }
+.gv-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; min-width: 0; }
+.gv-title { min-width: 0; color: var(--blue); font-size: .95rem; font-weight: 750; }
+.gv-open { flex: none; min-height: 32px; padding: 4px 9px; border-color: var(--line); color: var(--blue); font-size: .8rem; font-weight: 650; white-space: nowrap; }
+.gv-open:hover { border-color: var(--blue); }
+.gv-host { flex: 1 1 auto; min-height: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #0f1320; }
+.gv-frame { display: block; width: 100%; height: 100%; border: 0; background: #131726; }
+.gv-fallback { display: grid; gap: 8px; align-content: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.gv-fallback p { margin: 0; }
+.gv-open-primary { width: 100%; min-height: 40px; color: var(--bg); background: var(--amber); border-color: var(--amber); font-weight: 750; }
+.gv-open-primary:hover { border-color: var(--amber); filter: brightness(1.05); }

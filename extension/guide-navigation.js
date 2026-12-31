@@ -1,8 +1,8 @@
 "use strict";
 
-// v0.5.0: equal top-level tabs (design §3.1) — v0.5.16: 7th tab 'typerank' (타입 랭킹).
-// current · boss · dex · trade · legends · meter · typerank
-const guideTabOrder = ["current", "boss", "dex", "trade", "legends", "meter", "typerank"];
+// v0.5.0: equal top-level tabs (design §3.1) — v0.5.16: 7th tab 'typerank' (타입 랭킹) — 8th tab 'guides' (공략 게시판).
+// current · boss · dex · trade · legends · meter · typerank · guides
+const guideTabOrder = ["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"];
 let activeGuideTab = "current";
 const guideTabHook = {handler: null, ready: false};
 
@@ -42,6 +42,9 @@ function applyGuideTabDom(tab) {
   }
   const main = document.getElementById("main");
   if (main) main.toggleAttribute("data-guide-drawer", dexOpen || tab === "meter");
+  // 공략 게시판 탭은 웹뷰가 본문 높이를 꽉 채우도록 .guide-body의 스크롤을 끄고 flex 열로 둔다.
+  const guideBody = document.getElementById("guide-body");
+  if (guideBody) guideBody.toggleAttribute("data-guide-embed", tab === "guides");
   const meter = document.getElementById("farm-meter");
   if (meter && tab !== "meter" && typeof closeFarmMeter === "function") closeFarmMeter();
   else if (meter && tab === "meter" && typeof openFarmMeter === "function") openFarmMeter();
@@ -59,10 +62,10 @@ function setGuideTab(tab, {notify = true, focus = false} = {}) {
 }
 
 // Legacy callers ("game", "dex", "trade", "legends", "meter") keep working.
-// v0.5.16: 'typerank'는 게임 연결과 무관한 탭이라 게임이 끊겨도 화면으로 되돌리지 않는다.
+// v0.5.16: 'typerank'·'guides'는 게임 연결과 무관한 탭이라 게임이 끊겨도 화면으로 되돌리지 않는다.
 function showGuideView(view) {
   if (view === "game") {
-    if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank") setGuideTab("current");
+    if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank" && activeGuideTab !== "guides") setGuideTab("current");
     return;
   }
   if (view === "boss") { setGuideTab("boss"); return; }
