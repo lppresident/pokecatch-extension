@@ -8,7 +8,7 @@
  *                                       — 콘텐츠는 content/guide-board.json (cards[id=guide-type-top5].html)에 있다.
  *                                       (18타입 × 전체/물리/특수 × 메가 포함/제외 × 전설 포함/제외, 각 1~8위)
  *                                       — 사이트 생성 스크립트(타입별 최강 딜러 재검증)가 갱신하면 그대로 따라온다.
- *   - 스탯(18타입 종합 스텟 TOP 5)      : type-stat-top5-data.json (432카드 = 18×3×2×2×2, 게임 v0.6.354)
+ *   - 스탯(18타입 종합 스텟 TOP 5)      : type-stat-top5-data.json (432카드 = 18×3×2×2×2, 게임 v0.6.40)
  *                                       — scripts/audit_type_stat_top5_v06354.js 가 만든다.
  *
  * 사용법: node scripts/build_type_rankings_data.js [--check]
@@ -163,7 +163,7 @@ function build() {
     bundle: stat.meta.bundle,
     attackSource: "index.html #guide-type-top5 (216 static cards)",
     statSource: "type-stat-top5-data.json (scripts/audit_type_stat_top5_v06354.js)",
-    moveSource: "type-stat-top5-data.json signatureMoves (v0.6.354 MOVES/learn 자속 상위 기술)",
+    moveSource: "type-stat-top5-data.json signatureMoves (v0.6.40 MOVES/learn 자속 상위 기술)",
     generatedBy: "scripts/build_type_rankings_data.js",
   };
 

@@ -32,7 +32,14 @@ function makeEliteBattle(boss, zone, tier, night, options) {
     (!(target.lockCooldown > 0) || !["sleep", "freeze"].includes(move.status)) &&
     canApplyStatus(move.status, move.type, target.unit.types);
 
-  function damageFor(move, attacker, defender, hitPower = move.power) {
+  const moveKeys = new Map(Object.entries(eliteRulesData.moves).map(([key, move]) => [move, key]));
+  function damageFor(move, attacker, defender, hitPower = move.power, selecting = false) {
+    const key = moveKeys.get(move);
+    if (conditionalHpPower[key] || conditionalStatusPower[key]) {
+      const effects = {attacker: attacker.status, defender: defender.status,
+        attackerHp: attacker.hp, attackerMaxHp: attacker.unit.maxHp, defenderHp: defender.hp, defenderMaxHp: defender.unit.maxHp};
+      hitPower *= selecting && conditionalStatusPower[key]?.cure ? 1 : conditionalPowerScale(key, move.power, effects);
+    }
     const physical = move.stat === "atk";
     const reducedAttack = attacker.status === (physical ? "burn" : "poison");
     const reducedDefense = defender.status === (physical ? "sleep" : "freeze");
@@ -47,7 +54,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
     let best = fallback;
     let value = 0;
     for (const move of attacker.unit.attacks) {
-      const score = defenders.reduce((sum, target) => sum + damageFor(move, attacker, target), 0) * move.accuracy;
+      const score = defenders.reduce((sum, target) => sum + damageFor(move, attacker, target, move.power, true), 0) * move.accuracy;
       if (score > value) {
         best = move;
         value = score;
@@ -57,7 +64,11 @@ function makeEliteBattle(boss, zone, tier, night, options) {
   }
 
   const matchups = new WeakMap();
+  const dynamicMoveUnits = new WeakMap();
   function pairMove(attacker, target) {
+    if (!dynamicMoveUnits.has(attacker.unit)) dynamicMoveUnits.set(attacker.unit,
+      attacker.unit.attacks.some(move => conditionalHpPower[moveKeys.get(move)] || conditionalStatusPower[moveKeys.get(move)]?.half));
+    if (dynamicMoveUnits.get(attacker.unit)) return bestMove(attacker, [target]);
     let defenders = matchups.get(attacker.unit);
     if (!defenders) matchups.set(attacker.unit, defenders = new WeakMap());
     let states = defenders.get(target.unit);
@@ -183,6 +194,11 @@ function makeEliteBattle(boss, zone, tier, night, options) {
           if (defender.hp <= 0) break;
         }
         activity = true;
+        const rule = conditionalStatusPower[moveKeys.get(move)];
+        if (dealt && defender.hp > 0 && rule?.cure && rule.foe.includes(defender.status)) {
+          defender.bit = 0;
+          clear(defender);
+        }
         if (applyStatus && defender.hp > 0) {
           if (defender.status === "freeze" && move.type === "fire") clear(defender);
           inflict(move, defender);

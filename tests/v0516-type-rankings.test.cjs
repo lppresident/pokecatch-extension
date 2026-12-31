@@ -96,9 +96,9 @@ test("extension/type-rankings-data.js: 생성 스크립트와 동일하고 216 �
   assert.deepEqual([...data.typeOrder], TYPE_ORDER);
   for (const [k, v] of Object.entries(statData.typeColor)) assert.equal(data.typeColor[k], String(v).toUpperCase());
   assert.equal(JSON.stringify(data.typeKo), JSON.stringify(statData.typeKo));
-  assert.equal(data.meta.gameVersion, "v0.6.354");
-  assert.equal(data.meta.build, "94ea9c5723");
-  assert.equal(data.meta.bundle, "app.a1d85fb417.js");
+  assert.equal(data.meta.gameVersion, "v0.6.40");
+  assert.equal(data.meta.build, "4e68b45bee");
+  assert.equal(data.meta.bundle, "app.89f6c77a6f.js");
   assert.match(statData.meta.formula.prokOn, /×1\.2\(올림\).*×0\.8\(버림\).*동률이면 보고 있는 뷰의 스탯을 올림/);
   assert.equal(Object.keys(data.attack).length, 216);
   assert.equal(Object.keys(data.stat).length, 432);
@@ -131,7 +131,7 @@ test("extension/type-rankings-data.js: 생성 스크립트와 동일하고 216 �
   }
   assert.ok(withMv > 380, "most pokemon carry signature moves: " + withMv);
   // 공격 행 주력 기술 인덱스도 공용 moves 표에 있다
-  assert.equal(data.moves[data.attack[AK("normal", "all", "include", "include")].rows[0][3]], "메가톤킥");
+  assert.equal(data.moves[data.attack[AK("normal", "all", "include", "include")].rows[0][3]], "묵사발");
   for (const card of Object.values(data.attack)) {
     for (const [id, rank, score, moveIdx, power, acc, kind, atkVal, tie] of card.rows) {
       const p = data.pokemon[String(id)];
@@ -182,11 +182,11 @@ test("공격 데이터: index.html #guide-type-top5 정적 카드 216장과 모�
     totalRows += rows.length;
   }
   assert.equal(totalRows, 1718);
-  // 알려진 값: 사이트 카드와 같은 결과 — 노말 전체 1위 게을킹 24,611(공 160), 비행 전체·메가 제외·전설 제외 1위 켄호로우 19,759 공동 1위
+  // 알려진 값: 사이트 카드와 같은 결과 — v0.6.40 노말 전체 1위 레지기가스 묵사발 24,611(공 160) (게을킹 하락), 비행 전체·메가 제외·전설 제외 1위 켄호로우 19,759 공동 1위
   const normal = data.attack[AK("normal", "all", "include", "include")];
-  assert.deepEqual([...normal.rows[0]], [289, 1, 24611, normal.rows[0][3], 120, 85.5, 0, 160, 0]);
-  assert.equal(data.pokemon[normal.rows[0][0]].n, "게을킹");
-  assert.equal(data.moves[normal.rows[0][3]], "메가톤킥");
+  assert.deepEqual([...normal.rows[0]], [486, 1, 24611, normal.rows[0][3], 120, 85.5, 0, 160, 0]);
+  assert.equal(data.pokemon[normal.rows[0][0]].n, "레지기가스");
+  assert.equal(data.moves[normal.rows[0][3]], "묵사발");
   const fly = data.attack[AK("flying", "all", "exclude", "exclude")];
   assert.equal(data.pokemon[fly.rows[0][0]].n, "켄호로우");
   assert.equal(fly.rows[0][2], 19759);
@@ -226,13 +226,13 @@ test("스탯 데이터: type-stat-top5-data.json 432카드와 같고 공식(HP+m
       assert.equal(Boolean(tie), data.stat[key].rows.filter((r) => r[2] === score).length > 1);
     }
   }
-  // 알려진 값: 스탯 전체·공포록 OFF 노말 1위 해피너스 402.5 → 공포록 ON 게을킹 424.5
+  // 알려진 값: 스탯 전체·공포록 OFF 노말 1위 해피너스 402.5 → 공포록 ON 해피너스 417.5 (v0.6.40 게을킹 공·특공 하락으로 1위 유지)
   const off = data.stat[SK("normal", "all", "include", "include", "off")];
   assert.equal(data.pokemon[off.rows[0][0]].n, "해피너스");
   assert.equal(off.rows[0][2], 402.5);
   const on = data.stat[SK("normal", "all", "include", "include", "on")];
-  assert.equal(data.pokemon[on.rows[0][0]].n, "게을킹");
-  assert.equal(on.rows[0][2], 424.5);
+  assert.equal(data.pokemon[on.rows[0][0]].n, "해피너스");
+  assert.equal(on.rows[0][2], 417.5);
   // 메가·전설 제외 비행 공포록 ON 1위 망나뇽 349.5 (공 134→161↑, 특공 100→80↓)
   const fly = data.stat[SK("flying", "all", "exclude", "exclude", "on")];
   assert.equal(data.pokemon[fly.rows[0][0]].n, "망나뇽");
@@ -259,10 +259,10 @@ test("스탯 데이터: type-stat-top5-data.json 432카드와 같고 공식(HP+m
 test("popup.html: 7번째 탭 '랭킹'(data-guide-tab=typerank)과 타입 랭킹 패널 — 짧은 라벨 + 풀 이름 aria-label/title, 항상 활성", () => {
   const bar = popupHtml.slice(popupHtml.indexOf('id="guide-tabs"'), popupHtml.indexOf("</nav>", popupHtml.indexOf('id="guide-tabs"')));
   const buttons = [...bar.matchAll(/<button[^>]*data-guide-tab="([a-z]+)"[^>]*>([\s\S]*?)<\/button>/g)];
-  assert.deepEqual(buttons.map((b) => b[1]), ["current", "boss", "dex", "trade", "legends", "meter", "typerank"]);
+  assert.deepEqual(buttons.map((b) => b[1]), ["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"]);
   const labelOf = (m) => (/^\s*<span>([^<]+)<\/span>/.exec(m[2]) ? /^\s*<span>([^<]+)<\/span>/.exec(m[2])[1] : m[2].replace(/<[^>]+>/g, "").trim());
   const expectLabels = {current: ["화면", "현재 화면"], boss: ["보스", "보스 분석"], dex: ["도감", "내 도감"],
-    trade: ["교환", "교환"], legends: ["전설", "전설 기록"], meter: ["육성", "측정·육성"], typerank: ["랭킹", "타입 랭킹"]};
+    trade: ["교환", "교환"], legends: ["전설", "전설 기록"], meter: ["육성", "측정·육성"], typerank: ["랭킹", "타입 랭킹"], guides: ["공략", "공략 게시판"]};
   for (const m of buttons) {
     const [short, full] = expectLabels[m[1]];
     assert.equal(labelOf(m), short, m[1] + " visible label");
@@ -306,16 +306,16 @@ test("popup.html: 7번째 탭 '랭킹'(data-guide-tab=typerank)과 타입 랭킹
   const iRank = popupHtml.indexOf('<script src="type-rankings.js" defer></script>');
   const iPopup = popupHtml.indexOf('<script src="popup.js" defer></script>');
   assert.ok(iData > 0 && iRank > iData && iPopup > iRank);
-  // 7탭: CSS 그리드 7열, 가로 스크롤 없음
-  assert.match(popupCss, /#guide-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(7,\s*minmax\(0,\s*1fr\)\)/);
+  // 8탭: CSS 그리드 8열, 가로 스크롤 없음
+  assert.match(popupCss, /#guide-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(8,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(popupCss, /#guide-tabs\s*\{[^}]*overflow:\s*hidden/);
   assert.ok(popupCss.includes(".tr-root { display: grid;"));
   assert.ok(popupCss.includes("#tr-options-summary {"));
 });
 
 test("popup.js·guide-navigation: typerank는 게임 연결과 무관하게 stays — disconnectGame이 화면으로 되돌리지 않고 readGame도 #main을 건드리지 않는다", () => {
-  assert.match(navSrc, /const guideTabOrder = \["current", "boss", "dex", "trade", "legends", "meter", "typerank"\];/);
-  assert.ok(navSrc.includes('if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank") setGuideTab("current");'));
+  assert.match(navSrc, /const guideTabOrder = \["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"\];/);
+  assert.ok(navSrc.includes('if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank" && activeGuideTab !== "guides") setGuideTab("current");'));
   assert.ok(popupJs.includes('} else if (activeGuideTab === "typerank") {'));
   assert.ok(popupJs.includes('if (tab === "typerank") {'));
   // 탭 버튼 클릭 바인딩은 data-guide-tab 전체를 돌아 typerank도 포함한다.
@@ -345,16 +345,16 @@ test("extension/type-rankings.js: mini-DOM에서 공격/스탯 전환·옵션 �
   assert.equal(summary(), "전체 · 메가 포함 · 전설 포함");
   assert.equal(q("#tr-prok-group").hidden, true);
   assert.equal(q("#tr-top-note").textContent, "최강 딜러 TOP 5");
-  assert.ok(rowText(rows()[0]).includes("게을킹") && rowText(rows()[0]).includes("24,611") && rowText(rows()[0]).includes("공 160"));
-  assert.ok(rowText(rows()[0]).includes("메가톤킥") && rowText(rows()[0]).includes("(120 / 85.5%)"));
+  assert.ok(rowText(rows()[0]).includes("레지기가스") && rowText(rows()[0]).includes("24,611") && rowText(rows()[0]).includes("공 160"));
+  assert.ok(rowText(rows()[0]).includes("묵사발") && rowText(rows()[0]).includes("(120 / 85.5%)"));
   assert.equal(doc.querySelectorAll("#tr-grid .tr-icon .pokemon-icon").length, 144, "아이콘은 폼 id→기본 종 폴백으로 채운다");
 
-  // v0.5.16: 공격 행에도 자속 상위 기술 칩 — 게을킹의 주력 메가톤킥 옆에 탐내다 60
+  // v0.5.16: 공격 행에도 자속 상위 기술 칩 — 레지기가스의 주력 묵사발 옆에 기가임팩트 90
   const firstAtkRow = rows()[0];
   const atkChips = firstAtkRow.querySelectorAll(".tr-moves .tr-mv");
   assert.equal(atkChips.length, 1);
-  assert.ok(atkChips[0].textContent.includes("탐내다") && atkChips[0].textContent.includes("60"));
-  assert.ok(atkChips[0].getAttribute("title").includes("위력 60") && atkChips[0].getAttribute("title").includes("명중 96.4%"));
+  assert.ok(atkChips[0].textContent.includes("기가임팩트") && atkChips[0].textContent.includes("90"));
+  assert.ok(atkChips[0].getAttribute("title").includes("위력 90") && atkChips[0].getAttribute("title").includes("명중 90.9%"));
   assert.ok(atkChips[0].getAttribute("title").includes("물리") && atkChips[0].getAttribute("title").includes("노말"));
 
   // 스탯: 전체·공포록 OFF → 노말 1위 해피너스 402.5, 옵션 요약에 공포록 OFF
@@ -374,13 +374,13 @@ test("extension/type-rankings.js: mini-DOM에서 공격/스탯 전환·옵션 �
   assert.ok(healChips[0].textContent.includes("에코보이스") && healChips[0].textContent.includes("40"));
   assert.ok(healChips[1].textContent.includes("비장의무기") && healChips[1].textContent.includes("140"));
 
-  // 공포록 ON: 노말 1위 게을킹 424.5, ↑/↓ 보정 표시
+  // 공포록 ON: 노말 1위 해피너스 417.5, ↑/↓ 보정 표시 (특공 75→90↑·공 10→8↓)
   q('[data-tr-prok="on"]').click();
   assert.equal(status(), "18개 타입 · 전체 · 공포록 ON · 144마리 표시 중");
   assert.equal(summary(), "전체 · 메가 포함 · 전설 포함 · 공포록 ON");
-  assert.ok(rowText(rows()[0]).includes("게을킹") && rowText(rows()[0]).includes("424.5"));
-  assert.ok(rowText(rows()[0]).includes("공 192↑") && rowText(rows()[0]).includes("특공 76↓"));
-  assert.ok(rows()[0].textContent.includes("공 192↑"));
+  assert.ok(rowText(rows()[0]).includes("해피너스") && rowText(rows()[0]).includes("417.5"));
+  assert.ok(rowText(rows()[0]).includes("특공 90↑") && rowText(rows()[0]).includes("공 8↓"));
+  assert.ok(rows()[0].textContent.includes("특공 90↑"));
 
   // 비행 + 메가 제외 + 전설 제외 + 공포록 ON → 1카드 8마리, 망나뇽 349.5 (공 161↑·특공 80↓)
   q('[data-tr-type="flying"]').click();
@@ -530,10 +530,11 @@ test("사이트 index.html: 상단 nav '18타입 랭킹' → #type-rankings, mai
   assert.ok(read("scripts/audit_type_stat_top5_v06354.js").includes("prokUp") && read("scripts/audit_type_stat_top5_v06354.js").includes("Math.ceil(n * 12 / 10)"));
 });
 
-test("Safari 유저스크립트: 새 탭·패널 마크업, 7열 탭 CSS, 랭킹 데이터·렌더러 내장, guideTabOrder·showGuideView 갱신", () => {
+test("Safari 유저스크립트: 새 탭·패널 마크업, 8열 탭 CSS, 랭킹 데이터·렌더러 내장, guideTabOrder·showGuideView 갱신", () => {
   const {markup, css} = safariMount();
-  // 탭 바: 짧은 라벨 7개 + 풀 이름 aria-label/title
+  // 탭 바: 짧은 라벨 8개 + 풀 이름 aria-label/title
   assert.ok(markup.includes('<button type="button" role="tab" id="open-type-rankings" data-guide-tab="typerank" aria-selected="false" aria-controls="panel-typerank" aria-label="타입 랭킹" title="타입 랭킹">랭킹</button>'));
+  assert.ok(markup.includes('<button type="button" role="tab" id="open-guides" data-guide-tab="guides" aria-selected="false" aria-controls="panel-guides" aria-label="공략 게시판" title="공략 게시판">공략</button>'));
   assert.ok(markup.includes('aria-label="측정·육성" title="측정·육성">\n      <span>육성</span>'));
   assert.ok(markup.includes('aria-label="현재 화면" title="현재 화면">화면</button>'));
   assert.ok(!markup.includes(">현재 화면</button>"), "탭 표시 라벨은 짧은 이름");
@@ -543,15 +544,15 @@ test("Safari 유저스크립트: 새 탭·패널 마크업, 7열 탭 CSS, 랭킹
   assert.ok(markup.includes('id="tr-prok-group"'));
   assert.ok(markup.indexOf('id="panel-typerank"') < markup.indexOf('<section id="lineup-editor"'));
   // CSS
-  assert.ok(css.includes("#guide-tabs {\n  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px;"));
+  assert.ok(css.includes("#guide-tabs {\n  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px;"));
   assert.ok(css.includes(".tr-root { display: grid; gap: 8px; min-width: 0; }"));
   assert.ok(css.includes("#tr-options-summary {"));
   assert.ok(css.includes(".tr-moves {") && css.includes(".tr-mv {"));
   // 스크립트 내장(바이트 동일)
   assert.ok(safari.includes(dataSrc.replace(/\n+$/, "")), "type-rankings-data.js must be embedded verbatim");
   assert.ok(safari.includes(rankSrc.replace(/\n+$/, "")), "type-rankings.js must be embedded verbatim");
-  assert.ok(safari.includes('const guideTabOrder = ["current", "boss", "dex", "trade", "legends", "meter", "typerank"];'));
-  assert.ok(safari.includes('if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank") setGuideTab("current");'));
+  assert.ok(safari.includes('const guideTabOrder = ["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"];'));
+  assert.ok(safari.includes('if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank" && activeGuideTab !== "guides") setGuideTab("current");'));
   assert.ok(safari.indexOf("globalThis.__PKC_TYPE_RANKINGS__") < safari.lastIndexOf('bindSupplementalInfo(document, chrome.storage'));
   // 패키지 크기: 확장 ZIP과 유저스크립트가 수백 KB 이내로만 늘었다
   const zip = fs.statSync(path.join(root, "downloads", "pokecatch-guide-extension.zip")).size;

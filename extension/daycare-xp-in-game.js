@@ -15,8 +15,10 @@ function watchDaycareXpRecommendation(doc, getCandyRatio = () => 5, getPreferenc
     }
     .slot[data-pkc-daycare="replace"],
     #pen-grid .pc-cell[data-pkc-daycare="replace"],
-    #pen-res .pen-res[data-pkc-daycare="replace"],
-    #pen-mini .pen-res[data-pkc-daycare="replace"] {
+    #pen-res .pen-guest[data-pkc-daycare="replace"],
+    #pen-sup .pen-guest[data-pkc-daycare="replace"],
+    #pen-mini .pen-list[data-src="pen-res"] button[data-pkc-daycare="replace"],
+    #pen-mini .pen-list[data-src="pen-sup"] button[data-pkc-daycare="replace"] {
       outline: 2px solid #e5484d !important;
       outline-offset: -2px;
       box-shadow: inset 0 0 0 1px #ffd1d1 !important;
@@ -66,7 +68,7 @@ function watchDaycareXpRecommendation(doc, getCandyRatio = () => 5, getPreferenc
       const removals = pension ? result?.removed : result?.adventure.changes.map(change => change.out).filter(Boolean);
       const recommendedUids = new Set(additions?.map(mon => mon.uid));
       const replaceUids = new Set(removals?.map(mon => mon.uid));
-      const selector = pension ? "#pen-grid .pc-cell[data-uid], #pen-res .pen-res[data-uid], #pen-mini .pen-res[data-uid]"
+      const selector = pension ? "#pen-grid .pc-cell[data-uid], #pen-res .pen-guest[data-uid], #pen-sup .pen-guest[data-uid], #pen-mini .pen-list[data-src=\"pen-res\"] button[data-uid], #pen-mini .pen-list[data-src=\"pen-sup\"] button[data-uid]"
         : "#screen-team #pc-grid .pc-cell[data-uid]:not(.ghost):not(.ug-out), #screen-team #team-slots .slot[data-team-uid], #team-mini.show .slot[data-team-uid]";
       const cells = [...doc.querySelectorAll(selector)];
       const uidOf = cell => cell.dataset.uid ?? cell.dataset.teamUid;

@@ -369,9 +369,9 @@ test("③ 현재 화면(elite 정확 계산)과 lineup-fill 이 같은 조합을
   const exactRun = w.runTask(w.run("JSON.parse(JSON.stringify(__exactData))"));
   assert.equal(exactRun.error, undefined, exactRun.message);
   const exact = exactRun.result.scenario.best;
-  assert.equal(exact.bossHp, 34923);
+  assert.equal(exact.bossHp, 17291); // v0.6.40: ELITE.BASE.hp 2.7 + rebalanced ELITE_ADJ/ELITE_CHROMA
   assert.equal(exact.trials, 500);
-  assert.ok(exact.wins === 498, "디버그 JSON 추천 조합(498/500)과 다르다: " + JSON.stringify(exact));
+  assert.ok(exact.wins === 455, "디버그 JSON 추천 조합(455/500)과 다르다: " + JSON.stringify(exact));
   // "빈 자리 조합 탐색": 고정 5자리 + 빈 자리 1 (slot 2). 채우기 풀에는
   //  - 별도로 보유한 메가야도란(이로치 +12%, 포록 없음 → 89.0%)
   //  - 보유 야도란 80 (이로치 +16%, 포록 spa) → slowbronite 로 메가야도란 진화 폼 후보(99.6%)

@@ -28,7 +28,7 @@ test("content/guide-board.json: #guide-daycare-v0640 카드가 추가되고 upda
   assert.equal(saved.category, "training");
   assert.ok(!saved.parent);
   assert.ok(content.updatedAt.startsWith("2026-12-31"));
-  assert.equal(content.cards.length, 37);
+  assert.equal(content.cards.length, 38);
 });
 
 test("#guide-daycare-v0640은 #guide-update-notes 접이식 바로 뒤, 공략 카드 맨 위에 온다", () => {
@@ -57,8 +57,8 @@ test("키우미집 핵심 수치가 카드에 들어 있다: 레벨표 · 랭크
   assert.ok(card.includes('class="gb-key-points"'));
   assert.ok(card.includes('class="gv-banner"'));
   assert.ok(card.includes('class="gv-kpis"'));
-  assert.equal((card.match(/class="gb-table gv-scroll"/g) || []).length, 11, "table count");
-  assert.equal((card.match(/<caption>/g) || []).length, 11);
+  assert.equal((card.match(/class="gb-table gv-scroll"/g) || []).length, 12, "table count");
+  assert.equal((card.match(/<caption>/g) || []).length, 12);
   // 레벨 1→8 누적 문턱
   for (const v of ["Lv.2</th><td>60", "Lv.3</th><td>800", 'Lv.4</th><td>2,500', "Lv.5</th><td>6,000", "Lv.6</th><td>13,000", "Lv.7</th><td>25,000", "Lv.8</th><td>44,000"]) {
     assert.ok(card.includes(v), "level row missing: " + v);
@@ -114,4 +114,21 @@ test("디자인 개편: 히어로·색 섹션·랭크 0~VI 칩·스케일 바·�
   for (const f of ["berry-oran.png", "berry-pecha.png", "berry-sitrus.png", "belue-berry.png"]) {
     assert.ok(fs.existsSync(path.join(root, "assets/item-icons", f)), "berry icon missing: " + f);
   }
+});
+
+// 12/31 뮤(도우미 copy) 2배 재검토 — v0.6.40 코드 sl()/Gi(): 짝의 랭크 그대로 2배, 비크티니와 불가(짝 최대 V).
+test("뮤 2배 재검토: 짝 랭크 V 기준 수치와 한계가 카드에 반영되어 있다", () => {
+  assert.ok(card.includes("뮤 2배 재검토 — 짝 도우미 랭크 V 기준 (2자리)"));
+  assert.ok(card.includes("뮤 + 타입 도우미"), "뮤 + 타입 경험치 추천");
+  assert.ok(card.includes("+80% ×2 = <strong>+160%</strong>"), "타입 경험치 160%");
+  assert.ok(card.includes("+50% ×2 = <strong>+100%</strong>"), "다부니 뮤 100%");
+  assert.ok(card.includes("30,000 ×2 = <strong>60,000 ₽/h</strong>"), "돈 60,000");
+  assert.ok(card.includes("4h마다 ×2 = <strong>2h에 1개</strong>"), "이상한사탕");
+  assert.ok(card.includes("18분마다 특대 ×2 = <strong>9분에 1개</strong>"), "경험사탕");
+  assert.ok(card.includes("3h30마다 ×2 = <strong>13.7개/일</strong>"), "원석");
+  assert.ok(card.includes("<strong>짝의 랭크 그대로</strong>"), "짝 랭크 기준 명시");
+  assert.ok(card.includes("<strong>짝을 VI로는 못 올림</strong>"), "VI 불가");
+  assert.ok(card.includes("뮤+뮤도 불가"), "뮤+뮤 불가");
+  assert.ok(card.includes("정해진 열매 도우미 16종"), "정해진 열매 16종 정정");
+  assert.ok(!card.includes("정해진 열매 8종만"), "틀린 8종 표기 제거");
 });

@@ -34,8 +34,8 @@ test("#guide-patch-06351 is a patch card inside #guide-update-notes with the mob
   for (const text of ["3시간", "수요별로", "즐겨찾기", "rl-", "neverShiny", "DEV_WORD.ALL_BEFORE", "app.a01ad7ce1a.js"]) {
     assert.ok(card.includes(text), "missing " + text);
   }
-  assert.ok(updateBlock.includes("패치 카드 20건"));
-  assert.ok(updateBlock.includes("v0.6.354(12/29)까지"));
+  assert.ok(updateBlock.includes("패치 카드 21건"));
+  assert.ok(updateBlock.includes("v0.6.40(12/31)까지"));
 });
 
 test("#guide-patch-notes records 144 entries at v0.6.354 and demotes older versions to one-line summaries", () => {
@@ -65,17 +65,17 @@ test("v0.6.351 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("ab134b0fa7"));
   assert.ok(doc.includes("141건"));
   assert.ok(doc.includes("확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.19");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.19");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.19$/m);
-  assert.ok(safari.includes('version: "0.5.19", site: "https://lppresident.github.io/pokecatch-extension"'));
-  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.19<'));
-  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.19<'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.20");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.20");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.20$/m);
+  assert.ok(safari.includes('version: "0.5.20", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.20<'));
+  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.20<'));
 });
 
-test("v0.6.354 leaves the trade constants unchanged and only moves the build label", () => {
-  assert.equal(data.build, "94ea9c5723");
-  assert.ok(dataSrc.includes("PokéCatch v0.6.354 (build 94ea9c5723)"));
+test("v0.6.40 leaves the trade constants unchanged and only moves the build label", () => {
+  assert.equal(data.build, "4e68b45bee");
+  assert.ok(dataSrc.includes("PokéCatch v0.6.40 (build 4e68b45bee)"));
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyNew)), [[0, 0.15]]);
   assert.equal(data.shinyMore, 3);
   assert.equal(data.shinyOffers, 3);
@@ -83,8 +83,9 @@ test("v0.6.354 leaves the trade constants unchanged and only moves the build lab
   assert.equal(data.shinyLastHalf, 18);
   assert.deepEqual(JSON.parse(JSON.stringify(data.shinyDemand)), [0.45, 0.8, 2.5]);
   assert.equal(data.shinyMyst.POP, 2 / 3);
-  assert.equal(safari.split('build: "94ea9c5723"').length - 1, 2);
-  assert.equal(safari.split("PokéCatch v0.6.354 (build 94ea9c5723)").length - 1, 2);
+  assert.equal(safari.split('build: "4e68b45bee"').length - 1, 2);
+  assert.equal(safari.split("PokéCatch v0.6.40 (build 4e68b45bee)").length - 1, 2);
+  assert.ok(!safari.includes('build: "94ea9c5723"'));
   assert.ok(!safari.includes('build: "4683d5b759"'));
 });
 

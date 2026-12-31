@@ -19,6 +19,15 @@ test("only observed Lv100 transitions; daycare and all six adventure slots indep
   assert.equal(api.gameAlertEvents(old,snap(next),api.gameAlertPrefs({})).length,0);
   assert.equal(api.gameAlertEvents(old,snap({...next,trainer:{id:"other"}}),prefs).length,0);
 });
+test("daycare helpers (sup:1) share the pension list but never count as Lv100 alerts",()=>{
+  const base={...save,pension:{mons:[{mon:mon("p",99)},{mon:mon("help",99),candy:0,sup:1}]}};
+  const old=snap(base), next=structuredClone(base);
+  next.pension.mons[1].mon.level=100;
+  assert.equal(api.gameAlertEvents(old,snap(next,now+1000),prefs).length,0);
+  assert.deepEqual(json(snap(next).pension.map(m=>m.uid)),["p"]);
+  next.pension.mons[0].mon.level=100;
+  assert.deepEqual(json(api.gameAlertEvents(old,snap(next,now+1000),prefs).map(x=>[x.kind,x.mon.uid])),[["pension100","p"]]);
+});
 test("packed saves and exact slot numbering",()=>{
   const s=snap({...save,fmt:2,mz:{m:save.mons.map(m=>[m.uid,m.id,m.level,0,0,0,0,{}])}});
   assert.deepEqual(json(s.adventure.map(m=>m.slot)),[1,2,3,4,5,6]);

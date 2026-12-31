@@ -1,7 +1,8 @@
 "use strict";
 /*
  * Poke'Catch — 18타입 종합 스텟 TOP 5 (화력+내구 가중치) 데이터 생성 스크립트
- * 게임 v0.6.354 (build 94ea9c5723, app.a1d85fb417.js) 도감 종족값에서 계산한다.
+ * 게임 v0.6.40 (build 4e68b45bee, app.89f6c77a6f.js) 도감 종족값에서 계산한다.
+ * (v0.6.354 build 94ea9c5723 · app.a1d85fb417.js 까지 같은 스크립트로 계산한다 — CONFIG.BASE_STATS 포함)
  *
  * 공식: 전체 = HP + max(공격, 특수공격) + 방어×0.5 + 특수방어×0.5
  *       물리 = HP + 공격 + 방어×0.5 + 특수방어×0.5
@@ -11,7 +12,7 @@
  * 필터: 메가 제외 = entry.mega(50종), 전설 제외 = entry.legendary || entry.mythical(95개체)
  * 후보 풀: 번들 POKEDEX 910개체 중 types 에 해당 타입이 포함된 전부(기존 #guide-type-top5 와 같은 규칙)
  *
- * 사용법: POKECATCH_APP=app.a1d85fb417.js POKECATCH_LANG=lang-ko-a1d85.js node scripts/audit_type_stat_top5_v06354.js
+ * 사용법: POKECATCH_APP=app.89f6c77a6f.js POKECATCH_LANG=lang-ko.395d974855.js node scripts/audit_type_stat_top5_v06354.js
  *         (기본 출력: 저장소 루트 type-stat-top5-data.json, STAT_TOP5_OUT 으로 변경 가능)
  * 게임 번들·한국어 파일은 번들 배포본에서 받아 POKECATCH_APP / POKECATCH_LANG 으로 넘긴다.
  */
@@ -24,8 +25,8 @@ function pickFile(envValue, names) {
   if (!found) throw new Error("file not found (" + names[0] + ") — set POKECATCH_APP / POKECATCH_LANG");
   return found;
 }
-const APP_PATH = pickFile(process.env.POKECATCH_APP, ["app-a1d85fb417.js", "app.a1d85fb417.js"]);
-const LANG_PATH = pickFile(process.env.POKECATCH_LANG, ["lang-ko-a1d85.js"]);
+const APP_PATH = pickFile(process.env.POKECATCH_APP, ["app.89f6c77a6f.js", "app-89f6c77a6f.js", "app.a1d85fb417.js"]);
+const LANG_PATH = pickFile(process.env.POKECATCH_LANG, ["lang-ko.395d974855.js", "lang-ko-a1d85.js"]);
 const src = fs.readFileSync(APP_PATH, "utf8");
 
 function sliceBalanced(s, start, open, close) {
@@ -121,7 +122,8 @@ a.STATUS = mkFactory(PREFIX + "STATUS=function(){")();
 
 let POWER_FN = null;
 let bStart = -1;
-const builderRe = /function\(\)\{const ([A-Za-z_$][\w$]*)=t\.CONFIG,([A-Za-z_$][\w$]*)=\{\};for\(const ([A-Za-z_$][\w$]*) of t\.POKEDEX\)\2\[\3\.id\]=\3;/;
+// v0.6.40: 빌더 첫 줄 뒤가 `;`가 아니라 `,n.BASE_STATS?...` 라 `[,;]`로 받는다(빌더가 BASE_STATS 종족값 오버레이도 적용한다).
+const builderRe = /function\(\)\{const ([A-Za-z_$][\w$]*)=t\.CONFIG,([A-Za-z_$][\w$]*)=\{\};for\(const ([A-Za-z_$][\w$]*) of t\.POKEDEX\)\2\[\3\.id\]=\3[,;]/;
 const bm = builderRe.exec(src);
 if (bm) bStart = bm.index;
 if (bStart < 0) throw new Error("learnAll builder start not found");
@@ -133,7 +135,9 @@ const pIdx = src.indexOf("function " + pname + "(");
 if (pIdx < 0) throw new Error("move power function not found: " + pname);
 const pFnBody = sliceBalanced(src, src.indexOf("{", pIdx), "{", "}");
 const pFnText = src.slice(pIdx, pFnBody.end);
-if (/a\.SIGNATURE_POWER/.test(pFnText)) POWER_FN = new Function("a", "t", "return (" + pFnText + ")")(a.CONFIG, a);
+// v0.6.40: 위력함수(ya)가 CONFIG를 `n`으로 참조한다 -> new Function("n","t",…) 로 바인딩.
+if (/n\.SIGNATURE_POWER/.test(pFnText)) POWER_FN = new Function("n", "t", "return (" + pFnText + ")")(a.CONFIG, a);
+else if (/a\.SIGNATURE_POWER/.test(pFnText)) POWER_FN = new Function("a", "t", "return (" + pFnText + ")")(a.CONFIG, a);
 else POWER_FN = new Function("t", "a", "return (" + pFnText + ")")(a, a.CONFIG);
 new Function(P0, "t", "e", pname, "return (" + bBody.text + ")")(a, a, e, POWER_FN)();
 const It = (m, we) => POWER_FN(m, we);
@@ -321,9 +325,10 @@ for (const type of TYPES) {
 }
 
 const meta = {
-  gameVersion: "v0.6.354",
-  build: (() => { const m = src.match(/BUILD="([0-9a-f]+)"/); return m ? m[1] : "94ea9c5723"; })(),
-  bundle: "app.a1d85fb417.js",
+  gameVersion: process.env.STAT_GAME_VERSION || "v0.6.40",
+  // v0.6.40 번들에는 빌드 id 리터럴이 없다(boot.js의 4e68b45bee) -> 기본값을 이번 패치 빌드로 둔다.
+  build: process.env.STAT_BUILD || (() => { const m = src.match(/BUILD="([0-9a-f]+)"/); return m ? m[1] : "4e68b45bee"; })(),
+  bundle: process.env.STAT_BUNDLE || "app.89f6c77a6f.js",
   dexCount: a.POKEDEX.length,
   megaCount: a.POKEDEX.filter((p) => p.mega).length,
   legendaryCount: a.POKEDEX.filter((p) => p.legendary).length,

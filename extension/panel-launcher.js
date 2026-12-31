@@ -95,7 +95,8 @@ function toggleGamePanel(url, version) {
     html[data-pokecatch-guide-dock="collapsed"] { --pkc-dock-width: 74px; }
     html[data-pokecatch-guide-dock] > body { width: calc(100% - var(--pkc-dock-space)); min-width: 0; }
     html[data-pokecatch-guide-dock] :is(.modal-root, .evt-pick-back, .confetti-layer, .hatch-fx,
-      .tv-fx, .rc-fx, .title-fx, .lab-fx, .legend-intro.replay, .sleep-fx, .ng-fx, .ug-big, .gd-fx, .trim-fx, .cu-veil) {
+      .tv-fx, .rc-fx, .title-fx, .lab-fx, .legend-intro.replay, .sleep-fx, .ng-fx, .ug-big, .gd-fx, .trim-fx, .cu-veil,
+      .rm-back) {
       right: var(--pkc-dock-space);
     }
     html[data-pokecatch-guide-dock] :is(.mvd-root, .pg-narrow .pg-info, .pg-narrow .pg-scrim) {

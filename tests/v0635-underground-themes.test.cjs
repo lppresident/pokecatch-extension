@@ -135,12 +135,12 @@ test("Safari userscript embeds the v0.6.35 themes, pools and wall helper in both
   assert.equal(safari.split("if (ranking !== \"reference\" || !expeditionBenchmarks[theme]) return byGuards;").length - 1, 2);
 });
 
-test("shiny trade data records v0.6.354 build and SHINY_MYST.POP threshold", () => {
-  assert.equal(tradeData.build, "94ea9c5723");
+test("shiny trade data records v0.6.40 build and SHINY_MYST.POP threshold", () => {
+  assert.equal(tradeData.build, "4e68b45bee");
   assert.equal(tradeData.shinyMyst.POP, 2 / 3);
   assert.ok(!Array.isArray(tradeData.shinyMyst.POP));
-  assert.ok(tradeSrc.includes("PokéCatch v0.6.354 (build 94ea9c5723)"));
-  assert.equal(safari.split('build: "94ea9c5723"').length - 1, 2);
+  assert.ok(tradeSrc.includes("PokéCatch v0.6.40 (build 4e68b45bee)"));
+  assert.equal(safari.split('build: "4e68b45bee"').length - 1, 2);
   assert.equal(safari.split("\"POP\":0.6666666666666666").length - 1, 2);
   assert.ok(!safari.includes('"POP":[0.3333333333333333,0.6666666666666666]'));
 });
@@ -185,8 +185,8 @@ test("v0.6.35 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("app.443c0fff1a.js"));
   assert.ok(doc.includes("4683d5b759"));
   assert.ok(doc.includes("140건"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.19");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.19");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.19$/m);
-  assert.ok(safari.includes('version: "0.5.19", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.20");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.20");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.20$/m);
+  assert.ok(safari.includes('version: "0.5.20", site: "https://lppresident.github.io/pokecatch-extension"'));
 });

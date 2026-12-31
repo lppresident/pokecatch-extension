@@ -91,7 +91,7 @@ test("이슈 #64 24칸 표를 5분 이산 정산으로 정확히 재현한다 (�
   assert.equal((92 * 5 / 60).toFixed(2), "7.67");
 });
 
-test("정정 1: 이로치 ×10은 이벤트 횟수가 아니라 5분 정산 1회 지급량에만 들어간다", () => {
+test("정정 1: 이로치 ×5(v0.6.40에서 10→5)는 이벤트 횟수가 아니라 5분 정산 1회 지급량에만 들어간다", () => {
   ctx.__save = kalosSave({
     team: [], buddy: {uid: null, ko: 0},
     mons: [
@@ -106,16 +106,16 @@ test("정정 1: 이로치 ×10은 이벤트 횟수가 아니라 5분 정산 1회
     const state = {pool, slots: [{uid: "p", candy: 0}]};
     const out = daycarePensionTick(state, 300000, {region: "kalos"});
     return {events: out.ticks, fed: out.events.length, z: out.events[0].z, amount: out.events[0].fed.find(f => f.uid === "t").amount,
-      n: out.events[0].n, xpH: daycarePensionXpH(50, 10, 1), normalH: daycarePensionXpH(50, 1, 1)};
+      n: out.events[0].n, xpH: daycarePensionXpH(50, 5, 1), normalH: daycarePensionXpH(50, 1, 1)};
   })()`);
   assert.equal(summary.events, 1);
   assert.equal(summary.fed, 1);
-  assert.equal(summary.z, 10);
-  assert.equal(summary.amount, 287190);
+  assert.equal(summary.z, 5);
+  assert.equal(summary.amount, 143595);
   assert.equal(summary.n, 1);
-  assert.equal(summary.xpH, 12 * 287190);
+  assert.equal(summary.xpH, 12 * 143595);
   assert.equal(summary.normalH, 12 * 28719);
-  assert.equal(summary.xpH, summary.normalH * 10);
+  assert.equal(summary.xpH, summary.normalH * 5);
   // 받는 개체가 이로치여도 지급량은 그대로 (z는 입소(생산) 개체의 shiny 여부만)
   assert.equal(run("daycarePensionXpH(50, 1, 1)"), 12 * Math.round(3 * run("daycareBaseXp(50)") / 1));
 });
@@ -214,18 +214,18 @@ test("정정 2: 같은 가족 복수 생산자는 틱마다 이벤트가 따로 
   })()`));
   assert.equal(result.events, 2);
   assert.equal(result.ticks, 1, "같은 5분 틱 안에서 슬롯별로 이벤트가 하나씩");
-  assert.deepEqual(result.amounts, [287190, 301170]);
+  assert.deepEqual(result.amounts, [143595, 143595]);
   assert.deepEqual(result.ns, [1, 1]);
-  assert.equal(result.levels[0], 51);
-  // 시간당 XP 합산: z=10 + z=1 두 생산자 → 12 * (round(ls*10/N) + round(ls*1/N))
+  assert.equal(result.levels[0], 50, "z=5 두 생산자 합 287,190 XP로는 Lv.50→51(160,206) 대부분만 채운다");
+  // 시간당 XP 합산: z=5 + z=1 두 생산자 → 12 * (round(ls*5/N) + round(ls*1/N))
   const xpH = run(`(() => {
     const r = [{uid: "t", level: 50, xp: 0, rank: 0, ia: 100, target: true},
       {uid: "x", level: 50, xp: 0, rank: 0, ia: 100, target: false}];
-    const sim = daycareSimulateGroup(r, [{uid: "a", z: 10}, {uid: "b", z: 1}], "kalos", 40000);
-    return {t: sim.tickByUid.t, single: daycareSimulateGroup(r, [{uid: "a", z: 10}], "kalos", 40000).tickByUid.t};
+    const sim = daycareSimulateGroup(r, [{uid: "a", z: 5}, {uid: "b", z: 1}], "kalos", 40000);
+    return {t: sim.tickByUid.t, single: daycareSimulateGroup(r, [{uid: "a", z: 5}], "kalos", 40000).tickByUid.t};
   })()`);
   assert.ok(xpH.t < xpH.single, "생산자 추가로 빨라져야 한다");
-  assert.equal(12 * (Math.round(28719 * 10 / 2) + Math.round(28719 * 1 / 2)), 12 * (143595 + 14360));
+  assert.equal(12 * (Math.round(28719 * 5 / 2) + Math.round(28719 * 1 / 2)), 12 * (71798 + 14360));
 });
 
 /* ---------------- 4. 초기 XP · 타이머 잔량 · 8시간 오프라인 ---------------- */
@@ -264,9 +264,9 @@ test("초기 XP·타이머 잔량과 8시간 오프라인 상한(96틱)을 Mi �
     return JSON.stringify(out);
   })()`));
   assert.deepEqual(summary["kanto-normal"], {ticks: 96, level: 67, xp: 58167});
-  assert.deepEqual(summary["kalos-normal"].level, 63);
-  assert.deepEqual(summary["kanto-shiny"].level, 100);
-  assert.equal(summary["kalos-shiny"].level, 100);
+  assert.deepEqual(summary["kalos-normal"], {ticks: 96, level: 63, xp: 262628});
+  assert.deepEqual(summary["kanto-shiny"], {ticks: 96, level: 96, xp: 813829});
+  assert.deepEqual(summary["kalos-shiny"], {ticks: 96, level: 89, xp: 1700416});
   assert.deepEqual(summary.tenHours, {ticks: 96, level: 63, candy: 100000});
   assert.deepEqual(summary.residue, {ticks: 1, candy: 299999, xpH: 12 * Math.round(28719 / 2)});
   assert.equal(summary.near.level, 51);
@@ -447,22 +447,30 @@ test("가족 단위 배치 최적화: 빈 자리는 이득이 큰 가족부터 �
   }
 });
 
-test("교체 최적화: 자리가 가득 차면 교체 이득을 계산하고, 메타몽 자리는 알 생산 중단을 경고한다", () => {
+test("교체 최적화: 자리가 가득 차면 교체 이득을 계산하고, 메타몽은 도우미 자리로 이관돼 알 낳기를 담당한다", () => {
   const save = kalosSave({
-    mons: [...kalosSave().mons, {uid: "z1", id: 132, level: 30, xp: 0, shiny: false, rank: 0, fav: false, reg: "kalos"}],
+    mons: [...kalosSave().mons,
+      {uid: "z1", id: 132, level: 30, xp: 0, shiny: false, rank: 0, fav: false, reg: "kalos"},
+      {uid: "e1", id: 133, level: 20, xp: 0, shiny: false, rank: 0, fav: false, reg: "kalos"}],
     pension: {mons: [
       {mon: {uid: "p2", id: 172, level: 20, xp: 0, shiny: false, rank: 1, fav: false, reg: "kalos"}, candy: 0},
+      {mon: {uid: "e1", id: 133, level: 20, xp: 0, shiny: false, rank: 0, fav: false, reg: "kalos"}, candy: 0},
       {mon: {uid: "z1", id: 132, level: 30, xp: 0, shiny: false, rank: 0, fav: false, reg: "kalos"}, candy: 0},
     ], open: {slots: 2}},
   });
   const analysis = analyze(save);
+  // Wi(): supIn 없는 저장 — 메타몽은 맡긴 자리에서 도우미 자리(sup:1)로 옮겨진다.
+  assert.equal(analysis.usedSlots, 2, "맡긴 자리에는 p2·e1 두 마리만 남는다");
+  assert.equal(analysis.usedSupport, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(analysis.helpers.map(mon => mon.uid))), ["z1"]);
+  assert.equal(analysis.eggPlan.ditto, true, "도우미 자리의 메타몽이 알 낳기 담당");
   assert.equal(analysis.freeSlots, 0);
   assert.ok(analysis.replacementPlan);
   assert.equal(analysis.replacementPlan.candidate.uid, "p1");
-  assert.equal(analysis.replacementPlan.metamon, true);
-  assert.match(analysis.summary, /메타몽 교체 시 알 생산 중단/);
+  assert.equal(analysis.replacementPlan.metamon, false, "이제 메타몽 교체는 알 생산을 멈추지 않는다");
+  assert.doesNotMatch(analysis.summary, /메타몽 교체 시 알 생산 중단/);
   assert.ok(analysis.replacementPlan.gain > 0);
-  // 입소 생산자(p2, 일반)는 상한 미달 → 수신자이기도 하므로 N은 2(p2, f2, t1? p1은 상한) …
+  // 입소 생산자(p2, 일반)는 상한 미달 → 수신자이기도 하므로 N은 3(p2, f2, t1; p1은 상한) …
   const family = analysis.families[0];
   assert.equal(family.N, 3, "상한 미달 수신자: t1, f2, p2");
   assert.ok(family.removed.length === 0 && family.added.some(mon => mon.uid === "p1"));
@@ -503,12 +511,12 @@ test("파트너: 모험팀+파트너 동시 육성 — 이슈 #64 §10.5 예시(
   assert.equal(buddy.inTeam, true);
   assert.equal(buddy.goal, 5);
   assert.equal(buddy.tier, 0);
-  assert.equal(buddy.familyXpH, 12 * 287190, "가족사탕 3,446,280 XP/h (N=1 · z=10)");
+  assert.equal(buddy.familyXpH, 12 * 143595, "가족사탕 1,723,140 XP/h (N=1 · z=5)");
   assert.equal(buddy.battlePerHour, 300 * 913, "전투 참전+파트너 1KO 913 XP × 300 KO/h");
   assert.equal(buddy.milestonePerHour, 60 * 28719, "common 5KO → 60회 × 28,719");
   // 이슈 #64 예시는 반올림 전 912.626×300=273,788을 써서 5,443,208 — da의 Math.round 913 기준은 5,443,320
-  assert.equal(buddy.totalXpH, 3446280 + 273900 + 1723140);
-  assert.equal(buddy.totalXpH, 5443320);
+  assert.equal(buddy.totalXpH, 1723140 + 273900 + 1723140);
+  assert.equal(buddy.totalXpH, 3720180);
   assert.equal(Math.round(buddy.rawBattleXp * 300), 273788);
 
   // PC 대기 파트너: 1.3× 없음(팀 밖), KO 마일스톤은 코드상 지급 → 실측 미확인 표시
@@ -638,7 +646,8 @@ test("UI: 게임 키우미집 화면에서 넣을 후보는 금색, 교체로 �
   const doc = createDocument(`
     <div id="screen-pension" class="active">
       <div id="pen-sum"><span class="pen-ditto-status"></span></div>
-      <div id="pen-res"><div class="pen-res" data-uid="p2"><span class="pen-lvl">Nv.20</span></div></div>
+      <div id="pen-res"><div class="pen-guest" data-uid="p2"><span class="pen-lvl">Nv.20</span></div></div>
+      <div id="pen-sup"><div class="pen-guest help" data-uid="h1"><span class="pen-lvl">Nv.30</span></div></div>
       <div id="pen-grid">
         <div class="pc-cell" data-uid="p1"><span class="lvl">Nv.100 ✦</span></div>
         <div class="pc-cell" data-uid="f2"><span class="lvl">Nv.30</span></div>
@@ -660,10 +669,12 @@ test("UI: 게임 키우미집 화면에서 넣을 후보는 금색, 교체로 �
   assert.equal(typeof stop, "function");
   const cells = Object.fromEntries([...doc.querySelectorAll("#pen-grid .pc-cell")]
     .map(cell => [cell.dataset.uid, cell]));
-  const occupant = doc.querySelector("#pen-res .pen-res[data-uid='p2']");
+  const occupant = doc.querySelector("#pen-res .pen-guest[data-uid='p2']");
   const styleText = doc.head.children.find(node => node.nodeName === "STYLE")?.textContent ?? "";
   assert.match(styleText, /#pen-grid \.pc-cell\[data-pkc-daycare="recommended"\][\s\S]*#e9b94f/);
-  assert.match(styleText, /#pen-res \.pen-res\[data-pkc-daycare="replace"\][\s\S]*#e5484d/);
+  assert.match(styleText, /#pen-res \.pen-guest\[data-pkc-daycare="replace"\][\s\S]*#e5484d/);
+  assert.match(styleText, /#pen-sup \.pen-guest\[data-pkc-daycare="replace"\]/);
+  assert.match(styleText, /#pen-mini \.pen-list\[data-src="pen-res"\] button\[data-pkc-daycare="replace"\]/);
   assert.equal(cells.p1.getAttribute("data-pkc-daycare"), "recommended");
   assert.equal(occupant.getAttribute("data-pkc-daycare"), "replace", "교체로 빠지는 입소 개체에 빨간 테두리");
   assert.equal(cells.f2.getAttribute("data-pkc-daycare"), null, "일반 개체에는 입소 추천 테두리를 표시하지 않는다");
@@ -693,8 +704,8 @@ test("UI: 자리가 꽉 차 교체만 추천될 때도 후보 금색·교체 대
   const doc = createDocument(`
     <div id="screen-pension" class="active">
       <div id="pen-sum"><span class="pen-ditto-status"></span></div>
-      <div id="pen-res"><button class="pen-res" data-uid="p2"><span class="pen-lvl">Nv.20</span></button></div>
-      <div id="pen-mini"><button class="pen-res" data-uid="p2">피츄</button></div>
+      <div id="pen-res"><div class="pen-guest" data-uid="p2"><span class="pen-lvl">Nv.20</span></div></div>
+      <div id="pen-mini"><div class="pen-list" data-src="pen-res"><button class="m" data-uid="p2">피츄</button></div><div class="pen-list" data-src="pen-sup"></div></div>
       <div id="pen-grid">
         <div class="pc-cell" data-uid="p1"><span class="lvl">Nv.100 ✦</span></div>
         <div class="pc-cell" data-uid="f2"><span class="lvl">Nv.30</span></div>
@@ -715,8 +726,8 @@ test("UI: 자리가 꽉 차 교체만 추천될 때도 후보 금색·교체 대
   assert.equal(analysis.replacementPlan.candidate.uid, "p1");
   const stop = vm.runInContext("watchDaycareXpRecommendation(document)", overlay);
   assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='p1']").getAttribute("data-pkc-daycare"), "recommended");
-  assert.equal(doc.querySelector("#pen-res .pen-res[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
-  assert.equal(doc.querySelector("#pen-mini .pen-res[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
+  assert.equal(doc.querySelector("#pen-res .pen-guest[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
+  assert.equal(doc.querySelector("#pen-mini .pen-list[data-src='pen-res'] button[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
   assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='f2']").getAttribute("data-pkc-daycare"), null);
   stop();
 });
@@ -731,7 +742,7 @@ test("UI: 입소 추천이 여러 가족일 때도 교체 대상이 있으면 �
   const doc = createDocument(`
     <div id="screen-pension" class="active">
       <div id="pen-sum"><span class="pen-ditto-status"></span></div>
-      <div id="pen-res"><button class="pen-res" data-uid="p2"><span class="pen-lvl">Nv.20</span></button></div>
+      <div id="pen-res"><div class="pen-guest" data-uid="p2"><span class="pen-lvl">Nv.20</span></div></div>
       <div id="pen-grid">
         <div class="pc-cell" data-uid="p1"><span class="lvl">Nv.100 ✦</span></div>
         <div class="pc-cell" data-uid="p3"><span class="lvl">Nv.100 ✦</span></div>
@@ -753,7 +764,7 @@ test("UI: 입소 추천이 여러 가족일 때도 교체 대상이 있으면 �
   const stop = vm.runInContext("watchDaycareXpRecommendation(document, undefined, () => ({adventureXp: null}))", overlay);
   assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='p1']").getAttribute("data-pkc-daycare"), "recommended");
   assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='p3']").getAttribute("data-pkc-daycare"), "recommended");
-  assert.equal(doc.querySelector("#pen-res .pen-res[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
+  assert.equal(doc.querySelector("#pen-res .pen-guest[data-uid='p2']").getAttribute("data-pkc-daycare"), "replace");
   assert.equal(doc.querySelector("#pen-grid .pc-cell[data-uid='f2']").getAttribute("data-pkc-daycare"), null);
   stop();
 });
@@ -795,13 +806,13 @@ test("Safari 유저스크립트·팝업·매니페스트가 같은 계산기와 
   assert.ok(popup.includes('<script src="daycare-xp.js" defer></script>'));
   assert.ok(popup.includes('<script src="daycare-xp-panel.js" defer></script>'));
   assert.ok(popup.includes('data-supplemental="daycareXp"'));
-  // v0.5.16: 7번째 탭 타입 랭킹(typerank)이 추가돼 7개 — 육성·도감 등 새 탭으로 나뉘지 않고 그대로다.
+  // v0.5.16: 7번째 탭 타입 랭킹(typerank) · v0.5.20: 8번째 탭 공략 게시판(guides)이 추가돼 8개 — 육성·도감 등 새 탭으로 나뉘지 않고 그대로다.
   assert.deepEqual([...popup.matchAll(/data-guide-tab="([^"]+)"/g)].map(match => match[1]),
-    ["current", "boss", "dex", "trade", "legends", "meter", "typerank"]);
+    ["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"]);
   // Dev 통합 패키지의 버전은 매니페스트·배포 메타데이터·Safari 헤더가 동일하다.
-  assert.equal(manifest.version, "0.5.19");
-  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.19");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.19$/m);
+  assert.equal(manifest.version, "0.5.20");
+  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.20");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.20$/m);
 });
 
 function scanJsonString(text, start) {
@@ -827,7 +838,7 @@ test("모험팀 추천은 우선 육성 개체를 배치하고 키우미집 추�
     return {team:plan.team.map(mon=>mon.uid), added:plan.changes.map(({mon})=>mon.uid),
       buddy:plan.buddy?.uid, unchanged:before===JSON.stringify(snapshot)};
   })()`, panel);
-  assert.deepEqual(JSON.parse(JSON.stringify(planned)), {team:["t1"],added:[],buddy:"t1",unchanged:true}, "같은 일반 개체는 중복 편성하지 않는다");
+  assert.deepEqual(JSON.parse(JSON.stringify(planned)), {team:["t1"],added:[],buddy:"f2",unchanged:true}, "같은 일반 개체는 중복 편성하지 않는다");
   panel.__save.mons[3].id = 25;
   panel.__save.mons[3].shiny = true;
   panel.__save.mons[1].shiny = false;
@@ -1014,7 +1025,7 @@ test("키우미집과 현재 모험팀이 모두 찼을 때도 가족 생산자�
   const producer = mon("gardevoir",282,100);
   const team = [mon("lead",6,100), producer, mon("b",25,100),mon("c",130,100),mon("d",197,100),mon("e",248,100)];
   panel.__save = kalosSave({team:team.map(mon=>mon.uid), mons:team,
-    pension:{open:{slots:4},mons:[trainee,mon("mega",74751,100),mon("alt",72821,100),mon("ditto",132,100)].map(mon=>({mon}))}});
+    pension:{open:{slots:4},mons:[trainee,mon("mega",74751,100),mon("alt",72821,100),mon("extra",133,100)].map(mon=>({mon}))}});
   const plan = vm.runInContext(`(() => {
     const snapshot = daycareSnapshotFromSave(__save);
     const priority = new Set(["small"]);
@@ -1024,19 +1035,52 @@ test("키우미집과 현재 모험팀이 모두 찼을 때도 가족 생산자�
       team:result.team.map(mon=>mon.uid), faster:result.eta.get("small") < result.passive.get("small")};
   })()`,panel);
   assert.deepEqual(JSON.parse(JSON.stringify(plan.swap)),[["gardevoir","small"]]);
-  assert.deepEqual(Array.from(plan.pension),["gardevoir","mega","alt","ditto"]);
+  assert.deepEqual(Array.from(plan.pension),["gardevoir","mega","alt","extra"]);
   assert.deepEqual(Array.from(plan.team),["lead","small","b","c","d","e"]);
   assert.equal(plan.faster,true);
 });
 
-test("파트너 추천은 처치 미측정과 실측 0회를 구분하고, 같은 레벨에서 측정한 처치의 희귀도 차이를 반영한다", () => {
-  ctx.__save = kalosSave({team: ["legend","uncommon"], buddy: {uid: "legend", ko: 0}, mons: [
-    {uid:"legend", id:480, level:70, rank:0, fav:true, reg:"kalos"},
-    {uid:"uncommon", id:475, level:70, rank:0, fav:true, reg:"kalos"},
+test("파트너는 처치 실측 유무와 레벨·랭크 차이에 관계없이 낮은 희귀도의 육성 후보를 먼저 추천한다", () => {
+  ctx.__save = kalosSave({team: ["legend","rare"], buddy: {uid: "legend", ko: 0}, mons: [
+    {uid:"legend", id:716, level:70, rank:5, fav:true, reg:"kalos"},
+    {uid:"rare", id:445, level:65, rank:4, fav:true, reg:"kalos"},
   ]});
-  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save), {koPerHour: 0}).adventure.buddy.uid"), "legend");
-  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save), {koPerHour: 600}).adventure.buddy.uid"), "uncommon");
-  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save)).adventure.buddy.uid"), "uncommon");
+  for (const koPerHour of [null, 0, 600]) {
+    ctx.__koPerHour = koPerHour;
+    assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save), {koPerHour: __koPerHour}).adventure.buddy.uid"), "rare");
+  }
+  assert.equal(run('daycareTrainingPlan(daycareSnapshotFromSave(__save), {priorities: ["legend"]}).adventure.buddy.uid'), "legend");
+});
+
+test("파트너는 처치 실측 없이도 PC 대기 개체를 후보로 보고 입소 개체는 제외한다", () => {
+  const fillers = [445, 26, 94, 95, 130].map((id, i) => ({uid:`filler${i}`, id, level:100, rank:0, reg:"kalos"}));
+  const rare = {uid:"rare", id:445, level:65, rank:0, fav:true, reg:"kalos"};
+  ctx.__save = kalosSave({team: [...fillers.map(mon => mon.uid), "legend"], buddy: {uid: "legend", ko: 0}, mons: [
+    {uid:"legend", id:716, level:70, rank:5, fav:true, reg:"kalos"}, rare, ...fillers,
+  ]});
+  assert.equal(run("daycareTrainingPlan(daycareSnapshotFromSave(__save)).adventure.buddy.uid"), "rare");
+  const plan = run("daycareTrainingPlan(daycareSnapshotFromSave(__save), {koPerHour:600}).adventure");
+  assert.equal(plan.buddy.uid, "rare");
+  assert.ok(!plan.team.some(mon => mon.uid === "rare"), "같은 일반 개체가 선두에 있어 PC 대기 중에도 파트너 후보가 된다");
+  // Pausing the PC candidate in the daycare should not produce an inactive partner.
+  ctx.__save.pension = {mons: [{mon:rare, candy:0}], open:{slots:1}};
+  ctx.__save.mons = ctx.__save.mons.filter(mon => mon.uid !== rare.uid);
+  assert.equal(run(`(() => {
+    const snapshot = daycareSnapshotFromSave(__save);
+    const initial = daycareAnalyze(snapshot);
+    const pending = {before:{team:snapshot.team,pension:[],buddy:"legend"},after:{team:snapshot.team,pension:["rare"],buddy:"rare"}};
+    return daycareAdventurePlan(snapshot, initial, new Set(), 8_000_000, 600, pending).buddy.uid;
+  })()`), "legend");
+});
+
+test("파트너 추천에 처치 수 측정 5분 안내가 표시된다", () => {
+  const doc = createDocument('<div id="daycare-xp-body"></div>');
+  const panel = loadPanelContext(doc);
+  panel.__save = kalosSave();
+  run("renderDaycareXp(daycareSnapshotFromSave(__save), {document})", panel);
+  assert.match(doc.getElementById("daycare-xp-plan").textContent, /파트너.*측정 시작.*5분 이상.*측정 종료/);
+  run("renderDaycareXp(daycareSnapshotFromSave(__save), {document, koPerHour:600})", panel);
+  assert.doesNotMatch(doc.getElementById("daycare-xp-plan").textContent, /5분 이상/);
 });
 
 test("키우미집과 모험팀 맞교대 중에는 남은 이동만 유지한다", () => {
