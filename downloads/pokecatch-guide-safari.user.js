@@ -969,6 +969,28 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const arceusPicker = picker && (pickerTarget === 493 || pickerSprite?.id === 493) &&
     !teamHeader?.querySelector(".wb-leg");
   const arceusOpen = adventure?.zone?.id === 493 || (!picker && arceusCaptureView) || arceusPicker;
+  // ---- v0.6.40 Arceus (world boss) helpers. readGameRoster is serialized by
+  // chrome.scripting.executeScript, so everything it uses lives inside this function. ----
+  const arceusTypeKeys = new Set(["normal", "fire", "water", "grass", "electric", "ice", "fighting",
+    "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"]);
+  const isArceusId = (id) => id === 493 || (id >= 49301 && id <= 49317);
+  // WorldBoss.trio(): the 3 second-shield types once all are revealed. Prefer the live view
+  // (.wb-capv .mp-chips type badges; unknown ones carry .wb-unk and no data-type), then the
+  // save's wb.fight snapshot (only while it belongs to the current edition window).
+  function readArceusTrio(view, world) {
+    const badges = [...(view?.querySelectorAll(".mp-chips .type") ?? [])];
+    const dom = badges.filter((badge) => !badge.classList.contains("wb-unk") && arceusTypeKeys.has(badge.dataset.type))
+      .map((badge) => badge.dataset.type);
+    if (badges.length === 3 && dom.length === 3) return {types: dom, hpx: null};
+    const fight = world?.fight;
+    const current = Number(fight?.fallAt) > 0 && Date.now() < Number(fight.fallAt) + 7 * 86400000;
+    const saved = fight?.types;
+    if (current && Array.isArray(saved) && saved.length === 3 && saved.every((type) => arceusTypeKeys.has(type))) {
+      const hpx = Array.isArray(fight.hpx) && fight.hpx.length === 4 ? fight.hpx.map(Number) : null;
+      return {types: saved.slice(), hpx: hpx?.every((value) => Number.isFinite(value) && value > 0) ? hpx : null};
+    }
+    return null;
+  }
   if (towerOpen) {
     const now = new Date();
     const monday = now.getUTCDate() - (now.getUTCDay() + 6) % 7;
@@ -978,8 +1000,26 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const world = state.wb;
     const recentFight = world?.fight && world.fight.n === world.tryEd && Date.now() < world.fight.fallAt + 86400000;
     const throws = recentFight && world.tryEd !== world.caught ? Number(state.legTries?.[493]) || 0 : 0;
-    screen = {mode: "capture", worldBoss: true, encounter: "zone", zone: 493, target: 493, level: 100, size: 6, throws,
-      worldBossPicker: Boolean(arceusPicker), title:"아르세우스"};
+    // v0.6.40: .wb-capv now renders the capture fight, the second shield, Arceus elite I~V and the
+    // chroma capture alike. [data-wbz-elite="1".."5"] is the elite stage, "6" the chroma capture;
+    // inside the adventure zone adv.zone carries elite/chroma (id 493).
+    const wbEliteButton = arceusCaptureView?.querySelector("[data-wbz-elite]");
+    const wbEliteValue = wbEliteButton ? Number(wbEliteButton.dataset.wbzElite) : 0;
+    const zoneState = adventure?.zone?.id === 493 ? adventure.zone : null;
+    const zoneElite = Number(zoneState?.elite) || 0;
+    const zoneChroma = Boolean(zoneState?.chroma);
+    const arceusChroma = wbEliteValue === 6 || zoneChroma;
+    const arceusTier = zoneElite >= 1 && zoneElite <= 5 ? zoneElite
+      : wbEliteValue >= 1 && wbEliteValue <= 5 ? wbEliteValue : 0;
+    const arceusEliteMode = arceusTier >= 1 && arceusTier <= 5 || arceusChroma;
+    screen = arceusEliteMode
+      ? {mode: "elite", worldBoss: true, encounter: "zone", zone: 493, target: 493, level: 100, size: 6,
+        tier: arceusTier >= 1 && arceusTier <= 5 ? arceusTier : 5, chroma: arceusChroma ? 2 : null, throws,
+        worldBossPicker: Boolean(arceusPicker), title:"아르세우스"}
+      : {mode: "capture", worldBoss: true, encounter: "zone", zone: 493, target: 493, level: 100, size: 6, throws,
+        worldBossPicker: Boolean(arceusPicker), title:"아르세우스"};
+    const trio = readArceusTrio(arceusCaptureView, world);
+    if (trio) { screen.trio = trio.types; if (trio.hpx) screen.trioHpx = trio.hpx; }
     const road = adventure?.zone?.id === 493 && !picker ? state.road : null;
     const saved = road?.length ? road : state.eventTeams?.["zone:493"];
     screen.usesAdventureTeam = !saved?.length;
@@ -1261,6 +1301,11 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       tier:fixed.tier, chroma:fixed.chroma ?? null, legendaryMega:Boolean(fixed.legendaryMega),
       worldBoss:Boolean(fixed.worldBoss), level:100, size:6, encounter:"zone", region:fixed.region, fixed:true, title:fixed.title,
       night: nightLegendZones.has(Number(fixed.zone ?? fixed.target)), again: Boolean(fixed.again)};
+    // v0.6.40: a pinned world-boss elite also needs the week's 3 types when the save knows them.
+    if (fixed.worldBoss) {
+      const trio = readArceusTrio(raidView?.querySelector(".wb-capv") ?? null, state.wb);
+      if (trio) { screen.trio = trio.types; if (trio.hpx) screen.trioHpx = trio.hpx; }
+    }
     const saved = state.eventTeams?.[`zone:${screen.zone}`];
     screen.usesAdventureTeam = !Array.isArray(saved) || !saved.length;
     selectedTeam = screen.usesAdventureTeam ? state.team ?? [] : saved;
@@ -1955,6 +2000,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     screen?.tier, screen?.chroma, screen?.night, screen?.leagueStart ?? screen?.chapter, screen?.region, screen?.timedMega,
     screen?.megaShiny, screen?.legendaryMega, screen?.worldBoss, screen?.fixed, screen?.day, screen?.type, screen?.taste, screen?.running, screen?.week,
     screen?.from, screen?.level, screen?.size, screen?.encounter, screen?.megaInChapter, screen?.types, screen?.moves,
+    screen?.trio, screen?.trioHpx,
     screen?.battleWeather, screen?.battleWeatherKey, screen?.raidWeather, screen?.raidWeatherKey,
     screen?.raidPower, screen?.raidHpPower, screen?.raidAllies,
     state.autoSwitch !== false, dexEnd,
@@ -2111,8 +2157,28 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const projectionMons = screen?.mode === "elite" || screen?.legendaryMega
     ? [...(state.pension?.mons ?? []).map(entry => entry?.mon), ...slots.flatMap(slot => slot.mons ?? [])] : [];
   const projectionUids = new Set(projectionMons.map(mon => mon?.uid));
-  const eliteRegion = screen?.legendaryMega ? "kalos" : screen?.fixed ? screen.region :
+  const eliteRegion = screen?.legendaryMega ? "kalos" : screen?.worldBoss ? "sinnoh" : screen?.fixed ? screen.region :
     state.adv?.zone?.region ?? (state.link?.side === "to" ? state.link?.to : state.link?.from);
+  // ---- v0.6.40 Arceus: godStat (“신들의 신” +1%/rank V form, 18 → 20%) and the
+  // same-colour world-boss locks (a form that went on an expedition or used today's
+  // expedition locks every Arceus form of the same shiny state — game ne() / godOut()). ----
+  const arceusRankFive = new Set();
+  const arceusUsedShiny = new Set();
+  const arceusAwayShiny = new Set();
+  for (const row of [...roster, ...slots.flatMap((slot) => slot.mons ?? []), ...tradeMons,
+      ...(state.pension?.mons ?? []).map((entry) => entry?.mon)]) {
+    if (!row || typeof row !== "object") continue;
+    const compressed = Array.isArray(row);
+    const extras = compressed ? row[7] ?? {} : row;
+    const uid = compressed ? row[0] : row.uid;
+    const id = Number(compressed ? row[1] : row.id);
+    if (!isArceusId(id)) continue;
+    const shiny = Boolean(extras.shiny);
+    if ((Number(extras.rank) || 0) >= 5) arceusRankFive.add(id);
+    if (active.has(uid)) arceusAwayShiny.add(shiny);
+    if (Object.hasOwn(used, uid) && used[uid]) arceusUsedShiny.add(shiny);
+  }
+  const arceusGodStat = arceusRankFive.size >= 18 ? 0.2 : arceusRankFive.size * 0.01;
   const towerRead = new Set();
   for (const row of [...roster, ...towerMons, ...projectionMons]) {
     if (!row || typeof row !== "object") continue;
@@ -2127,8 +2193,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     if (typeof uid !== "string" || !Number.isInteger(id) || !Number.isInteger(level) || level < 1 || level > 100) continue;
     if (towerRead.has(uid)) continue;
     towerRead.add(uid);
-    const usedToday = Object.hasOwn(used, uid) && Boolean(used[uid]);
-    const away = active.has(uid) || candy.has(uid) || tradeUids.has(uid) || projectionUids.has(uid);
+    const usedToday = (Object.hasOwn(used, uid) && Boolean(used[uid])) ||
+      (isArceusId(id) && arceusUsedShiny.has(Boolean(extras.shiny)));
+    const away = active.has(uid) || candy.has(uid) || tradeUids.has(uid) || projectionUids.has(uid) ||
+      (isArceusId(id) && arceusAwayShiny.has(Boolean(extras.shiny)));
     if (Array.isArray(selectedTeam)) comparison.set(uid, captured.length);
     if (reserved.has(uid)) expeditionMembers.set(uid, captured.length);
     const tasteStats = ["atk", "def", "spa", "spd", "spe"];
@@ -2162,6 +2230,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       eventEligible: (!away || screen?.mode === "candy" && selectedTeam.includes(uid) && !active.has(uid) && !tradeUids.has(uid)) &&
         (screen?.mode === "daily-raid" || eligibleRegion(region, state.link?.from)),
       captureEligible: !away && (!captureRegion || eligibleRegion(region, captureRegion)),
+      // v0.6.40: 아르세우스는 아르세우스와 싸울 수 없어요 (Game.can zone 493) — world boss 전 모드 제외.
+      ...(screen?.worldBoss && isArceusId(id) ? {elite: false, eliteProjection: false, captureEligible: false} : {}),
+      // 신들의 신: 랭크 V 아르세우스 폼 수 ×1% (18폼이면 20%) — 색·랭크와 곱연산.
+      ...(isArceusId(id) ? {godStat: arceusGodStat} : {}),
     });
   }
 
@@ -4830,9 +4902,16 @@ function readExpeditionDetailSave(raw) {
 function expeditionDetailParticipation(save, identity, uid, today) {
   if (!save || !identity) return null;
   const matches = mon => mon?.id === identity.id && mon.shiny === identity.shiny && mon.level === identity.level;
+  // v0.6.40: 아르세우스는 같은 색이면 어느 폼 하나만 오늘 원정을 다녀와도 전 폼이 사용 처리된다.
+  const arceus = id => id === 493 || (id >= 49301 && id <= 49317);
   const used = save.under?.day === today ? save.under.used ?? {} : {};
   const participated = key => Object.hasOwn(used, key) && Boolean(used[key]);
-  if (matches(save.members.get(uid))) return participated(uid);
+  const sameColourUsed = () => arceus(identity.id) && Object.keys(used).some(key => {
+    const mon = save.members.get(key);
+    return participated(key) && mon && arceus(mon.id) && mon.shiny === identity.shiny;
+  });
+  if (matches(save.members.get(uid))) return participated(uid) || sameColourUsed();
+  if (sameColourUsed()) return true;
 
   const statuses = new Set();
   for (const [key, mon] of save.members) {
@@ -7160,6 +7239,48 @@ const eliteLeagueData = {"kanto":[{"name":"칸나","heal":true,"slots":1,"power"
 
 "use strict";
 
+// v0.6.40 Arceus (world boss) rules read from the app.89f6c77a6f.js bundle.
+// Shared by the popup engine modules and the simulation worker (importScripts order:
+// elite-data.js → elite-threat.js → recommend.js → simulation-common.js → elite-battle.js).
+const arceusRules = Object.freeze({
+  BASE_ID: 493,
+  PLATE_FORMS: Object.freeze({normal:493, fire:49301, water:49302, grass:49303, electric:49304, ice:49305,
+    fighting:49306, poison:49307, ground:49308, flying:49309, psychic:49310, bug:49311, rock:49312,
+    ghost:49313, dragon:49314, dark:49315, steel:49316, fairy:49317}),
+  // ELITE.CATCH of the Arceus capture: 1% per ball, 4 consecutive shakes at prob^0.25.
+  CATCH: 0.01, CATCH_SHAKES: 4,
+  // CONFIG.ARCEUS_FORM_STAT / ARCEUS_ALL_STAT: +1% per distinct rank V form, 18 → +20%.
+  GOD_FORM_STAT: 0.01, GOD_ALL_STAT: 0.20, GOD_FORMS: 18,
+  ELITE_BASE_HP: 2.7,
+  // World-boss elite step multipliers: _e (HP) and Oe (power) for tier 1..5; tier 5 / chroma = 1.
+  HP_STEP: Object.freeze([1.6, 1.41, 1.25, 1.11, 1]),
+  POWER_STEP: Object.freeze([0.505, 0.618, 0.767, 0.883, 1]),
+  // WorldBoss.trioHp() fallback: [chromaHP, eliteHP, chromaPower, elitePower].
+  DEFAULT_HPX: Object.freeze([1.28, 1.64, 1.18, 1.27]),
+});
+function arceusBaseOf(id) {
+  const value = Number(id);
+  return value === 493 || (value >= 49301 && value <= 49317) ? 493 : 0;
+}
+function isArceusId(id) { return arceusBaseOf(id) === 493; }
+function arceusPlateForm(type) { return arceusRules.PLATE_FORMS[type] ?? 0; }
+// godStat(M): distinct rank V Arceus forms the player owns (18 forms → 20% instead of 18%).
+function arceusGodStat(rankFiveForms) {
+  const count = Math.max(0, Math.floor(Number(rankFiveForms) || 0));
+  return count >= arceusRules.GOD_FORMS ? arceusRules.GOD_ALL_STAT : count * arceusRules.GOD_FORM_STAT;
+}
+// Capture: prob 0.01 enters Ri() as prob^0.25 per shake and all 4 shakes must pass.
+// There is no pity (LEGEND_PITY excludes 493) and berries / the Master Ball gauge do not apply.
+function arceusCatchChance(prob = arceusRules.CATCH) {
+  const perShake = prob ** (1 / arceusRules.CATCH_SHAKES);
+  return {prob, shakes: arceusRules.CATCH_SHAKES, perShake, chance: perShake ** arceusRules.CATCH_SHAKES};
+}
+// Cumulative odds after n balls thrown at 1% each.
+function arceusCatchAfter(throws, prob = arceusRules.CATCH) {
+  const count = Math.max(0, Math.floor(Number(throws) || 0));
+  return 1 - (1 - prob) ** count;
+}
+
 const eliteTierNames = ["", "I", "II", "III", "IV", "V"];
 
 // Stage 6 is a UI/projection selection, not a sixth combat rank.
@@ -7207,16 +7328,33 @@ function makeEliteThreat(screen) {
     .map(eliteMove).filter(Boolean);
   const types = [...new Set(screen.types ?? [])].filter((type) => gameData.types[type]);
   const foeTypes = types.length ? types : target?.types ?? [];
+  // v0.6.40: 3-type Arceus elite/chroma. WorldBoss.trio() is the 3 revealed second-shield
+  // types; each elite battle shuffles them and switches form at the 2/3 and 1/3 HP lines,
+  // so every phase has its own type, plate form and judgment-<type> burst.
+  const trioTypes = [...new Set(Array.isArray(screen.trio) ? screen.trio : [])].filter((type) => gameData.types[type]);
+  const arceusTrio = screen.mode === "elite" && arceusBaseOf(screen.target ?? screen.zone) === 493 && trioTypes.length > 1
+    ? trioTypes.slice(0, 3) : null;
+  const judgmentFor = (type) => {
+    const key = "judgment-" + type;
+    const move = eliteMove(key) ?? eliteMove("judgment");
+    return move ? {...move, key, type} : null;
+  };
+  const phases = arceusTrio ? arceusTrio.map((type) =>
+    ({type, formId: arceusPlateForm(type) || 493, judgment: judgmentFor(type)})) : null;
+  if (phases) for (const {judgment} of phases) {
+    if (judgment && !available.some((move) => move.key === judgment.key)) available.push(judgment);
+  }
   const defaultCounters = available.filter((move) => !foeTypes.includes(move.type));
   const shownCounter = readMove("counter") ?? eliteMove(zone?.counter) ??
     [...(defaultCounters.length ? defaultCounters : available)].sort((a, b) => a.power - b.power)[0] ?? null;
   const fixedCounter = eliteMove(zone?.counter) ?? (!zone ? readMove("counter") : null);
-  const rage = readMove("rage") ?? eliteMove(zone?.rage);
+  const rage = readMove("rage") ?? (phases ? phases[0].judgment : eliteMove(zone?.rage));
 
   if (!target && !available.length) return null;
   return {
     target, foeTypes, available, fixedCounter, rage, counterOnScreen: shownCounter, tier: screen.tier,
     knownCounterRule: Boolean(zone), foeStats: target?.stats ?? {atk:100,spa:100},
+    ...(phases ? {trio: arceusTrio, phases, rages: phases.map(({judgment}) => judgment).filter(Boolean)} : {}),
   };
 }
 
@@ -7245,11 +7383,16 @@ function eliteIncomingPressure(threat, defenderTypes, stats) {
     const defense = stats[move.category === "atk" ? "def" : "spd"];
     return matchup(move.type, defenderTypes) * (1 - 0.25 * (1 - move.accuracy / 100)) *
       (move.power / 90) * (offense / 100) *
-      (threat.foeTypes.includes(move.type) ? 1.5 : 1) * (200 / Math.max(1, defense)) ** 0.35;
+      ((threat.foeTypes.includes(move.type) || (threat.trio ?? []).includes(move.type)) ? 1.5 : 1) *
+      (200 / Math.max(1, defense)) ** 0.35;
   };
+  // A 3-type Arceus fires the judgment of whichever type is current; weigh every phase.
+  const rageMoves = Array.isArray(threat.rages) && threat.rages.length ? threat.rages : [threat.rage];
+  const rageValues = rageMoves.map((move) => severity(move)).filter((value) => value !== null);
+  const rageValue = rageValues.length ? rageValues.reduce((sum, value) => sum + value, 0) / rageValues.length : null;
   const values = [
     [severity(eliteCounter(threat, defenderTypes)), 0.30],
-    [severity(threat.rage), 0.45],
+    [rageValue, 0.45],
     [threat.available.length ? Math.max(...threat.available.map(severity)) : null, 0.25],
   ].filter(([value]) => value !== null);
   if (!values.length) return null;
@@ -7376,9 +7519,12 @@ function eliteEffectiveRank(rank, tier) {
 }
 
 function battleStats(mon, assumeLevel100 = false) {
-  const { profile, rank, shiny, shinyBonus = .1, statMult = 1, taste } = mon;
+  const { profile, rank, shiny, shinyBonus = .1, statMult = 1, taste, godStat = 0 } = mon;
   const level = assumeLevel100 ? 100 : mon.level;
-  const boost = (shiny ? 1 + shinyBonus : 1) * statMult * 1.15 ** rank;
+  // v0.6.40: ge(M) = (1 + shinyStat) * (1 + godStat) * statMult * 1.15 ** rank. godStat is the
+  // Arceus "신들의 신" bonus (+1% per distinct rank V form, +20% with all 18) and multiplies
+  // the other bonuses rather than adding to them.
+  const boost = (shiny ? 1 + shinyBonus : 1) * (1 + (Number(godStat) || 0)) * statMult * 1.15 ** rank;
   return Object.fromEntries(Object.entries(profile.stats).map(([key, base]) => {
     const scaled = Math.floor(2 * base * level / 100);
     if (key === "hp") return [key, Math.floor((scaled + level + 10) * boost)];
@@ -7450,12 +7596,15 @@ function topTeam(candidates, targets, { count, elite = false, assumeLevel100 = f
 }
 
 function elitePlan(candidates, target, {assumeLevel100 = false, threat = null} = {}) {
+  // A 3-type Arceus passes [[typeA], [typeB], [typeC]]; a normal opponent passes one type array.
+  const targets = Array.isArray(target) && Array.isArray(target[0]) ? target : [target];
+  const targetTypes = targets.flat();
   const entries = candidates.map((mon) => {
     const combatant = {...mon, rank: eliteEffectiveRank(mon.rank, threat?.tier)};
     return {
       mon,
-      score: scoreCandidate(combatant, [target], assumeLevel100, threat, true),
-      odds: statusOdds(combatant, target, assumeLevel100, threat),
+      score: scoreCandidate(combatant, targets, assumeLevel100, threat, true),
+      odds: statusOdds(combatant, targetTypes, assumeLevel100, threat),
     };
   });
   const legal = (team, {mon}) => team.every((entry) => eliteTeamCompatible(entry.mon, mon));
@@ -7855,8 +8004,32 @@ function makeEliteBattle(boss, zone, tier, night, options) {
   const burst = eliteRulesData.moves[options.burst ?? arena?.burst];
   const counter = eliteRulesData.moves[options.counter ?? arena?.counter];
   const weather = options.weather ?? eliteRulesData.weather[arena?.weather];
-  const stabMoves = boss.attacks.filter((move) => boss.types.includes(move.type))
-    .sort((a, b) => a.power - b.power);
+  // v0.6.40 Arceus elite/chroma (3 types): Ar() shuffles the three plate forms per
+  // battle; oe()/Hr() switch the boss type when its HP reaches the 2/3 and 1/3 lines and
+  // je() clamps damage to that line so one hit never crosses a phase boundary.
+  const trioUnits = Array.isArray(options.trio) && options.trio.length > 1
+    ? options.trio.map(({id, type}) => {
+        const unit = eliteCombatant({id, profile: {types: [type]}, level: boss.level, rank: 0, shiny: false}, boss.stats, boss.maxHp);
+        return unit.attacks.length ? unit : null;
+      }).filter(Boolean) : null;
+  const trio = trioUnits && trioUnits.length === options.trio.length ? trioUnits : null;
+  const stabMovesFor = (() => {
+    const cache = new WeakMap();
+    return (unit) => {
+      let list = cache.get(unit);
+      if (!list) cache.set(unit, list = unit.attacks.filter((move) => unit.types.includes(move.type))
+        .sort((a, b) => a.power - b.power));
+      return list;
+    };
+  })();
+  const burstFor = (unit) => {
+    if (!burst) return null;
+    if (trio && unit) {
+      const judgment = eliteRulesData.moves["judgment-" + unit.types[0]];
+      if (judgment) return judgment;
+    }
+    return burst;
+  };
   const statusResist = statusData.eliteResist[tier] ?? 1;
   const divisor = statusData.eliteDivisor[tier] ?? statusData.defaultDivisor;
   const lockStatuses = ["sleep", "freeze", "paralysis"];
@@ -7909,7 +8082,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
     let cache = ripostes.get(target.unit);
     if (!cache) ripostes.set(target.unit, cache = new Map());
     if (!cache.has(main)) {
-      const matches = counter || options.alternateCounter ? [] : stabMoves.filter((move) => effectiveness(move, target.unit));
+      const matches = counter || options.alternateCounter ? [] : stabMovesFor(foe.unit).filter((move) => effectiveness(move, target.unit));
       const alternate = foe.unit.attacks.filter((move) => move !== main && effectiveness(move, target.unit))
         .sort((a, b) => Number(foe.unit.types.includes(a.type)) - Number(foe.unit.types.includes(b.type)) || a.power - b.power)[0];
       cache.set(main, matches[Math.floor((matches.length - 1) / 2)] ?? alternate ?? main);
@@ -7942,6 +8115,28 @@ function makeEliteBattle(boss, zone, tier, night, options) {
       const random = dice((trial + 1) * 362436069 + 20261209);
       const newFighter = (unit) => ({unit, hp: unit.maxHp, status: null, duration: 0, bit: 0, resistance: 0, lockCooldown: 0, confusion: 0, missed: false});
       const foe = newFighter(enemy);
+      // Fisher–Yates over the three plate forms, same as the live battle start.
+      const phaseOrder = trio ? (() => {
+        const order = trio.slice();
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        return order;
+      })() : null;
+      if (phaseOrder) { foe.unit = phaseOrder[0]; foe.phase = 0; }
+      // Hr(R): HP floor of the current phase (0 on the last phase).
+      const phaseGuard = (fighter) => phaseOrder && fighter.phase < phaseOrder.length - 1
+        ? Math.max(1, Math.round(enemy.maxHp * (1 - (fighter.phase + 1) / phaseOrder.length))) : 0;
+      // je() clamps the hit to Hr; oe() then morphs to the next form when the line is reached.
+      const loseHp = (fighter, amount) => {
+        if (fighter !== foe || !phaseOrder) { fighter.hp -= amount; return; }
+        fighter.hp = Math.max(phaseGuard(fighter), fighter.hp - amount);
+        while (fighter.hp > 0 && fighter.phase < phaseOrder.length - 1 && fighter.hp <= phaseGuard(fighter)) {
+          fighter.phase++;
+          fighter.unit = phaseOrder[fighter.phase];
+        }
+      };
       const party = team.map(newFighter);
       let charge = 0, rounds = 0, actions = 0, quietRounds = 0, activity = false;
       const trace = diagnostic && trial === 0 ? [] : null;
@@ -8013,8 +8208,9 @@ function makeEliteBattle(boss, zone, tier, night, options) {
           const base = damageFor(move, attacker, defender, part);
           const level = 1.06 ** (attacker.unit.level - defender.unit.level);
           const hit = Math.max(1, Math.round(Math.max(1, Math.floor(base * level * crit * spread)) * scale));
-          defender.hp -= hit;
-          dealt += hit;
+          const before = defender.hp;
+          loseHp(defender, hit);
+          dealt += Math.max(0, before - defender.hp);
           if (defender.hp <= 0) break;
         }
         activity = true;
@@ -8040,7 +8236,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
         }
         if (fighter.confusion > 0 && --fighter.confusion > 0 && random() < .33) {
           const {stats, level} = fighter.unit;
-          fighter.hp -= Math.max(1, Math.floor((2 * level / 5 + 2) * 40 * stats.atk / stats.def / 50 + 2));
+          loseHp(fighter, Math.max(1, Math.floor((2 * level / 5 + 2) * 40 * stats.atk / stats.def / 50 + 2)));
           activity = true;
           return false;
         }
@@ -8048,7 +8244,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
       }
       function tick(fighter) {
         if (fighter.status === "burn" || fighter.status === "poison") {
-          fighter.hp -= Math.max(1, Math.floor(fighter.unit.maxHp / (fighter === foe ? divisor : 8)));
+          loseHp(fighter, Math.max(1, Math.floor(fighter.unit.maxHp / (fighter === foe ? divisor : 8))));
           activity = true;
           if (--fighter.duration <= 0) clear(fighter);
         } else if (fighter.status === "paralysis") {
@@ -8087,8 +8283,9 @@ function makeEliteBattle(boss, zone, tier, night, options) {
         if (charge >= 8 - 1e-9) {
           charge = 0;
           const shared = bestMove(foe, alive);
+          const burstMove = burstFor(foe.unit);
           for (const target of alive) {
-            const move = burst ? (effectiveness(burst, target.unit) ? burst : pairMove(foe, target)) : shared;
+            const move = burstMove ? (effectiveness(burstMove, target.unit) ? burstMove : pairMove(foe, target)) : shared;
             strike(foe, target, move, bossPower, false);
           }
           return;
@@ -11164,13 +11361,26 @@ function raidOpponentSnapshot({kind = "elite", threat = null, screen = null, sta
   if (!Number.isInteger(requested) || requested < 1 || requested > 7) requested = null;
   if (requested === null) {
     const rawTier = Number(baseThreat.tier);
-    requested = worldBoss ? 7
+    const screenTier = Number(baseScreen.tier);
+    requested = worldBoss
+      // v0.6.40: the world boss also opens Arceus elite I~V (1~5) and the chroma capture (6).
+      // Only the normal Lv.100 capture fight (stage 7) is the single-type battle.
+      ? kind === "elite"
+        ? (baseScreen.chroma ? 6 : rawTier >= 1 && rawTier <= 5 ? rawTier : screenTier >= 1 && screenTier <= 5 ? screenTier : null)
+        : (baseScreen.chroma ? 6 : 7)
       : kind === "capture" && legendaryMega ? (baseScreen.chroma ? 6 : 7)
       : kind === "elite" ? (baseScreen.chroma ? 6 : rawTier >= 1 && rawTier <= 5 ? rawTier : null)
       : null;
   }
   if (requested === null) return {kind, stage: null, threat: baseThreat, screen: baseScreen};
-  if (worldBoss) return {kind: "capture", stage: 7, threat: baseThreat, screen: {...baseScreen, chroma: null}};
+  if (worldBoss) {
+    if (requested <= 5) return {kind: "elite", stage: requested,
+      threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};
+    if (requested === 6) return {kind: "elite", stage: 6,
+      threat: {...baseThreat, tier: 5}, screen: {...baseScreen, chroma: baseScreen.chroma || 2}};
+    // Stage 7: the Arceus capture fight — normal-type Lv.100 Arceus.
+    return {kind: "capture", stage: 7, threat: baseThreat, screen: {...baseScreen, chroma: null}};
+  }
   if (requested <= 5) return {kind: "elite", stage: requested,
     threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};
   if (requested === 6) return {kind: legendaryMega ? "capture" : "elite", stage: 6,
@@ -11348,11 +11558,12 @@ function projectionMember(settings, index, registered) {
   return {id, profile, rosterIndex: -(index + 1), level:100,
     rank:Math.max(0, Math.min(5, Number.isInteger(Number(settings.rank)) ? Number(settings.rank) : 5)),
     shiny, shinyBonus:shiny ? projectionShinyBonus(id, registered) : undefined,
-    statMult:1, taste:projectionNormalizeTaste(id, settings.taste), bannedMoves:[]};
+    statMult:1, godStat:Number.isFinite(Number(settings.godStat)) ? Number(settings.godStat) : 0,
+    taste:projectionNormalizeTaste(id, settings.taste), bannedMoves:[]};
 }
 
-function projectionAllMembers({shiny = false, maxTaste = false, registered} = {}) {
-  return projectionDex(true).map(({id}, index) => projectionMember({id, rank:5, shiny,
+function projectionAllMembers({shiny = false, maxTaste = false, registered, godStat = 0} = {}) {
+  return projectionDex(true).map(({id}, index) => projectionMember({id, rank:5, shiny, godStat,
     taste:maxTaste ? projectionMaxTaste(id) : null}, index, registered));
 }
 
@@ -11361,10 +11572,17 @@ function projectionTeamError(members, requireFull = true, context = null) {
   if (members.length > 6) return "최대 6마리까지 편성할 수 있어요.";
   if (context?.worldBoss) {
     if (members.some(mon => mon.lent)) return "월드보스에는 친구 대여 포켓몬을 사용할 수 없어요.";
+    // v0.6.40: Game.can(mon, "zone", 493) — no Arceus form can fight Arceus (capture, shield or elite).
+    if (members.some(mon => arceusBaseOf(mon.id) === 493)) return "아르세우스는 아르세우스와 싸울 수 없어요.";
     for (const [index, mon] of members.entries()) {
-      if (members.slice(0, index).some(other =>
-        (mon.rosterIndex != null && mon.rosterIndex === other.rosterIndex) || !expeditionCompatible(mon, other)))
-        return "같은 개체·폼 또는 함께 출전할 수 없는 조합이 있어요.";
+      for (const other of members.slice(0, index)) {
+        // World boss elite I~V / chroma are ordinary elite battles: one legendary/mega, species apart.
+        if (context.mode === "elite" && mon.profile.legendary && other.profile.legendary) return "전설·환상은 최대 1마리만 출전할 수 있어요.";
+        if (context.mode === "elite" && mon.profile.mega && other.profile.mega) return "메가·원시폼은 최대 1마리만 출전할 수 있어요.";
+        if ((mon.rosterIndex != null && mon.rosterIndex === other.rosterIndex) || !expeditionCompatible(mon, other) ||
+            context.mode === "elite" && !teamSpeciesCompatible(mon, other))
+          return "같은 개체·폼 또는 함께 출전할 수 없는 조합이 있어요.";
+      }
     }
     return null;
   }
@@ -13622,6 +13840,7 @@ function rankFiveFillBenchmark(options) {
 }
 function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeTypes, threat, elite, worldBoss = false, compare, run, trials, deep, progress}) {
   const size = 6;
+  const scoreTargets = Array.isArray(threat?.phases) && threat.phases.length ? threat.phases.map(({type}) => [type]) : [foeTypes];
   const emptyCount = emptySlots.length;
   if (emptyCount < 1 || emptyCount > 5 || fixedEntries.length + emptyCount !== size) {
     return {combos: [], compared: 0, fillMembers: []};
@@ -13654,7 +13873,7 @@ function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeT
   for (const [index, entry] of pool.entries()) {
     if (index % 12 === 0) progress(0, index, pool.length);
     scored.push({entry, clone: yield* runRaidTask(run, Array(size).fill(entry), screenTrials),
-      heuristic: scoreCandidate({...entry.mon, rank: eliteEffectiveRank(entry.mon.rank, threat.tier)}, [foeTypes], true, threat, elite)});
+      heuristic: scoreCandidate({...entry.mon, rank: eliteEffectiveRank(entry.mon.rank, threat.tier)}, scoreTargets, true, threat, elite)});
     yield;
   }
   progress(0, pool.length, pool.length);
@@ -13769,6 +13988,9 @@ function raidBenchmarks(kind, candidates, threat, screen, level100, growthSettin
 }
 function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthSettings, deep = false, progressContext = {}) {
   const {target, foeTypes, tier} = threat;
+  // v0.6.40: a 3-type Arceus elite switches type at the 2/3 and 1/3 HP lines; score
+  // candidates against each of the three types separately (average coverage, worst case).
+  const scoreTargets = Array.isArray(threat.phases) && threat.phases.length ? threat.phases.map(({type}) => [type]) : [foeTypes];
   // v0.5.6 (issue #76): includeMega OFF면 탐색 후보에서 메가·원시폼(profile.mega)과
   // 보유 개체의 메가진화 폼(raidFormEntries)을 뺀다. 사용자가 직접 고정한 자리
   // (exactProjection·fillProjection 의 fixedEntries·currentTeam)는 그대로 계산한다.
@@ -13792,11 +14014,30 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   const boss = fighter({id: screen.target, profile: {...target, types: foeTypes}, level: cap, rank: tier ?? 0,
     shiny: regional || Boolean(screen.chroma || timedRaid && screen.megaShiny),
     shinyBonus: screen.chroma ? 0.15 : .1}, false, tier);
+  // v0.6.40 Arceus world boss elite/chroma uses the 3-type hpx coefficients
+  // ([chromaHP, eliteHP, chromaPower, elitePower], default [1.28, 1.64, 1.18, 1.27]) with the
+  // world-boss step tables _e / Oe; the single-form path multiplies ELITE_ADJ × _e / Oe.
+  const arceusElite = elite && Boolean(screen.worldBoss || arceusBaseOf(screen.target) === 493);
+  const arceusTrio = arceusElite && Array.isArray(screen.trio) && screen.trio.length > 1
+    ? {types: screen.trio.filter((type) => arceusPlateForm(type)).slice(0, 3),
+       hpx: (Array.isArray(screen.trioHpx) && screen.trioHpx.length === 4 ? screen.trioHpx : arceusRules.DEFAULT_HPX)
+         .map((value) => Number(value) || 0)}
+    : null;
   let battleOptions;
   if (elite) {
     boss.hp = Math.floor(boss.stats.hp * raidLevelHp(cap) * 4.5 * 6 * hpFactor * shinyHp);
     battleOptions = {power: powerFactor * shinyPower};
-    if (screen.legendaryMega) {
+    if (arceusElite) {
+      const step = screen.chroma ? arceusRules.HP_STEP.length - 1 : Math.max(1, Math.min(5, Number(tier) || 1)) - 1;
+      const hpx = arceusTrio && arceusTrio.types.length > 1 ? arceusTrio.hpx : null;
+      const hpPower = hpx ? (screen.chroma ? hpx[0] : hpx[1]) * arceusRules.HP_STEP[step]
+        : arceusRules.ELITE_BASE_HP * hpFactor * shinyHp * arceusRules.HP_STEP[step];
+      const powerPower = hpx ? (screen.chroma ? hpx[2] : hpx[3]) * arceusRules.POWER_STEP[step]
+        : powerFactor * shinyPower * arceusRules.POWER_STEP[step];
+      boss.hp = Math.floor(boss.stats.hp * raidLevelHp(cap) * 4.5 * hpPower);
+      battleOptions = {power: powerPower, burst: "judgment"};
+      if (hpx) battleOptions.trio = arceusTrio.types.map((type) => ({id: arceusPlateForm(type), type}));
+    } else if (screen.legendaryMega) {
       battleOptions.burst = threat.rage?.key;
       battleOptions.weather = legendaryMegaWeatherDamage[screen.target] ?? {};
     }
@@ -13888,7 +14129,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
       size, compatible, compare: raidGrowthCompare, battle: bench, battleTask: benchTask, previewCount: 10,
       supported: (id) => Boolean(eliteRulesData.learned[id]?.some(([, move]) => eliteRulesData.moves[move]?.power)),
       score: (mon) => scoreCandidate({...project(mon), rank: eliteEffectiveRank(mon.rank, tier)},
-        [foeTypes], false, threat, elite),
+        scoreTargets, false, threat, elite),
       context: {kind, tier, cap, regional, allyCount: allies.length},
     });
   }
@@ -13966,7 +14207,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     if (fromRows.length === size) break;
   }
 
-  const heuristic = elite ? elitePlan(pool.map(({mon}) => mon), foeTypes, {threat}) : null;
+  const heuristic = elite ? elitePlan(pool.map(({mon}) => mon), scoreTargets.length > 1 ? scoreTargets : foeTypes, {threat}) : null;
   const proposed = heuristic?.team.map((mon) => byMon.get(mon)) ?? fromRows;
   const base = proposed.every((entry, index) => proposed.slice(0, index).every((other) => compatible(entry, other)))
     ? proposed : fromRows;
@@ -14780,6 +15021,48 @@ const eliteLeagueData = {"kanto":[{"name":"칸나","heal":true,"slots":1,"power"
 
 "use strict";
 
+// v0.6.40 Arceus (world boss) rules read from the app.89f6c77a6f.js bundle.
+// Shared by the popup engine modules and the simulation worker (importScripts order:
+// elite-data.js → elite-threat.js → recommend.js → simulation-common.js → elite-battle.js).
+const arceusRules = Object.freeze({
+  BASE_ID: 493,
+  PLATE_FORMS: Object.freeze({normal:493, fire:49301, water:49302, grass:49303, electric:49304, ice:49305,
+    fighting:49306, poison:49307, ground:49308, flying:49309, psychic:49310, bug:49311, rock:49312,
+    ghost:49313, dragon:49314, dark:49315, steel:49316, fairy:49317}),
+  // ELITE.CATCH of the Arceus capture: 1% per ball, 4 consecutive shakes at prob^0.25.
+  CATCH: 0.01, CATCH_SHAKES: 4,
+  // CONFIG.ARCEUS_FORM_STAT / ARCEUS_ALL_STAT: +1% per distinct rank V form, 18 → +20%.
+  GOD_FORM_STAT: 0.01, GOD_ALL_STAT: 0.20, GOD_FORMS: 18,
+  ELITE_BASE_HP: 2.7,
+  // World-boss elite step multipliers: _e (HP) and Oe (power) for tier 1..5; tier 5 / chroma = 1.
+  HP_STEP: Object.freeze([1.6, 1.41, 1.25, 1.11, 1]),
+  POWER_STEP: Object.freeze([0.505, 0.618, 0.767, 0.883, 1]),
+  // WorldBoss.trioHp() fallback: [chromaHP, eliteHP, chromaPower, elitePower].
+  DEFAULT_HPX: Object.freeze([1.28, 1.64, 1.18, 1.27]),
+});
+function arceusBaseOf(id) {
+  const value = Number(id);
+  return value === 493 || (value >= 49301 && value <= 49317) ? 493 : 0;
+}
+function isArceusId(id) { return arceusBaseOf(id) === 493; }
+function arceusPlateForm(type) { return arceusRules.PLATE_FORMS[type] ?? 0; }
+// godStat(M): distinct rank V Arceus forms the player owns (18 forms → 20% instead of 18%).
+function arceusGodStat(rankFiveForms) {
+  const count = Math.max(0, Math.floor(Number(rankFiveForms) || 0));
+  return count >= arceusRules.GOD_FORMS ? arceusRules.GOD_ALL_STAT : count * arceusRules.GOD_FORM_STAT;
+}
+// Capture: prob 0.01 enters Ri() as prob^0.25 per shake and all 4 shakes must pass.
+// There is no pity (LEGEND_PITY excludes 493) and berries / the Master Ball gauge do not apply.
+function arceusCatchChance(prob = arceusRules.CATCH) {
+  const perShake = prob ** (1 / arceusRules.CATCH_SHAKES);
+  return {prob, shakes: arceusRules.CATCH_SHAKES, perShake, chance: perShake ** arceusRules.CATCH_SHAKES};
+}
+// Cumulative odds after n balls thrown at 1% each.
+function arceusCatchAfter(throws, prob = arceusRules.CATCH) {
+  const count = Math.max(0, Math.floor(Number(throws) || 0));
+  return 1 - (1 - prob) ** count;
+}
+
 const eliteTierNames = ["", "I", "II", "III", "IV", "V"];
 
 // Stage 6 is a UI/projection selection, not a sixth combat rank.
@@ -14827,16 +15110,33 @@ function makeEliteThreat(screen) {
     .map(eliteMove).filter(Boolean);
   const types = [...new Set(screen.types ?? [])].filter((type) => gameData.types[type]);
   const foeTypes = types.length ? types : target?.types ?? [];
+  // v0.6.40: 3-type Arceus elite/chroma. WorldBoss.trio() is the 3 revealed second-shield
+  // types; each elite battle shuffles them and switches form at the 2/3 and 1/3 HP lines,
+  // so every phase has its own type, plate form and judgment-<type> burst.
+  const trioTypes = [...new Set(Array.isArray(screen.trio) ? screen.trio : [])].filter((type) => gameData.types[type]);
+  const arceusTrio = screen.mode === "elite" && arceusBaseOf(screen.target ?? screen.zone) === 493 && trioTypes.length > 1
+    ? trioTypes.slice(0, 3) : null;
+  const judgmentFor = (type) => {
+    const key = "judgment-" + type;
+    const move = eliteMove(key) ?? eliteMove("judgment");
+    return move ? {...move, key, type} : null;
+  };
+  const phases = arceusTrio ? arceusTrio.map((type) =>
+    ({type, formId: arceusPlateForm(type) || 493, judgment: judgmentFor(type)})) : null;
+  if (phases) for (const {judgment} of phases) {
+    if (judgment && !available.some((move) => move.key === judgment.key)) available.push(judgment);
+  }
   const defaultCounters = available.filter((move) => !foeTypes.includes(move.type));
   const shownCounter = readMove("counter") ?? eliteMove(zone?.counter) ??
     [...(defaultCounters.length ? defaultCounters : available)].sort((a, b) => a.power - b.power)[0] ?? null;
   const fixedCounter = eliteMove(zone?.counter) ?? (!zone ? readMove("counter") : null);
-  const rage = readMove("rage") ?? eliteMove(zone?.rage);
+  const rage = readMove("rage") ?? (phases ? phases[0].judgment : eliteMove(zone?.rage));
 
   if (!target && !available.length) return null;
   return {
     target, foeTypes, available, fixedCounter, rage, counterOnScreen: shownCounter, tier: screen.tier,
     knownCounterRule: Boolean(zone), foeStats: target?.stats ?? {atk:100,spa:100},
+    ...(phases ? {trio: arceusTrio, phases, rages: phases.map(({judgment}) => judgment).filter(Boolean)} : {}),
   };
 }
 
@@ -14865,11 +15165,16 @@ function eliteIncomingPressure(threat, defenderTypes, stats) {
     const defense = stats[move.category === "atk" ? "def" : "spd"];
     return matchup(move.type, defenderTypes) * (1 - 0.25 * (1 - move.accuracy / 100)) *
       (move.power / 90) * (offense / 100) *
-      (threat.foeTypes.includes(move.type) ? 1.5 : 1) * (200 / Math.max(1, defense)) ** 0.35;
+      ((threat.foeTypes.includes(move.type) || (threat.trio ?? []).includes(move.type)) ? 1.5 : 1) *
+      (200 / Math.max(1, defense)) ** 0.35;
   };
+  // A 3-type Arceus fires the judgment of whichever type is current; weigh every phase.
+  const rageMoves = Array.isArray(threat.rages) && threat.rages.length ? threat.rages : [threat.rage];
+  const rageValues = rageMoves.map((move) => severity(move)).filter((value) => value !== null);
+  const rageValue = rageValues.length ? rageValues.reduce((sum, value) => sum + value, 0) / rageValues.length : null;
   const values = [
     [severity(eliteCounter(threat, defenderTypes)), 0.30],
-    [severity(threat.rage), 0.45],
+    [rageValue, 0.45],
     [threat.available.length ? Math.max(...threat.available.map(severity)) : null, 0.25],
   ].filter(([value]) => value !== null);
   if (!values.length) return null;
@@ -15049,9 +15354,12 @@ function eliteEffectiveRank(rank, tier) {
 }
 
 function battleStats(mon, assumeLevel100 = false) {
-  const { profile, rank, shiny, shinyBonus = .1, statMult = 1, taste } = mon;
+  const { profile, rank, shiny, shinyBonus = .1, statMult = 1, taste, godStat = 0 } = mon;
   const level = assumeLevel100 ? 100 : mon.level;
-  const boost = (shiny ? 1 + shinyBonus : 1) * statMult * 1.15 ** rank;
+  // v0.6.40: ge(M) = (1 + shinyStat) * (1 + godStat) * statMult * 1.15 ** rank. godStat is the
+  // Arceus "신들의 신" bonus (+1% per distinct rank V form, +20% with all 18) and multiplies
+  // the other bonuses rather than adding to them.
+  const boost = (shiny ? 1 + shinyBonus : 1) * (1 + (Number(godStat) || 0)) * statMult * 1.15 ** rank;
   return Object.fromEntries(Object.entries(profile.stats).map(([key, base]) => {
     const scaled = Math.floor(2 * base * level / 100);
     if (key === "hp") return [key, Math.floor((scaled + level + 10) * boost)];
@@ -15123,12 +15431,15 @@ function topTeam(candidates, targets, { count, elite = false, assumeLevel100 = f
 }
 
 function elitePlan(candidates, target, {assumeLevel100 = false, threat = null} = {}) {
+  // A 3-type Arceus passes [[typeA], [typeB], [typeC]]; a normal opponent passes one type array.
+  const targets = Array.isArray(target) && Array.isArray(target[0]) ? target : [target];
+  const targetTypes = targets.flat();
   const entries = candidates.map((mon) => {
     const combatant = {...mon, rank: eliteEffectiveRank(mon.rank, threat?.tier)};
     return {
       mon,
-      score: scoreCandidate(combatant, [target], assumeLevel100, threat, true),
-      odds: statusOdds(combatant, target, assumeLevel100, threat),
+      score: scoreCandidate(combatant, targets, assumeLevel100, threat, true),
+      odds: statusOdds(combatant, targetTypes, assumeLevel100, threat),
     };
   });
   const legal = (team, {mon}) => team.every((entry) => eliteTeamCompatible(entry.mon, mon));
@@ -15726,13 +16037,26 @@ function raidOpponentSnapshot({kind = "elite", threat = null, screen = null, sta
   if (!Number.isInteger(requested) || requested < 1 || requested > 7) requested = null;
   if (requested === null) {
     const rawTier = Number(baseThreat.tier);
-    requested = worldBoss ? 7
+    const screenTier = Number(baseScreen.tier);
+    requested = worldBoss
+      // v0.6.40: the world boss also opens Arceus elite I~V (1~5) and the chroma capture (6).
+      // Only the normal Lv.100 capture fight (stage 7) is the single-type battle.
+      ? kind === "elite"
+        ? (baseScreen.chroma ? 6 : rawTier >= 1 && rawTier <= 5 ? rawTier : screenTier >= 1 && screenTier <= 5 ? screenTier : null)
+        : (baseScreen.chroma ? 6 : 7)
       : kind === "capture" && legendaryMega ? (baseScreen.chroma ? 6 : 7)
       : kind === "elite" ? (baseScreen.chroma ? 6 : rawTier >= 1 && rawTier <= 5 ? rawTier : null)
       : null;
   }
   if (requested === null) return {kind, stage: null, threat: baseThreat, screen: baseScreen};
-  if (worldBoss) return {kind: "capture", stage: 7, threat: baseThreat, screen: {...baseScreen, chroma: null}};
+  if (worldBoss) {
+    if (requested <= 5) return {kind: "elite", stage: requested,
+      threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};
+    if (requested === 6) return {kind: "elite", stage: 6,
+      threat: {...baseThreat, tier: 5}, screen: {...baseScreen, chroma: baseScreen.chroma || 2}};
+    // Stage 7: the Arceus capture fight — normal-type Lv.100 Arceus.
+    return {kind: "capture", stage: 7, threat: baseThreat, screen: {...baseScreen, chroma: null}};
+  }
   if (requested <= 5) return {kind: "elite", stage: requested,
     threat: {...baseThreat, tier: requested}, screen: {...baseScreen, chroma: null}};
   if (requested === 6) return {kind: legendaryMega ? "capture" : "elite", stage: 6,
@@ -16055,11 +16379,12 @@ function projectionMember(settings, index, registered) {
   return {id, profile, rosterIndex: -(index + 1), level:100,
     rank:Math.max(0, Math.min(5, Number.isInteger(Number(settings.rank)) ? Number(settings.rank) : 5)),
     shiny, shinyBonus:shiny ? projectionShinyBonus(id, registered) : undefined,
-    statMult:1, taste:projectionNormalizeTaste(id, settings.taste), bannedMoves:[]};
+    statMult:1, godStat:Number.isFinite(Number(settings.godStat)) ? Number(settings.godStat) : 0,
+    taste:projectionNormalizeTaste(id, settings.taste), bannedMoves:[]};
 }
 
-function projectionAllMembers({shiny = false, maxTaste = false, registered} = {}) {
-  return projectionDex(true).map(({id}, index) => projectionMember({id, rank:5, shiny,
+function projectionAllMembers({shiny = false, maxTaste = false, registered, godStat = 0} = {}) {
+  return projectionDex(true).map(({id}, index) => projectionMember({id, rank:5, shiny, godStat,
     taste:maxTaste ? projectionMaxTaste(id) : null}, index, registered));
 }
 
@@ -16068,10 +16393,17 @@ function projectionTeamError(members, requireFull = true, context = null) {
   if (members.length > 6) return "최대 6마리까지 편성할 수 있어요.";
   if (context?.worldBoss) {
     if (members.some(mon => mon.lent)) return "월드보스에는 친구 대여 포켓몬을 사용할 수 없어요.";
+    // v0.6.40: Game.can(mon, "zone", 493) — no Arceus form can fight Arceus (capture, shield or elite).
+    if (members.some(mon => arceusBaseOf(mon.id) === 493)) return "아르세우스는 아르세우스와 싸울 수 없어요.";
     for (const [index, mon] of members.entries()) {
-      if (members.slice(0, index).some(other =>
-        (mon.rosterIndex != null && mon.rosterIndex === other.rosterIndex) || !expeditionCompatible(mon, other)))
-        return "같은 개체·폼 또는 함께 출전할 수 없는 조합이 있어요.";
+      for (const other of members.slice(0, index)) {
+        // World boss elite I~V / chroma are ordinary elite battles: one legendary/mega, species apart.
+        if (context.mode === "elite" && mon.profile.legendary && other.profile.legendary) return "전설·환상은 최대 1마리만 출전할 수 있어요.";
+        if (context.mode === "elite" && mon.profile.mega && other.profile.mega) return "메가·원시폼은 최대 1마리만 출전할 수 있어요.";
+        if ((mon.rosterIndex != null && mon.rosterIndex === other.rosterIndex) || !expeditionCompatible(mon, other) ||
+            context.mode === "elite" && !teamSpeciesCompatible(mon, other))
+          return "같은 개체·폼 또는 함께 출전할 수 없는 조합이 있어요.";
+      }
     }
     return null;
   }
@@ -16326,7 +16658,7 @@ function lineupSnapshotFromMember(member, roster, slot) {
     speciesId: member.speciesId, formFrom: member.formFrom}, slot);
 }
 function lineupVirtualMember(slot, settings) {
-  const mon = projectionMember({...settings, level: undefined}, 2000 + slot, game?.registeredShinyDex);
+  const mon = projectionMember({...settings, level: undefined, godStat: lineupGodStat()}, 2000 + slot, game?.registeredShinyDex);
   if (!mon) return null;
   mon.level = Math.max(1, Math.min(100, Number(settings.level) || 100));
   mon.rosterIndex = -(2001 + slot);
@@ -17154,8 +17486,16 @@ function lineupOwnedCandidates(context, {includeFriendLend = simSettings.include
   const eligibility = lineupBattleEligibility(context?.mode);
   return (candidates ?? []).filter(mon => mon && mon[eligibility] === true &&
     (!mon.lent || (includeFriendLend && !context?.worldBoss)) && simRecommendEligible(mon) &&
+    // v0.6.40: 아르세우스는 아르세우스와 싸울 수 없다(Game.can zone 493) — 월드보스 후보에서 제외.
+    (!context?.worldBoss || arceusBaseOf(mon.id) !== 493) &&
     // v0.5.6 (issue #76): 메가진화 추천 OFF면 보유 메가·원시폼을 추천/채우기 후보에서 뺀다.
     (simSettings.includeMega !== false || !mon.profile?.mega));
+}
+// Arceus "신들의 신" bonus (godStat) is the same for every owned form; the roster carries it on
+// each Arceus entry. Virtual projections keep the player's current bonus.
+function lineupGodStat() {
+  const list = Array.isArray(game?.captured) ? game.captured : [];
+  return list.reduce((top, mon) => Math.max(top, Number(mon?.godStat) || 0), 0);
 }
 // v0.5.6 (issue #76): 빈 자리 탐색·다른 팀 찾기도 본 비교(elite)처럼 보유 개체의
 // 메가진화 폼을 후보로 만들 수 있게, 같은 메가스톤 인벤토리와 진화 가능 개체를 넘긴다.
@@ -17177,7 +17517,8 @@ function lineupFillPool(fixedEffective, source) {
   if (source === "all") {
     // v0.5.6 (issue #76): 전체 도감 가상 후보는 개별 uid 가 없다. virtual 표시를 하고
     // 고정 자리(-1..-6)와 겹치지 않는 rosterIndex 를 준다.
-    raw = projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex})
+    raw = projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex,
+      godStat: lineupGodStat()})
       .map((mon, index) => ({...mon, virtual: true, rosterIndex: -(1000 + index)}));
   } else {
     const context = lineupState.context;
@@ -17190,6 +17531,7 @@ function lineupFillPool(fixedEffective, source) {
   const out = [];
   for (const mon of raw) {
     if (simSettings.includeMega === false && mon.profile?.mega) continue;
+    if (lineupState.context?.worldBoss && arceusBaseOf(mon.id) === 493) continue;
     const key = lineupMemberKey(mon);
     if (usedKeys.has(key)) continue;
     if (!mon.virtual && usedUids.has(mon.guideUid ?? ("r:" + mon.rosterIndex))) continue;
@@ -17444,9 +17786,11 @@ function lineupStartSearch(source = lineupState.searchSource) {
   // 전체 도감 V 가상 후보는 virtual 표시와 고정 자리와 겹치지 않는 rosterIndex 를 받는다.
   const pool = (owned
     ? lineupOwnedCandidates(context).map(mon => projectedRank && !mon.lent ? {...mon, rank: 5, level: 100} : mon)
-    : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex})
+    : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex,
+      godStat: lineupGodStat()})
       .map((mon, index) => ({...mon, virtual: true, rosterIndex: -(1000 + index)})))
     .filter(mon => (simSettings.includeMega !== false || !mon.profile?.mega) &&
+      (!context?.worldBoss || arceusBaseOf(mon.id) !== 493) &&
       !lineupExcludedMatch(mon, mon.virtual ? "v:" + mon.id : null));
   if (!pool.length) {
     const status = rankNode("lineup-status");
@@ -17777,7 +18121,8 @@ function bossAnalysisActive() { return typeof currentGuideTab === "function" && 
 function bossKindCapable(info, kind) {
   if (!info) return false;
   if (kind === "capture") return Boolean(info.mega || info.worldBoss);
-  return !info.worldBoss;
+  // v0.6.40: the Arceus world boss opens elite I~V and the chroma capture after the second shield.
+  return true;
 }
 function bossStageOptions(info, kind) {
   if (!info) return [];
@@ -17785,7 +18130,7 @@ function bossStageOptions(info, kind) {
     if (info.worldBoss) return [[7, "포획전"]];
     return [[6, "이로치 포획"], [7, "일반 포획"]];
   }
-  if (info.worldBoss) return [[7, "포획전"]];
+  if (info.worldBoss) return [[1,"엘리트 I"],[2,"엘리트 II"],[3,"엘리트 III"],[4,"엘리트 IV"],[5,"엘리트 V"],[6,"이로치 V"]];
   return info.mega
     ? [[1,"엘리트 I"],[2,"엘리트 II"],[3,"엘리트 III"],[4,"엘리트 IV"],[5,"엘리트 V"]]
     : [[1,"엘리트 I"],[2,"엘리트 II"],[3,"엘리트 III"],[4,"엘리트 IV"],[5,"엘리트 V"],[6,"이로치 V"]];
@@ -17804,9 +18149,12 @@ function bossAnalysisPinnedScreen() {
   if (!info) return null;
   const stage = normalizeBossStage(state);
   const capture = state.kind === "capture";
+  // v0.6.40: world boss elite I~V (stage 1~5) and chroma (6) are elite battles; capture (7) is
+  // the single-type Lv.100 capture fight.
   return {mode: capture ? "capture" : "elite", target: info.id, zone: info.id,
-    tier: info.worldBoss ? null : capture && stage === 7 ? 1 : Math.min(5, stage),
-    chroma: !info.worldBoss && stage === 6 ? 2 : null,
+    tier: info.worldBoss ? (capture ? null : stage === 6 ? 5 : Math.min(5, stage))
+      : capture && stage === 7 ? 1 : Math.min(5, stage),
+    chroma: stage === 6 ? 2 : null,
     legendaryMega: info.mega, worldBoss: info.worldBoss, region: info.region, title: info.label};
 }
 function bossAnalysisMode() {
@@ -17822,7 +18170,7 @@ function bossAnalysisOpponentTier(forecast = false) {
   if (state.kind === "elite-league") return null;
   const info = fixedBossInfo(state.target);
   if (!info) return null;
-  if (info.worldBoss) return 7;
+  if (info.worldBoss) return state.kind === "capture" ? 7 : normalizeBossStage(state);
   const stage = normalizeBossStage(state);
   if (state.kind === "capture") return stage === 7 ? 7 : 6;
   return stage;
@@ -17967,7 +18315,7 @@ function renderBossAnalysis() {
   if (note) {
     note.textContent = !current
       ? (state.kind === "capture" ? "전설 메가·원시 또는 월드보스를 선택해 주세요." : "목록에서 분석할 보스를 선택해 주세요.")
-      : current.worldBoss ? "보호막 공격이 아닌 Lv.100 아르세우스 포획전만 계산해요."
+      : current.worldBoss ? (state.kind === "capture" ? "보호막 공격이 아닌 Lv.100 아르세우스 포획전만 계산해요." : "3타입 아르세우스 엘리트 I~V·이로치 V를 계산해요. 보호막 공격은 계산하지 않아요.")
       : current.mega ? "공개된 보스 데이터로 미리 계산해요. 실제 예정 레이드 안내는 아니에요."
       : "게임 화면과 별개로 이 보스의 계산을 유지해요.";
   }
@@ -18049,7 +18397,12 @@ let renderedOpponentControl;
 
 function simulationModeTitle(kind, screen = game.screen) {
   if (screen?.legendaryMega) return "전설 메가 레이드 · " + (kind === "elite" ? "엘리트" : screen.chroma ? "이로치 포획" : "일반 포획");
-  if (kind === "capture" && screen?.worldBoss) return "아르세우스 포획전";
+  // v0.6.40: the world boss now has the Lv.100 capture fight, Arceus elite I~V and the chroma capture.
+  if (screen?.worldBoss) {
+    if (kind === "elite") return screen.chroma ? "아르세우스 이로치 포획"
+      : "아르세우스 엘리트 " + (eliteTierNames[screen.tier] ?? eliteTierNames[Number(screen.tier)] ?? "");
+    if (kind === "capture") return "아르세우스 포획전";
+  }
   if (kind === "capture" && screen?.timedMega) return "시간제 메가 레이드";
   return simulationModes[kind]?.title ?? "";
 }
@@ -18618,7 +18971,8 @@ function simulationInputs(growth = false) {
     return {kind: opponent.kind, candidates: pool, threat, opponentTier: opponent.stage, currentTeam: readableTeam,
       screen: {target, zone, level, size, night: opponent.screen.night, diagnosticCapture: mode === "elite",
       encounter: opponent.screen.encounter, worldBoss: opponent.screen.worldBoss, chroma: opponent.screen.chroma,
-      legendaryMega: opponent.screen.legendaryMega,
+      legendaryMega: opponent.screen.legendaryMega, tier: opponent.threat.tier,
+      trio: opponent.screen.trio, trioHpx: opponent.screen.trioHpx,
       restrictCandidates: hasSimulationRestrictions(),
       raidAllies: game.screen.raidAllies, raidWeather: game.screen.raidWeather,
       battleWeather: game.screen.battleWeather, battleWeatherKey: game.screen.battleWeatherKey,
@@ -20373,11 +20727,23 @@ function renderSimulation(kind, result) {
       parent.append(action);
     }
     if (cardScreen.worldBoss) {
-      const card = simulationCard("아르세우스 포획 확률", parent);
-      simulationLine(card, "보스 격파 후 볼당 1% · 열매와 포획 게이지 보정 없이 계산");
-      if (cardScreen.throws) simulationLine(card, `이번 에디션 시도 ${cardScreen.throws}회`);
-      for (const throws of [10, 50, 100]) {
-        simulationLine(card, `${throws}번 던졌을 때 누적 ${((1 - .99 ** throws) * 100).toFixed(1)}%`);
+      // v0.6.40: the 1% capture applies to the Lv.100 capture fight and the chroma capture only —
+      // the elite I~V stages are regular elite battles without a ball.
+      if (kind === "capture" || cardScreen.chroma) {
+        const odds = arceusCatchChance();
+        const card = simulationCard(cardScreen.chroma ? "아르세우스 이로치 포획 확률" : "아르세우스 포획 확률", parent);
+        simulationLine(card, `볼당 1% · 4연속 ${odds.perShake.toFixed(4)} 판정 · 피티 없음 · 열매·마스터볼 게이지 불가`);
+        if (cardScreen.throws) simulationLine(card, `이번 에디션 시도 ${cardScreen.throws}회`);
+        for (const throws of [10, 50, 100]) {
+          simulationLine(card, `${throws}번 던졌을 때 누적 ${(arceusCatchAfter(throws) * 100).toFixed(1)}%`);
+        }
+      }
+      if (kind === "elite") {
+        const card = simulationCard("아르세우스 엘리트 · 3타입", parent);
+        const trio = Array.isArray(cardScreen.trio) ? cardScreen.trio.filter((type) => gameData.types[type]) : [];
+        simulationLine(card, trio.length ? `타입 ${trio.map((type) => gameData.types[type]).join(" · ")} — 전투마다 순서가 무작위` : "3타입 공개 전에는 단일 타입으로 계산");
+        simulationLine(card, "HP 2/3·1/3 경계에서 타입·폼이 바뀌고, 한 번에 경계를 넘지 못해요");
+        simulationLine(card, "분노가 가득 차면 그 시점의 타입으로 심판의뭉치(위력 100)를 사용");
       }
     }
     renderSavedRaid();
@@ -21314,8 +21680,12 @@ function renderSavedRaid() {
   if (!show || renderedRaid === savedRaid) return;
 
   const {kind, boss, tier, timedMega, worldBoss, level100, result, usesAdventureTeam, labels} = savedRaid;
-  const rules = kind === "elite" || result.legendaryMega ? raidOpponentLabel(savedRaid.stage ?? result.opponentStage ?? (kind === "capture" ? (result.chroma ? 6 : 7) : eliteOpponentStage(tier,result.chroma)), result.legendaryMega)
-    : worldBoss ? "아르세우스 포획전" : timedMega ? "시간제 메가 레이드" : "포획 레이드";
+  const savedStage = savedRaid.stage ?? result.opponentStage ?? (kind === "capture" ? (result.chroma ? 6 : 7) : eliteOpponentStage(tier, result.chroma));
+  const rules = worldBoss
+    ? (kind === "elite" ? (savedStage === 6 ? "아르세우스 이로치 포획" : "아르세우스 " + raidOpponentLabel(savedStage, false))
+      : "아르세우스 포획전")
+    : kind === "elite" || result.legendaryMega ? raidOpponentLabel(savedStage, result.legendaryMega)
+    : timedMega ? "시간제 메가 레이드" : "포획 레이드";
   panel.querySelector("summary").textContent = `최근 레이드 비교 · ${boss} · ${rules}`;
   const best = result.shortTeam?.better ?? result.best ?? result.current;
   const members = (best?.team ?? []).map((member) => {
@@ -25671,6 +26041,8 @@ function renderEventRules() {
   const screen = game?.screen;
   const detail = mode === "capture" && screen?.megaStone && supplementalOptions.megaInfo ? megaStoneRatesLabel(screen.megaStone.rates) :
     mode === "capture" && screen?.worldBoss ? "포획전 · 승리당 볼 1개 · 1% (열매·게이지 미적용)" :
+    mode === "elite" && screen?.worldBoss ? (screen.chroma ? "이로치 포획 · 볼당 1% · 열매·게이지 미적용"
+      : "아르세우스 엘리트 " + (eliteTierNames[screen.tier] ?? "") + " · 3타입 (HP 2/3·1/3에서 타입 전환)") :
     mode === "capture" && screen?.legendaryMega ? "승리당 볼 1개 · 포획 확률 1%" :
     mode === "elite" && screen?.chroma ? screen.chroma === 2 ? "이로치 포획 · 볼당 1% · 열매·게이지 미적용"
       : "이로치 엘리트전 · 승리 후 포획 레이드 해금" :
@@ -25875,7 +26247,10 @@ function render() {
   if (mode === "candy" && gameData.types[game.screen.type]) {
     message(`오늘의 타입 ${gameData.types[game.screen.type]} · ${game.screen.from}층 출발 · 6마리`);
   }
-  if (game.screen?.worldBoss) message("아르세우스 · 보스를 쓰러뜨릴 때마다 포획 기회 · 볼당 1%");
+  if (game.screen?.worldBoss) message(game.screen.mode === "elite"
+    ? (game.screen.chroma ? "아르세우스 이로치 포획 · 승리당 볼 1개 · 1% (4연속 판정, 피티 없음)"
+      : "아르세우스 엘리트 " + (eliteTierNames[game.screen.tier] ?? "") + " · 3타입 순환 (HP 2/3·1/3에서 타입 전환)")
+    : "아르세우스 · 보스를 쓰러뜨릴 때마다 포획 기회 · 볼당 1% (피티 없음)");
   if (mode === "tower" || mode === "farm" || mode === "elite-league" || dailyEventModes.includes(mode)) return;
   if (mode === "raid-lobby") return message("게임의 이벤트에서 오늘의 레이드, 포록 보스 또는 사탕공장을 열어 주세요.");
   if (!expedition && !raid) {

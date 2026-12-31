@@ -20,8 +20,32 @@ function makeEliteBattle(boss, zone, tier, night, options) {
   const burst = eliteRulesData.moves[options.burst ?? arena?.burst];
   const counter = eliteRulesData.moves[options.counter ?? arena?.counter];
   const weather = options.weather ?? eliteRulesData.weather[arena?.weather];
-  const stabMoves = boss.attacks.filter((move) => boss.types.includes(move.type))
-    .sort((a, b) => a.power - b.power);
+  // v0.6.40 Arceus elite/chroma (3 types): Ar() shuffles the three plate forms per
+  // battle; oe()/Hr() switch the boss type when its HP reaches the 2/3 and 1/3 lines and
+  // je() clamps damage to that line so one hit never crosses a phase boundary.
+  const trioUnits = Array.isArray(options.trio) && options.trio.length > 1
+    ? options.trio.map(({id, type}) => {
+        const unit = eliteCombatant({id, profile: {types: [type]}, level: boss.level, rank: 0, shiny: false}, boss.stats, boss.maxHp);
+        return unit.attacks.length ? unit : null;
+      }).filter(Boolean) : null;
+  const trio = trioUnits && trioUnits.length === options.trio.length ? trioUnits : null;
+  const stabMovesFor = (() => {
+    const cache = new WeakMap();
+    return (unit) => {
+      let list = cache.get(unit);
+      if (!list) cache.set(unit, list = unit.attacks.filter((move) => unit.types.includes(move.type))
+        .sort((a, b) => a.power - b.power));
+      return list;
+    };
+  })();
+  const burstFor = (unit) => {
+    if (!burst) return null;
+    if (trio && unit) {
+      const judgment = eliteRulesData.moves["judgment-" + unit.types[0]];
+      if (judgment) return judgment;
+    }
+    return burst;
+  };
   const statusResist = statusData.eliteResist[tier] ?? 1;
   const divisor = statusData.eliteDivisor[tier] ?? statusData.defaultDivisor;
   const lockStatuses = ["sleep", "freeze", "paralysis"];
@@ -74,7 +98,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
     let cache = ripostes.get(target.unit);
     if (!cache) ripostes.set(target.unit, cache = new Map());
     if (!cache.has(main)) {
-      const matches = counter || options.alternateCounter ? [] : stabMoves.filter((move) => effectiveness(move, target.unit));
+      const matches = counter || options.alternateCounter ? [] : stabMovesFor(foe.unit).filter((move) => effectiveness(move, target.unit));
       const alternate = foe.unit.attacks.filter((move) => move !== main && effectiveness(move, target.unit))
         .sort((a, b) => Number(foe.unit.types.includes(a.type)) - Number(foe.unit.types.includes(b.type)) || a.power - b.power)[0];
       cache.set(main, matches[Math.floor((matches.length - 1) / 2)] ?? alternate ?? main);
@@ -107,6 +131,28 @@ function makeEliteBattle(boss, zone, tier, night, options) {
       const random = dice((trial + 1) * 362436069 + 20261209);
       const newFighter = (unit) => ({unit, hp: unit.maxHp, status: null, duration: 0, bit: 0, resistance: 0, lockCooldown: 0, confusion: 0, missed: false});
       const foe = newFighter(enemy);
+      // Fisher–Yates over the three plate forms, same as the live battle start.
+      const phaseOrder = trio ? (() => {
+        const order = trio.slice();
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        return order;
+      })() : null;
+      if (phaseOrder) { foe.unit = phaseOrder[0]; foe.phase = 0; }
+      // Hr(R): HP floor of the current phase (0 on the last phase).
+      const phaseGuard = (fighter) => phaseOrder && fighter.phase < phaseOrder.length - 1
+        ? Math.max(1, Math.round(enemy.maxHp * (1 - (fighter.phase + 1) / phaseOrder.length))) : 0;
+      // je() clamps the hit to Hr; oe() then morphs to the next form when the line is reached.
+      const loseHp = (fighter, amount) => {
+        if (fighter !== foe || !phaseOrder) { fighter.hp -= amount; return; }
+        fighter.hp = Math.max(phaseGuard(fighter), fighter.hp - amount);
+        while (fighter.hp > 0 && fighter.phase < phaseOrder.length - 1 && fighter.hp <= phaseGuard(fighter)) {
+          fighter.phase++;
+          fighter.unit = phaseOrder[fighter.phase];
+        }
+      };
       const party = team.map(newFighter);
       let charge = 0, rounds = 0, actions = 0, quietRounds = 0, activity = false;
       const trace = diagnostic && trial === 0 ? [] : null;
@@ -178,8 +224,9 @@ function makeEliteBattle(boss, zone, tier, night, options) {
           const base = damageFor(move, attacker, defender, part);
           const level = 1.06 ** (attacker.unit.level - defender.unit.level);
           const hit = Math.max(1, Math.round(Math.max(1, Math.floor(base * level * crit * spread)) * scale));
-          defender.hp -= hit;
-          dealt += hit;
+          const before = defender.hp;
+          loseHp(defender, hit);
+          dealt += Math.max(0, before - defender.hp);
           if (defender.hp <= 0) break;
         }
         activity = true;
@@ -205,7 +252,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
         }
         if (fighter.confusion > 0 && --fighter.confusion > 0 && random() < .33) {
           const {stats, level} = fighter.unit;
-          fighter.hp -= Math.max(1, Math.floor((2 * level / 5 + 2) * 40 * stats.atk / stats.def / 50 + 2));
+          loseHp(fighter, Math.max(1, Math.floor((2 * level / 5 + 2) * 40 * stats.atk / stats.def / 50 + 2)));
           activity = true;
           return false;
         }
@@ -213,7 +260,7 @@ function makeEliteBattle(boss, zone, tier, night, options) {
       }
       function tick(fighter) {
         if (fighter.status === "burn" || fighter.status === "poison") {
-          fighter.hp -= Math.max(1, Math.floor(fighter.unit.maxHp / (fighter === foe ? divisor : 8)));
+          loseHp(fighter, Math.max(1, Math.floor(fighter.unit.maxHp / (fighter === foe ? divisor : 8))));
           activity = true;
           if (--fighter.duration <= 0) clear(fighter);
         } else if (fighter.status === "paralysis") {
@@ -252,8 +299,9 @@ function makeEliteBattle(boss, zone, tier, night, options) {
         if (charge >= 8 - 1e-9) {
           charge = 0;
           const shared = bestMove(foe, alive);
+          const burstMove = burstFor(foe.unit);
           for (const target of alive) {
-            const move = burst ? (effectiveness(burst, target.unit) ? burst : pairMove(foe, target)) : shared;
+            const move = burstMove ? (effectiveness(burstMove, target.unit) ? burstMove : pairMove(foe, target)) : shared;
             strike(foe, target, move, bossPower, false);
           }
           return;

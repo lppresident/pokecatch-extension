@@ -31,7 +31,8 @@ function bossAnalysisActive() { return typeof currentGuideTab === "function" && 
 function bossKindCapable(info, kind) {
   if (!info) return false;
   if (kind === "capture") return Boolean(info.mega || info.worldBoss);
-  return !info.worldBoss;
+  // v0.6.40: the Arceus world boss opens elite I~V and the chroma capture after the second shield.
+  return true;
 }
 function bossStageOptions(info, kind) {
   if (!info) return [];
@@ -39,7 +40,7 @@ function bossStageOptions(info, kind) {
     if (info.worldBoss) return [[7, "포획전"]];
     return [[6, "이로치 포획"], [7, "일반 포획"]];
   }
-  if (info.worldBoss) return [[7, "포획전"]];
+  if (info.worldBoss) return [[1,"엘리트 I"],[2,"엘리트 II"],[3,"엘리트 III"],[4,"엘리트 IV"],[5,"엘리트 V"],[6,"이로치 V"]];
   return info.mega
     ? [[1,"엘리트 I"],[2,"엘리트 II"],[3,"엘리트 III"],[4,"엘리트 IV"],[5,"엘리트 V"]]
     : [[1,"엘리트 I"],[2,"엘리트 II"],[3,"엘리트 III"],[4,"엘리트 IV"],[5,"엘리트 V"],[6,"이로치 V"]];
@@ -58,9 +59,12 @@ function bossAnalysisPinnedScreen() {
   if (!info) return null;
   const stage = normalizeBossStage(state);
   const capture = state.kind === "capture";
+  // v0.6.40: world boss elite I~V (stage 1~5) and chroma (6) are elite battles; capture (7) is
+  // the single-type Lv.100 capture fight.
   return {mode: capture ? "capture" : "elite", target: info.id, zone: info.id,
-    tier: info.worldBoss ? null : capture && stage === 7 ? 1 : Math.min(5, stage),
-    chroma: !info.worldBoss && stage === 6 ? 2 : null,
+    tier: info.worldBoss ? (capture ? null : stage === 6 ? 5 : Math.min(5, stage))
+      : capture && stage === 7 ? 1 : Math.min(5, stage),
+    chroma: stage === 6 ? 2 : null,
     legendaryMega: info.mega, worldBoss: info.worldBoss, region: info.region, title: info.label};
 }
 function bossAnalysisMode() {
@@ -76,7 +80,7 @@ function bossAnalysisOpponentTier(forecast = false) {
   if (state.kind === "elite-league") return null;
   const info = fixedBossInfo(state.target);
   if (!info) return null;
-  if (info.worldBoss) return 7;
+  if (info.worldBoss) return state.kind === "capture" ? 7 : normalizeBossStage(state);
   const stage = normalizeBossStage(state);
   if (state.kind === "capture") return stage === 7 ? 7 : 6;
   return stage;
@@ -221,7 +225,7 @@ function renderBossAnalysis() {
   if (note) {
     note.textContent = !current
       ? (state.kind === "capture" ? "전설 메가·원시 또는 월드보스를 선택해 주세요." : "목록에서 분석할 보스를 선택해 주세요.")
-      : current.worldBoss ? "보호막 공격이 아닌 Lv.100 아르세우스 포획전만 계산해요."
+      : current.worldBoss ? (state.kind === "capture" ? "보호막 공격이 아닌 Lv.100 아르세우스 포획전만 계산해요." : "3타입 아르세우스 엘리트 I~V·이로치 V를 계산해요. 보호막 공격은 계산하지 않아요.")
       : current.mega ? "공개된 보스 데이터로 미리 계산해요. 실제 예정 레이드 안내는 아니에요."
       : "게임 화면과 별개로 이 보스의 계산을 유지해요.";
   }

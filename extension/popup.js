@@ -176,6 +176,8 @@ function renderEventRules() {
   const screen = game?.screen;
   const detail = mode === "capture" && screen?.megaStone && supplementalOptions.megaInfo ? megaStoneRatesLabel(screen.megaStone.rates) :
     mode === "capture" && screen?.worldBoss ? "포획전 · 승리당 볼 1개 · 1% (열매·게이지 미적용)" :
+    mode === "elite" && screen?.worldBoss ? (screen.chroma ? "이로치 포획 · 볼당 1% · 열매·게이지 미적용"
+      : "아르세우스 엘리트 " + (eliteTierNames[screen.tier] ?? "") + " · 3타입 (HP 2/3·1/3에서 타입 전환)") :
     mode === "capture" && screen?.legendaryMega ? "승리당 볼 1개 · 포획 확률 1%" :
     mode === "elite" && screen?.chroma ? screen.chroma === 2 ? "이로치 포획 · 볼당 1% · 열매·게이지 미적용"
       : "이로치 엘리트전 · 승리 후 포획 레이드 해금" :
@@ -380,7 +382,10 @@ function render() {
   if (mode === "candy" && gameData.types[game.screen.type]) {
     message(`오늘의 타입 ${gameData.types[game.screen.type]} · ${game.screen.from}층 출발 · 6마리`);
   }
-  if (game.screen?.worldBoss) message("아르세우스 · 보스를 쓰러뜨릴 때마다 포획 기회 · 볼당 1%");
+  if (game.screen?.worldBoss) message(game.screen.mode === "elite"
+    ? (game.screen.chroma ? "아르세우스 이로치 포획 · 승리당 볼 1개 · 1% (4연속 판정, 피티 없음)"
+      : "아르세우스 엘리트 " + (eliteTierNames[game.screen.tier] ?? "") + " · 3타입 순환 (HP 2/3·1/3에서 타입 전환)")
+    : "아르세우스 · 보스를 쓰러뜨릴 때마다 포획 기회 · 볼당 1% (피티 없음)");
   if (mode === "tower" || mode === "farm" || mode === "elite-league" || dailyEventModes.includes(mode)) return;
   if (mode === "raid-lobby") return message("게임의 이벤트에서 오늘의 레이드, 포록 보스 또는 사탕공장을 열어 주세요.");
   if (!expedition && !raid) {

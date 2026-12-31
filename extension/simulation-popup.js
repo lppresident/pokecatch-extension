@@ -23,7 +23,12 @@ let renderedOpponentControl;
 
 function simulationModeTitle(kind, screen = game.screen) {
   if (screen?.legendaryMega) return "전설 메가 레이드 · " + (kind === "elite" ? "엘리트" : screen.chroma ? "이로치 포획" : "일반 포획");
-  if (kind === "capture" && screen?.worldBoss) return "아르세우스 포획전";
+  // v0.6.40: the world boss now has the Lv.100 capture fight, Arceus elite I~V and the chroma capture.
+  if (screen?.worldBoss) {
+    if (kind === "elite") return screen.chroma ? "아르세우스 이로치 포획"
+      : "아르세우스 엘리트 " + (eliteTierNames[screen.tier] ?? eliteTierNames[Number(screen.tier)] ?? "");
+    if (kind === "capture") return "아르세우스 포획전";
+  }
   if (kind === "capture" && screen?.timedMega) return "시간제 메가 레이드";
   return simulationModes[kind]?.title ?? "";
 }
@@ -592,7 +597,8 @@ function simulationInputs(growth = false) {
     return {kind: opponent.kind, candidates: pool, threat, opponentTier: opponent.stage, currentTeam: readableTeam,
       screen: {target, zone, level, size, night: opponent.screen.night, diagnosticCapture: mode === "elite",
       encounter: opponent.screen.encounter, worldBoss: opponent.screen.worldBoss, chroma: opponent.screen.chroma,
-      legendaryMega: opponent.screen.legendaryMega,
+      legendaryMega: opponent.screen.legendaryMega, tier: opponent.threat.tier,
+      trio: opponent.screen.trio, trioHpx: opponent.screen.trioHpx,
       restrictCandidates: hasSimulationRestrictions(),
       raidAllies: game.screen.raidAllies, raidWeather: game.screen.raidWeather,
       battleWeather: game.screen.battleWeather, battleWeatherKey: game.screen.battleWeatherKey,
@@ -2347,11 +2353,23 @@ function renderSimulation(kind, result) {
       parent.append(action);
     }
     if (cardScreen.worldBoss) {
-      const card = simulationCard("아르세우스 포획 확률", parent);
-      simulationLine(card, "보스 격파 후 볼당 1% · 열매와 포획 게이지 보정 없이 계산");
-      if (cardScreen.throws) simulationLine(card, `이번 에디션 시도 ${cardScreen.throws}회`);
-      for (const throws of [10, 50, 100]) {
-        simulationLine(card, `${throws}번 던졌을 때 누적 ${((1 - .99 ** throws) * 100).toFixed(1)}%`);
+      // v0.6.40: the 1% capture applies to the Lv.100 capture fight and the chroma capture only —
+      // the elite I~V stages are regular elite battles without a ball.
+      if (kind === "capture" || cardScreen.chroma) {
+        const odds = arceusCatchChance();
+        const card = simulationCard(cardScreen.chroma ? "아르세우스 이로치 포획 확률" : "아르세우스 포획 확률", parent);
+        simulationLine(card, `볼당 1% · 4연속 ${odds.perShake.toFixed(4)} 판정 · 피티 없음 · 열매·마스터볼 게이지 불가`);
+        if (cardScreen.throws) simulationLine(card, `이번 에디션 시도 ${cardScreen.throws}회`);
+        for (const throws of [10, 50, 100]) {
+          simulationLine(card, `${throws}번 던졌을 때 누적 ${(arceusCatchAfter(throws) * 100).toFixed(1)}%`);
+        }
+      }
+      if (kind === "elite") {
+        const card = simulationCard("아르세우스 엘리트 · 3타입", parent);
+        const trio = Array.isArray(cardScreen.trio) ? cardScreen.trio.filter((type) => gameData.types[type]) : [];
+        simulationLine(card, trio.length ? `타입 ${trio.map((type) => gameData.types[type]).join(" · ")} — 전투마다 순서가 무작위` : "3타입 공개 전에는 단일 타입으로 계산");
+        simulationLine(card, "HP 2/3·1/3 경계에서 타입·폼이 바뀌고, 한 번에 경계를 넘지 못해요");
+        simulationLine(card, "분노가 가득 차면 그 시점의 타입으로 심판의뭉치(위력 100)를 사용");
       }
     }
     renderSavedRaid();

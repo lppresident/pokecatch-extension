@@ -215,7 +215,7 @@ function lineupSnapshotFromMember(member, roster, slot) {
     speciesId: member.speciesId, formFrom: member.formFrom}, slot);
 }
 function lineupVirtualMember(slot, settings) {
-  const mon = projectionMember({...settings, level: undefined}, 2000 + slot, game?.registeredShinyDex);
+  const mon = projectionMember({...settings, level: undefined, godStat: lineupGodStat()}, 2000 + slot, game?.registeredShinyDex);
   if (!mon) return null;
   mon.level = Math.max(1, Math.min(100, Number(settings.level) || 100));
   mon.rosterIndex = -(2001 + slot);
@@ -1043,8 +1043,16 @@ function lineupOwnedCandidates(context, {includeFriendLend = simSettings.include
   const eligibility = lineupBattleEligibility(context?.mode);
   return (candidates ?? []).filter(mon => mon && mon[eligibility] === true &&
     (!mon.lent || (includeFriendLend && !context?.worldBoss)) && simRecommendEligible(mon) &&
+    // v0.6.40: 아르세우스는 아르세우스와 싸울 수 없다(Game.can zone 493) — 월드보스 후보에서 제외.
+    (!context?.worldBoss || arceusBaseOf(mon.id) !== 493) &&
     // v0.5.6 (issue #76): 메가진화 추천 OFF면 보유 메가·원시폼을 추천/채우기 후보에서 뺀다.
     (simSettings.includeMega !== false || !mon.profile?.mega));
+}
+// Arceus "신들의 신" bonus (godStat) is the same for every owned form; the roster carries it on
+// each Arceus entry. Virtual projections keep the player's current bonus.
+function lineupGodStat() {
+  const list = Array.isArray(game?.captured) ? game.captured : [];
+  return list.reduce((top, mon) => Math.max(top, Number(mon?.godStat) || 0), 0);
 }
 // v0.5.6 (issue #76): 빈 자리 탐색·다른 팀 찾기도 본 비교(elite)처럼 보유 개체의
 // 메가진화 폼을 후보로 만들 수 있게, 같은 메가스톤 인벤토리와 진화 가능 개체를 넘긴다.
@@ -1066,7 +1074,8 @@ function lineupFillPool(fixedEffective, source) {
   if (source === "all") {
     // v0.5.6 (issue #76): 전체 도감 가상 후보는 개별 uid 가 없다. virtual 표시를 하고
     // 고정 자리(-1..-6)와 겹치지 않는 rosterIndex 를 준다.
-    raw = projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex})
+    raw = projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex,
+      godStat: lineupGodStat()})
       .map((mon, index) => ({...mon, virtual: true, rosterIndex: -(1000 + index)}));
   } else {
     const context = lineupState.context;
@@ -1079,6 +1088,7 @@ function lineupFillPool(fixedEffective, source) {
   const out = [];
   for (const mon of raw) {
     if (simSettings.includeMega === false && mon.profile?.mega) continue;
+    if (lineupState.context?.worldBoss && arceusBaseOf(mon.id) === 493) continue;
     const key = lineupMemberKey(mon);
     if (usedKeys.has(key)) continue;
     if (!mon.virtual && usedUids.has(mon.guideUid ?? ("r:" + mon.rosterIndex))) continue;
@@ -1333,9 +1343,11 @@ function lineupStartSearch(source = lineupState.searchSource) {
   // 전체 도감 V 가상 후보는 virtual 표시와 고정 자리와 겹치지 않는 rosterIndex 를 받는다.
   const pool = (owned
     ? lineupOwnedCandidates(context).map(mon => projectedRank && !mon.lent ? {...mon, rank: 5, level: 100} : mon)
-    : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex})
+    : projectionAllMembers({shiny: lineupState.allShiny, maxTaste: lineupState.allTaste, registered: game?.registeredShinyDex,
+      godStat: lineupGodStat()})
       .map((mon, index) => ({...mon, virtual: true, rosterIndex: -(1000 + index)})))
     .filter(mon => (simSettings.includeMega !== false || !mon.profile?.mega) &&
+      (!context?.worldBoss || arceusBaseOf(mon.id) !== 493) &&
       !lineupExcludedMatch(mon, mon.virtual ? "v:" + mon.id : null));
   if (!pool.length) {
     const status = rankNode("lineup-status");

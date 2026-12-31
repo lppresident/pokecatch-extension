@@ -21,8 +21,12 @@ function renderSavedRaid() {
   if (!show || renderedRaid === savedRaid) return;
 
   const {kind, boss, tier, timedMega, worldBoss, level100, result, usesAdventureTeam, labels} = savedRaid;
-  const rules = kind === "elite" || result.legendaryMega ? raidOpponentLabel(savedRaid.stage ?? result.opponentStage ?? (kind === "capture" ? (result.chroma ? 6 : 7) : eliteOpponentStage(tier,result.chroma)), result.legendaryMega)
-    : worldBoss ? "아르세우스 포획전" : timedMega ? "시간제 메가 레이드" : "포획 레이드";
+  const savedStage = savedRaid.stage ?? result.opponentStage ?? (kind === "capture" ? (result.chroma ? 6 : 7) : eliteOpponentStage(tier, result.chroma));
+  const rules = worldBoss
+    ? (kind === "elite" ? (savedStage === 6 ? "아르세우스 이로치 포획" : "아르세우스 " + raidOpponentLabel(savedStage, false))
+      : "아르세우스 포획전")
+    : kind === "elite" || result.legendaryMega ? raidOpponentLabel(savedStage, result.legendaryMega)
+    : timedMega ? "시간제 메가 레이드" : "포획 레이드";
   panel.querySelector("summary").textContent = `최근 레이드 비교 · ${boss} · ${rules}`;
   const best = result.shortTeam?.better ?? result.best ?? result.current;
   const members = (best?.team ?? []).map((member) => {
