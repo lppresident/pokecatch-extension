@@ -8,6 +8,9 @@
 const friendLendRules = Object.freeze({
   LEVELS: [1, 15, 40, 80], BONUS: [1.03, 1.06, 1.1, 1.15], LOOT: [0.03, 0.06, 0.1, 0.15],
   SHINY_EGG: 0.01, MAX_LENT: 4, RAID_OWN: 2, RAID_LENT: 4, UNDERGROUND_TEAM: 3,
+  // a.FriendLend.MAX (qt = 3, game v0.6.401): st() locks every lend of a friend once
+  // 3 of that friend's `f:<friendUid>:<monUid>` keys are in S.fl.used today.
+  MAX_PER_FRIEND: 3,
 });
 // a.FriendLend resets day locks at Europe/Paris midnight (08:00 KST).
 const friendLendDayKey = (time = Date.now()) => new Intl.DateTimeFormat("en-CA", {
@@ -46,6 +49,12 @@ function friendLendLock(mon, used = {}) {
   if (!mon?.lent) return null;
   if (!mon.regionOk) return "region";
   if (used[mon.uid]) return "used";
+  const friendUid = mon.lentFrom ?? mon.lent?.from ?? String(mon.uid ?? "").split(":")[1] ?? "";
+  if (friendUid) {
+    const prefix = `f:${friendUid}:`;
+    const count = Object.keys(used).filter((key) => key.startsWith(prefix)).length;
+    if (count >= friendLendRules.MAX_PER_FRIEND) return "used";
+  }
   return null;
 }
 // Game: FriendLend.hereLock(region) -> borrow is blocked until this region's Ligue is won.

@@ -53,6 +53,9 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const friendLendRules = {
     LEVELS: [1, 15, 40, 80], BONUS: [1.03, 1.06, 1.1, 1.15], LOOT: [0.03, 0.06, 0.1, 0.15],
     SHINY_EGG: 0.01, MAX_LENT: 4, RAID_OWN: 2, RAID_LENT: 4,
+    // a.FriendLend.MAX (qt = 3, game v0.6.401): st() locks every lend of a friend once
+    // 3 of that friend's `f:<friendUid>:<monUid>` keys are in S.fl.used today.
+    MAX_PER_FRIEND: 3,
   };
   // v0.6.331 night bonus (ghost/dark +10%): only legendary zones that open at night or on
   // the moon (484 펄기아 · 644 제크로무 · 64801 메로엣타 스텝폼 · 717 이벨타르 · 488 크레세리아 · 491 다크라이 · 492 쉐이미).
@@ -95,6 +98,15 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const friendLendDayFresh = Boolean(rawFriendLend) && rawFriendLend.day === today;
   // a.FriendLend.st() resets used/under/raid when S.fl.day is not today (Europe/Paris).
   const friendLendUsed = friendLendDayFresh && rawFriendLend.used && typeof rawFriendLend.used === "object" ? rawFriendLend.used : {};
+  // a.FriendLend.st(): a copy is locked when its own uid is in used, or when the same
+  // friend already had MAX_PER_FRIEND (3) lends used today (keys `f:<friendUid>:<monUid>`).
+  function friendLendFriendUsedCount(friendUid) {
+    if (!friendUid) return 0;
+    const prefix = `f:${friendUid}:`;
+    let count = 0;
+    for (const key of Object.keys(friendLendUsed)) if (key.startsWith(prefix)) count++;
+    return count;
+  }
   const friendLendUnder = friendLendDayFresh && rawFriendLend.under && typeof rawFriendLend.under === "object" ? rawFriendLend.under : {};
   const friendLendSteps = rawFriendLend?.steps && typeof rawFriendLend.steps === "object" ? rawFriendLend.steps : {};
   const friendLendFp = rawFriendLend?.fp && typeof rawFriendLend.fp === "object" ? rawFriendLend.fp : {};
@@ -423,7 +435,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       region: lentRegion,
       regionOk: Boolean(lentRegion && friendLendRegionDone(lentRegion)),
       legendary: friendLendLegendary.has(friendLendBaseOf(id)),
-      usedToday: Boolean(friendLendUsed[uid]),
+      usedToday: Boolean(friendLendUsed[uid]) || friendLendFriendUsedCount(friendUid) >= friendLendRules.MAX_PER_FRIEND,
       live: Boolean(live), source: source ?? "copy", collectedAt: live ? (friendLendCacheUpdatedAt || null) : null,
     };
   };
