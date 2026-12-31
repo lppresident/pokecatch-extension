@@ -32,6 +32,8 @@ function readGameAlertSnapshot(state, origin, now = Date.now()) {
   // The trainer key separates accounts without storing cloud credentials or the save.
   const account = [origin, String(trainer.id ?? trainer.name ?? "").slice(0,120), String(trainer.tag ?? "").slice(0,40)].join("|");
   const pension = Array.isArray(state.pension?.mons) ? state.pension.mons.flatMap(entry => {
+    // v0.6.40: daycare helpers are stored in the same list with sup:1 and do not gain XP or levels.
+    if (entry?.sup) return [];
     const mon = gameAlertMon(entry?.mon);
     return mon ? [mon] : [];
   }) : [];
