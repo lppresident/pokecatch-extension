@@ -265,8 +265,10 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const name = String(friend.name || "").split("#")[0];
       friendLendGameFriends[friend.uid] = {name, level: friendLendLevel(points), levelName: "", lootHint: null, points, since: friend.since ?? null};
       for (const mon of Array.isArray(friend.lend) ? friend.lend : []) {
-        const id = Number(mon?.id), level = Number(mon?.level);
-        if (!mon || mon.u == null || !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) continue;
+        // v0.6.401 lentNow(): e(종료일) <= 오늘 이거나 f(시작일) > 오늘이면 숨기고, i는 id로 읽는다.
+        if (!mon) continue;
+        const id = Number(mon.id ?? mon.i), level = Number(mon.level);
+        if (mon.u == null || !Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) continue;
         if (friendLendLegendary.has(friendLendBaseOf(id))) continue;
         const rawSb = mon.sb;
         // An explicit null is unknown, not zero; the roster uses the +10% shiny fallback.
@@ -278,6 +280,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
           taste: mon.taste && typeof mon.taste === "object" ? mon.taste : null,
           sb, sbPresent: Object.hasOwn(mon, "sb"),
           friendUid: friend.uid, friendName: name, source: "bridge", points,
+          ...(typeof mon.e === "string" ? {e: mon.e} : {}), ...(typeof mon.f === "string" ? {f: mon.f} : {}),
         });
       }
     }
@@ -292,12 +295,15 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   // Snapshot time tracks the actual server/game list, not a subsequent DOM rewrite.
   const cachedSnapshot = friendLendCached.snapshot ?? (friendLendCached.source === "bridge-rpc" ?
     {at: friendLendCached.updatedAt, user: account, source: "bridge-rpc", offers: friendLendCached.offers, friends: friendLendCached.friends} : null);
+  const friendLendDateActive = offer => offer && !(offer.e <= today || offer.f > today);
   const gameSnapshot = friendLendGameCache ? {at: friendLendGameCache.at, user: friendLendGameCache.user,
-    source: "cloud-friends", offers: friendLendGameOffers, friends: friendLendGameFriends} : null;
+    source: "cloud-friends", offers: friendLendGameOffers.filter(friendLendDateActive), scheduledOffers: friendLendGameOffers, friends: friendLendGameFriends} : null;
   const gameWins = Boolean(gameSnapshot && (!cachedSnapshot || gameSnapshot.at >= cachedSnapshot.at));
   const snapshot = gameWins ? gameSnapshot : cachedSnapshot;
   const snapshotFresh = Boolean(snapshot && friendLendGameCacheFresh(snapshot.at));
-  const snapshotByUid = new Map((snapshot?.offers ?? []).map(offer => [offer.uid, offer]));
+  // Re-evaluate the last complete list on every Paris day, even without an RPC.
+  const snapshotOffers = (Array.isArray(snapshot?.scheduledOffers) ? snapshot.scheduledOffers : snapshot?.offers ?? []).filter(friendLendDateActive);
+  const snapshotByUid = new Map(snapshotOffers.map(offer => [offer.uid, offer]));
   const friendLendCacheFriends = {};
   const baseFriends = snapshotFresh ? snapshot.friends ?? {} : friendLendCached.friends;
   for (const [friendUid, info] of Object.entries(baseFriends)) {
@@ -333,7 +339,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   if (snapshotFresh) {
     // A complete, current list is authoritative even when empty. Never union it
     // with old offers or an out-of-date picker; that would resurrect withdrawals.
-    friendLendCachedOffers = snapshot.offers.map(offer => ({...offer}));
+    friendLendCachedOffers = snapshotOffers.map(offer => ({...offer}));
   } else if (friendLendDomMode) {
     // A visible unfiltered picker is the membership source when the snapshot is stale.
     // Hidden values can only transfer for the same species/form and shiny state.
@@ -344,12 +350,13 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       return {...offer, taste: hidden?.taste ?? null, source: hidden?.source === "bridge" ? "bridge" : "picker",
         points: hidden?.points ?? friendLendCacheFriends[offer.friendUid]?.points ?? null,
         sb: hidden?.sb ?? null, sbPresent: hidden?.sbPresent,
+        ...(hidden?.e ? {e: hidden.e} : {}), ...(hidden?.f ? {f: hidden.f} : {}),
         friendName: offer.friendName || hidden?.friendName || friendLendCacheFriends[offer.friendUid]?.name || ""};
     });
   } else if (snapshot && (snapshot.at >= friendLendCached.updatedAt || friendLendCached.source !== "picker-dom")) {
     // Outside the picker, fall back to the last complete list, not a union with
     // stale copies. It may be old, but an even older list cannot overwrite it.
-    friendLendCachedOffers = snapshot.offers.map(offer => ({...offer}));
+    friendLendCachedOffers = snapshotOffers.map(offer => ({...offer}));
   } else {
     friendLendCachedOffers = friendLendCached.offers.map(offer => {
       const old = snapshotByUid.get(offer.uid);
@@ -358,6 +365,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
         source: old.source === "bridge" ? "bridge" : offer.source};
     });
   }
+  friendLendCachedOffers = friendLendCachedOffers.filter(friendLendDateActive);
   for (const offer of friendLendCachedOffers) {
     if (!offer.friendName && friendLendCacheFriends[offer.friendUid]?.name) offer.friendName = friendLendCacheFriends[offer.friendUid].name;
   }

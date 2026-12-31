@@ -207,7 +207,10 @@ function renderDaycareSupportCard(doc, analysis) {
   const support = analysis.support;
   if (analysis.helpers.length) {
     for (const mon of analysis.helpers) {
-      const grade = mon.grade == null ? "" : ` · 랭크 ${daycareXpRankLabel(mon.grade)}${mon.grade === 6 ? " (비크티니 +1)" : ""}`;
+      const lift = Number(mon.lift) || 0;
+      const grade = mon.grade == null ? "" : lift
+        ? ` · 랭크 ${daycareXpRankLabel(mon.grade - lift)} +${lift} (비크티니) = ${daycareXpRankLabel(mon.grade)}`
+        : ` · 랭크 ${daycareXpRankLabel(mon.grade)}`;
       const hold = mon.holdRemainMs > 0 ? ` · 고정 ${daycareFormatMinutes(Math.ceil(mon.holdRemainMs / 60000))} 남음` : "";
       card.append(daycareXpLine(doc, `${daycareXpMonLabel(mon)} · ${mon.keyName ?? "효과 없음"}${grade}${mon.copied ? " (뮤 복제)" : ""}${mon.effect ? ` — ${mon.effect}` : ""}${hold}`, "daycare-plan-line"));
     }
