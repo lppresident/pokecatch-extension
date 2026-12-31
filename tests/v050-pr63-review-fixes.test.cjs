@@ -172,8 +172,8 @@ function rosterSave() {
 const ELITE_PINNED = {mode: "elite", target: 150, zone: 150, tier: 5, chroma: null, legendaryMega: false, worldBoss: false, region: "kanto", title: "뮤츠"};
 const CAPTURE_PINNED = {mode: "capture", target: 73831, zone: 73831, tier: 5, chroma: 2, legendaryMega: true, worldBoss: false, region: "kalos", title: "원시그란돈"};
 
-function readRosterCaptured(pinned) {
-  const store = {"gachamon-save-v1": JSON.stringify(rosterSave())};
+function readRosterCaptured(pinned, save = rosterSave()) {
+  const store = {"gachamon-save-v1": JSON.stringify(save)};
   const ctx = vm.createContext({
     console: {...console, error() {}}, JSON, Math, Date, Intl, Number, String, Array, Object, Set, Map, RegExp, Error, Boolean,
     localStorage: {
@@ -892,4 +892,26 @@ test("v0.5.1 tower priority, unranked roster, world boss exact lineup and no len
   assert.equal(run([{...candidates[0],lent:true}]).error,true);
   assert.match(simPopup,/candidates\.filter\(mon => mon\.tower && !mon\.lent\)/);
   assert.match(simWorker,/towerBenchmarksTask\(candidates\.filter\(mon => !mon\.lent\)/);
+});
+
+test("v0.6.40 compact pension recipients and helpers are excluded from actual raid recommendations", () => {
+  const save = rosterSave();
+  const packed = mon => [mon.uid, mon.id, mon.level, 0, mon.reg === "kalos" ? 1 : 0, 0, 0, {rank: mon.rank, shiny: mon.shiny}];
+  const helper = {uid: "helper", id: 132, level: 100, reg: "kanto", rank: 5};
+  const recipient = save.mons.find(mon => mon.uid === "a2");
+  save.fmt = 2;
+  save.mz = {m: [...save.mons, helper].map(packed), r: ["kanto", "kalos"], w: []};
+  delete save.mons;
+  save.pension = {mons: [{mon: packed(recipient)}, {mon: packed(helper), sup: 1}], supIn: 1};
+  for (const screen of [ELITE_PINNED, CAPTURE_PINNED, {...CAPTURE_PINNED, legendaryMega: false}]) {
+    const mons = readRosterCaptured(screen, save);
+    for (const uid of ["a2", "helper"]) {
+      const mon = mons.find(mon => mon.guideUid === uid);
+      assert.ok(mon, uid);
+      assert.equal(mon.away, true, uid);
+      assert.equal(mon.elite, false, uid);
+      assert.equal(mon.captureEligible, false, uid);
+      assert.equal(mon.expedition, false, uid);
+    }
+  }
 });
