@@ -63,6 +63,31 @@ function dexFamilyStatus(data, target) {
   });
 }
 
+// One currently unowned evolutionary family per card, regardless of dex history.
+function dexMissingFamilies(data, species, dexLimit) {
+  if (!Array.isArray(data.ownedDex)) return [];
+  const {familyOf} = globalThis.pokecatchDexFilters;
+  const familyKey = id => familyOf(shinyDexData.formBase[id] ?? id);
+  const ownedFamilies = new Set(data.ownedDex
+    .filter(row => Number(row.quantity ?? row.count) > 0)
+    .map(row => familyKey(Number(row.id))));
+  const representatives = new Map();
+  for (const row of species) {
+    if (row.id > dexLimit) continue;
+    const key = familyKey(row.id);
+    if (ownedFamilies.has(key)) continue;
+    const previous = representatives.get(key);
+    // Family keys are the first evolutionary stage, not the smallest dex ID
+    // (e.g. Pichu 172 → Pikachu 25). Until that region unlocks use the lowest
+    // available stage; all current cross-region baby families are ordered by ID
+    // after the baby. Ties (Tyrogue branches) use the smaller number.
+    if (!previous || row.id === key || (previous.id !== key && row.id < previous.id)) {
+      representatives.set(key, row);
+    }
+  }
+  return [...representatives.values()].map(row => ({...row, quantity: 0, shiny: 0}));
+}
+
 function setupDexView(data) {
   const get = (id) => document.getElementById(id);
   const open = get("open-dex-view");
@@ -72,6 +97,7 @@ function setupDexView(data) {
   const breedOwnedButton = get("dex-breed-owned");
   const evolveOwnedButton = get("dex-evolve-owned");
   const breedMissingButton = get("dex-breed-missing");
+  const familyMissingButton = get("dex-family-missing");
   const completionButton = get("dex-completion");
   const help = get("dex-completion-help");
   const searchUrl = "https://lppresident.github.io/pokecatch-extension/";
@@ -257,7 +283,7 @@ function setupDexView(data) {
       const icon = globalThis.pokemonIcons.icon(row.id, shinyOnly);
       if (icon) icons.append(icon);
       name.append(icons, number, text);
-      const compactCard = ["shiny", "breedOwned", "evolveOwned", "breedMissing", "completion"].includes(mode);
+      const compactCard = ["shiny", "breedOwned", "evolveOwned", "breedMissing", "familyMissing", "completion"].includes(mode);
       const details = document.createElement("small");
       details.className = "dex-card-details";
       const quantity = row.quantity ? row.quantity + "마리" + (row.shiny ? " · ✦ " + row.shiny : "") : "";
@@ -398,6 +424,7 @@ function setupDexView(data) {
     breedOwnedButton.setAttribute("aria-pressed", String(mode === "breedOwned"));
     evolveOwnedButton.setAttribute("aria-pressed", String(mode === "evolveOwned"));
     breedMissingButton.setAttribute("aria-pressed", String(mode === "breedMissing"));
+    familyMissingButton.setAttribute("aria-pressed", String(mode === "familyMissing"));
     const completion = mode === "completion";
     completionButton.setAttribute("aria-pressed", String(completion));
     help.hidden = !completion;
@@ -424,7 +451,7 @@ function setupDexView(data) {
         }
         return a.id - b.id;
       });
-    const scope = {owned: "현재 보유", normal: "일반 미등록", shiny: "이로치 미등록", breedOwned: "계열 미등록 · 이로치 보유", evolveOwned: "진화 미등록 · 이로치 보유", breedMissing: "계열 미등록 · 이로치 미보유", send: "보낼 후보", level100: "Lv.100 중복 보유", receive: "받을 후보 · Lv.100 미보유"}[mode];
+    const scope = {owned: "현재 보유", normal: "일반 미등록", shiny: "이로치 미등록", breedOwned: "계열 미등록 · 이로치 보유", evolveOwned: "진화 미등록 · 이로치 보유", breedMissing: "계열 미등록 · 이로치 미보유", familyMissing: "가족 미보유", send: "보낼 후보", level100: "Lv.100 중복 보유", receive: "받을 후보 · Lv.100 미보유"}[mode];
     const total = showMissing ? "" : " · 총 " + matches.reduce((sum, row) => sum + row.quantity, 0) + "마리";
     if (completion) {
       const left = regional.filter(({registered}) => !registered).length;
@@ -469,6 +496,7 @@ function setupDexView(data) {
   breedOwnedButton.addEventListener("click", () => { mode = "breedOwned"; render(); });
   evolveOwnedButton.addEventListener("click", () => { mode = "evolveOwned"; render(); });
   breedMissingButton.addEventListener("click", () => { mode = "breedMissing"; render(); });
+  familyMissingButton.addEventListener("click", () => { mode = "familyMissing"; render(); });
   completionButton.addEventListener("click", () => {
     mode = "completion";
     if (!region.value) region.value = region.options[region.options.length - 1].value;
@@ -531,11 +559,12 @@ function setupDexView(data) {
     });
     sources = {breedOwned: breeding.filter(row => row.shiny > 0),
       evolveOwned: evolving.filter(row => row.shiny > 0),
-      breedMissing: breeding.filter(row => row.shiny === 0), owned, normal: missing(false, registered), shiny: missing(true, registeredShiny), completion, send, receive, level100};
+      breedMissing: breeding.filter(row => row.shiny === 0), familyMissing: dexMissingFamilies(data, species, data.dexEnd), owned, normal: missing(false, registered), shiny: missing(true, registeredShiny), completion, send, receive, level100};
+    familyMissingButton.disabled = !Array.isArray(data.ownedDex);
     completionButton.disabled = !data.registeredCompletion;
     shinyButton.disabled = !registeredShiny;
     breedOwnedButton.disabled = evolveOwnedButton.disabled = breedMissingButton.disabled = !registeredShiny;
-    if (!registeredShiny && mode !== "completion") mode = data.registeredCompletion ? "completion" : "shiny";
+    if (!registeredShiny && mode !== "completion" && mode !== "familyMissing") mode = data.registeredCompletion ? "completion" : "shiny";
     if (mode === "completion" && !data.registeredCompletion) mode = "shiny";
     const selectedRegion = region.value;
     region.replaceChildren(region.options[0]);

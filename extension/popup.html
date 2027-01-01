@@ -416,11 +416,12 @@
         </div>
         <div id="dex-list">
           <div class="dex-modes" aria-label="목록 선택">
-            <button type="button" id="dex-shiny-missing" aria-pressed="true">이로치 미등록</button>
+            <button type="button" id="dex-shiny-missing" aria-pressed="true" aria-label="이로치 미등록"><span>이로치</span><span>미등록</span></button>
             <button type="button" id="dex-breed-owned" aria-pressed="false" title="같은 계열(하위·분기) 이로치 미등록 · 현재 이로치 보유">키우미집</button>
             <button type="button" id="dex-evolve-owned" aria-pressed="false" title="상위 진화 단계 이로치 미등록 · 현재 이로치 보유">진화</button>
             <button type="button" id="dex-breed-missing" aria-pressed="false" title="같은 계열(하위·분기) 이로치 미등록 · 상위 이로치 등록 후 미보유">교환</button>
-            <button type="button" id="dex-completion" aria-pressed="false">이로치 ×2 해금</button>
+            <button type="button" id="dex-family-missing" aria-pressed="false" title="일반·이로치 모두 가족 전체 미보유 · 가장 낮은 진화 단계" aria-label="가족 미보유"><span>가족</span><span>미보유</span></button>
+            <button type="button" id="dex-completion" aria-pressed="false" aria-label="이로치 ×2 해금"><span>이로치</span><span>×2 해금</span></button>
           </div>
           <select id="dex-copies" aria-label="보유 개체 색상" hidden>
             <option value="">일반·이로치 모두</option><option value="normal">일반 개체만</option><option value="shiny">이로치 개체만</option>
