@@ -90,7 +90,7 @@ test("sim-policy: 실제 보유 랭크 I 이상만 자동 추천 후보로 쓰�
   assert.equal(vm.runInContext(`simRecommendEligible({rank: 0}, simCandidateRules({minRecommendRank: 0}))`, ctx), true);
   assert.equal(vm.runInContext(`simRecommendEligible({rank: null}, simCandidateRules({minRecommendRank: 0}))`, ctx), false);
   // 정책 버전은 캐시 키에 들어간다.
-  assert.match(simPopup, /\[kind, level100, trials, gameTab\?\.id, \$\("#sim-opponent-tier"\)\?\.value, SIM_POLICY_VERSION,\s*simCandidateRules\(\), simSettings\.includeFriendLend === true, simulationExtensionVersion\(\)\]/);
+  assert.match(simPopup, /\[kind, level100, trials, expedition \? null : gameTab\?\.id, expedition \? null : \$\("#sim-opponent-tier"\)\?\.value, SIM_POLICY_VERSION,\s*simCandidateRules\(\), simSettings\.includeFriendLend === true, simulationExtensionVersion\(\)\]/);
   // 워커 측 보충 경로도 rankPolicy가 켜지면 랭크 I 미만·미확인을 자동 후보에서 뺀다.
   assert.ok(simWorker.includes("const autoCandidates = rankPolicy ? candidates.filter(mon => simRecommendEligible(mon, candidateRules) && megaAllowed(mon)) : candidates;"));
   assert.ok(simWorker.includes("if (rankPolicy && !simRecommendEligible(mon, candidateRules)) continue;"));
