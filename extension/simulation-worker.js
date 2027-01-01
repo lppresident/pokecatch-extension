@@ -486,6 +486,75 @@ function undergroundPair(unit, enemy) {
     allyStatus: undergroundStatusOptions(unit, enemy), enemyStatus: undergroundStatusOptions(enemy, unit)};
 }
 
+const expeditionCheckpointRoutes = new WeakMap();
+let expeditionCheckpoint = null;
+
+// A journal stores completed deterministic battle samples, never generator objects.
+// Replaying planning rebuilds its shortlists/assignment state without replaying saved battles.
+function expeditionCheckpointHash(value) {
+  const text = JSON.stringify(value);
+  let a = 2166136261, b = 5381;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    a = Math.imul(a ^ code, 16777619);
+    b = Math.imul(b, 33) + code | 0;
+  }
+  return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+}
+function expeditionCheckpointBegin(data) {
+  expeditionCheckpoint = null;
+  if (!data.expeditionResume || !/^expedition(?:$|-daily$|-raid$|-themes$|-peaks$|-audit$)/.test(data.kind)) return;
+  const groups = new Map();
+  for (const row of data.expeditionResume.groups ?? []) {
+    if (!Array.isArray(row) || !/^[0-9a-f]{16}$/.test(row[0]) || !Array.isArray(row[1])) continue;
+    if (row[1].length <= 1000 && row[1].every(sample => Array.isArray(sample) && sample.length >= 1 &&
+        Number.isInteger(sample[0]) && sample[0] >= 0 && sample[0] <= 1000 &&
+        sample.slice(1).every(n => Number.isFinite(n) && n >= 0))) groups.set(row[0], row[1]);
+  }
+  expeditionCheckpoint = {groups, dirty: new Set(), count: [...groups.values()].reduce((n, rows) => n + rows.length, 0),
+    at: Date.now(), requestId: data.requestId};
+}
+function expeditionCheckpointSeries(route, team, seed, miningStarts) {
+  if (!expeditionCheckpoint || !expeditionCheckpointRoutes.has(route)) return null;
+  const key = expeditionCheckpointHash([expeditionCheckpointRoutes.get(route), seed, miningStarts ?? null,
+    team.map(unit => [unit.id, unit.level, unit.types, unit.stats, unit.hp, unit.moves, unit.bannedMoves])]);
+  const {groups} = expeditionCheckpoint;
+  let rows = groups.get(key);
+  if (rows && rows.some(row => row.length !== 1 + (miningStarts?.length ?? 0))) {
+    groups.delete(key);
+    expeditionCheckpoint.count -= rows.length;
+    rows = null;
+  }
+  if (!rows) rows = [];
+  else groups.delete(key);
+  groups.set(key, rows);
+  return {key, rows};
+}
+function expeditionCheckpointFlush() {
+  const journal = expeditionCheckpoint;
+  if (!journal?.dirty.size) return;
+  const rows = [...journal.dirty].map(key => [key, journal.groups.get(key).map(row => row.slice())]);
+  journal.dirty.clear();
+  journal.at = Date.now();
+  try { self.postMessage({requestId: journal.requestId, expeditionCheckpoint: rows}); } catch {}
+  // Bound worker memory independently of the browser storage budget.
+  while (journal.groups.size > 4096 || journal.count > 60000) {
+    const key = journal.groups.keys().next().value;
+    journal.count -= journal.groups.get(key).length;
+    journal.groups.delete(key);
+  }
+}
+function expeditionCheckpointRecord(series, index, floor, miningMs) {
+  if (!series || index !== series.rows.length) return;
+  series.rows.push([floor, ...(miningMs ?? [])]);
+  const journal = expeditionCheckpoint;
+  if (!journal.groups.has(series.key)) {
+    journal.groups.set(series.key, series.rows);
+    journal.count += series.rows.length;
+  } else journal.count++;
+  journal.dirty.add(series.key);
+  if (Date.now() - journal.at >= 1500 || journal.dirty.size >= 128) expeditionCheckpointFlush();
+}
 function undergroundRoute(theme, dexEnd, from, autoSwitch = true) {
   const guards = expeditionOptimizerData.guards[theme];
   const wild = simulationData.tables[dexEnd]?.[theme] ?? guards;
@@ -501,7 +570,7 @@ function undergroundRoute(theme, dexEnd, from, autoSwitch = true) {
     }
     return foes.get(key);
   }
-  return (seed, team, onFloorCleared) => {
+  const route = (seed, team, onFloorCleared) => {
     const path = dice(seed * 36901 + 17);
     const combat = dice(seed * 69069 + 31);
     const hp = team.map((unit) => unit.hp);
@@ -577,6 +646,8 @@ function undergroundRoute(theme, dexEnd, from, autoSwitch = true) {
     }
     return 1000;
   };
+  expeditionCheckpointRoutes.set(route, [theme, dexEnd, from, autoSwitch !== false]);
+  return route;
 }
 
 function estimate(...args) { return pkcDrainTask(estimateTask(...args)); }
@@ -590,14 +661,25 @@ function expeditionSampleSummary(floors, count, keepFloors) {
 function* estimateTask(route, team, count, seed = 0, keepFloors = false, miningStarts) {
   const floors = [];
   const miningMs = miningStarts?.map(() => 0);
-  const onFloorCleared = miningMs && ((floor, alive) => {
-    for (const [i, start] of miningStarts.entries()) {
-      if (floor >= start) miningMs[i] += expeditionWallMs(alive, start, floor);
-    }
-  });
+  const series = expeditionCheckpointSeries(route, team, seed, miningStarts);
   for (let i = 0; i < count; i++) {
     yield;
-    floors.push(onFloorCleared ? route(seed + i, team, onFloorCleared) : route(seed + i, team));
+    const saved = series?.rows[i];
+    if (saved) {
+      floors.push(saved[0]);
+      if (miningMs) for (let j = 0; j < miningMs.length; j++) miningMs[j] += saved[j + 1];
+      continue;
+    }
+    const perTrial = miningStarts?.map(() => 0);
+    const onFloorCleared = perTrial && ((floor, alive) => {
+      for (const [j, start] of miningStarts.entries()) {
+        if (floor >= start) perTrial[j] += expeditionWallMs(alive, start, floor);
+      }
+    });
+    const floor = onFloorCleared ? route(seed + i, team, onFloorCleared) : route(seed + i, team);
+    floors.push(floor);
+    if (miningMs) for (let j = 0; j < miningMs.length; j++) miningMs[j] += perTrial[j];
+    expeditionCheckpointRecord(series, i, floor, perTrial);
   }
   return {...expeditionSampleSummary(floors, count, keepFloors),
     ...(miningMs && {miningMs: miningMs.map(ms => ms / count)})};
@@ -613,7 +695,18 @@ function* expeditionCachedSampleTask(cache, context, route, ids, team, count, se
     series = [];
     cache.set(key, series);
   }
+  const checkpoint = expeditionCheckpointSeries(route, team, seed, miningStarts);
+  // The request-local cache may still have a prefix whose journal group was evicted.
+  if (checkpoint) for (let i = checkpoint.rows.length; i < series.length; i++) {
+    expeditionCheckpointRecord(checkpoint, i, series[i].floor, series[i].miningMs);
+  }
   for (let i = series.length; i < count; i++) {
+    const saved = checkpoint?.rows[i];
+    if (saved) {
+      series.push({floor: saved[0], miningMs: miningStarts ? saved.slice(1) : undefined});
+      yield;
+      continue;
+    }
     const miningMs = miningStarts?.map(() => 0);
     const onFloorCleared = miningMs && ((floor, alive) => {
       for (const [index, start] of miningStarts.entries()) {
@@ -623,6 +716,7 @@ function* expeditionCachedSampleTask(cache, context, route, ids, team, count, se
     yield;
     const floor = onFloorCleared ? route(seed + i, team, onFloorCleared) : route(seed + i, team);
     series.push({floor, miningMs});
+    expeditionCheckpointRecord(checkpoint, i, floor, miningMs);
   }
   const used = series.slice(0, count);
   const result = expeditionSampleSummary(used.map(row => row.floor), count, true);
@@ -2149,6 +2243,7 @@ function lineupMemberSummary(mon) {
 
 function* simulationTask({data}) {
   const {kind, candidates, level100} = data;
+  expeditionCheckpointBegin(data);
   trials = simulatorTrials(kind, data.trials);
   const deep = data.deep === true;
   const rankPolicy = data.rankPolicy === true;
@@ -2369,7 +2464,10 @@ function* simulationTask({data}) {
     self.postMessage({result: {slots: result, trials, objective, excludedThemes:data.excludedThemes??[], skippedBays:data.skippedBays??[]}});
   } catch (error) {
     console.error(error);
+    expeditionCheckpointFlush();
     self.postMessage({error: true, message: String(error?.message ?? error)});
+  } finally {
+    expeditionCheckpoint = null;
   }
 }
 self.onmessage = message => {
