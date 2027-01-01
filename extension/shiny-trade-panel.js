@@ -265,6 +265,14 @@ const shinyTradePanel = (() => {
       quota.removeAttribute("title");
       return;
     }
+    if (snapshot.market) {
+      const counts = snapshot.market.quota;
+      quota.textContent = Array.isArray(counts) ? "오늘 남은 실제 이로치 교환 · " +
+        shinyTradeGrades.map((grade,i)=>grade+" "+counts[i].left+"/"+counts[i].cap).join(" · ")
+        : "게임 교환 화면에서 이로치 쿼터를 확인해 주세요.";
+      quota.removeAttribute("title");
+      return;
+    }
     // Keep calculated paths and their selection while live offers change.
     // The next explicit calculation reads the latest queue and inventory.
     const {left, caps, pending, used} = shinyTradeQuota(snapshot);
@@ -379,7 +387,10 @@ const shinyTradePanel = (() => {
       const edge = document.createElement("li");
       edge.dataset.action = step.type;
       line(edge, name(step.from) + " → " + name(step.to), "strong");
-      if (step.type === "trade" && !shiny) {
+      if (step.type === "trade" && step.offerId) {
+        const expiry = new Date(step.expires).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
+        line(edge, "확인된 매물 · " + shinyTradeGrades[step.grade] + " · 만료 " + expiry, "small");
+      } else if (step.type === "trade" && !shiny) {
         const estimate = Number.isFinite(step.wait) ? "예상 " + minutes.format(step.wait) + "분" : "시간 추정 없음";
         const demandLevel = Number.isFinite(step.demand) ? step.demand : worldTradeDemandLevel(step.ratio);
         const demand = Number.isFinite(step.wait) ? shinyTradeDemand[demandLevel] + " · " : "";
@@ -427,12 +438,38 @@ const shinyTradePanel = (() => {
     const mark = line(card, "이 경로 선택", "button");
     mark.type = "button";
     mark.setAttribute("aria-pressed", "false");
-    mark.addEventListener("click", () => publish(option.paths ?? [option], mark));
+    mark.addEventListener("click", () => {
+      if (option.validUntil != null && option.validUntil <= Date.now()) {
+        status.textContent = "매물 조회 시간이 지났어요. 다시 계산해 주세요.";
+        clearDisplay();
+        return;
+      }
+      publish(option.paths ?? [option], mark);
+    });
     results.append(card);
     return mark;
   }
 
-  function render({best, efficient, targetCount, queuedTargetCount, region:focus}) {
+  function render({best, efficient, targetCount, queuedTargetCount, region:focus, live, coverage, reason}) {
+    if (live) {
+      const scope = "조회된 이로치 매물 " + coverage.loaded + "종" +
+        (coverage.available == null ? "" : " / 집계 " + coverage.available + "종") +
+        " · 탐색 가능 " + coverage.offers + "건";
+      const reasons = {quota:"게임 교환 화면의 이로치 일일 횟수를 먼저 확인해 주세요.",
+        "quota-empty":"오늘 남은 실제 이로치 교환 횟수가 없어요.", target:"검색어에 맞는 미등록 종이 없어요.",
+        offers:"최근 5분간 조회된 유효 매물이 부족해요. 게임 교환장에서 받을 종을 열어 본 뒤 다시 계산해 주세요.",
+        path:"확인된 매물 안에서 조건에 맞는 경로를 찾지 못했어요. 다른 매물을 열어 조회 범위를 넓혀 보세요."};
+      const current = best.filter(option=>option.validUntil > Date.now());
+      status.textContent = scope + " · " + (current.length ? "신규 최대 " + current[0].gain.length + "종" :
+        reasons[reason] ?? "매물 조회 시간이 지났어요. 다시 계산해 주세요.");
+      const marks = current.map((option,index)=>renderOption(option,index===0,focus));
+      if (coverage.suggestions?.length && coverage.loaded < (coverage.available ?? Infinity)) {
+        line(results,"매물 상세를 먼저 열어볼 미등록 후보(집계 기준) · " + coverage.suggestions.slice(0,8).map(name).join(" · ")).className = "detail";
+      }
+      line(results,"현재 게임이 조회한 매물 상세 캐시만 사용해요. 전체 시장을 확인한 결과가 아니며, 매물은 예약되지 않아요. 교환 전 실제 게임에서 조건과 남은 횟수를 확인하고 교환 후 다시 계산해 주세요." +
+        (coverage.truncated ? " 탐색량 제한을 적용한 추천 결과예요." : "")).className = "detail";
+      return marks[0];
+    }
     if (!best.length) {
       status.textContent = objective.value === "target" && !targetCount
         ? (queuedTargetCount ? "이미 이로치 교환 대기열에 올린 종이라 추천에서 제외했어요." : "검색어에 맞는 미등록 종을 찾지 못했어요.")
@@ -555,7 +592,7 @@ const shinyTradePanel = (() => {
       return;
     }
     const options = {objective: objectiveMode(), startId: objectiveMode() === "target" ? Number(start.value) : 0,
-      query: objectiveMode() === "target" ? query.value : "",
+      query: objectiveMode() === "target" ? query.value : "", live: true,
       region: activeRegion(), includeRanked: includeRanked.checked};
     const attempt = ++revision;
     publish();
@@ -571,7 +608,7 @@ const shinyTradePanel = (() => {
     }
     update(game);
     const snapshot = {...game.shinyTrade, held: game.ownedDex.filter(row => row.shiny > 0).map(row => row.id)};
-    if (shinyTradeQuota(snapshot).left.every(count => count === 0)) {
+    if (!options.live && shinyTradeQuota(snapshot).left.every(count => count === 0)) {
       stop();
       status.textContent = "오늘 남은 이로치 교환 횟수가 없어요.";
       return;
@@ -610,7 +647,7 @@ const shinyTradePanel = (() => {
         stop();
         const mark = render(data.result);
         const recommended = data.result.best[0];
-        if (recommended) publish(recommended.paths ?? [recommended], mark);
+        if (recommended && mark) publish(recommended.paths ?? [recommended], mark);
       };
       active.postMessage({kind: "shiny-trade", snapshot, options});
     } catch {

@@ -572,3 +572,157 @@ function levelTradeRoutes(game, {region = "", target = 0, localOnly = true} = {}
   }
   return choices;
 }
+
+// Verified market details only. Never infer an edge from an aggregate count,
+// estimated demand, or the old virtual planner. The native game still validates
+// each actual trade; a route is a snapshot, not a reservation.
+function* planLiveShinyTradesTask(snapshot, {objective = "max", startId = 0, query = "", region = "", includeRanked = false} = {}, report = () => {}) {
+  const market = snapshot.market ?? {};
+  const now = Date.now();
+  const coverage = {loaded: market.loaded ?? 0, available: market.available ?? null,
+    offers: 0, suggestions: (market.suggestions ?? []).filter(id=>gameData.dex[id]), asOf: market.asOf ?? now, quotaKnown: Array.isArray(market.quota) && market.quota.length === 3};
+  const result = (best = [], targetCount = 0, reason = "") => ({best, efficient: [], targetCount, queuedTargetCount: 0,
+    region: objective === "max" ? region : "", live: true, coverage, reason});
+  if (!coverage.quotaKnown) return result([], 0, "quota");
+  const left = market.quota.map(row => Math.max(0, Math.min(8, Math.floor(Number(row.left) || 0))));
+  const maxTrades = left.reduce((a,b) => a+b, 0);
+  if (!maxTrades) return result([], 0, "quota-empty");
+  const registered = new Set([...(snapshot.shinyDex ?? []), ...(snapshot.held ?? [])].map(tradeBase));
+  const held = new Set(snapshot.held ?? []);
+  const reserved = shinyTradeReservedTargets(snapshot);
+  const normal = new Set(snapshot.normalDex ?? []);
+  const focus = objective === "max" ? region : "";
+  const validSpecies = id => {
+    const mon = gameData.dex[id], grade = tradeGrade(id);
+    return Boolean(mon && !mon.legendary && !mon.mega && !shinyTradeData.noShiny.includes(tradeBase(id)) &&
+      !shinyTradeData.oneOnly.includes(id) && grade >= 0 && grade <= 2 && tradeBase(id) <= snapshot.dexEnd);
+  };
+  const normalize = text => String(text ?? "").normalize("NFKC").toLowerCase().replace(/\\s/g, "");
+  const term = objective === "target" ? normalize(query) : "";
+  const exact = [], similar = [];
+  if (term) for (const [key, mon] of Object.entries(gameData.dex)) {
+    const id = Number(key), base = tradeBase(id);
+    if (!validSpecies(id) || registered.has(base) || reserved.has(base)) continue;
+    const names = [mon.name, ...(mon.aliases ?? [])].map(normalize);
+    if (names.includes(term)) exact.push(base);
+    else if (names.some(name => name.includes(term))) similar.push(base);
+  }
+  const targets = new Set(exact.length ? exact : similar);
+  if (objective === "target" && !targets.size) return result([], 0, "target");
+  const hits = gain => objective !== "target" || gain.some(id => targets.has(id));
+  const compare = (a,b) => objective === "target"
+    ? a.registeredHops - b.registeredHops || a.tradeCount - b.tradeCount || b.gain.length - a.gain.length
+    : (focus ? tradeFocusCount(b.gain,focus)-tradeFocusCount(a.gain,focus) : 0) ||
+      b.gain.length - a.gain.length || a.registeredHops-b.registeredHops || a.tradeCount-b.tradeCount;
+  const seenOffers = new Set(), byWant = new Map(), open = [[],[],[]];
+  for (const offer of market.offers ?? []) {
+    if (!offer?.id || seenOffers.has(offer.id) || !(offer.expires > now) || !(offer.validUntil > now) ||
+        !validSpecies(offer.give) || !normal.has(offer.give) || held.has(offer.give) ||
+        reserved.has(tradeBase(offer.give))) continue;
+    if (offer.want !== 0 && (!validSpecies(offer.want) || tradeGrade(offer.want) !== tradeGrade(offer.give))) continue;
+    if (offer.want === 0 && !Array.isArray(offer.have)) continue;
+    seenOffers.add(offer.id);
+    if (offer.want === 0) open[tradeGrade(offer.give)].push(offer);
+    else {
+      if (!byWant.has(offer.want)) byWant.set(offer.want, []);
+      byWant.get(offer.want).push(offer);
+    }
+  }
+  coverage.offers = seenOffers.size;
+  if (!seenOffers.size) return result([], targets.size, "offers");
+  // At most the available quota worth of distinct seeds of each species can be
+  // useful. Keep individual UIDs so separate paths cannot spend the same copy.
+  const seeds = new Map();
+  for (const mon of snapshot.pool ?? []) {
+    const grade = tradeGrade(mon.id);
+    if (mon.marketEligible !== true || !mon.uid || !validSpecies(mon.id) || mon.level < 5 ||
+        startId && mon.id !== startId || !includeRanked && mon.rank ||
+        !left[grade] || (!byWant.has(mon.id) && !open[grade].length)) continue;
+    const list = seeds.get(mon.id) ?? [];
+    if (list.length < left[grade] && !list.some(other => other.uid === mon.uid)) list.push(mon);
+    seeds.set(mon.id, list);
+  }
+  const paths = [];
+  let depth = 0;
+  let beam = [...seeds.values()].flat().map(mon => ({
+    uid:mon.uid,start:mon.id,startLevel:mon.level,seedRank:mon.rank,id:mon.id,rank:mon.rank,
+    steps:[],gain:[],visited:[mon.id],spend:[0,0,0],tradeCount:0,registeredHops:0,
+    offerIds:[],validUntil:Infinity,
+  }));
+  const limit = 800;
+  let truncated = false;
+  const remember = path => { if (path.gain.length && hits(path.gain) && (!focus || tradeFocusCount(path.gain,focus))) paths.push(path); };
+  while (beam.length && depth < maxTrades) {
+    report(depth, maxTrades + 1); yield;
+    const next = [];
+    for (const path of beam) {
+      if (path.tradeCount && !includeRanked && path.rank) continue;
+      const grade = tradeGrade(path.id);
+      if (!(left[grade] > path.spend[grade])) continue;
+      const offers = [...(byWant.get(path.id) ?? []), ...open[grade].filter(row => !row.have.includes(path.id) && !row.have.includes(tradeBase(path.id)))];
+      // Bound branching before materializing candidates. Prioritize target/new
+      // species and distinguish different usable offer IDs for multiple copies.
+      offers.sort((a,b)=>Number(targets.has(tradeBase(b.give)))-Number(targets.has(tradeBase(a.give))) ||
+        Number(registered.has(tradeBase(a.give)))-Number(registered.has(tradeBase(b.give))) ||
+        b.validUntil-a.validUntil);
+      if (offers.length > 80) truncated = true;
+      for (const offer of offers.slice(0,80)) {
+        if (path.offerIds.includes(offer.id) || path.visited.includes(offer.give)) continue;
+        const gain = [...path.gain];
+        const base = tradeBase(offer.give);
+        if (!registered.has(base) && !gain.includes(base)) gain.push(base);
+        const spend = path.spend.map((n,i)=>n+Number(i===grade));
+        const steps = [...path.steps,{type:"trade",from:path.id,to:offer.give,grade,offerId:offer.id,expires:offer.expires,validUntil:offer.validUntil}];
+        // Trade evolutions change the outgoing species; retain only a verified
+        // automatic link-cable edge (no assumed level/item/manual evolutions).
+        const automatic = shinyTradeData.evolutions[offer.give]?.find(rule => rule.item === "link-cable");
+        let id = offer.give, visited = [...path.visited,id];
+        if (automatic) {
+          if (held.has(automatic.to) || visited.includes(automatic.to) || reserved.has(tradeBase(automatic.to))) continue;
+          steps.push({type:"evolve",from:id,to:automatic.to,automatic:true});
+          id = automatic.to; visited.push(id);
+          const evolved = tradeBase(id);
+          if (!registered.has(evolved) && !gain.includes(evolved)) gain.push(evolved);
+        }
+        const candidate = {...path,id,rank:offer.rank,steps,gain,visited,spend,tradeCount:path.tradeCount+1,
+          registeredHops:path.registeredHops+Number(registered.has(base)),offerIds:[...path.offerIds,offer.id],
+          validUntil:Math.min(path.validUntil,offer.validUntil)};
+        next.push(candidate); remember(candidate);
+      }
+    }
+    next.sort((a,b)=>compare(a,b) || b.validUntil-a.validUntil);
+    if (paths.length > 2400) { paths.sort(compare); paths.length = 1200; truncated = true; }
+    if (next.length > limit) truncated = true;
+    beam = next.slice(0,limit); depth++;
+  }
+  report(maxTrades,maxTrades+1); yield;
+  paths.sort(compare);
+  if (paths.length > 1200) truncated = true;
+  let best = paths.slice(0,12);
+  if (objective === "max") {
+    // Beam of disjoint bundles; no repeated donor, offer or intermediate
+    // species. Scores use the union of new registrations, not path sums.
+    let plans = [{paths:[],gain:[],spend:[0,0,0],tradeCount:0,registeredHops:0,offerIds:[],uids:[],visited:[],validUntil:Infinity}];
+    for (const path of paths.slice(0,1200)) {
+      const next = [...plans];
+      for (const plan of plans) {
+        if (plan.uids.includes(path.uid) || path.offerIds.some(id=>plan.offerIds.includes(id)) ||
+            path.visited.some(id=>plan.visited.includes(id))) continue;
+        const spend = plan.spend.map((n,i)=>n+path.spend[i]);
+        if (spend.some((n,i)=>n>left[i])) continue;
+        const gain = [...new Set([...plan.gain,...path.gain])];
+        if (gain.length === plan.gain.length) continue;
+        next.push({paths:[...plan.paths,path],gain,spend,tradeCount:plan.tradeCount+path.tradeCount,
+          registeredHops:plan.registeredHops+path.registeredHops,offerIds:[...plan.offerIds,...path.offerIds],
+          uids:[...plan.uids,path.uid],visited:[...plan.visited,...path.visited],validUntil:Math.min(plan.validUntil,path.validUntil)});
+      }
+      next.sort(compare);
+      if (next.length > 64) truncated = true;
+      plans = next.slice(0,64);
+      yield;
+    }
+    best = plans.filter(plan=>plan.gain.length).slice(0,8);
+  }
+  coverage.truncated = truncated;
+  return result(best, targets.size, best.length ? "" : "path");
+}

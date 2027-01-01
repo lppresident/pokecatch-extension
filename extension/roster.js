@@ -1859,7 +1859,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   }
   if (knownContext === contextKey) return {contextKey, unchanged: true, expeditionPreview, expeditionUsed, usedCount, remaining, adventureRewards, megaRotation,
     dailyOffers: screen?.offersOpen ? screen.availableHelpers : null, megaStone: screen?.megaStone, runs: screen?.runs,
-    tradeStatus, daycareContext, daycare: readDaycareSnapshot()};
+    tradeStatus: tradeView ? {...tradeStatus, market: readLiveTradeMarket()} : tradeStatus, daycareContext, daycare: readDaycareSnapshot()};
   const reserved = new Map();
   for (let bay = 0; bay < bayCount; bay++) {
     const team = state.eventTeams?.[`under:${bay}`];
@@ -2217,14 +2217,71 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     (Array.isArray(entry) ? entry[3] : entry?.shiny) ? [Number(id)] : []) ?? null;
   const tradeNormalDex = dexEntries?.flatMap(([id, entry]) =>
     (Array.isArray(entry) ? entry[4] : entry?.n) === 1 ? [Number(id)] : []) ?? [];
+  // Real online offers: use only the game's own current-account/side detail
+  // cache. Species and wants summaries do not establish an individual offer.
+  function readLiveTradeMarket() {
+    const now = Date.now();
+    const empty = {asOf: now, offers: [], loaded: 0, available: null, quota: null, suggestions: []};
+    const user = typeof account === "string" ? account : account?.id;
+    if (!user) return empty;
+    const side = state.link ? state.link.side : null;
+    if (state.link && side !== "from" && side !== "to") return empty;
+    const suffix = user + (side ? "-" + side : "");
+    const read = key => {
+      try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; }
+    };
+    const index = read("pokecatch-trades-sp-" + suffix);
+    const fresh = (at, ttl) => Number.isFinite(at) && at <= now && now - at < ttl;
+    const indexFresh = fresh(index?.at, 15 * 60e3);
+    const species = indexFresh && Array.isArray(index.species) ? index.species : null;
+    const shinySpecies = (species ?? []).filter(row => Array.isArray(row) && Number(row[0]) > 0 && Number(row[1]) === 1 && Number(row[2]) > 0);
+    const available = species ? shinySpecies.length : null;
+    const known = new Set((dexEntries ?? []).filter(([,entry])=>Array.isArray(entry) ? entry[3] : entry?.shiny).map(([id])=>Number(id)));
+    const suggestions = shinySpecies.filter(row=>!known.has(Number(row[0])))
+      .sort((a,b)=>Number(b[3]>0)-Number(a[3]>0) || Number(b[2])-Number(a[2])).slice(0,12).map(row=>Number(row[0]));
+    const cache = read("pokecatch-trades-sh-" + suffix);
+    const own = new Set([state.tradeOut, ...(state.worldOuts ?? [])].map(row => row?.id).filter(Boolean));
+    const offers = new Map();
+    let loaded = 0;
+    for (const [key, entry] of Object.entries(cache ?? {})) {
+      if (!/^\d+:1$/.test(key) || !fresh(entry?.at, 5 * 60e3) ||
+          indexFresh && entry.at <= index.at || !Array.isArray(entry.offers)) continue;
+      loaded++;
+      for (const row of entry.offers) {
+        const give = Number(row?.give_id), want = Number(row?.want_id);
+        const expires = Date.parse(row?.expires_at);
+        if (typeof row?.id !== "string" || !row.id || own.has(row.id) || row.owner === user ||
+            row.status && row.status !== "open" && row.status !== "active" ||
+            ![true, 1, "1"].includes(row.give_shiny) || !Number.isSafeInteger(give) || give <= 0 ||
+            Number(key.split(":")[0]) !== give || !Number.isSafeInteger(want) || want < 0 ||
+            !Number.isFinite(expires) || expires <= Math.max(now, gameClock) ||
+            row.friend || want === 0 && !Array.isArray(row.have)) continue;
+        const level = Number(row.give_mon?.level);
+        if (!Number.isInteger(level) || level < 5 || level > 100) continue;
+        const validUntil = Math.min(expires, entry.at + 5 * 60e3);
+        const offer = {id: row.id, give, want, have: want === 0 ? row.have.map(Number).filter(Number.isSafeInteger) : [],
+          level, rank: Math.max(0, Number(row.give_mon?.rank) || 0), expires, validUntil};
+        if (!offers.has(row.id) || offers.get(row.id).validUntil < validUntil) offers.set(row.id, offer);
+      }
+    }
+    // Online day-cap differs from the saved offline world-trade counter.
+    // Only trust the active native screen's actual used/cap values.
+    const quotaRows = [...(document.querySelectorAll?.("#screen-trade.active .ot-dt b") ?? [])];
+    const counts = quotaRows.map(node => /^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(node.textContent ?? ""));
+    const quota = counts.length === 3 && counts.every(Boolean) ? counts.map(match => ({
+      used: Number(match[1]), cap: Number(match[2]), left: Math.max(0, Number(match[2]) - Number(match[1])),
+    })) : null;
+    return {asOf: now, loaded, available, quota, suggestions, offers: [...offers.values()]};
+  }
   const shinyTrade = {
-    ...tradeStatus, normalDex: tradeNormalDex, shinyDex: registeredShinyDex ?? [],
+    ...tradeStatus, normalDex: tradeNormalDex, shinyDex: registeredShinyDex ?? [], market: readLiveTradeMarket(),
     items: state.items ?? {}, link: state.link?.to ? {region: state.link.to, side: state.link.side} : null,
     unlocked: Number(adv.unlocked) || 0, dexEnd, gifts: Object.keys(adv.gifts ?? {}).filter(key => adv.gifts[key]),
     pool: [],
   };
   const tradeTeam = Array.isArray(state.team) ? state.team : [];
   const liveQueuedUids = new Set(tradeStatus.pendingUids);
+  const marketProtected = new Set([...adventureTeam, ...raidRoad, ...Object.values(state.eventTeams ?? {}).flat(), ...(state.adv?.league?.team ?? []), state.buddy?.uid, ...active, ...candy, ...tradeUids]);
   for (const [rows, inCare] of [[roster, false], [(state.pension?.mons ?? []).map(entry => entry?.mon), true]]) {
     for (const row of rows) {
       if (!row) continue;
@@ -2240,7 +2297,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const region = (compressed ? state.mz?.r?.[row[4]] : row.reg) || "kanto";
       if (shinyTrade.link && ((region === shinyTrade.link.region) !== (shinyTrade.link.side === "to"))) continue;
       const iv = averageIvs(extras);
-      shinyTrade.pool.push({id, level, rank: Math.max(0, Math.min(5, Number(extras.rank) || 0)), inCare, iv});
+      shinyTrade.pool.push({uid, marketEligible: !inCare && !marketProtected.has(uid), id, level, rank: Math.max(0, Math.min(5, Number(extras.rank) || 0)), inCare, iv});
     }
   }
   function quantities(entries, readCount, keyPattern) {
