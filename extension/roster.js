@@ -40,11 +40,17 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
   });
   const gameDay = date => Object.fromEntries(gameDayFormat.formatToParts(date).map(({type, value}) => [type, value]));
-  const parts = gameDay();
+  // Native Clock stores a corrected absolute timestamp, not an offset.
+  let gameClock = Date.now();
+  try {
+    const nativeClock = Number(localStorage.getItem("pokecatch.clock"));
+    if (Number.isFinite(nativeClock) && nativeClock >= 946684800000 && nativeClock < 4102444800000) gameClock = nativeClock;
+  } catch {}
+  const parts = gameDay(gameClock);
   const today = `${parts.year}-${parts.month}-${parts.day}`;
   const friendLendClock = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).format(new Date()).split(":").map(Number);
+  }).format(gameClock).split(":").map(Number);
   const friendLendResetMinutes = Math.max(0, 24 * 60 - (friendLendClock[0] * 60 + friendLendClock[1]));
 
   // Friend & friend-lend state (game: a.FriendLend / a.FriendGifts, save key S.fl).
@@ -94,7 +100,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const rawFriendLend = state.fl && typeof state.fl === "object" ? state.fl : null;
   const friendLendDayFresh = Boolean(rawFriendLend) && rawFriendLend.day === today;
   // a.FriendLend.st() resets used/under/raid when S.fl.day is not today (Europe/Paris).
-  const friendLendUsed = friendLendDayFresh && rawFriendLend.used && typeof rawFriendLend.used === "object" ? rawFriendLend.used : {};
+  const friendLendUsed = friendLendDayFresh && rawFriendLend.used && typeof rawFriendLend.used === "object" ? {...rawFriendLend.used} : {};
   const friendLendUnder = friendLendDayFresh && rawFriendLend.under && typeof rawFriendLend.under === "object" ? rawFriendLend.under : {};
   const friendLendSteps = rawFriendLend?.steps && typeof rawFriendLend.steps === "object" ? rawFriendLend.steps : {};
   const friendLendFp = rawFriendLend?.fp && typeof rawFriendLend.fp === "object" ? rawFriendLend.fp : {};
@@ -151,7 +157,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     if (Math.abs(Date.now() - at) >= 60 * 60 * 1000) return false;
     try {
       const format = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit"});
-      return format.format(at) === format.format(Date.now());
+      return format.format(at + gameClock - Date.now()) === format.format(gameClock);
     } catch { return false; }
   }
   function friendLendLevelFromName(name) {
@@ -189,7 +195,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     return 0;
   }
   function friendLendScrapeDom() {
-    const offers = [], friends = {};
+    const offers = [], friends = {}, used = [];
     let pickerFound = false;
     const spriteOf = (image) => {
       const source = image?.getAttribute?.("src") ?? "";
@@ -197,6 +203,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       return {id: Number(image?.dataset?.id) || (match ? Number(match[2]) : 0), shiny: Boolean(match && match[1])};
     };
     const lend = document.querySelector?.("#evt-lend");
+    const pickerOpen = Boolean(document.querySelector?.("#evt-pick.open"));
     if (lend && !lend.hidden) {
       for (const head of lend.querySelectorAll?.(".evt-lend-lv") ?? []) {
         const next = head.nextElementSibling;
@@ -214,6 +221,8 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
           if (!friendUid || !monUid || monUid === "undefined") continue;
           const title = cell.getAttribute?.("title") ?? "";
           const tail = title.includes(" · ") ? title.slice(title.indexOf(" · ") + 3).trim() : "";
+          // Only the native daily borrow lock, not region or mode-specific locks.
+          if (pickerOpen && /déjà emprunté aujourd.hui|already borrowed today|오늘.*(?:이미.*빌|대여.*완료|사용.*완료)|(?:이미.*빌|대여.*완료|사용.*완료).*오늘/i.test(tail)) used.push(uid);
           const levelMatch = title.match(/(?:Lv\.?|Nv\.?)\s*(\d+)/i);
           const levelValue = Number(levelMatch?.[1]) || Number(cell.querySelector(".lvl:not(.evt-cd)")?.textContent?.match(/\d+/)?.[0]) || 0;
           if (!Number.isSafeInteger(levelValue) || levelValue < 1 || levelValue > 100) continue;
@@ -249,7 +258,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       if (level > entry.level) entry.level = level;
       if (levelName) entry.levelName = levelName;
     }
-    return {offers, friends, pickerFound};
+    return {offers, friends, pickerFound, used};
   }
   const friendLendScraped = friendLendScrapeDom();
   // Parse the game-written cloud friends cache with the collector's validation rules.
@@ -289,6 +298,22 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   let friendLendCached = friendLendReadCache() ?? {v: 1, updatedAt: 0, source: "", offers: [], friends: {}, snapshot: null};
   let account = null;
   try { account = JSON.parse(localStorage.getItem("pokecatch-cloud-user") || "null")?.user ?? null; } catch {}
+  // The picker can be newer than the persisted save. Daily locks are monotonic
+  // until Paris midnight; retain positive observations for this account/day only.
+  const lockAccount = account || friendLendGameCache?.user || null;
+  const lockKey = "pkcg-friend-lend-used-v1";
+  let observed = [];
+  if (lockAccount) {
+    try {
+      const old = JSON.parse(localStorage.getItem(lockKey) || "null");
+      if (old?.account === lockAccount && old.day === today && Array.isArray(old.used)) observed = old.used.filter(uid => typeof uid === "string" && uid.startsWith("f:"));
+    } catch {}
+  }
+  const usedNow = [...new Set([...observed, ...friendLendScraped.used])];
+  for (const uid of usedNow) friendLendUsed[uid] = 1;
+  if (lockAccount && usedNow.length !== observed.length) {
+    try { localStorage.setItem(lockKey, JSON.stringify({account: lockAccount, day: today, used: usedNow})); } catch {}
+  }
   if (account && friendLendCached.snapshot?.user && account !== friendLendCached.snapshot.user) {
     friendLendCached = {v: 1, updatedAt: 0, source: "", offers: [], friends: {}, snapshot: null};
   }
@@ -350,7 +375,6 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       return {...offer, taste: hidden?.taste ?? null, source: hidden?.source === "bridge" ? "bridge" : "picker",
         points: hidden?.points ?? friendLendCacheFriends[offer.friendUid]?.points ?? null,
         sb: hidden?.sb ?? null, sbPresent: hidden?.sbPresent,
-        ...(hidden?.e ? {e: hidden.e} : {}), ...(hidden?.f ? {f: hidden.f} : {}),
         friendName: offer.friendName || hidden?.friendName || friendLendCacheFriends[offer.friendUid]?.name || ""};
     });
   } else if (snapshot && (snapshot.at >= friendLendCached.updatedAt || friendLendCached.source !== "picker-dom")) {
@@ -462,7 +486,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       if (!Number.isSafeInteger(id) || id < 1 || !Number.isInteger(level) || level < 1 || level > 100) continue;
       const friendUid = String(copy.lent?.from ?? uid.split(":")[1] ?? "");
       if (!friendUid) continue;
-      if (snapshotFresh && !snapshotByUid.has(uid)) continue;
+      if ((snapshotFresh || friendLendDomMode || snapshot || friendLendCacheSource === "picker-dom") && !friendLendOffersByUid.has(uid)) continue;
       friendLendSeen.add(uid);
       const offer = friendLendReadOffer(friendLendOffersByUid.get(uid));
       if (!offer) {
@@ -1751,19 +1775,26 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       if (existing) Object.assign(existing, entry);
       else add(entry);
     }
-    // v0.6.41 nl(): 첫 실행 이관 — 도우미 자리에 있던 일반 메타몽(132)은 전용 자리(lay:1)로 옮기고(이미 있으면 PC로),
-    // 예전(v0.6.40) 맡긴 자리의 메타몽은 도우미 자리로 옮긴다(색다른 개체 우선).
+    // v0.6.41 nl(): normal helpers migrate even after supIn; old producers migrate only once.
+    const updatePensionEntry = (entry, fields, clearAt = false) => {
+      for (const row of new Set([entry, mons.get(entry.uid)])) {
+        if (!row) continue;
+        Object.assign(row, fields);
+        if (clearAt) { delete row.at; delete row.hold; }
+      }
+    };
+    for (const entry of pension.filter(m => m.sup && !m.lay && m.id === 132 && !m.shiny)) {
+      if (pension.some(m => m.lay)) {
+        pension.splice(pension.indexOf(entry), 1);
+        updatePensionEntry(entry, {place: "pc", sup: false, lay: false, candy: 0}, true);
+      } else updatePensionEntry(entry, {lay: true}, true);
+    }
     if (!state.pension?.supIn) {
-      const normalInSup = pension.find(entry => entry.sup && !entry.lay && entry.id === 132 && !entry.shiny);
-      if (normalInSup) {
-        if (pension.some(entry => entry.lay)) pension.splice(pension.indexOf(normalInSup), 1);
-        else { normalInSup.lay = true; delete normalInSup.at; }
-      }
-      if (!pension.some(entry => entry.sup && !entry.lay)) {
-        const dittos = pension.filter(entry => !entry.sup && entry.id === 132);
-        const chosen = dittos.find(entry => entry.shiny) ?? dittos[0];
-        if (chosen) chosen.sup = true;
-      }
+      const dittos = pension.filter(m => !m.sup && m.id === 132);
+      const shiny = !pension.some(m => m.sup && !m.lay) && dittos.find(m => m.shiny);
+      const normal = !pension.some(m => m.lay) && dittos.find(m => !m.shiny);
+      if (shiny) updatePensionEntry(shiny, {sup: true, lay: false, candy: 0}, true);
+      if (normal) updatePensionEntry(normal, {sup: true, lay: true, candy: 0}, true);
     }
     const eggs = (Array.isArray(state.pension?.eggs) ? state.pension.eggs : []).map((egg, index) => {
       if (!egg || typeof egg !== "object") return null;

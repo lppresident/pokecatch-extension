@@ -293,8 +293,8 @@ test("v0.6.41 이관: 맡긴 자리의 메타몽은 도우미 자리로(색다�
       usedSlots: analysis.usedSlots, helpers: analysis.helpers.map(h => h.uid), ditto: analysis.eggPlan.ditto,
       shinyDitto: analysis.eggPlan.dittoShiny, mult: analysis.eggPlan.shinyDittoMult});
   })()`));
-  assert.deepEqual(out.sup, ["d2"], "색다른 메타몽(d2) 한 마리만 도우미로 이동");
-  assert.equal(out.usedSlots, 1, "맡긴 자리에는 d1만 남는다");
+  assert.deepEqual(out.sup, ["d1", "d2"], "일반은 전용, 색다른 개체는 도우미로 이동");
+  assert.equal(out.usedSlots, 0, "두 메타몽 모두 맡긴 자리에서 이동");
   assert.deepEqual(out.helpers, ["d2"]);
   assert.equal(out.ditto, true);
   assert.equal(out.shinyDitto, true);
@@ -308,7 +308,7 @@ test("v0.6.41 이관: 맡긴 자리의 메타몽은 도우미 자리로(색다�
   // 도우미 자리의 일반 메타몽은 전용 자리(lay:1)로 이동하고 도우미 자리를 쓰지 않는다
   const normalSup = baseSave({
     mons: [{uid: "d1", id: 132, level: 30, xp: 0, shiny: false, rank: 0, reg: "kalos"}],
-    pension: {mons: [{mon: {uid: "d1", id: 132, level: 30, xp: 0, shiny: false, rank: 0, reg: "kalos"}, candy: 0, sup: 1, at: 500}],
+    pension: {supIn: 1, mons: [{mon: {uid: "d1", id: 132, level: 30, xp: 0, shiny: false, rank: 0, reg: "kalos"}, candy: 0, sup: 1, at: 500}],
       eggs: [], open: {slots: 2}, pts: 2500},
   });
   ctx.__save = normalSup;

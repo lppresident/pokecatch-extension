@@ -571,19 +571,26 @@ function daycareSnapshotFromSave(save, now = Date.now()) {
     if (existing) Object.assign(existing, entry);   // 입소·도우미 개체는 mons(PC·팀) 목록에서도 pension으로 표시
     else addMon(entry);
   }
-  // v0.6.41 nl(): 첫 실행 이관 — 도우미 자리의 일반 메타몽(132)은 전용 자리(lay:1)로(이미 있으면 PC로),
-  // 예전(v0.6.40) 맡긴 자리의 메타몽은 도우미 자리로 옮긴다(색다른 개체 우선).
+  // v0.6.41 nl(): normal helpers migrate even after supIn; old producers migrate only once.
+  const updatePensionEntry = (entry, fields, clearAt = false) => {
+    for (const row of new Set([entry, mons.get(entry.uid)])) {
+      if (!row) continue;
+      Object.assign(row, fields);
+      if (clearAt) { delete row.at; delete row.hold; }
+    }
+  };
+  for (const entry of pension.filter(m => m.sup && !m.lay && m.id === 132 && !m.shiny)) {
+    if (pension.some(m => m.lay)) {
+      pension.splice(pension.indexOf(entry), 1);
+      updatePensionEntry(entry, {place: "pc", sup: false, lay: false, candy: 0}, true);
+    } else updatePensionEntry(entry, {lay: true}, true);
+  }
   if (!save.pension?.supIn) {
-    const normalInSup = pension.find(entry => entry.sup && !entry.lay && entry.id === 132 && !entry.shiny);
-    if (normalInSup) {
-      if (pension.some(entry => entry.lay)) pension.splice(pension.indexOf(normalInSup), 1);
-      else { normalInSup.lay = true; delete normalInSup.at; }
-    }
-    if (!pension.some(entry => entry.sup && !entry.lay)) {
-      const dittos = pension.filter(entry => !entry.sup && entry.id === 132);
-      const chosen = dittos.find(entry => entry.shiny) ?? dittos[0];
-      if (chosen) chosen.sup = true;
-    }
+    const dittos = pension.filter(m => !m.sup && m.id === 132);
+    const shiny = !pension.some(m => m.sup && !m.lay) && dittos.find(m => m.shiny);
+    const normal = !pension.some(m => m.lay) && dittos.find(m => !m.shiny);
+    if (shiny) updatePensionEntry(shiny, {sup: true, lay: false, candy: 0}, true);
+    if (normal) updatePensionEntry(normal, {sup: true, lay: true, candy: 0}, true);
   }
   const eggs = (Array.isArray(save.pension?.eggs) ? save.pension.eggs : []).map((egg, index) => {
     if (!egg || typeof egg !== "object") return null;
@@ -1422,7 +1429,7 @@ function daycareAnalyze(snapshot, options = {}) {
       holdRemainMs: mon.at ? Math.max(0, Math.min(holdMs, mon.at + holdMs - snapshot.takenAt)) : 0};
   });
   const helperCandidates = pool
-    .filter((mon) => mon.place === "pc" && !mon.sup && daycareSupportKey(mon.id) &&
+    .filter((mon) => mon.place === "pc" && !mon.sup && (mon.id !== 132 || mon.shiny) && daycareSupportKey(mon.id) &&
       daycareSupportUnlocked(daycareSupportKey(mon.id), mon.id, supportContext))
     .map((mon) => {
       const key = daycareSupportKey(mon.id);

@@ -49,12 +49,14 @@ function acceptedFriend(over = {}) {
 }
 const TASTE_SPE = {h: "spe", up: {atk: 0, def: 0, spa: 0, spd: 0, spe: 10}};
 
-function readRoster(save, {cache = null, cloud = null, cloudUser = null, knownContext = null} = {}) {
+function readRoster(save, {cache = null, cloud = null, cloudUser = null, knownContext = null, doc = null, clock = null, observed = null} = {}) {
   const store = {[SAVE_KEY]: JSON.stringify(save)};
   if (cache) store[CACHE_KEY] = JSON.stringify(cache);
   if (cloud !== null) store[GAME_FRIENDS_KEY] = typeof cloud === "string" ? cloud : JSON.stringify(cloud);
   if (cloudUser !== null) store[CLOUD_USER_KEY] = JSON.stringify(cloudUser);
-  const document = {
+  if (clock !== null) store["pokecatch.clock"] = String(clock);
+  if (observed !== null) store["pkcg-friend-lend-used-v1"] = observed;
+  const document = doc ?? {
     hidden: false,
     querySelector: () => null,
     querySelectorAll: () => [],
@@ -287,12 +289,12 @@ function domElement(over = {}) {
     ...over,
   };
 }
-function pickerDocument(cellUid, {id = 612, shiny = true, rank = " II ", levelName = "울트라 친구"} = {}) {
+function pickerDocument(cellUid, {id = 612, shiny = true, rank = " II ", levelName = "울트라 친구", title = "정수의 대여"} = {}) {
   const img = {dataset: {id: String(id)}, getAttribute: name => name === "src" ? `/assets/pokemon/${shiny ? "shiny/" : ""}${id}.png?i=1` : null};
   const rankNode = {textContent: rank};
   const cell = domElement({
     dataset: {uid: cellUid},
-    getAttribute: name => name === "title" ? `뮤츠 · Lv.95 · 정수의 대여` : null,
+    getAttribute: name => name === "title" ? `뮤츠 · Lv.95 · ${title}` : null,
     querySelector: selector => {
       if (selector === ".sprbox img" || selector === "img[data-id]") return img;
       if (selector === ".rk-n") return rankNode;
@@ -315,7 +317,7 @@ function pickerDocument(cellUid, {id = 612, shiny = true, rank = " II ", levelNa
     querySelector: selector => selector === ".pc-cell[data-uid]" ? cell : null,
   });
   return {
-    querySelector: selector => selector === "#evt-lend" ? lend : null,
+    querySelector: selector => selector === "#evt-lend" ? lend : selector === "#evt-pick.open" ? domElement() : null,
     querySelectorAll: () => [],
   };
 }
@@ -477,4 +479,28 @@ test("v0.6.401 cached friend schedule crosses Paris midnight without another clo
   const persisted=JSON.parse(store[CACHE_KEY]);
   assert.deepEqual(persisted.offers.map(x=>x.uid), ["f:friendA:next"]);
   assert.equal(persisted.snapshot.scheduledOffers.length,2);
+});
+
+test("daily borrow lock from open picker survives stale save and closes at native Paris reset", () => {
+  const uid = "f:friendA:m1";
+  const save = baseSave();
+  const cloudUser = {user:"auth-user-1"};
+  const cloud = cloudFriends({friends:[acceptedFriend({lend:[{u:"m1",id:612,level:95}]})]});
+  const first = readRoster(save, {cloud,cloudUser, doc:pickerDocument(uid,{title:"Déjà emprunté aujourd'hui : de retour dans 9 h 15 min"})});
+  assert.equal(first.result.friendLend.copies[0].usedToday,true);
+  const observed = first.store["pkcg-friend-lend-used-v1"];
+  assert.ok(observed);
+  const second = readRoster(save,{cloud,cloudUser,observed});
+  assert.equal(second.result.friendLend.copies[0].usedToday,true);
+  const next = readRoster(save,{cloud,cloudUser,observed,clock:Date.now()+86400000});
+  assert.equal(next.result.friendLend.copies[0].usedToday,false);
+  const other = readRoster(save,{cloud,cloudUser,doc:pickerDocument(uid,{title:"Région pas encore terminée"})});
+  assert.equal(other.result.friendLend.copies[0].usedToday,false);
+});
+test("live unfiltered picker does not resurrect obsolete copies or inherit an expired date", () => {
+  const uid = "f:friendA:m1", oldUid = "f:friendA:old";
+  const save = baseSave({copies:{old:{uid:oldUid,id:25,level:100,lent:{from:"friendA"}}}});
+  const cloud = cloudFriends({at:Date.now()-7200000,friends:[acceptedFriend({lend:[{u:"m1",id:612,level:95,shiny:true,e:"2000-01-01"}]})]});
+  const {result} = readRoster(save,{cloud,doc:pickerDocument(uid)});
+  assert.deepEqual(Array.from(result.friendLend.copies,x=>x.uid),[uid]);
 });
