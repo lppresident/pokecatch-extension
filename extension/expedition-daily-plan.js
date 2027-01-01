@@ -54,7 +54,7 @@ function* dailyExpeditionPlanTask(data, level100, report = () => {}, shared = ex
 
   // Precompute real matchup coverage for each available theme.
   for (const [i, theme] of keys.entries()) {
-    report(0, i, keys.length);
+    report(0, i, keys.length, undefined, allThemes ? undefined : .03 * i / keys.length);
     yield;
     if (coverage[theme]) continue;
     const themeEntries = entries.map(entry => {
@@ -532,7 +532,8 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const verifiedThemeSlots = new Map();
   const independentRequests=data.verifiedSearch || compareDepartureTimes ? known : now;
   for (const [index, request] of independentRequests.entries()) {
-    report(0, index, independentRequests.length);
+    report(0, index, independentRequests.length, "독립 편성 탐색",
+      .03 + .72 * index / independentRequests.length);
     yield;
     if (data.verifiedSearch) {
       // The independent search has no bay-specific inputs. Reuse the entire
@@ -541,7 +542,8 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
       if (!slot) {
         slot = yield* slotTeamsTask({theme:request.theme}, entries.map(entry=>entry.mon),
           data.dexEnd, level100, (stage, done, total)=>report(stage, done, total,
-            `${themes[request.theme].name} · ${index+1}/${independentRequests.length} 자리 · ${["개체 비교","편성 탐색","유력 편성","정밀 검증 표본"][stage]}`),
+            `${themes[request.theme].name} · ${index+1}/${independentRequests.length} 자리 · ${["개체 비교","편성 탐색","유력 편성","정밀 검증 표본"][stage]}`,
+            .03 + .72 * (index + expeditionWeightedProgress(stage, done, total, expeditionSlotWeights)) / independentRequests.length),
           data.deep, data.autoSwitch, {miningStarts:data.includeMining ? starts : undefined});
         verifiedThemeSlots.set(request.theme, slot);
       }
@@ -623,7 +625,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     }
     yield;
   }
-  report(2, 0, 0, "중복 없는 팀 배정");
+  report(2, 0, 0, "중복 없는 팀 배정", .75);
   const anchorCurrent=(yield* assignSlotsTask(currentSlots,Math.min(remaining,now.length),"sum"))
     .flatMap(slot=>slot.plan?[{request:slot.request,choice:slot.plan.choice}]:[]);
   const anchor=propose(next,[],anchorCurrent);
@@ -673,7 +675,8 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     const scale = Math.max(0, budget - weights.size) / (sum([...weights.values()], Math.sqrt) || 1);
     let done = 0;
     for (const [choice, weight] of weights) {
-      if (done++ % 5 === 0) report(phase, done, weights.size);
+      if (done++ % 5 === 0) report(phase, done, weights.size, "전체 편성 비교",
+        (phase === 1 ? .77 : .84) + (phase === 1 ? .07 : .06) * done / weights.size);
       // Equal sample counts keep the same future lineup comparable across exclusions.
       const n = data.auditPaths ? (phase === 1 ? 3 : 8)
         : Math.min(phase === 1 ? 10 : 24, 1 + Math.floor(scale * Math.sqrt(weight)));
@@ -710,13 +713,14 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   }
   const finalChoices = new Set(finalOptions.flatMap(option => (compareDepartureTimes ? option.assigned :
     option.assigned.filter(({request}) => request.stage === "now")).map(({choice}) => choice)));
-  report(3, 0, finalChoices.size, "최종 편성 재검증");
+  report(3, 0, finalChoices.size, "최종 편성 재검증", .90);
   for(const option of finalOptions){
     const current=option.assigned.filter(({request})=>request.stage==="now");
     // Verify the same choices in the same order, then aggregate once all are cached.
     for (const {choice} of compareDepartureTimes ? option.assigned : current) {
       yield* verify(choice);
-      report(3, confirmed.size, finalChoices.size, "최종 편성 재검증");
+      report(3, confirmed.size, finalChoices.size, "최종 편성 재검증",
+        .90 + .04 * confirmed.size / Math.max(1, finalChoices.size));
     }
     option.currentValue=sum(current,({choice})=>confirmed.get(choice).value);
     option.currentFloors=sum(current,({choice})=>confirmed.get(choice).mean);
@@ -786,7 +790,8 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
         return staggerPreviews.get(choice);
       }
       for (let k = 1; k <= nowAssigned.length; k++) {
-        report(3, k - 1, nowAssigned.length, "분할 배정 시나리오 비교");
+        report(3, k - 1, nowAssigned.length, "분할 배정 시나리오 비교",
+          .94 + .04 * (k - 1) / nowAssigned.length);
         const wave1Now = nowOrdered.slice(0, k), heldOver = nowOrdered.slice(k);
         const heldOverThemes = heldOver.map(({request}) => request.theme).filter(Boolean);
         const waveBays = wave1Now.map(({request}) => request.bay).sort((a,b) => a-b);
@@ -806,7 +811,8 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
         for (const {choice} of assigned) take(baseTaken, choice);
         const laterPaths = dailyExpeditionPaths(allThemes, tripsLeft);
         for (const [index, state] of draws.entries()) {
-          if (index % 5 === 0) report(3, index, draws.length, `분할 배정 ${k}/${nowAssigned.length} 시나리오`);
+          if (index % 5 === 0) report(3, index, draws.length, `분할 배정 ${k}/${nowAssigned.length} 시나리오`,
+            .94 + .04 * (k - 1 + index / draws.length) / nowAssigned.length);
           const taken = new Set(baseTaken), pathRows = [], path = [];
           // See all currently open themes together, before committing to the
           // next team. Existing and freshly drawn themes compete on actual
@@ -898,7 +904,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
 
   const plans = [];
   for (const [i, {request, choice}] of best.assigned.entries()) {
-    report(3, i, best.assigned.length);
+    report(3, i, best.assigned.length, "추천팀 최종 확인", .98 + .01 * i / best.assigned.length);
     yield;
     const result = yield* verify(choice);
     plans.push({...request, ...(raidAware?{waitRaid:waitsForRaid(choice)}:{}), team: choice.team.map(id), scenarios: [result], mean: result.mean,
@@ -979,7 +985,7 @@ function* expeditionThemeAuditTask(data, level100, report=()=>{}) {
       !baselineRequests.some(row => row.theme === theme || row.savedTheme === theme);
     const plan = sameAsBaseline ? baselinePlan : yield* dailyExpeditionPlanTask({...data, kind:"expedition-daily", remaining,
       excludedThemes:excluded, dailyObjective:"floors", includeMining:false, quickRefresh:true, auditPaths}, level100,
-      (stage, done, total) => report(i, scenarios.length, stage, done, total), shared);
+      (stage, done, total, detail, estimated) => report(i, scenarios.length, stage, done, total, detail, estimated), shared);
     if (!theme) baselinePlan = plan;
     const current = plan.plans.filter(row => row.stage === "now");
     const currentFloors = current.reduce((sum, row) => sum + row.mean, 0);

@@ -52,16 +52,30 @@ function expeditionRunVisible(run = expeditionBackgroundRun) {
 }
 function showExpeditionBackgroundStatus(text = "") {
   const notice = $("#exp-background-status");
-  if (notice) { notice.hidden = !text; notice.textContent = text; }
+  const running = Boolean(expeditionBackgroundRun);
+  if (notice) {
+    notice.hidden = !text;
+    notice.textContent = text;
+    const state = String(running);
+    if (notice.dataset.running !== state) {
+      notice.dataset.running = state;
+      const collapse = $("#guide-collapse");
+      if (collapse) collapse.dataset.running = state;
+      if (typeof docked !== "undefined" && docked)
+        window.parent.postMessage({type: "pkc-dock-expedition-state", running}, dockParent);
+    }
+  }
 }
 function updateExpeditionBackgroundUi() {
   const run = expeditionBackgroundRun;
   if (!run) return;
-  showExpeditionBackgroundStatus("지하통로 · " + run.detail);
-  if (expeditionRunVisible(run)) {
+  const visible = expeditionRunVisible(run);
+  showExpeditionBackgroundStatus(visible ? "" : "지하통로 · " + run.detail);
+  if (visible) {
     $("#simulate").textContent = "계산 중단";
     $("#sim-status").textContent = run.detail;
     $("#sim-progress").hidden = false;
+    $("#sim-progress").max = 1;
     if (run.fraction != null) $("#sim-progress").value = run.fraction;
     else $("#sim-progress").removeAttribute("value");
   } else if (mode !== "farm" && !(mode === "expedition" && typeof expeditionTab === "function" && expeditionTab() === "current")) {
@@ -2942,9 +2956,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     const now = performance.now();
     const seconds = Math.floor((now - startedAt) / 1000);
     const operation = automatic ? "자동 갱신" : "심층 탐색";
-    const percent = progressFraction === null ? "" : isExpeditionSimulationKind(inputs.kind)
-      ? "현재 단계 " + Math.min(100, Math.floor(progressFraction * 100)) + "%"
-      : "전체 약 " + Math.min(99, Math.floor(progressFraction * 100)) + "%";
+    const percent = progressFraction === null ? "" : "전체 약 " + Math.min(99, Math.floor(progressFraction * 100)) + "%";
     const checkpointNote = resumable ? storageBlocked ? "중간 저장 공간 부족" :
       savedSamples ? (resumed ? "이어서 계산 · " : "") + "중간 저장 " + savedSamples.toLocaleString("ko-KR") + "표본" : "" : "";
     const detail = [opponentProgress || operation, progressLabel, percent, seconds + "초 경과", checkpointNote].filter(Boolean).join(" · ");
@@ -3001,18 +3013,13 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       if (inputs.kind.startsWith("elite-rank-five") && segments > 1) {
         opponentProgress = "상대 " + (segment + 1) + "/" + segments;
       }
-      if (isExpeditionSimulationKind(inputs.kind)) {
-        progressFraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : null;
-        if (!backgroundRun || expeditionRunVisible(backgroundRun)) {
-          if (progressFraction === null) bar.removeAttribute("value");
-          else bar.value = progressFraction;
-        }
-      } else if (Number.isFinite(fraction)) {
-        progressFraction = Math.max(progressFraction ?? 0, Math.min(1, fraction));
+      const expedition = isExpeditionSimulationKind(inputs.kind);
+      if (Number.isFinite(fraction)) {
+        progressFraction = Math.max(progressFraction ?? 0, Math.min(expedition ? .99 : 1, fraction));
         if (!backgroundRun || expeditionRunVisible(backgroundRun)) bar.value = progressFraction;
       }
-      const completed = inputs.kind === "elite-rank-five-custom" || isExpeditionSimulationKind(inputs.kind) ? done : Math.min(done + 1, total);
-      progressLabel = total ? `${stage} ${completed.toLocaleString("ko-KR")}/${total.toLocaleString("ko-KR")}` : stage;
+      const completed = inputs.kind === "elite-rank-five-custom" ? done : Math.min(done + 1, total);
+      progressLabel = total && !expedition ? `${stage} ${completed.toLocaleString("ko-KR")}/${total.toLocaleString("ko-KR")}` : stage;
       showElapsed();
       return;
     }

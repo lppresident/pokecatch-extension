@@ -623,14 +623,47 @@ test("navigation reset preserves an active expedition worker, explicit cancel st
   assert.match(popupJs,/if \(expeditionBackgroundRun && !expeditionRunVisible\(\)\) return;/);
 });
 
-test("expedition progress is explicitly per-stage and can reset between phases", () => {
+test("expedition shows one overall estimate, keeps it monotonic, and clears running state on completion", () => {
   const api=harness(cacheStore()),list=roster();
   api.setCandidates(list);api.queueInputs(dailyInputs(list));api.start();
-  api.workers[0].onmessage({data:{searchProgress:{stage:"검증 표본",done:800,total:1000,fraction:.95}}});
-  assert.match(api.$("#sim-status").textContent,/현재 단계 80%/);
-  api.workers[0].onmessage({data:{searchProgress:{stage:"다음 테마",done:10,total:100,fraction:.2}}});
-  assert.match(api.$("#sim-status").textContent,/현재 단계 10%/);
-  assert.doesNotMatch(api.$("#sim-status").textContent,/전체 약/);
-  api.workers[0].onmessage({data:{searchProgress:{stage:"출전 순서",done:0,total:0,fraction:.99}}});
-  assert.doesNotMatch(api.$("#sim-status").textContent,/현재 단계/);
+  const worker=api.workers[0], notice=api.$("#exp-background-status"), bar=api.$("#sim-progress");
+  assert.equal(notice.hidden,true);
+  assert.equal(notice.dataset.running,"true");
+  worker.onmessage({data:{searchProgress:{stage:"검증 표본",done:800,total:1000,fraction:.45}}});
+  assert.match(api.$("#sim-status").textContent,/전체 약 45%/);
+  assert.doesNotMatch(api.$("#sim-status").textContent,/현재 단계|800\/1,000/);
+  assert.equal(bar.value,.45);
+  api.h.setMode("elite");
+  worker.onmessage({data:{searchProgress:{stage:"다음 테마",done:10,total:100,fraction:.5}}});
+  assert.equal(notice.hidden,false);
+  assert.match(notice.textContent,/전체 약 50%/);
+  api.h.setMode("expedition");
+  worker.onmessage({data:{searchProgress:{stage:"다음 단계",done:0,total:0,fraction:.2}}});
+  assert.equal(notice.hidden,true);
+  assert.equal(bar.value,.5);
+  assert.match(api.$("#sim-status").textContent,/전체 약 50%/);
+  worker.onmessage({data:{searchProgress:{stage:"출전 순서",done:0,total:0,fraction:1}}});
+  assert.equal(bar.value,.99);
+  worker.onmessage({data:{result:dailyResult()}});
+  assert.equal(notice.dataset.running,"false");
+  assert.equal(bar.hidden,true);
+});
+
+test("weighted slot progress reserves most work for the final verification and accounts for both slots", () => {
+  const messages=[];
+  const context=vm.createContext({self:{postMessage:m=>messages.push(m)}, Math, Number});
+  const block=slice(workerSrc,"const expeditionSlotWeights", "function dice(");
+  const make=vm.runInContext(block+"\n(searchProgress)",context);
+  const stages=["개체","편성","유력","최종"], weights=[.05,.15,.10,.70];
+  const a=make(stages,0,3,"1번 슬롯",weights,[0,.45]);
+  const b=make(stages,1,3,"2번 슬롯",weights,[.45,.9]);
+  a(3,0,10400); a(3,10400,10400); b(0,0,27); b(3,5200,10400);
+  const values=messages.map(m=>m.searchProgress.fraction);
+  assert.ok(values[0]<.15 && values[1]<=.45+1e-9);
+  assert.equal(values[2],.45);
+  assert.ok(values[3]>.7 && values[3]<.9);
+  assert.ok(safari.includes(block));
+  assert.ok(safari.includes('launch.toggleAttribute("data-expedition-running", running)'));
+  assert.ok(safari.includes('attributeFilter: ["data-running"]'));
+  assert.ok(safari.includes('.pkc-mobile-launch[data-expedition-running] > span'));
 });
