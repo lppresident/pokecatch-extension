@@ -447,7 +447,7 @@ test("가족 단위 배치 최적화: 빈 자리는 이득이 큰 가족부터 �
   }
 });
 
-test("교체 최적화: 자리가 가득 차면 교체 이득을 계산하고, 메타몽은 도우미 자리로 이관돼 알 낳기를 담당한다", () => {
+test("교체 최적화: 자리가 가득 차면 교체 이득을 계산하고, 일반 메타몽은 전용 자리로 이관돼 알 낳기를 담당한다", () => {
   const save = kalosSave({
     mons: [...kalosSave().mons,
       {uid: "z1", id: 132, level: 30, xp: 0, shiny: false, rank: 0, fav: false, reg: "kalos"},
@@ -459,11 +459,12 @@ test("교체 최적화: 자리가 가득 차면 교체 이득을 계산하고, �
     ], open: {slots: 2}},
   });
   const analysis = analyze(save);
-  // Wi(): supIn 없는 저장 — 메타몽은 맡긴 자리에서 도우미 자리(sup:1)로 옮겨진다.
+  // v0.6.41 nl(): 일반 메타몽은 맡긴 자리에서 전용 자리(sup:1, lay:1)로 옮겨진다.
   assert.equal(analysis.usedSlots, 2, "맡긴 자리에는 p2·e1 두 마리만 남는다");
-  assert.equal(analysis.usedSupport, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(analysis.helpers.map(mon => mon.uid))), ["z1"]);
-  assert.equal(analysis.eggPlan.ditto, true, "도우미 자리의 메타몽이 알 낳기 담당");
+  assert.equal(analysis.usedSupport, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(analysis.helpers.map(mon => mon.uid))), []);
+  assert.equal(analysis.support.dittoSlotUid, "z1");
+  assert.equal(analysis.eggPlan.ditto, true, "전용 자리의 메타몽이 알 낳기 담당");
   assert.equal(analysis.freeSlots, 0);
   assert.ok(analysis.replacementPlan);
   assert.equal(analysis.replacementPlan.candidate.uid, "p1");
