@@ -43,12 +43,23 @@ function* runRaidTask(run, ...args) {
   yield;
   return run.task ? yield* run.task(...args) : run(...args);
 }
-function searchProgress(stages, segment = 0, segments = 1, context = "") {
-  return (phase, done, total, detail) => {
+// Estimated work shares, not time guarantees. Final full-trial comparisons
+// cost much more than the short previews; reserve work for assignment/results.
+const expeditionSlotWeights = [.05, .15, .10, .70];
+const expeditionDailyWeights = [.05, .15, .15, .65];
+function expeditionWeightedProgress(phase, done, total, weights) {
+  const fraction = total > 0 ? Math.max(0, Math.min(done / total, 1)) : 0;
+  return weights.slice(0, phase).reduce((sum, weight) => sum + weight, 0) + (weights[phase] ?? 0) * fraction;
+}
+function searchProgress(stages, segment = 0, segments = 1, context = "", weights = null, range = null) {
+  return (phase, done, total, detail, estimated) => {
     const fraction = total ? Math.min(done / total, 1) : 0;
+    const local = Number.isFinite(estimated) ? estimated : weights
+      ? expeditionWeightedProgress(phase, done, total, weights) : (phase + fraction) / stages.length;
+    const overall = range ? range[0] + (range[1] - range[0]) * local : (segment + local) / segments;
     self.postMessage({searchProgress: {
       stage: [context, detail ?? stages[phase]].filter(Boolean).join(" · "),
-      done, total, segment, segments, fraction: (segment + (phase + fraction) / stages.length) / segments,
+      done, total, segment, segments, fraction: overall,
     }});
   };
 }
@@ -2420,8 +2431,8 @@ function* simulationTask({data}) {
     }
     if (kind === "expedition-audit") {
       const stages=["테마 상성 계산","편성 탐색","팀 교환","최종 검증"];
-      self.postMessage({result: yield* expeditionThemeAuditTask({...data, candidates: autoCandidates},level100,(i,n,stage,done,total)=>{
-        searchProgress(stages,i,n,i===0?"기준":themes[allowedExpeditionThemes(data.excludedThemes)[i-1]].name+" 제외")(stage,done,total);
+      self.postMessage({result: yield* expeditionThemeAuditTask({...data, candidates: autoCandidates},level100,(i,n,stage,done,total,detail,estimated)=>{
+        searchProgress(stages,i,n,i===0?"기준":themes[allowedExpeditionThemes(data.excludedThemes)[i-1]].name+" 제외", expeditionDailyWeights)(stage,done,total,detail,estimated);
       })});
       return;
     }
@@ -2434,7 +2445,7 @@ function* simulationTask({data}) {
       const totals = expeditionLootTotals(data.undergroundPlates);
       const plans = [];
       if (pool.length >= 3) for (const [i,theme] of keys.entries()) {
-        const report = searchProgress(["개체 비교","편성 탐색","유력 편성 재검증",`최종 편성 ${trials}회 비교`],i,keys.length,themes[theme].name);
+        const report = searchProgress(["개체 비교","편성 탐색","유력 편성 재검증",`최종 편성 ${trials}회 비교`],i,keys.length,themes[theme].name, expeditionSlotWeights);
         const slot = yield* slotTeamsTask({theme},pool,data.dexEnd,level100,report,deep,data.autoSwitch,
           {independentTheme:true, miningStarts:starts});
         const best = slot.teams[0];
@@ -2445,16 +2456,17 @@ function* simulationTask({data}) {
           ...expeditionCopyComparison(team, slot.copyCache.pool, [...slot.copyCache.samples,...slot.teams], {starts,totals})});
       }
       plans.sort((a,b)=>Math.abs(a.mean-b.mean)>1e-9?b.mean-a.mean:(b.lent??0)-(a.lent??0)||(b.lootBonus??0)-(a.lootBonus??0));
+      if (plans[0] && deep && data.autoSwitch === false) searchProgress(["출전 순서 재검증"])(0, 0, 0, undefined, .99);
       yield* attachExpeditionOrderComparison(plans[0], data, level100, deep);
       self.postMessage({result:{plans,from:1,trials,independent:true,excludedThemes}});
       return;
     }
     if (kind === "expedition-daily" || kind === "expedition-themes" || kind === "expedition-raid") {
-      const report = searchProgress(["탐험 테마 상성 계산", "오늘 전체 편성 탐색", "팀 간 개체 교환", `추천팀 테마당 ${trials}회 검증`]);
+      const report = searchProgress(["탐험 테마 상성 계산", "오늘 전체 편성 탐색", "팀 간 개체 교환", `추천팀 테마당 ${trials}회 검증`], 0, 1, "", expeditionDailyWeights);
       const result = yield* dailyExpeditionPlanTask({...data, candidates: autoCandidates, includeMining:true,
         verifiedSearch: kind === "expedition-daily", deep}, level100, report);
       const best = result.plans.reduce((top, plan) => !top || plan.mean > top.mean ? plan : top, null);
-      if (best && deep && data.autoSwitch === false) report(3, 0, 0, "출전 순서 재검증");
+      if (best && deep && data.autoSwitch === false) report(3, 0, 0, "출전 순서 재검증", .99);
       yield* attachExpeditionOrderComparison(best, data, level100, deep);
       self.postMessage({result});
       return;
@@ -2471,11 +2483,12 @@ function* simulationTask({data}) {
     for (const [i, request] of requests.entries()) {
       slots.push(yield* slotTeamsTask(request, autoCandidates, data.dexEnd, level100,
         searchProgress(["개체 비교", "편성 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`], i, segments,
-          request.bay === undefined ? themes[request.theme].name : `${request.bay + 1}번 슬롯`), deep, data.autoSwitch,
+          request.bay === undefined ? themes[request.theme].name : `${request.bay + 1}번 슬롯`, expeditionSlotWeights,
+          [.9 * i / requests.length, .9 * (i + 1) / requests.length]), deep, data.autoSwitch,
         {allowExchanges, movableBays, restrictCandidates:data.restrictCandidates, miningStarts:starts, rankPolicy, candidateRules}));
     }
     const stages = ["슬롯별 편성 배정", "자리 교환 후보 비교", "전체 다시 배정", "시작 층별 보상 계산"];
-    const report = searchProgress(stages, slots.length, segments);
+    const report = searchProgress(stages, slots.length, segments, "", null, [.9, .99]);
     const plans = yield* completeExpeditionPlansTask(slots, {...data, objective}, report);
     const totals = expeditionLootTotals(data.undergroundPlates);
     function withLoot({clearedFloors, miningMs, ...team}) {
@@ -2496,6 +2509,7 @@ function* simulationTask({data}) {
     if (strongest) {
       const {theme, plan} = strongest;
       const selected = {...plan, theme};
+      if (deep && data.autoSwitch === false) report(3, 0, 0, "출전 순서 재검증", 1);
       yield* attachExpeditionOrderComparison(selected, data, level100, deep);
       if (selected.orderComparison) plan.orderComparison = selected.orderComparison;
     }

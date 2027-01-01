@@ -18,6 +18,9 @@ h1 { margin: 0; font-size: clamp(.9rem, 4.6vw, 1.2rem); line-height: 1.12; word-
 .site-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 5px; }
 #guide-collapse { min-height: 32px; padding: 0 7px; font-size: .78rem; white-space: nowrap; }
 #guide-collapse[aria-expanded="false"] { border-color: var(--amber); color: var(--amber); }
+#guide-collapse[aria-expanded="false"][data-running="true"]::before { content: ""; display: inline-block; width: .8em; height: .8em; margin-right: .35em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pkc-progress-spin .8s linear infinite; }
+@keyframes pkc-progress-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #guide-collapse::before { animation: none !important; } }
 .update-meta { max-width: none; font-size: .74rem; color: var(--muted); text-align: start; margin-bottom: 4px; }
 .update-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 4px; }
 .update-history { color: var(--muted); white-space: nowrap; }

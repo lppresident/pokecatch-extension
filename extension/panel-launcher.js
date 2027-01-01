@@ -140,6 +140,13 @@ function toggleGamePanel(url, version) {
     }
     :is(button, a):focus-visible { outline: 2px solid #a1dfff; }
     #toggle { margin-left: auto; }
+    :host([data-collapsed][data-expedition-running]) #toggle { font-size: 0; }
+    :host([data-collapsed][data-expedition-running]) #toggle::after {
+      content: ""; display: block; width: 16px; height: 16px; border: 2px solid #a1dfff;
+      border-right-color: transparent; border-radius: 50%; animation: pkc-progress-spin .8s linear infinite;
+    }
+    @keyframes pkc-progress-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { #toggle::after { animation: none !important; } }
     #settings { font-size: 16px; line-height: 1; }
     #settings[aria-expanded="true"] { color: #a1dfff; border-color: #a1dfff; }
     :host([data-collapsed]) iframe, :host([data-collapsed]) #settings, :host([data-collapsed]) #close, :host([data-collapsed]) a, :host([data-collapsed]) strong { display: none; }
@@ -185,12 +192,17 @@ function toggleGamePanel(url, version) {
     if (event.source !== frame.contentWindow || event.origin !== frameOrigin) return;
     if (event.data?.type === "pkc-dock-settings-state") settings.setAttribute("aria-expanded", String(event.data.open === true));
     if (event.data?.type === "pkc-dock-settings-focus") settings.focus();
+    if (event.data?.type === "pkc-dock-expedition-state") {
+      host.toggleAttribute("data-expedition-running", event.data.running === true);
+      toggle.title = event.data.running === true ? "지하통로 계산 중" : "";
+    }
   }
   function setCollapsed(collapsed) {
     host.toggleAttribute("data-collapsed", collapsed);
     root.setAttribute("data-pokecatch-guide-dock", collapsed ? "collapsed" : "open");
     toggle.textContent = collapsed ? "펼치기" : "접기";
     toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.setAttribute("aria-label", collapsed ? "가이드 펼치기" : "가이드 접기");
   }
 
   setCollapsed(false);
@@ -201,6 +213,8 @@ function toggleGamePanel(url, version) {
   };
   settings.addEventListener("click", () => setSettings(settings.getAttribute("aria-expanded") !== "true"));
   frame.addEventListener("load", () => {
+    host.removeAttribute("data-expedition-running");
+    toggle.title = "";
     if (settings.getAttribute("aria-expanded") === "true") setSettings(true);
   });
   window.addEventListener("message", receiveSettings);
