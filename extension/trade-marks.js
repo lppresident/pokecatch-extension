@@ -30,12 +30,17 @@ function tradeMarkPlan(snapshot, request) {
   if (goal === "shiny") {
     if (!snapshot.shinyTrade) return null;
     const {left} = shinyTradeQuota(snapshot.shinyTrade);
+    const market = snapshot.shinyTrade.market;
+    const liveOffers = new Set((market?.offers ?? []).filter(offer=>offer.validUntil>Date.now() && offer.expires>Date.now()).map(offer=>offer.id));
     const fresh = tradeMarkShinyKey(snapshot) === request.shinyKey;
-    const available = fresh ? routes.filter(({exchange,steps}) => exchange && left[exchange.grade] > 0 && steps.every(step => step.type !== "trade" || Number.isFinite(step.wait))) : [];
+    const available = fresh ? routes.filter(({exchange,steps}) => exchange && (
+      exchange.offerId ? (market?.quota?.[exchange.grade]?.left ?? 0) > 0 &&
+        steps.every(step => step.type !== "trade" || step.offerId && step.validUntil > Date.now() && liveOffers.has(step.offerId))
+      : left[exchange.grade] > 0 && steps.every(step => step.type !== "trade" || Number.isFinite(step.wait)))) : [];
     const unique = new Map(available.map(route => [routeText(route, true), route]));
     return {
       title: "도감 채우기 · 이로치" + (target ? " · " + name(target) : ""),
-      quota: shinyTradeGrades.map((grade, index) => `${grade} ${left[index]}회`).join(" · "),
+      quota: shinyTradeGrades.map((grade, index) => `${grade} ${market?.quota?.[index]?.left ?? left[index]}회`).join(" · "),
       lines: [...unique.keys()].slice(0, 6),
       status: fresh ? "" : "교환 상태가 바뀌었어요. 가이드에서 경로를 다시 확인해 주세요.",
       shinyPairs: [...unique.values()].flatMap(route =>
@@ -185,7 +190,7 @@ function createTradeMarks(doc, read = () => readGameRoster()) {
       if (card.hasAttribute("data-oid")) {
         const get = tradeMarkSprite(card.querySelector(".ot-pair .ot-box.get"));
         const give = tradeMarkSprite(card.querySelector(".ot-pair .ot-box.give"));
-        if (get?.shiny && give?.shiny && pairs.some(pair => pair.to === get.id && pair.from === give.id)) {
+        if (pairs.some(pair => pair.offerId ? pair.offerId === card.dataset.oid : get?.shiny && give?.shiny && pair.to === get.id && pair.from === give.id)) {
           mark(card, "추천 이로치 교환", next);
         } else if (get && !get.shiny && needed.has(get.id)) {
           const route = give && !give.shiny && plan.levelPairs?.some(pair => pair.to === get.id && pair.from === give.id);

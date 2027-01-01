@@ -2313,7 +2313,8 @@ function* simulationTask({data}) {
   try {
     if (kind === "shiny-trade") {
       const report = searchProgress(["이로치 교환 경로 비교"]);
-      self.postMessage({result: yield* planShinyTradesTask(data.snapshot, data.options, (depth, total) => report(0, depth, total))});
+      const task = data.options?.live ? planLiveShinyTradesTask : planShinyTradesTask;
+      self.postMessage({result: yield* task(data.snapshot, data.options, (depth, total) => report(0, depth, total))});
       return;
     }
     if (kind === "expedition-current") {
