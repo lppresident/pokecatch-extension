@@ -32,6 +32,13 @@ const shinyTradePanel = (() => {
   const levelRoutes = get("level-routes");
   const planner = get("planner");
   const status = get("status");
+  const progressBar = get("progress");
+  let fraction = null, startedAt = 0, progressTimer = null;
+  function paintProgress() {
+    const detail = "교환 경로 비교 · " + (fraction == null ? "" : "전체 약 " + Math.floor(fraction * 100) + "% · ") + Math.floor((Date.now() - startedAt) / 1000) + "초 경과";
+    status.textContent = detail;
+    if (typeof setCalculationActivity === "function") setCalculationActivity("shiny-trade", detail, status);
+  }
   const results = get("result");
   const controls = [objective, start, query, region, includeRanked, run];
   let goal = "shiny";
@@ -352,6 +359,10 @@ const shinyTradePanel = (() => {
   }
 
   function stop() {
+    if (progressTimer != null) clearInterval(progressTimer);
+    progressTimer = null;
+    if (progressBar) { progressBar.hidden = true; progressBar.removeAttribute("value"); }
+    if (typeof setCalculationActivity === "function") setCalculationActivity("shiny-trade", null);
     worker?.terminate();
     worker = null;
     for (const control of controls) control.disabled = false;
@@ -568,7 +579,11 @@ const shinyTradePanel = (() => {
     try {
       worker = new Worker("simulation-worker.js");
       const active = worker;
-      status.textContent = "교환과 진화 경로를 비교하는 중…";
+      fraction = null;
+      startedAt = Date.now();
+      if (progressBar) { progressBar.max = 1; progressBar.removeAttribute("value"); progressBar.hidden = false; }
+      paintProgress();
+      if (typeof setInterval === "function") progressTimer = setInterval(paintProgress, 1000);
       const fail = () => {
         if (worker !== active) return;
         stop();
@@ -581,8 +596,11 @@ const shinyTradePanel = (() => {
       active.onmessage = ({data}) => {
         if (worker !== active) return;
         if (data.searchProgress) {
-          const percent = Math.min(99, Math.floor(Math.max(0, Number(data.searchProgress.fraction) || 0) * 100));
-          status.textContent = "교환과 진화 경로를 비교하는 중… " + percent + "%";
+          if (Number.isFinite(data.searchProgress.fraction)) {
+            fraction = Math.max(fraction ?? 0, Math.min(.99, data.searchProgress.fraction));
+            if (progressBar) progressBar.value = fraction;
+          }
+          paintProgress();
           return;
         }
         if (!data.result) {

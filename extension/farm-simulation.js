@@ -385,7 +385,7 @@ function* farmPartyOptionsTask(pool, settings, current = [], deep = false) {
   const compatible = (a, b) => a.rosterIndex !== b.rosterIndex && expeditionCompatible(a, b);
   const compare = compareFarmPerformance;
   for (const [segment, count] of sizes.entries()) {
-    const work = searchProgress(["전력 조합 탐색", `${trials}시간 최종 비교`], segment, sizes.length, `전력 ${count}마리`);
+    const work = searchProgress(["전력 조합 탐색", `${trials}시간 최종 비교`], segment, sizes.length, `전력 ${count}마리`, [.30,.70]);
     const previews = new Map();
     const keyFor = (team) => team.map(({rosterIndex}) => rosterIndex).join(",");
     const seedCount = deep ? 3 : 2;
@@ -429,8 +429,8 @@ function* farmPartyOptionsTask(pool, settings, current = [], deep = false) {
     }
     const final = [];
     for (const [index, team] of [...finalists].entries()) {
-      work(1, index, finalists.size);
-      const result = yield* farmForecastTask(team, settings, trials);
+      work(1, index * trials, finalists.size * trials);
+      const result = yield* farmForecastTask(team, settings, trials, (_, done) => work(1, index * trials + done, finalists.size * trials));
       final.push({...result, team, free, totalTrainingXp: result.trainingXp * free});
     }
     final.sort(compare);
@@ -519,7 +519,7 @@ function* eliteLeagueBenchmarksTask(candidates, region, tier, level100, currentT
       ? currentTeam.map(project) : null;
   const candidateIds = new Set(candidates.map(mon => mon.rosterIndex));
   const canUseCurrent = current && (!restrictCandidates || current.every(mon => candidateIds.has(mon.rosterIndex)));
-  const work = searchProgress(["리그 조합 탐색", "유력 편성 재검증", `최종 리그 ${trials}회 비교`]);
+  const work = searchProgress(["리그 조합 탐색", "유력 편성 재검증", `최종 리그 ${trials}회 비교`], 0, 1, "", [.25,.20,.55]);
   function* preview(team) {
     if (!team.length) return;
     const key = team.map(({rosterIndex}) => rosterIndex).sort((a,b) => a-b).join(",");
@@ -570,8 +570,8 @@ function* eliteLeagueBenchmarksTask(candidates, region, tier, level100, currentT
   if (current) finalists.add(current);
   const finals = [];
   for (const [index, team] of [...finalists].entries()) {
-    if (index % 2 === 0) work(2, index, finalists.size);
-    finals.push({team, ...(yield* farmForecastTask(team, settings, trials))});
+    work(2, index * trials, finalists.size * trials);
+    finals.push({team, ...(yield* farmForecastTask(team, settings, trials, (_, done) => work(2, index * trials + done, finalists.size * trials)))});
   }
   finals.sort(byResult);
   const incumbent = finals.find(({team}) => team === current);

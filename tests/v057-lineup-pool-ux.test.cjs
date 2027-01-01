@@ -234,7 +234,7 @@ test("① 0/6(전체 비움)에서 '이 풀에서 전체 팀 찾기' 버튼이 �
   assert.equal(state.immediate.kind, "elite-rank-five");
   assert.equal(state.immediate.keepRank, true);
   assert.equal(state.immediate.poolSize, 6);
-  assert.ok(state.mid.status.includes("3/10") && state.mid.status.includes("30%"), state.mid.status);
+  assert.ok(!state.mid.status.includes("3/10") && state.mid.status.includes("전체 약 30%"), state.mid.status);
   assert.equal(state.mid.value, 0.3);
   assert.equal(state.after.busy, null);
   assert.equal(state.after.progressHidden, true);

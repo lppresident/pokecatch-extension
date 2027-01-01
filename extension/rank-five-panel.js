@@ -93,12 +93,13 @@ function lineupProgressClock() {
 function lineupProgressText() {
   const seconds = Math.floor((lineupProgressClock() - lineupProgress.startedAt) / 1000);
   const percent = lineupProgress.fraction === null ? "" : "전체 약 " + Math.min(99, Math.floor(lineupProgress.fraction * 100)) + "%";
-  return [lineupProgress.label, lineupProgress.stage, lineupProgress.count, percent, seconds + "초 경과"]
+  return [lineupProgress.label, lineupProgress.stage, percent, seconds + "초 경과"]
     .filter(Boolean).join(" · ");
 }
 function lineupProgressPaint() {
   const status = rankNode("lineup-status");
   if (status) { status.dataset.ownMessage = "1"; status.textContent = lineupProgressText(); }
+  if (typeof setCalculationActivity === "function") setCalculationActivity("lineup", lineupProgressText(), status);
 }
 // 버튼을 누른 즉시 상태 문구와 <progress> 바를 보여 주고, 1초마다 경과 시간을 갱신한다.
 function lineupProgressShow(label) {
@@ -122,17 +123,17 @@ function lineupProgressShow(label) {
 // 워커 searchProgress 메시지: 단계명 + 처리량 + 전체 진행률을 실시간 반영한다.
 function lineupProgressUpdate(progress) {
   if (!progress) return;
-  const {stage, done, total, fraction} = progress;
+  const {stage, fraction} = progress;
   if (stage) lineupProgress.stage = String(stage);
-  lineupProgress.count = total ? `${Number(done ?? 0).toLocaleString("ko-KR")}/${Number(total).toLocaleString("ko-KR")}` : "";
   if (Number.isFinite(fraction)) {
-    lineupProgress.fraction = Math.max(lineupProgress.fraction ?? 0, Math.min(1, fraction));
+    lineupProgress.fraction = Math.max(lineupProgress.fraction ?? 0, Math.min(.99, fraction));
     const bar = rankNode("lineup-progress");
     if (bar) bar.value = lineupProgress.fraction;
   }
   lineupProgressPaint();
 }
 function lineupProgressClear() {
+  if (typeof setCalculationActivity === "function") setCalculationActivity("lineup", null);
   if (lineupProgress.timer) clearInterval(lineupProgress.timer);
   lineupProgress.timer = null;
   lineupProgress.fraction = null;
@@ -1278,6 +1279,7 @@ function lineupStartCalculation() {
   try { worker = createSimulationWorker(); } catch {
     lineupState.busy = null;
     lineupState.draftAtSearch = null;
+    lineupProgressClear();
     if (status) status.textContent = "계산을 시작하지 못했어요.";
     renderLineupEditor();
     return;
@@ -1323,9 +1325,13 @@ function lineupStartCalculation() {
     if (status) { status.dataset.ownMessage = "1"; status.textContent = "가상 편성 계산을 마치지 못했어요. 다시 시도해 주세요."; }
     renderLineupEditor();
   };
-  worker.postMessage({kind: "lineup-exact", requestId, modeKind: payload.modeKind, candidates: snapshotTeam,
+  try { worker.postMessage({kind: "lineup-exact", requestId, modeKind: payload.modeKind, candidates: snapshotTeam,
     threat: payload.threat, screen: payload.screen, opponentTier: payload.opponentTier ?? null,
-    trials: simSettings.directTrials, deep: true, candidateRules: simCandidateRules()});
+    trials: simSettings.directTrials, deep: true, candidateRules: simCandidateRules()}); } catch {
+    release();
+    if (status) status.textContent = "계산을 시작하지 못했어요.";
+    renderLineupEditor();
+  }
 }
 
 /* "다른 팀 찾기": re-search the whole team using the owned-V or full-dex-V projection. */
@@ -1430,13 +1436,17 @@ function lineupStartSearch(source = lineupState.searchSource) {
   };
   // v0.5.6 (issue #76): 내 보유 V 탐색은 본 비교처럼 보유 개체의 메가진화 폼
   // 후보(formCandidates + megaInventory)를 함께 평가한다(전체 도감 V는 풀에 이미 포함).
-  worker.postMessage({kind: owned ? "elite-rank-five" : "elite-rank-five-all", requestId,
+  try { worker.postMessage({kind: owned ? "elite-rank-five" : "elite-rank-five-all", requestId,
     candidates: pool, threat: context.threat, keepRank: poolSource === "owned",
     screen: {...context.screen, currentTeam: [], includeMega: simSettings.includeMega !== false,
       megaInventory: owned ? lineupMegaInventory() : null,
       excludeSpec: lineupExclusionSpec()},
     opponentTier: context.opponentStage ?? null, trials: simSettings.generalTrials, deep: true,
-    candidateRules: simCandidateRules()});
+    candidateRules: simCandidateRules()}); } catch {
+    release();
+    if (status) status.textContent = "팀 탐색을 시작하지 못했어요.";
+    renderLineupEditor();
+  }
 }
 
 function lineupOpenBlank() {

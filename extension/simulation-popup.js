@@ -50,21 +50,37 @@ function expeditionRunVisible(run = expeditionBackgroundRun) {
     (typeof expeditionTab !== "function" || expeditionTab() === "recommend") &&
     $("#theme")?.value === run.theme);
 }
-function showExpeditionBackgroundStatus(text = "") {
+// Each independent worker owns one entry. Finishing one must not clear the
+// collapsed indicator while a different worker is still running.
+const calculationActivities = new Map();
+let expeditionBackgroundNotice = "";
+function setCalculationActivity(key, detail, status = null) {
+  if (detail) calculationActivities.set(key, {detail, status});
+  else calculationActivities.delete(key);
+  refreshCalculationNotice();
+}
+function refreshCalculationNotice() {
   const notice = $("#exp-background-status");
-  const running = Boolean(expeditionBackgroundRun);
-  if (notice) {
-    notice.hidden = !text;
-    notice.textContent = text;
-    const state = String(running);
-    if (notice.dataset.running !== state) {
-      notice.dataset.running = state;
-      const collapse = $("#guide-collapse");
-      if (collapse) collapse.dataset.running = state;
-      if (typeof docked !== "undefined" && docked)
-        window.parent.postMessage({type: "pkc-dock-expedition-state", running}, dockParent);
-    }
+  const running = Boolean(expeditionBackgroundRun) || calculationActivities.size > 0;
+  if (!notice) return;
+  const messages = [expeditionRunVisible() ? "" : expeditionBackgroundNotice, ...[...calculationActivities.values()]
+    .filter(activity => !activity.status || activity.status.closest?.("[hidden]"))
+    .map(activity => activity.detail)].filter(Boolean);
+  const text = messages.join(" · ");
+  notice.hidden = !text;
+  if (notice.textContent !== text) notice.textContent = text;
+  const state = String(running);
+  if (notice.dataset.running !== state) {
+    notice.dataset.running = state;
+    const collapse = $("#guide-collapse");
+    if (collapse) collapse.dataset.running = state;
+    if (typeof docked !== "undefined" && docked)
+      window.parent.postMessage({type: "pkc-dock-expedition-state", running}, dockParent);
   }
+}
+function showExpeditionBackgroundStatus(text = "") {
+  expeditionBackgroundNotice = text;
+  refreshCalculationNotice();
 }
 function updateExpeditionBackgroundUi() {
   const run = expeditionBackgroundRun;
@@ -627,6 +643,7 @@ function stopSimulation() {
   expeditionWakeCleanup = null;
   simulationWorker?.terminate();
   simulationWorker = null;
+  if (typeof setCalculationActivity === "function") setCalculationActivity("simulation", null);
   if (typeof expeditionBackgroundRun !== "undefined") {
     expeditionBackgroundRun = null;
     showExpeditionBackgroundStatus();
@@ -1695,6 +1712,7 @@ function cancelExpeditionCurrent() {
   }
   expeditionCurrentState.running = false;
   expeditionCurrentState.progress = null;
+  if (typeof setCalculationActivity === "function") setCalculationActivity("expedition-current", null);
 }
 function reconcileExpeditionCurrent() {
   const snapshot = expeditionSnapshot();
@@ -2081,14 +2099,16 @@ function updateExpeditionCurrentStatus() {
     bar.hidden = !progress;
     if (progress) {
       bar.max = 2 * progress.total;
-      bar.value = progress.done + (progress.phase === "order" ? progress.total : 0);
+      bar.value = Math.min(bar.max * .99, progress.done + (progress.phase === "order" ? progress.total : 0));
     }
   }
   if (!status) return;
   if (progress) {
     const phase = progress.phase === "order" ? "순서 검증" : "현재 편성 계산";
     const slot = Number.isInteger(progress.bay) ? ` · ${progress.bay + 1}번 슬롯` : "";
-    status.textContent = `${phase} ${progress.done}/${progress.total}${slot}`;
+    const percent = progress.total > 0 ? Math.min(99, Math.floor((progress.done / progress.total + (progress.phase === "order" ? 1 : 0)) * 50)) : 0;
+    status.textContent = `${phase}${slot} · 전체 약 ${percent}%`;
+    if (typeof setCalculationActivity === "function") setCalculationActivity("expedition-current", "지하통로 · " + status.textContent, status);
     return;
   }
   if (!complete.length) {
@@ -2178,6 +2198,7 @@ function failExpeditionCurrent(message) {
   }
   state.running = false;
   state.progress = null;
+  if (typeof setCalculationActivity === "function") setCalculationActivity("expedition-current", null);
   if (expeditionCurrentWorker) {
     const worker = expeditionCurrentWorker;
     expeditionCurrentWorker = null;
@@ -2245,6 +2266,7 @@ function handleExpeditionCurrentMessage(worker, data) {
     }
     state.running = false;
     state.progress = null;
+    if (typeof setCalculationActivity === "function") setCalculationActivity("expedition-current", null);
     if (expeditionCurrentWorker === worker) {
       expeditionCurrentWorker = null;
       try { worker.terminate(); } catch {}
@@ -2964,7 +2986,10 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       backgroundRun.detail = detail;
       backgroundRun.fraction = progressFraction;
       updateExpeditionBackgroundUi();
-    } else status.textContent = detail;
+    } else {
+      status.textContent = detail;
+      if (typeof setCalculationActivity === "function") setCalculationActivity("simulation", detail, status);
+    }
     if (typeof inlineRunToken !== "undefined" && inlineRunToken && now - lastInlineUpdate >= 350) {
       lastInlineUpdate = now;
       reportInlineProgress(progressLabel, progressFraction, seconds);
@@ -3009,17 +3034,15 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       return fail();
     }
     if (data.searchProgress) {
-      const {stage, done, total, fraction, segment, segments} = data.searchProgress;
+      const {stage, fraction, segment, segments} = data.searchProgress;
       if (inputs.kind.startsWith("elite-rank-five") && segments > 1) {
         opponentProgress = "상대 " + (segment + 1) + "/" + segments;
       }
-      const expedition = isExpeditionSimulationKind(inputs.kind);
       if (Number.isFinite(fraction)) {
-        progressFraction = Math.max(progressFraction ?? 0, Math.min(expedition ? .99 : 1, fraction));
+        progressFraction = Math.max(progressFraction ?? 0, Math.min(.99, fraction));
         if (!backgroundRun || expeditionRunVisible(backgroundRun)) bar.value = progressFraction;
       }
-      const completed = inputs.kind === "elite-rank-five-custom" ? done : Math.min(done + 1, total);
-      progressLabel = total && !expedition ? `${stage} ${completed.toLocaleString("ko-KR")}/${total.toLocaleString("ko-KR")}` : stage;
+      progressLabel = stage;
       showElapsed();
       return;
     }
@@ -3070,8 +3093,10 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     console.warn("PokéCatch Guide / simulation worker", event?.message ?? event);
     if (worker === simulationWorker) fail();
   };
-  worker.postMessage({...workerPayload, requestId,
-    ...(resumable ? {expeditionResume: {groups: resumed?.groups ?? []}} : {})});
+  try {
+    worker.postMessage({...workerPayload, requestId,
+      ...(resumable ? {expeditionResume: {groups: resumed?.groups ?? []}} : {})});
+  } catch { fail(); }
 }
 
 function farmClearTime(seconds) {

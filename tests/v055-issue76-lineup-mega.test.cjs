@@ -554,7 +554,7 @@ test("⑤ 후보 풀 라디오(내 보유·내 보유 V·전체 도감 V)와 하
     assert.equal(state.starts.rulesIncludeMega, true);
     for (const row of state.starts.fillKinds) { assert.equal(row[0], true); assert.equal(row[1], true); }
     assert.ok(state.mid.status.includes("빈 자리 후보 평가"), state.mid.status);
-    assert.ok(state.mid.status.includes("2/10"), state.mid.status);
+    assert.ok(!state.mid.status.includes("2/10"), state.mid.status);
     assert.ok(state.mid.status.includes("25%"), state.mid.status);
     assert.equal(state.mid.progressHidden, false);
     assert.equal(state.mid.value, 0.25);
@@ -638,7 +638,7 @@ test("⑤ 진행률: 내 보유 V / 전체 도감 V 팀 탐색(다시 찾기) �
     assert.ok(state.immediate.poolIds.every(id => id !== 70801 || true));
     assert.equal(state.immediate.hasSpec, true);
     assert.equal(state.immediate.rulesIncludeMega, true);
-    assert.ok(state.mid.status.includes("4/20") && state.mid.status.includes("10%"), state.mid.status);
+    assert.ok(!state.mid.status.includes("4/20") && state.mid.status.includes("전체 약 10%"), state.mid.status);
     assert.equal(state.mid.hidden, false);
     assert.equal(state.mid.value, 0.1);
     assert.equal(state.failed.busy, null);
