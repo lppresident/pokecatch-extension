@@ -328,7 +328,7 @@ function render() {
   $("#status").textContent = "";
   if (placeDaycarePanel()) {
     $("#results").replaceChildren();
-    resetSimulation();
+    resetSimulation({preserveExpedition: true});
     return;
   }
   renderExpeditionStatus();
@@ -368,7 +368,7 @@ function render() {
   }
   $("#open-legends").setAttribute("aria-pressed", activeGuideTab === "legends");
   if (activeGuideTab !== "legends") $("#results").replaceChildren();
-  resetSimulation();
+  resetSimulation({preserveExpedition: true});
   if (expedition) restoreExpeditionSnapshot();
   renderExpeditionPreview(expedition ? game.expeditionPreview : null);
   renderAdventureRewards(game.adventureRewards);
@@ -415,9 +415,9 @@ function gameTabAllowed(tab) {
 
 function disconnectGame(statusText) {
   expeditionAutoArmed = false;
-  frozenExpedition = null;
+  if (!expeditionBackgroundRun) frozenExpedition = null;
   shinyTradePanel.update(null);
-  if (game) resetSimulation();
+  if (game) resetSimulation({preserveExpedition: true});
   game = null;
   liveNext = null;
   gameTab = null;
@@ -540,7 +540,7 @@ async function readGame(force) {
     const previousMode = mode;
     const previousBattleKey = game?.battleKey;
     const changed = !sameTab || next.contextKey !== game?.contextKey;
-    if (!sameTab) { savedRaid = null; expeditionAutoArmed = false; frozenExpedition = null; }
+    if (!sameTab) { savedRaid = null; expeditionAutoArmed = false; if (frozenExpedition?.tabId !== tab.id) frozenExpedition = null; }
     gameTab = tab;
     if (!sameTab) void loadSavedRaid(tab);
     if (next.screen?.mode === "daily-raid") {
@@ -650,6 +650,7 @@ async function simulateFromGame(growth = false) {
     return;
   }
   if (simulationWorker) {
+    if (expeditionBackgroundRun && !expeditionRunVisible()) return;
     if (mode === "expedition") expeditionAutoArmed = false;
     return clearSimulation();
   }

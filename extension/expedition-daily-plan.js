@@ -529,14 +529,21 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   // Mix actual optimizer leaders, coverage counters, and existing teams.
   const byId = new Map(entries.map(entry => [id(entry), entry]));
   const currentSlots = [], verifiedSlots = [], verifiedAlternatives = [];
+  const verifiedThemeSlots = new Map();
   const independentRequests=data.verifiedSearch || compareDepartureTimes ? known : now;
   for (const [index, request] of independentRequests.entries()) {
     report(0, index, independentRequests.length);
     yield;
     if (data.verifiedSearch) {
-      const slot = yield* slotTeamsTask({theme:request.theme}, entries.map(entry=>entry.mon),
-        data.dexEnd, level100, (stage, done, total)=>report(stage, index * total + done, independentRequests.length * total),
-        data.deep, data.autoSwitch, {miningStarts:data.includeMining ? starts : undefined});
+      // The independent search has no bay-specific inputs. Reuse the entire
+      // shortlist and verification when multiple departures share one theme.
+      let slot = verifiedThemeSlots.get(request.theme);
+      if (!slot) {
+        slot = yield* slotTeamsTask({theme:request.theme}, entries.map(entry=>entry.mon),
+          data.dexEnd, level100, (stage, done, total)=>report(stage, index * total + done, independentRequests.length * total),
+          data.deep, data.autoSwitch, {miningStarts:data.includeMining ? starts : undefined});
+        verifiedThemeSlots.set(request.theme, slot);
+      }
       if (!verifiedSamples.has(request.theme)) verifiedSamples.set(request.theme,new Map());
       for (const team of slot.teams) verifiedSamples.get(request.theme).set(team.team.join(","),team);
       const teams = [];
