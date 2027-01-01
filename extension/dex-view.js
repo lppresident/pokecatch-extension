@@ -63,17 +63,17 @@ function dexFamilyStatus(data, target) {
   });
 }
 
-// One currently unowned evolutionary family per card, regardless of dex history.
+// One family with no currently owned shiny individual per card, regardless of dex history.
 function dexMissingFamilies(data, species, dexLimit) {
   if (!Array.isArray(data.ownedDex)) return [];
-  const {familyOf} = globalThis.pokecatchDexFilters;
+  const {familyOf, shinyUnavailable} = globalThis.pokecatchDexFilters;
   const familyKey = id => familyOf(shinyDexData.formBase[id] ?? id);
   const ownedFamilies = new Set(data.ownedDex
-    .filter(row => Number(row.quantity ?? row.count) > 0)
+    .filter(row => Number(row.shiny ?? row.shinyCount) > 0)
     .map(row => familyKey(Number(row.id))));
   const representatives = new Map();
   for (const row of species) {
-    if (row.id > dexLimit) continue;
+    if (row.id > dexLimit || shinyUnavailable?.has(row.id)) continue;
     const key = familyKey(row.id);
     if (ownedFamilies.has(key)) continue;
     const previous = representatives.get(key);
@@ -275,7 +275,7 @@ function setupDexView(data) {
       const text = document.createElement("span");
       text.className = "dex-card-label";
       text.textContent = row.name;
-      const shinyOnly = ["shiny", "breedOwned", "evolveOwned", "breedMissing"].includes(mode) || (row.quantity > 0 && row.shiny === row.quantity);
+      const shinyOnly = ["shiny", "breedOwned", "evolveOwned", "breedMissing", "familyMissing"].includes(mode) || (row.quantity > 0 && row.shiny === row.quantity);
       if (row.shiny > 0 && !shinyOnly) {
         const shinyIcon = globalThis.pokemonIcons.icon(row.id, true);
         if (shinyIcon) icons.append(shinyIcon);
@@ -451,7 +451,7 @@ function setupDexView(data) {
         }
         return a.id - b.id;
       });
-    const scope = {owned: "현재 보유", normal: "일반 미등록", shiny: "이로치 미등록", breedOwned: "계열 미등록 · 이로치 보유", evolveOwned: "진화 미등록 · 이로치 보유", breedMissing: "계열 미등록 · 이로치 미보유", familyMissing: "가족 미보유", send: "보낼 후보", level100: "Lv.100 중복 보유", receive: "받을 후보 · Lv.100 미보유"}[mode];
+    const scope = {owned: "현재 보유", normal: "일반 미등록", shiny: "이로치 미등록", breedOwned: "계열 미등록 · 이로치 보유", evolveOwned: "진화 미등록 · 이로치 보유", breedMissing: "계열 미등록 · 이로치 미보유", familyMissing: "이로치 가족 미보유", send: "보낼 후보", level100: "Lv.100 중복 보유", receive: "받을 후보 · Lv.100 미보유"}[mode];
     const total = showMissing ? "" : " · 총 " + matches.reduce((sum, row) => sum + row.quantity, 0) + "마리";
     if (completion) {
       const left = regional.filter(({registered}) => !registered).length;

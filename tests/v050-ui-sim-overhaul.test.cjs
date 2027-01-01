@@ -590,9 +590,9 @@ test("제거된 비교 화면·Lv.100 가정·후보 필터·육성 비교 경�
 });
 
 /* ---------------- Safari 동기화 ---------------- */
-test("Safari 유저스크립트 v0.5.39: 새 모듈·7탭 마크업·CSS·버전 동기화", () => {
-  assert.ok(safari.includes("// @version      0.5.39"));
-  assert.ok(safari.includes('version: "0.5.39", site: "https://lppresident.github.io/pokecatch-extension"'));
+test("Safari 유저스크립트 v0.5.40: 새 모듈·7탭 마크업·CSS·버전 동기화", () => {
+  assert.ok(safari.includes("// @version      0.5.40"));
+  assert.ok(safari.includes('version: "0.5.40", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes("function safariSimulationWorker(safariSimulation);") || safari.includes("return safariSimulationWorker(safariSimulation);"));
   for (const [name, source] of [["sim-policy.js", policySrc], ["sim-settings.js", settingsSrc], ["simulation-common.js", read("extension/simulation-common.js")],
     ["rank-five-panel.js", rankPanel], ["fixed-simulator.js", fixedSrc], ["guide-navigation.js", navSrc],

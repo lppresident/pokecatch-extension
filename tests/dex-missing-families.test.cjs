@@ -24,17 +24,20 @@ test("families ignore all registration histories and show one lowest evolutionar
   assert.ok(result.has(1) && !result.has(2) && !result.has(3));
   assert.ok(result.has(172) && !result.has(25) && !result.has(26));
   assert.ok(result.has(133) && !result.has(134) && !result.has(700));
-  assert.ok(result.has(132));
+  assert.ok(!result.has(132));
   assert.deepEqual([...result],[...ids({ownedDex:[]})]);
   const early=ids(data,151);
   assert.ok(early.has(25) && !early.has(172) && !early.has(26));
   assert.ok([...early].every(id=>id<=151));
 });
-test("normal, shiny, evolved forms and megas all remove their whole family even across regions",()=>{
-  const result=ids({ownedDex:[{id:3,quantity:1,shiny:0},{id:700,quantity:1,shiny:1},{id:71811,quantity:1,shiny:1},{id:49301,quantity:1},{id:47901,quantity:1},{id:17201,quantity:1},{id:132,quantity:0}]});
-  for (const id of [1,133,179,493,479,172]) assert.ok(!result.has(id), "unexpected family "+id);
-  assert.ok(result.has(132));
-  assert.ok(!ids({ownedDex:[{id:172,quantity:1}]},151).has(25));
+test("only shiny ownership removes its whole family, including evolved forms, megas and other regions",()=>{
+  const result=ids({ownedDex:[{id:3,quantity:1,shiny:0},{id:700,quantity:1,shiny:1},{id:71811,quantity:1,shiny:1},{id:49301,quantity:1,shiny:1},{id:47901,quantity:1,shiny:1},{id:17201,quantity:1,shiny:1},{id:132,quantity:0}]});
+  assert.ok(result.has(1), "normal evolved member must not hide its shiny family");
+  for (const id of [133,179,493,479,172,132]) assert.ok(!result.has(id), "unexpected family "+id);
+  assert.ok(ids({ownedDex:[{id:172,quantity:1,shiny:0}]},151).has(25));
+  assert.ok(!ids({ownedDex:[{id:172,quantity:1,shiny:1}]},151).has(25));
+  assert.ok(ids({ownedDex:[{id:3,quantity:1,shiny:0}],registeredShinyDex:[1,2,3]}).has(1));
+  assert.ok(!ids({ownedDex:[{id:3,count:1,shinyCount:1}]}).has(1));
   assert.equal(ids({ownedDex:null}).size,0);
 });
 test("the family mode works without dex registration and updates after acquisition",()=>{
@@ -52,21 +55,23 @@ test("the family mode works without dex registration and updates after acquisiti
   ctx.update.show(false);
   const button=doc.getElementById("dex-family-missing"), count=doc.getElementById("dex-count");
   button.click();
-  assert.equal(button.getAttribute("aria-pressed"),"true");assert.equal(count.textContent,"가족 미보유 · 2종");
+  assert.equal(button.getAttribute("aria-pressed"),"true");assert.equal(count.textContent,"이로치 가족 미보유 · 2종");
   const query=doc.getElementById("dex-query");query.value="이상해꽃";query.dispatchEvent({type:"input",target:query});
-  assert.equal(count.textContent,"가족 미보유 · 1종");
+  assert.equal(count.textContent,"이로치 가족 미보유 · 1종");
   query.value="";query.dispatchEvent({type:"input",target:query});
   ctx.update({...data,ownedDex:[{id:2,quantity:1,shiny:0}]});
-  assert.equal(button.getAttribute("aria-pressed"),"true");assert.equal(count.textContent,"가족 미보유 · 1종");
+  assert.equal(count.textContent,"이로치 가족 미보유 · 2종");
+  ctx.update({...data,ownedDex:[{id:2,quantity:2,shiny:1}]});
+  assert.equal(button.getAttribute("aria-pressed"),"true");assert.equal(count.textContent,"이로치 가족 미보유 · 1종");
   doc.querySelectorAll("[data-dex-tier]")[0].click();
-  assert.equal(count.textContent,"가족 미보유 · 0종");
+  assert.equal(count.textContent,"이로치 가족 미보유 · 0종");
 });
 test("Chrome and Safari family algorithm, six buttons and split labels match; borrowed units don't count as owned",()=>{
   assert.equal(helper(src),helper(safari));
   const m=safari.match(/mountSafariGuide\(\{markup: ("(?:[^"\\]|\\.)*"), css: ("(?:[^"\\]|\\.)*")/);
   const markup=JSON.parse(m[1]), css=JSON.parse(m[2]);
   for (const html of [read("extension/popup.html"),markup]){
-    assert.match(html,/id="dex-family-missing"[^>]*><span>가족<\/span><span>미보유<\/span>/);
+    assert.match(html,/id="dex-family-missing"[^>]*><span>이로치<\/span><span>가족 미보유<\/span>/);
     assert.match(html,/id="dex-shiny-missing"[^>]*><span>이로치<\/span><span>미등록<\/span>/);
   }
   for (const styles of [read("extension/popup.css"),css]){
