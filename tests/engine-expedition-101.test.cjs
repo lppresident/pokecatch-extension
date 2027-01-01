@@ -141,3 +141,43 @@ test("interrupted expedition samples resume from their saved prefix without reru
   assert.equal(result.changedCalls, 5, "different stats do not reuse samples");
   assert.deepEqual(plain(result.actual), plain(result.expected));
 });
+
+test("status-only conditional attack memoization matches exact selection at every relevant HP and status", () => {
+  const result = vm.runInContext(`(() => {
+    const attacker = fighter(expeditionBaselineMon(6)), defender = fighter(expeditionBaselineMon(9));
+    // Synthetic learned move sets isolate discrete/status and continuous HP rules.
+    const states = [null,"burn","poison","paralysis","sleep","freeze"];
+    const actor = {unit:attacker,hp:attacker.hp,state:{effect:null}};
+    const target = {unit:defender,hp:defender.hp,state:{effect:null}};
+    let checked = 0;
+    for (const moves of [
+      [["normal","atk",70,1,"facade"],["water","spa",65,1,"brine"],["fire","spa",90,1,"flamethrower"]],
+      [["fire","spa",150,1,"eruption"],["fire","spa",90,1,"flamethrower"]],
+    ]) {
+      const unit = {...attacker,moves};
+      actor.unit = unit;
+      for (const a of states) for (const b of states) for (const fraction of [1,.8,.5,.49,.1]) {
+        actor.state.effect = a; target.state.effect = b;
+        actor.hp = Math.max(1,Math.floor(attacker.hp*fraction));
+        target.hp = Math.max(1,Math.floor(defender.hp*fraction));
+        const actual = undergroundConditionalAttack(actor,target);
+        const expected = bestAttack(actor.unit,target.unit,1,currentCombatEffects(actor,target));
+        if (JSON.stringify(actual)!==JSON.stringify(expected)) return {error:[a,b,fraction,actual,expected]};
+        checked++;
+      }
+    }
+    return {checked};
+  })()`,context);
+  assert.equal(result.error,undefined);
+  assert.equal(result.checked,360);
+});
+test("final verification reports individual completed samples rather than only completed teams", () => {
+  const result = vm.runInContext(`(() => {
+    const progress=[];
+    const output=pkcDrainTask(expeditionCachedSampleTask(new Map(), ["dark",151,1,true],
+      (seed)=>seed, [1,2,3], [], 25, 0, undefined, done=>progress.push(done)));
+    return {progress,mean:output.mean};
+  })()`,context);
+  assert.deepEqual(plain(result.progress),[0,0,10,20,25]);
+  assert.equal(result.mean,12);
+});

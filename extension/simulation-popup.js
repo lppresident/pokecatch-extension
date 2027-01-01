@@ -63,6 +63,7 @@ function updateExpeditionBackgroundUi() {
     $("#sim-status").textContent = run.detail;
     $("#sim-progress").hidden = false;
     if (run.fraction != null) $("#sim-progress").value = run.fraction;
+    else $("#sim-progress").removeAttribute("value");
   } else if (mode !== "farm" && !(mode === "expedition" && typeof expeditionTab === "function" && expeditionTab() === "current")) {
     $("#simulate").textContent = "지하통로 계산 중";
   }
@@ -2941,7 +2942,9 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     const now = performance.now();
     const seconds = Math.floor((now - startedAt) / 1000);
     const operation = automatic ? "자동 갱신" : "심층 탐색";
-    const percent = progressFraction === null ? "" : "전체 약 " + Math.min(99, Math.floor(progressFraction * 100)) + "%";
+    const percent = progressFraction === null ? "" : isExpeditionSimulationKind(inputs.kind)
+      ? "현재 단계 " + Math.min(100, Math.floor(progressFraction * 100)) + "%"
+      : "전체 약 " + Math.min(99, Math.floor(progressFraction * 100)) + "%";
     const checkpointNote = resumable ? storageBlocked ? "중간 저장 공간 부족" :
       savedSamples ? (resumed ? "이어서 계산 · " : "") + "중간 저장 " + savedSamples.toLocaleString("ko-KR") + "표본" : "" : "";
     const detail = [opponentProgress || operation, progressLabel, percent, seconds + "초 경과", checkpointNote].filter(Boolean).join(" · ");
@@ -2998,11 +3001,17 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       if (inputs.kind.startsWith("elite-rank-five") && segments > 1) {
         opponentProgress = "상대 " + (segment + 1) + "/" + segments;
       }
-      if (Number.isFinite(fraction)) {
+      if (isExpeditionSimulationKind(inputs.kind)) {
+        progressFraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : null;
+        if (!backgroundRun || expeditionRunVisible(backgroundRun)) {
+          if (progressFraction === null) bar.removeAttribute("value");
+          else bar.value = progressFraction;
+        }
+      } else if (Number.isFinite(fraction)) {
         progressFraction = Math.max(progressFraction ?? 0, Math.min(1, fraction));
         if (!backgroundRun || expeditionRunVisible(backgroundRun)) bar.value = progressFraction;
       }
-      const completed = inputs.kind === "elite-rank-five-custom" ? done : Math.min(done + 1, total);
+      const completed = inputs.kind === "elite-rank-five-custom" || isExpeditionSimulationKind(inputs.kind) ? done : Math.min(done + 1, total);
       progressLabel = total ? `${stage} ${completed.toLocaleString("ko-KR")}/${total.toLocaleString("ko-KR")}` : stage;
       showElapsed();
       return;
