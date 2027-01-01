@@ -120,7 +120,7 @@ function watchSupplementalInfo(doc, storage) {
   for (const [feature, watch] of Object.entries({
     expedition: watchExpeditionDetail, teamXp: watchTeamXpProgress,
     daycareXp: () => watchDaycareXpRecommendation(doc, () => candyRatio, () => trainingPreferences),
-    pcTaste: () => watchPcTasteFilter(doc, () => pcBorder), dexStatus: watchDexRegistration,
+    pcTaste: () => watchPcTasteBorder(doc, () => pcBorder), dexStatus: watchDexRegistration,
   })) {
     let stop;
     observeSupplementalInfo(storage, feature, enabled => {

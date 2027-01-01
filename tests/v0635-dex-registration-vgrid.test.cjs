@@ -8,7 +8,7 @@ const root = path.join(__dirname, "..");
 // Game v0.6.35 (app.443c0fff1a.js) replaced #dex-regions .dex-grid with VGrid:
 // 4-row absolute .vg-block rows whose tops are fixed from the un-badged .dex-cell
 // height, so dex-registration must overlay badges without changing layout height,
-// observe mounted blocks, and dim filtered cells in place instead of display:none.
+// observe mounted blocks, and leave native layout and filtering untouched.
 const source = fs.readFileSync(path.join(root, "extension/dex-registration.js"), "utf8");
 const safari = fs.readFileSync(path.join(root, "downloads/pokecatch-guide-safari.user.js"), "utf8");
 const styleStart = source.indexOf("style.textContent = `");
@@ -18,16 +18,11 @@ test("dex-registration overlays badges without changing .dex-cell height", () =>
   const registration = style.slice(style.indexOf("[data-pkc-dex-registration] {"), style.indexOf("[data-pkc-dex-registration] > span"));
   assert.ok(registration.includes("position: absolute"));
   assert.ok(!registration.includes("margin-top"));
-  const level = style.slice(style.indexOf("[data-pkc-dex-level] {"), style.indexOf("@media"));
-  assert.ok(level.includes("position: absolute"));
-  assert.ok(level.includes("overflow: hidden"));
-  assert.ok(!style.includes("opacity: .18"), "guide filters no longer dim cells in place");
+  assert.ok(registration.includes("pointer-events: none"));
   assert.ok(!style.includes("data-pkc-dex-filtered"));
-  assert.ok(style.includes("#dex-regions[data-pkc-dex-compact-source] { display: none !important; }"));
-  assert.ok(style.includes(".pkc-cg-dex-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));"));
+  assert.ok(!style.includes("data-pkc-dex-compact-source"));
+  assert.ok(!style.includes(".pkc-cg-dex-grid"));
   assert.ok(style.includes("@media (max-width: 640px)"));
-  assert.ok(style.includes("#dex-regions .dex-cell:has(> [data-pkc-dex-level]) > [data-pkc-dex-registration],"));
-  assert.ok(style.includes(".pkc-cg-dex-cell:has(> [data-pkc-dex-level]) > [data-pkc-dex-registration] { display: none; }"));
 });
 
 test("dex-registration watches VGrid block mutations only while the Pokedex is active", () => {
@@ -60,6 +55,6 @@ test("readDexRegistration accepts packed and unpacked save entries", () => {
 test("Safari userscript carries the same dex-registration source", () => {
   const body = source.replace('"use strict";\n\n', "");
   assert.ok(safari.includes(body), "Safari dex-registration block is out of sync");
-  assert.ok(safari.includes("data-pkc-dex-compact-source"));
+  assert.ok(!safari.includes("data-pkc-dex-compact-source"));
   assert.ok(!safari.includes("data-pkc-dex-filtered"));
 });
