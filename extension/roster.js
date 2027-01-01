@@ -1879,7 +1879,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
   const owned = new Map();
   const countedOwned = new Set();
   function countOwned(uid, id, extras) {
-    if (typeof uid !== "string" || !Number.isSafeInteger(id) || id < 1 || countedOwned.has(uid)) return;
+    if (typeof uid !== "string" || uid.startsWith("f:") || extras?.lent || !Number.isSafeInteger(id) || id < 1 || countedOwned.has(uid)) return;
     countedOwned.add(uid);
     const count = owned.get(id) ?? {id, quantity: 0, shiny: 0};
     count.quantity++;

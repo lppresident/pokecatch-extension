@@ -64,7 +64,7 @@ test("Chrome and Safari share grid renderer and CSS, no game VGrid hook remains"
     const end=i+1<markers.length?css.indexOf(markers[i+1]):css.indexOf("/* Chrome desktop:");
     assert.ok(start>=0 && embedded.includes(css.slice(start,end).trim()), markers[i]);
   }
-  assert.match(css,/#dex-list > \.dex-modes \{ grid-template-columns: repeat\(5,/);
+  assert.match(css,/#dex-list > \.dex-modes \{ grid-template-columns: repeat\(6,/);
   for(const grade of [0,1,2]) assert.ok(css.includes('data-rarity="'+grade+'"'));
   const manifest=read("extension/manifest.json");
   assert.ok(!manifest.includes("dex-vgrid-main"));

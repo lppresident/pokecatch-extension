@@ -49,9 +49,9 @@ test("boss search directly selects one result, independently of region", () => {
   assert.equal(doc.getElementById("fixed-stage-row").hidden,true);
 
 });
-test("Chrome and Safari share the five dex modes, six rarity toggles, and trade gear options",()=>{
+test("Chrome and Safari share the six dex modes, six rarity toggles, and trade gear options",()=>{
   for (const html of [markup,safariMarkup]) {
-    for (const id of ["dex-shiny-missing","dex-breed-owned","dex-evolve-owned","dex-breed-missing","dex-completion"]) assert.ok(html.includes('id="'+id+'"'));
+    for (const id of ["dex-shiny-missing","dex-breed-owned","dex-evolve-owned","dex-breed-missing","dex-family-missing","dex-completion"]) assert.ok(html.includes('id="'+id+'"'));
     for (const id of ["dex-owned","dex-missing","dex-send","dex-receive","dex-level100","fixed-boss-group"]) assert.ok(!html.includes('id="'+id+'"'));
     assert.deepEqual([...html.matchAll(/data-dex-tier="(\d)"/g)].map(m=>m[1]),["0","1","2","3","4","5"]);
     const settings = html.slice(html.indexOf('id="shiny-trade-settings"'),html.indexOf("</details>",html.indexOf('id="shiny-trade-settings"')));

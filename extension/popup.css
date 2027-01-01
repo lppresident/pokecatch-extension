@@ -828,8 +828,9 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 #boss-picker-results > button[aria-selected="true"] { color: var(--amber); border-color: var(--amber); }
 #boss-picker-results > p { grid-column: 1/-1; }
 #fixed-boss-count { font-size: 11px; color: var(--muted); }
-#dex-list > .dex-modes { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 3px; }
-#dex-list > .dex-modes > button { min-height: 27px; font-size: 11px; padding: 3px 1px; }
+#dex-list > .dex-modes { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px; }
+#dex-list > .dex-modes > button { min-height: 35px; font-size: 11px; padding: 3px 1px; }
+#dex-list > .dex-modes > button > span { display: block; white-space: nowrap; }
 #dex-list > #dex-tier { grid-column: 1/-1; min-height: 0; padding: 0; }
 #dex-tier-status { display: block; font-size: 10px; margin-bottom: 2px; }
 .dex-tier-chips { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px; }

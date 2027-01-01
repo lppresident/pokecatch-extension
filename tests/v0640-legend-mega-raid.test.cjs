@@ -353,6 +353,6 @@ test("Safari 유저스크립트: 새 모듈·마크업·CSS·popup 변경을 모
   // 모듈은 Safari 안에서도 popup 본문(renderEventRules)보다 먼저 정의된다.
   assert.ok(safari.indexOf("const legendMegaRaidPanel = (() => {") < safari.indexOf("function renderEventRules()"));
   // 버전은 v0.5.20 그대로(범프 없음).
-  assert.match(safari, /^\/\/ @version\s+0\.5\.38\s*$/m);
+  assert.match(safari, /^\/\/ @version\s+0\.5\.39\s*$/m);
   assert.ok(popup.includes("legendMegaRaidRuleLine(screen, mode)"));
 });
