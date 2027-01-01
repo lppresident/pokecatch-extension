@@ -44,14 +44,15 @@ function dexFamilyStatus(data, target) {
     const stock = owned.get(row.id) ?? {normal: 0, shiny: 0};
     const normalRegistered = normal ? normal.has(row.id) || stock.normal > 0 : stock.normal > 0 ? true : null;
     const shinyRegistered = shiny ? shiny.has(row.id) : stock.shiny > 0 ? true : null;
-    const available = !(shinyUnavailable?.has(row.id));
+    // Bonus-dex membership is authoritative for shiny display; trade exclusions are separate.
+    const available = shinyBonusSpecies.has(row.id) || !(shinyUnavailable?.has(row.id));
     const unlocked = !Number.isFinite(data.dexEnd) || row.id <= data.dexEnd;
     const evolution = shinyRegistered === false && available && ownedShinies.find(source => reachable.get(source.id).has(row.id));
     const breeding = shinyRegistered === false && available && !evolution && ownedShinies.find(source =>
       source.id !== row.id && shinyDexReachable(source.id, graph.family).has(row.id));
     const rawGrade = rarity[row.id];
     const grade = Number.isInteger(rawGrade) && rawGrade >= 0 && rawGrade <= 5 ? rawGrade : undefined;
-    const tradable = shinyRegistered === false && available && unlocked && !gameData.dex[row.id]?.legendary
+    const tradable = shinyRegistered === false && available && !shinyUnavailable?.has(row.id) && unlocked && !gameData.dex[row.id]?.legendary
       && Number.isInteger(grade) && grade >= 0 && grade <= 2
       && !shinyTradeData.oneOnly?.includes(row.id)
       && (!shinyTradeData.quests?.includes(row.id) ||
@@ -63,17 +64,17 @@ function dexFamilyStatus(data, target) {
   });
 }
 
-// One family with no currently owned shiny individual per card, regardless of dex history.
+// One ability-bonus dex family with no currently owned shiny individual per card.
 function dexMissingFamilies(data, species, dexLimit) {
   if (!Array.isArray(data.ownedDex)) return [];
-  const {familyOf, shinyUnavailable} = globalThis.pokecatchDexFilters;
+  const {familyOf} = globalThis.pokecatchDexFilters;
   const familyKey = id => familyOf(shinyDexData.formBase[id] ?? id);
   const ownedFamilies = new Set(data.ownedDex
     .filter(row => Number(row.shiny ?? row.shinyCount) > 0)
     .map(row => familyKey(Number(row.id))));
   const representatives = new Map();
   for (const row of species) {
-    if (row.id > dexLimit || shinyUnavailable?.has(row.id)) continue;
+    if (row.id > dexLimit || !shinyBonusSpecies.has(row.id)) continue;
     const key = familyKey(row.id);
     if (ownedFamilies.has(key)) continue;
     const previous = representatives.get(key);
