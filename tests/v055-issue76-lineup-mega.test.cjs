@@ -369,9 +369,9 @@ test("③ 현재 화면(elite 정확 계산)과 lineup-fill 이 같은 조합을
   const exactRun = w.runTask(w.run("JSON.parse(JSON.stringify(__exactData))"));
   assert.equal(exactRun.error, undefined, exactRun.message);
   const exact = exactRun.result.scenario.best;
-  assert.equal(exact.bossHp, 17291); // v0.6.40: ELITE.BASE.hp 2.7 + rebalanced ELITE_ADJ/ELITE_CHROMA
+  assert.equal(exact.bossHp, 17291); // v0.6.40: ELITE.BASE.hp 2.7 + rebalanced ELITE_ADJ/ELITE_CHROMA (v0.6.41 only lowered attack -> 500/500)
   assert.equal(exact.trials, 500);
-  assert.ok(exact.wins === 455, "디버그 JSON 추천 조합(455/500)과 다르다: " + JSON.stringify(exact));
+  assert.ok(exact.wins === 500, "디버그 JSON 추천 조합(500/500)과 다르다: " + JSON.stringify(exact));
   // "빈 자리 조합 탐색": 고정 5자리 + 빈 자리 1 (slot 2). 채우기 풀에는
   //  - 별도로 보유한 메가야도란(이로치 +12%, 포록 없음 → 89.0%)
   //  - 보유 야도란 80 (이로치 +16%, 포록 spa) → slowbronite 로 메가야도란 진화 폼 후보(99.6%)
@@ -406,7 +406,9 @@ test("③ 현재 화면(elite 정확 계산)과 lineup-fill 이 같은 조합을
   // 별도 보유 메가야도란(+12%, 포록 없음)은 이 조합보다 낮게 나와야 한다.
   const captured = combos.find(c => c.fillSpecies[0] === 70801 && c.fillForms[0] === null);
   assert.ok(captured, "별도 보유 메가야도란도 후보로 평가돼야 한다");
-  assert.ok(captured.wins < top.wins, "보유 메가야도란과 진화 폼의 차이가 사라졌다");
+  // v0.6.41: 색이 다른 보스 공격력이 내려가 둘 다 500/500 이 된다 — 동률이면 클리어 시간으로 우위를 확인한다.
+  assert.ok(captured.wins <= top.wins, "보유 메가야도란이 진화 폼보다 높은 승률이면 안 된다");
+  assert.ok(captured.wins < top.wins || captured.clearSeconds > top.clearSeconds, "보유 메가야도란과 진화 폼의 차이가 사라졌다");
 });
 
 /* ---------------- ④ 디버그 JSON extensionVersion ---------------- */

@@ -10,7 +10,7 @@ const boardJs = fs.readFileSync(path.join(root, "guide-board.js"), "utf8");
 const boardCss = fs.readFileSync(path.join(root, "guide-board.css"), "utf8");
 
 // v0.4.102: 디스코드 @destryyy 최신 공략 8종 게시 + 공략 게시판 정리.
-// 패치 카드 22건은 맨 위 #guide-update-notes 접이식(기본 닫힘) 안에, 공략 카드 20개는 그 아래에.
+// 패치 카드 23건은 맨 위 #guide-update-notes 접이식(기본 닫힘) 안에, 공략 카드 22개는 그 아래에.
 // 상단 .gb-feature 배너는 제거.
 
 const NEW_CARDS = [
@@ -24,13 +24,15 @@ const NEW_CARDS = [
   ["guide-candy-rankup", "training", "candy-rankup-v0633.webp"],
 ];
 const PATCH_IDS = [
-  "guide-patch-06401", "guide-patch-0640", "guide-patch-06354", "guide-patch-06353", "guide-patch-06352", "guide-patch-06351", "guide-patch-notes",
+  "guide-patch-0641", "guide-patch-06401", "guide-patch-0640", "guide-patch-06354", "guide-patch-06353", "guide-patch-06352", "guide-patch-06351", "guide-patch-notes",
   "guide-patch-0635", "guide-patch-06342", "guide-patch-06341", "guide-patch-0634",
   "guide-patch-06332", "guide-patch-06331", "guide-patch-0633", "guide-patch-0632",
   "guide-patch-06313", "guide-patch-06312", "guide-patch-06230", "guide-patch-06292",
   "guide-patch-market", "guide-patch-mega", "guide-patch-activities",
 ];
 const GUIDE_IDS = [
+  "guide-rare-uncommon-1231",
+  "guide-daycare-supports-1231",
   "guide-arceus-raid-1230",
   "guide-daycare-supports-1230",
   "guide-slaking-nerf-1230",
@@ -70,7 +72,7 @@ test("guide board starts with the update-notes fold and lists guide cards after 
   assert.ok(postsHtml.slice(firstDetails, firstDetails + 200).includes('id="guide-update-notes"'), "update-notes fold must be the first card");
   assert.ok(postsHtml.slice(firstDetails, firstDetails + 200).includes('data-guide-category="patch"'));
   assert.ok(!postsHtml.slice(firstDetails, firstDetails + 400).includes(" open"), "fold must start closed");
-  // 공략 카드 20개가 접이식 뒤에 최신순으로 온다(12/31 @destryyy 새 가이드 3종이 맨 위).
+  // 공략 카드 22개가 접이식 뒤에 최신순으로 온다(1/1 @destryyy 갱신본 2종이 맨 위).
   const order = [];
   let pos = 0;
   while (true) {
@@ -83,26 +85,28 @@ test("guide board starts with the update-notes fold and lists guide cards after 
   assert.deepEqual(order, GUIDE_IDS);
   // 공략 카드 중 patch 카테고리는 없다.
   assert.equal((guidePart.match(/data-guide-category="patch"/g) || []).length, 0);
-  assert.equal((guidePart.match(/data-guide-category="/g) || []).length, 20);
+  assert.equal((guidePart.match(/data-guide-category="/g) || []).length, 22);
 });
 
-test("all 22 patch cards stay inside #guide-update-notes as nested patch details", () => {
-  assert.equal((updateBlock.match(/data-guide-category="patch"/g) || []).length, 23, "outer + 22 patch cards");
+test("all 23 patch cards stay inside #guide-update-notes as nested patch details", () => {
+  assert.equal((updateBlock.match(/data-guide-category="patch"/g) || []).length, 24, "outer + 23 patch cards");
   for (const id of PATCH_IDS) {
     assert.ok(updateBlock.includes('id="' + id + '"'), "missing inside fold: " + id);
   }
   assert.ok(postsHtml.includes("새 패치 카드는 이 #guide-update-notes 안 맨 위"));
-  assert.ok(updateBlock.includes("패치 카드 22건"));
-  // 접이식 안 맨 위는 최신 패치 카드 #guide-patch-06401, 그다음 #guide-patch-0640·#guide-patch-06354·#guide-patch-06353, 그 뒤가 공식 업데이트 내역 카드 #guide-patch-notes다.
+  assert.ok(updateBlock.includes("패치 카드 23건"));
+  // 접이식 안 맨 위는 최신 패치 카드 #guide-patch-0641, 그다음 #guide-patch-06401·#guide-patch-0640·#guide-patch-06354, 그 뒤가 공식 업데이트 내역 카드 #guide-patch-notes다.
   const notesAt = updateBlock.indexOf('id="guide-patch-notes"');
   const firstInner = updateBlock.indexOf('<details class="gb-post"', updateBlock.indexOf('class="gb-body gb-update-list"'));
-  assert.equal(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-06401"), true);
+  assert.equal(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-0641"), true);
   const secondInner = updateBlock.indexOf('<details class="gb-post"', firstInner + 20);
-  assert.equal(updateBlock.slice(secondInner, secondInner + 120).includes("guide-patch-0640"), true);
+  assert.equal(updateBlock.slice(secondInner, secondInner + 120).includes("guide-patch-06401"), true);
   const thirdInner = updateBlock.indexOf('<details class="gb-post"', secondInner + 20);
-  assert.equal(updateBlock.slice(thirdInner, thirdInner + 120).includes("guide-patch-06354"), true);
+  assert.equal(updateBlock.slice(thirdInner, thirdInner + 120).includes("guide-patch-0640"), true);
   const fourthInner = updateBlock.indexOf('<details class="gb-post"', thirdInner + 20);
-  assert.equal(updateBlock.slice(fourthInner, fourthInner + 120).includes("guide-patch-06353"), true);
+  assert.equal(updateBlock.slice(fourthInner, fourthInner + 120).includes("guide-patch-06354"), true);
+  const fifthInner = updateBlock.indexOf('<details class="gb-post"', fourthInner + 20);
+  assert.equal(updateBlock.slice(fifthInner, fifthInner + 120).includes("guide-patch-06353"), true);
   assert.ok(notesAt > 0 && notesAt > firstInner);
 });
 
@@ -316,5 +320,5 @@ test("sources section lists the 12/26~28 renewals and marks the v0.6.01 original
     assert.ok(fs.existsSync(path.join(root, "assets/guide-1208", old)));
   }
   assert.ok(src.includes("@destryyy"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.30");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.31");
 });

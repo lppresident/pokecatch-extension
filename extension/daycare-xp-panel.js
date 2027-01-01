@@ -235,13 +235,13 @@ function renderDaycareSupportCard(doc, analysis) {
   if (support?.juiceBonus > 0) sideEffects.push(`열매 효과 +${Math.round(support.juiceBonus * 100)}%`);
   if (support?.moneyPerHour > 0) sideEffects.push(`돈 ${daycareXpNumberFormat.format(support.moneyPerHour)}₽/h`);
   if (support?.awayHours > 0) sideEffects.push(`오프라인 ${8 + support.awayHours}시간`);
-  if (support?.hasDitto) sideEffects.push(`메타몽 → 알 낳기${support.dittoShiny ? ` (색다른 알 ×${support.shinyDittoMult})` : ""}`);
+  if (support?.hasDitto) sideEffects.push(`메타몽 ${support.dittoFromSlot ? "전용 자리" : "도우미"} → 알 낳기${support.dittoShiny ? ` (색다른 알 ×${support.shinyDittoMult})` : ""}`);
   if (support?.spare) sideEffects.push(`가방 열매 자동 ${support.spare.minutes}분마다`);
-  if (support?.wish) sideEffects.push("지라치 소원 24시간");
   if (support?.lift) sideEffects.push("비크티니 랭크 +1");
   if (support?.polish) sideEffects.push("디안시 원석 희귀도 +1단계");
   if (sideEffects.length) card.append(daycareXpLine(doc, `다른 효과 · ${sideEffects.join(" · ")}`));
-  card.append(daycareXpLine(doc, "한번 놓은 도우미는 6시간 고정 · 같은 효과는 한 번만(경험치·돈·사탕류·원석·열매 찾기는 두 자리) · 도우미는 경험치를 받지 않아요."));
+  card.append(daycareXpLine(doc, "언제든 교체 가능(찾던 열매는 처음부터) · 색다른 메타몽·부화·아기 레벨·비크티니·디안시는 4시간 고정 · 같은 효과는 한 번만(경험치·돈·사탕류·원석·열매 찾기는 두 자리) · 도우미는 경험치를 받지 않아요."));
+  card.append(daycareXpLine(doc, "메타몽은 도우미 자리가 아닌 전용 자리에서 알을 낳아요(도우미 자리를 쓰지 않음) · 지라치는 이제 도우미가 아니라 하루 1회 화면을 날아다니며 터치하면 소원을 들어줘요(랭크 IV+ 색다른 포켓몬 가능)."));
   if (analysis.helperCandidates?.length) {
     const details = daycareXpEl(doc, "details", {class: "daycare-candidates"});
     details.append(daycareXpEl(doc, "summary", {text: `PC 도우미 후보 ${analysis.helperCandidates.length}마리`}));
@@ -261,8 +261,8 @@ function renderDaycareEggCard(doc, analysis) {
   card.append(daycareXpEl(doc, "h3", {text: "알 · 부화"}));
   if (!egg) return card;
   card.append(daycareXpLine(doc, `알 자리 ${egg.count}/${egg.capacity} · 알 낳기 ` + (egg.ditto
-    ? `도우미 메타몽 O → ${egg.layMinutes}분마다 1개(하루 최대 ${daycareXpFormatXp(egg.layPerDay)}개, 알 자리가 남아 있을 때만)`
-    : "도우미 자리에 메타몽이 있어야 해요"), "daycare-plan-line"));
+    ? `메타몽 O → ${egg.layMinutes}분마다 1개(하루 최대 ${daycareXpFormatXp(egg.layPerDay)}개, 알 자리가 남아 있을 때만)`
+    : "메타몽 전용 자리에 메타몽을 둬야 해요"), "daycare-plan-line"));
   card.append(daycareXpLine(doc, `부화 ${daycareFormatMinutes(egg.hatchMinutes)}${egg.hatchMinutes < P.hatchMin ? " (부화 도우미)" : ""} · 두 알 ${egg.twoPercent}%`));
   if (egg.babyLevel > 0) card.append(daycareXpLine(doc, `아기 부화 레벨 Lv.${egg.babyLevel} (기본 Lv.${P.eggLevel})`));
   const parts = ["기본 1/512", "색다른 부모 1/16"];
@@ -521,10 +521,10 @@ function renderDaycareXp(snapshot, options = {}) {
     ...(buddy.uid && buddy.id ? [`파트너 마일스톤 1회당 ${daycareXpFormatXp(buddy.milestoneXp)} XP`] : []),
     ...(buddy.active && buddy.pcWaiting ? ["PC 대기 파트너의 KO 마일스톤 지급은 코드상 기준이며 실측 전이에요."] : []),
     "지급 공식(v0.6.40): 맡긴 자리 1개가 5분마다 정산 1회 → 같은 가족·상한 미달 수신자 N명에게 round(3·B(수신자 L)·z·(1+도우미 경험치 배율)/N) XP. z는 색다른 입소 5, 일반 1 (10→5로 변경). 받는 개체가 색다른 것은 지급량에 영향 없어요.",
-    "도우미(sup:1)는 맡긴 자리와 별개인 도우미 자리(최대 2)를 써요. 도우미는 경험치를 받지 않고, 한번 놓으면 6시간 고정(지라치는 소원 뒤 24시간). 경험치 도우미 합계는 색다른 입소 지급량에 곱하고, 타입 도우미는 입소 개체 타입이 겹칠 때만 적용돼요.",
+    "도우미(sup:1)는 맡긴 자리와 별개인 도우미 자리(최대 2)를 써요. 도우미는 경험치를 받지 않아요. v0.6.41: 언제든 교체할 수 있고(찾던 열매는 처음부터 다시), 색다른 메타몽·부화·아기 레벨·비크티니·디안시만 4시간 고정이에요. 메타몽은 전용 자리(lay:1)에 둬요 — 도우미 자리를 쓰지 않아요. 경험치 도우미 합계는 색다른 입소 지급량에 곱하고, 타입 도우미는 입소 개체 타입이 겹칠 때만 적용돼요.",
     "키우미집 레벨 포인트: 맡긴 포켓몬 5분 사탕 1회당 +1(한 마리 시간당 12) · 나무열매 주기×4(오랭 20·복슝 60·자뭉 120) · 알 부화 +250. 문턱 60/800/2,500/6,000/13,000/25,000/44,000점에서 자리가 열려요(맡긴 4·알 4·도우미 2). 첫 실행 때 지금까지 부화한 알×500과 예전에 산 자리가 일괄 반영돼요.",
-    "알 낳기는 도우미 자리에 메타몽이 있을 때 240분(4시간)마다 1개(알 자리가 남아 있을 때). 부화 270분(4h30m), 럭키·핑복·해피너스 도우미면 210~265분. 같은 도우미로 두 알 확률 5~25%.",
-    "색다른 알 확률 = 기본 1/512 → 색다른 부모 1/16 → ×루베열매(알당 ×2, 최대 4) → ×색다른 메타몽(1.03~1.30). 오프라인 상한은 8시간, 세레비 도우미가 있으면 16시간이에요.",
+    "알 낳기는 메타몽 전용 자리에 메타몽이 있을 때(또는 색다른 메타몽이 도우미일 때) 240분(4시간)마다 1개(알 자리가 남아 있을 때). 부화 270분(4h30m), 럭키·핑복·해피너스 도우미면 210~260분. 같은 도우미로 두 알 확률 10~25%.",
+    "색다른 알 확률 = 기본 1/512 → 색다른 부모 1/16 → ×루베열매(알당 ×2, 최대 4) → ×색다른 메타몽(1.05~1.30). 오프라인 상한은 8시간, 세레비 도우미가 있으면 16시간이에요.",
     "PC→키우미집 이동은 수신 인원 N을 바꾸지 않아요 (이미 수신 풀 PC+모험팀+키우미집+지하통로에 포함). 입소로 달라지는 건 생산자가 되는 것과 팀·사탕 사용에서 빠지는 것.",
     "새 입소와 교체는 이로치만 추천해요. 기존 입소 개체는 현재 경험치 계산에 반영해요.",
     "특대 사탕 추천은 입소할 개체나 추천 파트너가 Lv.40 미만이고, 특대 경험치사탕 1개로 레벨 상한 도달 시간이 0.5시간 이상 줄 때만 표시해요.",
@@ -551,7 +551,7 @@ function renderDaycareXpFromGame(game, options = {}) {
     snapshot.mons?.map((m) => [m.uid, m.level, m.xp, m.rank, m.fav, m.shiny, m.place]).join(";"),
     snapshot.openSlots, snapshot.openSupport, snapshot.openEggs, snapshot.pts, snapshot.unlocked,
     snapshot.eggs?.map((egg) => [egg.uid, egg.hatchAt]).join(";"),
-    snapshot.items, snapshot.buddy, snapshot.pension?.map((p) => [p.uid, p.candy, p.sup, p.at, p.hold]).join(";"),
+    snapshot.items, snapshot.buddy, snapshot.pension?.map((p) => [p.uid, p.candy, p.sup, p.lay, p.at, p.hold]).join(";"),
     document.getElementById("daycare-adventure-xp")?.value ?? "", options.candyRatio ?? "", options.koPerHour ?? null]) : "null";
   if (signature === daycareXpLastSignature && !options.force) return globalThis.daycareXpLastResult ?? null;
   daycareXpLastSignature = signature;
