@@ -24,21 +24,34 @@ test("families ignore all registration histories and show one lowest evolutionar
   assert.ok(result.has(1) && !result.has(2) && !result.has(3));
   assert.ok(result.has(172) && !result.has(25) && !result.has(26));
   assert.ok(result.has(133) && !result.has(134) && !result.has(700));
-  assert.ok(!result.has(132));
+  assert.ok(result.has(132));
+  assert.ok(!result.has(150) && !result.has(151) && !result.has(493));
   assert.deepEqual([...result],[...ids({ownedDex:[]})]);
   const early=ids(data,151);
   assert.ok(early.has(25) && !early.has(172) && !early.has(26));
   assert.ok([...early].every(id=>id<=151));
+  assert.ok([...result].every(id=>vm.runInContext("shinyBonusSpecies.has("+id+")",context)));
 });
 test("only shiny ownership removes its whole family, including evolved forms, megas and other regions",()=>{
   const result=ids({ownedDex:[{id:3,quantity:1,shiny:0},{id:700,quantity:1,shiny:1},{id:71811,quantity:1,shiny:1},{id:49301,quantity:1,shiny:1},{id:47901,quantity:1,shiny:1},{id:17201,quantity:1,shiny:1},{id:132,quantity:0}]});
   assert.ok(result.has(1), "normal evolved member must not hide its shiny family");
-  for (const id of [133,179,493,479,172,132]) assert.ok(!result.has(id), "unexpected family "+id);
+  for (const id of [133,179,493,479,172]) assert.ok(!result.has(id), "unexpected family "+id);
+  assert.ok(result.has(132));
+  assert.ok(!ids({ownedDex:[{id:132,quantity:1,shiny:1}]}).has(132));
   assert.ok(ids({ownedDex:[{id:172,quantity:1,shiny:0}]},151).has(25));
   assert.ok(!ids({ownedDex:[{id:172,quantity:1,shiny:1}]},151).has(25));
   assert.ok(ids({ownedDex:[{id:3,quantity:1,shiny:0}],registeredShinyDex:[1,2,3]}).has(1));
   assert.ok(!ids({ownedDex:[{id:3,count:1,shinyCount:1}]}).has(1));
   assert.equal(ids({ownedDex:null}).size,0);
+});
+test("Ditto is eligible for shiny bonus display but is not newly enabled for trade",()=>{
+  const block=src.slice(src.indexOf("function dexFamilyStatus("),src.indexOf("function dexMissingFamilies("));
+  const c=vm.createContext({});
+  for(const file of ["game-data.js","dex-species-data.js","shiny-dex-data.js","shiny-trade-data.js","dex-filters.js"])vm.runInContext(read("extension/"+file),c);
+  const row=vm.runInContext(block+"\ndexFamilyStatus({dexEnd:721,ownedDex:[],registeredDex:[],registeredShinyDex:[]},132)[0]",c);
+  assert.equal(row.id,132);
+  assert.equal(row.available,true);
+  assert.equal(row.trade,false);
 });
 test("the family mode works without dex registration and updates after acquisition",()=>{
   const doc=createDocument(read("extension/popup.html"));
