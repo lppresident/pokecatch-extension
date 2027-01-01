@@ -255,6 +255,8 @@ test("scripts/archive-release.sh: 확장 설치 파일이 그대로면 새 릴�
 
 // --- verify-release.py: 사이트 코드·콘텐츠만 바꾸면 확장 버전을 올리지 않아도 통과해야 한다 ---
 const releaseVersion = JSON.parse(read("extension/manifest.json")).version;
+const currentSiteVersion = JSON.parse(read("site-version.json")).version;
+const bumpedSiteVersion = "2099.01.01";
 
 function makeVerifyFixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pkc-verify-"));
@@ -289,16 +291,16 @@ test("verify-release.py: 사이트 버전만 올린 변경·콘텐츠 카드만 
   try {
     const base = runVerify(dir);
     assert.equal(base.status, 0, base.stderr);
-    assert.ok(base.stdout.includes(`확장 v${releaseVersion} · 사이트 v2026.12.31`));
+    assert.ok(base.stdout.includes(`확장 v${releaseVersion} · 사이트 v${currentSiteVersion}`));
     const baseCount = Number(base.stdout.match(/(\d+) content cards/)[1]);
     assert.equal(baseCount, content.cards.length);
 
     // ① 사이트 코드 변경: 사이트 버전만 올린다(확장 버전·ZIP·Safari 그대로).
-    editFixture(dir, "site-version.json", () => '{"version":"2027.01.01"}\n');
-    editFixture(dir, "index.html", (s) => s.replace(">v2026.12.31<", ">v2027.01.01<"));
+    editFixture(dir, "site-version.json", () => `{"version":"${bumpedSiteVersion}"}\n`);
+    editFixture(dir, "index.html", (s) => s.replace(`>v${currentSiteVersion}<`, `>v${bumpedSiteVersion}<`));
     const siteBump = runVerify(dir);
     assert.equal(siteBump.status, 0, siteBump.stderr);
-    assert.ok(siteBump.stdout.includes(`확장 v${releaseVersion} · 사이트 v2027.01.01`));
+    assert.ok(siteBump.stdout.includes(`확장 v${releaseVersion} · 사이트 v${bumpedSiteVersion}`));
 
     // ② 콘텐츠만 추가: 버전 범프 없이(content/guide-board.json만 수정) 통과.
     editFixture(dir, "content/guide-board.json", (s) => {
@@ -314,7 +316,7 @@ test("verify-release.py: 사이트 버전만 올린 변경·콘텐츠 카드만 
     const contentOnly = runVerify(dir);
     assert.equal(contentOnly.status, 0, contentOnly.stderr);
     assert.equal(Number(contentOnly.stdout.match(/(\d+) content cards/)[1]), baseCount + 1);
-    assert.ok(contentOnly.stdout.includes(`확장 v${releaseVersion} · 사이트 v2027.01.01`), "확장·사이트 버전을 올리지 않았다");
+    assert.ok(contentOnly.stdout.includes(`확장 v${releaseVersion} · 사이트 v${bumpedSiteVersion}`), "확장·사이트 버전을 올리지 않았다");
   } finally {
     fs.rmSync(dir, {recursive: true, force: true});
   }
@@ -323,7 +325,7 @@ test("verify-release.py: 사이트 버전만 올린 변경·콘텐츠 카드만 
 test("verify-release.py: 확장 표기가 어긋나거나, 카드가 index.html에 남거나, 사이트 버전 배지가 다르면 실패한다", () => {
   const cases = [
     ["확장 버전 표기 불일치", "index.html", (s) => s.replace(`class="nav-ver" aria-label="최신 버전">v${releaseVersion}<`, 'class="nav-ver" aria-label="최신 버전">v99.0.0<')],
-    ["사이트 버전 배지 불일치", "site-version.json", () => '{"version":"2027.01.01"}\n'],
+    ["사이트 버전 배지 불일치", "site-version.json", () => `{"version":"${bumpedSiteVersion}"}\n`],
     ["카드가 index.html에 남음", "index.html", (s) => s.replace('<div class="gb-posts">', '<div class="gb-posts"><details class="gb-post" id="guide-x" data-guide-category="ranking"></details>')],
     ["콘텐츠 JSON id 중복", "content/guide-board.json", (s) => { const d = JSON.parse(s); d.cards.push({...d.cards[1]}); return JSON.stringify(d); }],
   ];

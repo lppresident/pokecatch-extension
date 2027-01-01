@@ -460,3 +460,83 @@
 .gb-content-error p { margin: 0; color: var(--gb-muted); font-size: .9rem; }
 .gb-content-error a { color: var(--gb-gold); }
 .gb-content-retry { justify-self: start; min-height: 40px; padding: 6px 14px; border: 1px solid #937449; border-radius: 9px; background: var(--gb-bg); color: var(--gb-gold); font-size: .875rem; cursor: pointer; }
+
+/* 2027.01.01 — 최신 공략·패치 카드 가독성 개편: 랭크별 상향/하향 표 · 개발자 접이식 · 원본 인포그래픽 미리보기 */
+.gb-diff-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; color: var(--gb-muted); font-size: .78rem; line-height: 1.4; }
+.gb-diff-key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.gb-diff-key.gb-diff-hint { color: #93a5c4; white-space: normal; }
+.gb-diff-swatch { display: inline-block; width: 10px; height: 10px; border: 1px solid transparent; border-radius: 3px; }
+.gb-diff-swatch.is-up { background: #57d685; border-color: #8ff0a4; }
+.gb-diff-swatch.is-down { background: #f07178; border-color: #ff9b9b; }
+.gb-diff-swatch.is-same { background: #5c6b86; border-color: #93a5c4; }
+.gb-diff-was { color: #93a5c4; }
+.gb-diff-up { color: #7ff0a0; font-weight: 800; }
+.gb-diff-down { color: #ff9b9b; font-weight: 800; }
+.gb-diff-arrow { margin: 0 3px; color: #7f90ae; font-size: .82em; }
+.gv-scroll .gb-diff-table { width: 100%; }
+.gv-scroll .gb-diff-table th, .gv-scroll .gb-diff-table td { padding: 6px 6px; font-size: .8rem; }
+.gv-scroll .gb-diff-table thead th[scope="col"] { vertical-align: bottom; text-align: center; }
+.gv-scroll .gb-diff-table thead th:first-child { position: sticky; left: 0; z-index: 3; background: #1d2942; text-align: left; }
+.gv-scroll .gb-diff-table thead th small { display: block; margin-top: 1px; color: #a9c6ff; font-size: .64rem; font-weight: 650; line-height: 1.2; }
+.gv-scroll .gb-diff-table tbody th { position: sticky; left: 0; z-index: 2; background: var(--gb-bg); box-shadow: 1px 0 0 #22304a; line-height: 1.3; }
+.gv-scroll .gb-diff-table tbody th small { display: block; margin-top: 1px; color: #93a5c4; font-size: .68rem; font-weight: 600; }
+.gv-scroll .gb-diff-table td.gb-diff-cell { text-align: center; white-space: nowrap; }
+.gv-scroll .gb-diff-table td.gb-diff-cell--up { background: #10291c; }
+.gv-scroll .gb-diff-table td.gb-diff-cell--down { background: #33191c; }
+.gv-scroll .gb-diff-table td.gb-diff-same { color: #a9b7cf; }
+.gb-diff-note { margin: 0; padding: 9px 11px; border: 1px solid #2f4162; border-left: 3px solid #5fcf88; border-radius: 8px; background: #101b30; color: var(--gb-muted); font-size: .84rem; line-height: 1.65; }
+.gb-diff-note strong { color: var(--gb-ink); }
+.gb-diff-note .gb-diff-up { color: #7ff0a0; }
+.gb-patch-section > h5.gb-diff-sub { margin-top: 4px; color: #ffb1b1; font-size: .9rem; }
+.gb-patch-section > details.gb-dev-fold { margin-top: 0; padding: 0; overflow: hidden; background: #0d1524; border-color: #2c3a57; }
+.gb-dev-fold > summary { padding: 10px 12px; color: var(--gb-ink); font-size: .88rem; font-weight: 730; line-height: 1.45; }
+.gb-dev-fold > summary small { display: inline-block; margin-left: 4px; color: #93a5c4; font-size: .74rem; font-weight: 550; }
+.gb-dev-fold[open] > summary { margin-bottom: 0; border-bottom: 1px solid #2c3a57; }
+.gb-dev-fold > .gb-patch-list { margin: 0; padding: 10px 12px 12px 28px; }
+
+/* 원본 인포그래픽 접이식 — 썸네일 미리보기와 '펼치기' 배지로 찾기 쉽게 */
+.gb-image-full.gb-orig:has(.gb-orig-thumb) { border-color: #3c4f72; background: linear-gradient(120deg, #182743, #0f1728); }
+.gb-orig > summary { display: flex; align-items: center; gap: 10px; }
+.gb-orig-thumb { flex: none; width: 92px; height: 70px; border: 1px solid #3c4f72; border-radius: 7px; background: #0b1220; object-fit: cover; object-position: top; }
+.gb-orig-text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.gb-orig-text strong { color: var(--gb-ink); font-size: .92rem; font-weight: 760; word-break: keep-all; }
+.gb-orig-text small { color: var(--gb-muted); font-size: .76rem; font-weight: 500; word-break: keep-all; }
+.gb-orig-cta { flex: none; padding: 5px 10px; border: 1px solid #937449; border-radius: 999px; background: #352d20; color: var(--gb-gold); font-size: .78rem; font-weight: 780; white-space: nowrap; }
+.gb-orig-cta::before { content: "＋ "; }
+.gb-orig[open] .gb-orig-cta { border-color: #4d669a; background: #1f2c47; color: #bfd9ff; }
+.gb-orig[open] .gb-orig-cta::before { content: "− "; }
+
+/* 드묾·조금 드묾 순위표 — 좁은 화면에서도 한눈에 들어오게 유형은 아랫줄, 금색 줄은 더 또렷하게 */
+.gv-scroll .gb-rank-table td { vertical-align: middle; }
+.gv-scroll .gb-rank-table thead th small { display: block; margin-top: 1px; font-size: .6rem; font-weight: 650; line-height: 1.15; }
+.gv-scroll .gb-rank-table td .gb-mon-type { display: block; margin-top: 1px; color: #9fb0cc; font-size: .72rem; font-weight: 600; line-height: 1.25; }
+.gv-scroll .gb-rank-table thead th:nth-child(2), .gv-scroll .gb-rank-table thead th:nth-child(4) { text-align: left; }
+.gv-scroll .gb-rank-table thead th:nth-child(1), .gv-scroll .gb-rank-table thead th:nth-child(3), .gv-scroll .gb-rank-table thead th:nth-child(5) { text-align: center; }
+.gv-scroll .gb-rank-table td:nth-child(2), .gv-scroll .gb-rank-table td:nth-child(4) { text-align: left; }
+.gv-scroll .gb-rank-table td:nth-child(1), .gv-scroll .gb-rank-table td:nth-child(3), .gv-scroll .gb-rank-table td:nth-child(5) { text-align: center; }
+.gv-scroll .gb-rank-table tr.highlight > * { background: linear-gradient(90deg, #4a3714, #302610 72%); color: #ffe3a6; }
+.gv-scroll .gb-rank-table tr.highlight > :first-child { box-shadow: inset 4px 0 0 var(--gb-gold); font-weight: 850; }
+.gv-scroll .gb-rank-table tr.highlight strong { color: #fff0c2; }
+.gv-scroll .gb-rank-table tr.highlight .gb-mon-type { color: #e7c98f; }
+
+@media (max-width: 560px) {
+  .gv-scroll .gb-diff-table th, .gv-scroll .gb-diff-table td { padding: 6px 7px; font-size: .78rem; }
+  .gv-scroll .gb-diff-table thead th { font-size: .72rem; }
+  .gv-scroll .gb-diff-table tbody th small { font-size: .64rem; }
+  .gv-scroll .gb-rank-table th, .gv-scroll .gb-rank-table td { padding: 6px 5px; font-size: .78rem; }
+  .gv-scroll .gb-rank-table thead th { font-size: .72rem; }
+  .gv-scroll .gb-rank-table thead th small { font-size: .56rem; }
+  .gv-scroll .gb-rank-table td .gb-mon-type { max-width: 74px; font-size: .66rem; white-space: normal; word-break: keep-all; }
+  .gb-orig-thumb { width: 74px; height: 58px; }
+  .gb-orig-cta { padding: 4px 8px; font-size: .72rem; }
+}
+
+/* 도우미 목표별 표 — 가로 스크롤 중에도 목표 열은 왼쪽에 고정 */
+.gv-scroll .gb-doc-table tbody th { position: sticky; left: 0; z-index: 2; background: var(--gb-bg); box-shadow: 1px 0 0 #22304a; }
+.gv-scroll .gb-doc-table thead th:first-child { position: sticky; left: 0; z-index: 3; background: #1d2942; }
+@media (max-width: 560px) {
+  .gv-scroll .gb-doc-table th, .gv-scroll .gb-doc-table td { padding: 6px 6px; font-size: .78rem; }
+  .gv-scroll .gb-doc-table thead th:last-child, .gv-scroll .gb-doc-table td:last-child { white-space: normal; }
+  .gv-scroll .gb-doc-table td:last-child { min-width: 150px; max-width: 170px; text-align: left; line-height: 1.45; word-break: keep-all; }
+  .gv-scroll .gb-doc-table thead th:last-child { min-width: 150px; max-width: 170px; text-align: left; }
+}
