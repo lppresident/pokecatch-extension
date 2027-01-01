@@ -206,7 +206,7 @@ test("v0.6.41 공략 카드: #guide-patch-0641 + 새 인포그래픽 2장 + #sou
   for (const id of ["guide-patch-0641", "guide-rare-uncommon-1231", "guide-daycare-supports-1231"]) assert.ok(rendered.includes('id="' + id + '"'));
 });
 
-test("v0.6.41 오프라인 Safari 공략 스냅숏: 새 카드 3장과 이미지가 들어 있고 버전은 0.5.36", () => {
+test("v0.6.41 오프라인 Safari 공략 스냅숏: 새 카드 3장과 이미지가 들어 있고 버전은 0.5.37", () => {
   const native = read("extension/native-guide-data.js");
   const snapshot = JSON.parse(native.split("const nativeGuideData = ")[1].trim().replace(/;$/, ""));
   for (const id of ["guide-patch-0641", "guide-rare-uncommon-1231", "guide-daycare-supports-1231"]) {
@@ -215,9 +215,9 @@ test("v0.6.41 오프라인 Safari 공략 스냅숏: 새 카드 3장과 이미지
   assert.match(snapshot.art["assets/guide-0101/rare-uncommon-tiers-v0641.webp"], /^data:image\/webp;base64,/);
   assert.match(snapshot.art["assets/guide-0101/daycare-supports-v0641.webp"], /^data:image\/webp;base64,/);
   assert.ok(safari.includes(native), "Safari native guide snapshot out of sync");
-  assert.ok(safari.includes("// @version      0.5.36"));
-  assert.equal(JSON.parse(read("extension/manifest.json")).version, "0.5.36");
-  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.36");
+  assert.ok(safari.includes("// @version      0.5.37"));
+  assert.equal(JSON.parse(read("extension/manifest.json")).version, "0.5.37");
+  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.37");
 });
 
 test("v0.6.41 문서: docs/v0641-bundle-diff.md에 빌드·배율·키우미집 근거가 있다", () => {
