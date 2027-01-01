@@ -32,24 +32,26 @@ test("content/guide-board.json: #guide-patch-06401은 #guide-update-notes 자식
   assert.ok(saved, "guide-patch-06401 missing");
   assert.equal(saved.category, "patch");
   assert.equal(saved.parent, "guide-update-notes");
-  assert.ok(content.updatedAt.startsWith("2026-12-31"));
-  assert.equal(content.cards.length, 43);
+  assert.ok(content.updatedAt.startsWith("2027-01-01"));
+  assert.equal(content.cards.length, 46);
   const parent = content.cards.find((c) => c.id === "guide-update-notes");
   assert.ok(parent.html.includes('<time datetime="2026-12-31">12/31</time>'));
-  assert.ok(parent.html.includes("패치 카드 22건 · v0.6.401(12/31)까지"));
-  assert.ok(parent.html.includes('<span class="gb-impact">v0.6.401</span>'));
+  assert.ok(parent.html.includes("패치 카드 23건 · v0.6.41(12/31)까지"));
+  assert.ok(parent.html.includes('<span class="gb-impact">v0.6.41</span>'));
 });
 
 test("#guide-patch-06401은 #guide-update-notes 접이식 안 맨 위, #guide-patch-0640 바로 위에 온다", () => {
   const updateStart = index.indexOf('id="guide-update-notes"');
   const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-stat-top5"', updateStart));
   const listAt = updateBlock.indexOf('class="gb-body gb-update-list"');
-  const firstInner = updateBlock.indexOf('<details class="gb-post"', listAt);
-  assert.ok(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-06401"), "06401 must be first inside the fold");
+  const zerothInner = updateBlock.indexOf('<details class="gb-post"', listAt);
+  assert.ok(updateBlock.slice(zerothInner, zerothInner + 120).includes("guide-patch-0641"), "0641 must be first inside the fold");
+  const firstInner = updateBlock.indexOf('<details class="gb-post"', zerothInner + 20);
+  assert.ok(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-06401"), "06401 must follow 0641");
   const secondInner = updateBlock.indexOf('<details class="gb-post"', firstInner + 20);
   assert.ok(updateBlock.slice(secondInner, secondInner + 120).includes("guide-patch-0640"), "0640 must follow 06401");
-  assert.ok(updateBlock.includes("패치 카드 22건"));
-  assert.ok(updateBlock.includes("v0.6.401(12/31)까지"));
+  assert.ok(updateBlock.includes("패치 카드 23건"));
+  assert.ok(updateBlock.includes("v0.6.41(12/31)까지"));
 });
 
 test("#guide-patch-06401 뼈대: patch 카테고리 · 12/31 · v0.6.401 배지 · 한눈에 보기 · 섹션 불릿 · 번들 출처", () => {

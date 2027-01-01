@@ -22,12 +22,12 @@ const NEW_CARDS = [
 ];
 
 test("content/guide-board.json: 12/31 @destryyy 새 가이드 3종이 #guide-update-notes 아래 공략 카드 맨 위에 온다", () => {
-  assert.equal(content.updatedAt, "2026-12-31T20:40:00+09:00");
-  assert.equal(content.cards.length, 43);
+  assert.equal(content.updatedAt, "2027-01-01T08:40:00+09:00");
+  assert.equal(content.cards.length, 46);
   const topIds = content.cards.filter((c) => !c.parent).map((c) => c.id);
   assert.equal(topIds[0], "guide-update-notes");
-  assert.deepEqual(topIds.slice(1, 4), NEW_CARDS.map((c) => c[0]), "새 카드는 공략 카드 맨 위(최신순)");
-  assert.deepEqual(topIds.slice(4, 6), ["guide-elite-rebalance-v06401", "guide-daycare-v0640"], "기존 최신 카드 순서 유지");
+  assert.deepEqual(topIds.slice(3, 6), NEW_CARDS.map((c) => c[0]), "12/31 카드는 1/1 카드 뒤(최신순)");
+  assert.deepEqual(topIds.slice(6, 8), ["guide-elite-rebalance-v06401", "guide-daycare-v0640"], "기존 최신 카드 순서 유지");
   const rendered = renderCards(content);
   for (const [id] of NEW_CARDS) {
     assert.ok(rendered.includes('id="' + id + '"'));
@@ -112,7 +112,7 @@ test("#sources에 12/31 새 가이드 3종 출처 카드와 썸네일이 추가�
   const srcStart = index.indexOf('<section id="sources"');
   const src = index.slice(srcStart, index.indexOf("</section>", srcStart));
   assert.ok(src.includes("12월 31일 <strong>@destryyy 새 가이드 3종</strong>"));
-  assert.equal((src.match(/<div class="source-entry">/g) || []).length, 21);
+  assert.equal((src.match(/<div class="source-entry">/g) || []).length, 23);
   for (const [id, , file] of NEW_CARDS) {
     const thumb = file.replace(/\.webp$/, "-thumb.webp");
     assert.ok(src.includes('src="assets/source-thumbnails/' + thumb + '"'), "source thumb missing: " + thumb);

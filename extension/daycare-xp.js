@@ -1,41 +1,46 @@
 "use strict";
 
 // 키우미집 경험치·가족 배치·파트너(버디) 효율 계산기 — 순수 계산 모듈.
-// Poke'Catch Online v0.6.40 (app.89f6c77a6f.js / BUILD 4e68b45bee) 정적 분석 기준.
+// Poke'Catch Online v0.6.41 (app.b24eef4629.js / BUILD 8d943327fc) 정적 분석 기준 — 도우미 수치·고정·메타몽 전용 자리·지라치 소원.
 // 게임 번들의 Gl(키우미집 틱·레벨 포인트)·Lr(가족 사탕 배분)·hn(XP 가산)·rn(레벨업 요구량)·
-// cn·go(가족 사탕 기준값)·Or(경험사탕)·Ls/Ks(파트너 KO 마일스톤)·io(전투 KO XP)·SUPPORTS(도우미 18종)를 1:1로 재현한다.
+// cn·go(가족 사탕 기준값)·Or(경험사탕)·Ls/Ks(파트너 KO 마일스톤)·io(전투 KO XP)·SUPPORTS(도우미 17종)를 1:1로 재현한다.
 // v0.6.40: 알 낳기·부화는 메타몽·럭키 등을 도우미(sup:1) 자리에 두어야 동작하고, 맡긴 자리(slots)·
 // 알 자리(eggs)·도우미 자리(support)는 키우미집 레벨 포인트(pts)로 열린다(자리 구매 폐지).
 // 읽기 전용: 저장소·DOM·게임 상태를 바꾸지 않는다.
 const DAYCARE_SUPPORTS = Object.freeze({
-  eggs: {mons: [132], v: [1.03, 1.05, 1.08, 1.12, 1.18, 1.25, 1.3]},
-  hatch: {mons: [113, 440, 242], v: [265, 260, 250, 240, 230, 210, 210], two: [5, 7, 10, 13, 16, 20, 25]},
-  level: {mons: [241, 115, 517, 765], v: [10, 15, 20, 30, 40, 60, 70]},
-  juice: {mons: [357, 420, 669, 213], v: [0.15, 0.3, 0.5, 0.75, 1.1, 1.75, 2.25], every: 20, max: 48},
+  // v0.6.41 CONFIG.PENSION.SUPPORTS — 소원(wish)은 도우미에서 빠지고 CONFIG.WISH(지라치 하루 1회 소원)로 옮겨졌다.
+  eggs: {hold: 4, mons: [132], v: [1.05, 1.08, 1.1, 1.15, 1.2, 1.25, 1.3]},
+  hatch: {hold: 4, mons: [113, 440, 242], v: [260, 250, 240, 230, 220, 210, 210], two: [10, 12, 14, 16, 18, 20, 25]},
+  level: {hold: 4, mons: [241, 115, 517, 765], v: [10, 20, 30, 40, 50, 60, 70]},
+  juice: {mons: [357, 420, 669, 213], v: [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5], every: 20, max: 48},
   find: {each: 1, mons: [263, 446], v: [60, 50, 40, 30, 20, 15, 12], odds: [[62, 28, 10], [58, 30, 12], [54, 31, 15], [50, 32, 18], [45, 33, 22], [38, 34, 28], [30, 35, 35]], shiny: [0, 0, 0, 1, 1.5, 2, 2.5]},
   seek: {each: 1, mons: [399, 163, 417, 504, 216, 43, 19, 272, 167, 276, 190, 177, 161, 120, 278, 396],
     of: {399: "berry-oran", 163: "berry-oran", 417: "berry-pecha", 504: "berry-sitrus", 216: "berry-sitrus", 43: "belue-berry", 19: "cheri-berry", 272: "pinap-berry", 167: "golden-razz-berry", 276: "bluk-berry", 190: "nanab-berry", 177: "enigma-berry", 161: "lansat-berry", 120: "starf-berry", 278: "rowap-berry", 396: "pomeg-berry"},
-    v: {"berry-oran": [30, 24, 18, 12, 8, 5, 4], "berry-pecha": [90, 70, 50, 35, 22, 15, 12], "berry-sitrus": [180, 140, 105, 75, 48, 30, 24], "belue-berry": [4320, 2880, 2160, 1440, 720, 480, 360], "cheri-berry": [360, 300, 240, 195, 150, 120, 90], "pinap-berry": [360, 300, 240, 195, 150, 120, 90], "golden-razz-berry": [480, 420, 360, 300, 240, 180, 135], "bluk-berry": [480, 420, 360, 300, 240, 180, 135], "nanab-berry": [480, 420, 360, 300, 240, 180, 135], "enigma-berry": [480, 420, 360, 300, 240, 180, 135], "lansat-berry": [480, 420, 360, 300, 240, 180, 135], "rowap-berry": [1080, 840, 600, 420, 300, 180, 135], "pomeg-berry": [1080, 840, 600, 420, 300, 180, 135], "starf-berry": [5760, 4320, 2880, 2160, 1440, 720, 540]}},
-  xp: {add: 1, mons: [531], v: [0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.65]},
-  typexp: {add: 1, mons: [682, 307, 36, 226, 322, 200], v: [0.08, 0.16, 0.25, 0.4, 0.55, 0.8, 1],
+    v: {"berry-oran": [30, 25, 20, 15, 10, 5, 4], "berry-pecha": [90, 75, 60, 45, 30, 15, 12], "berry-sitrus": [180, 150, 120, 90, 60, 30, 24], "belue-berry": [2880, 2160, 1440, 1080, 720, 480, 360], "cheri-berry": [360, 300, 240, 180, 150, 120, 90], "pinap-berry": [360, 300, 240, 180, 150, 120, 90], "golden-razz-berry": [480, 420, 360, 300, 240, 180, 135], "bluk-berry": [480, 420, 360, 300, 240, 180, 135], "nanab-berry": [480, 420, 360, 300, 240, 180, 135], "enigma-berry": [480, 420, 360, 300, 240, 180, 135], "lansat-berry": [480, 420, 360, 300, 240, 180, 135], "rowap-berry": [720, 600, 480, 360, 240, 180, 135], "pomeg-berry": [720, 600, 480, 360, 240, 180, 135], "starf-berry": [4320, 2880, 2160, 1440, 1080, 720, 540]}},
+  xp: {add: 1, mons: [531], v: [0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65]},
+  typexp: {add: 1, mons: [682, 307, 36, 226, 322, 200], v: [0.15, 0.25, 0.35, 0.45, 0.6, 0.8, 1],
     of: {682: ["grass", "bug", "poison"], 307: ["fighting", "psychic", "steel"], 36: ["fairy", "normal", "dragon"], 226: ["water", "ice", "flying"], 322: ["fire", "rock", "ground"], 200: ["ghost", "dark", "electric"]}},
-  money: {each: 1, mons: [325, 366, 52, 198, 509, 707], v: [2000, 4000, 7000, 11000, 17000, 30000, 40000], every: 15},
-  sweet: {each: 1, mons: [108, 316], v: [36, 30, 24, 16, 9, 4, 3]},
-  candy: {each: 1, mons: [684, 582, 415], v: [30, 180, 60, 20, 40, 18, 14], size: ["m", "xl", "xl", "xl", "big", "big", "big"]},
-  geode: {each: 1, mons: [50, 74, 299, 659, 95, 524, 302], v: [20, 16, 12, 8, 6, 3.5, 3], up: [0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.5], top: [0.2, 0.35], badge: "Forêt"},
+  money: {each: 1, mons: [325, 366, 52, 198, 509, 707], v: [6000, 12000, 25000, 40000, 60000, 80000, 100000], every: 15},
+  sweet: {each: 1, mons: [108, 316], v: [12, 8, 6, 4, 2, 1, 0.75]},
+  candy: {each: 1, mons: [684, 582, 415], v: [120, 60, 30, 20, 40, 18, 14], size: ["xl", "xl", "xl", "xl", "big", "big", "big"]},
+  geode: {each: 1, mons: [50, 74, 299, 659, 95, 524, 302], v: [12, 10, 8, 6, 5, 3.5, 3], up: [0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.5], top: [0.2, 0.35], badge: "Forêt"},
   copy: {myth: 1, mons: [151], v: 1},
   away: {myth: 1, mons: [251], v: 8, fill: 12},
-  wish: {myth: 1, mons: [385], v: 24},
   spare: {myth: 1, mons: [492], v: [10, 9, 8, 7, 6, 5, 4], gives: [1, 1, 2, 3, 3, 4, 4]},
-  lift: {myth: 1, mons: [494], v: 1},
-  polish: {myth: 1, mons: [719], v: 1, badge: "Forêt"},
+  lift: {myth: 1, hold: 4, mons: [494], v: 1},
+  polish: {myth: 1, hold: 4, mons: [719], v: 1, badge: "Forêt"},
+});
+// v0.6.41 CONFIG.WISH — 지라치는 더 이상 도우미가 아니다. 하루 1회 화면을 날아다니며 터치하면 소원 1회(랭크 0~V, 랭크 IV+는 색다른 포켓몬 가능).
+const DAYCARE_WISH = Object.freeze({
+  mon: 385, daily: 1, rare: Object.freeze(["egg", "geode"]),
+  gifts: Object.freeze({"berry-sitrus": {n: [20, 25, 35, 50, 75, 120], w: [20, 19, 17, 16, 15, 13]}, "golden-razz-berry": {n: [8, 9, 10, 12, 15, 20], w: [17, 16, 14, 12, 13, 12]}, "exp-candy-big": {n: [6, 10, 15, 28, 40, 80], w: [21, 20, 18, 17, 16, 16]}, money: {n: [150000, 250000, 400000, 700000, 1000000, 2000000], w: [19, 18, 16, 15, 15, 15]}, "rare-candy": {n: [2, 3, 5, 8, 12, 20], w: [0, 0, 11, 10, 10, 11]}, geode: {n: [0, 0, 1, 2, 3, 4], w: [0, 5, 5, 5, 5, 5]}, hatch: {n: [1, 1, 1, 1, 1, 1], w: [0, 0, 0, 8, 7, 6]}, "belue-berry": {n: [1, 2, 3, 4, 5, 8], w: [9, 9, 7, 6, 6, 7]}, "starf-berry": {n: [1, 2, 2, 3, 4, 5], w: [6, 6, 5, 5, 5, 6]}, levels: {n: [20, 30, 40, 50, 70, 100], w: [8, 7, 7, 6, 5, 4]}, egg: {n: [1, 1, 1, 1, 1, 1], w: [0, 0, 0, 0, 3, 5]}}),
 });
 // 도우미 효과 한국어 이름(패널 표시용)과 각 효과의 한 줄 설명 양식.
 const DAYCARE_SUPPORT_NAMES = Object.freeze({
   eggs: "색다른 알 배율", hatch: "부화 시간·두 알", level: "아기 레벨", juice: "나무열매 효과",
   find: "나무열매 찾기", seek: "정해진 열매", xp: "경험치 증가", typexp: "타입 경험치",
   money: "돈", sweet: "이상한사탕", candy: "경험사탕", geode: "원석",
-  copy: "다른 도우미 복제", away: "오프라인 8h→16h", wish: "소원", spare: "가방 나무열매 자동",
+  copy: "다른 도우미 복제", away: "오프라인 8h→16h", spare: "가방 나무열매 자동",
   lift: "다른 도우미 랭크 +1", polish: "원석 희귀도 +1단계",
 });
 const DAYCARE_SUPPORT_SPECIES = (() => {
@@ -86,7 +91,7 @@ const DAYCARE_XP = Object.freeze({
     points: Object.freeze({xp: 1, berry: 4, egg: 250, past: 500}),
     levels: Object.freeze([[60, "slots"], [800, "eggs"], [2500, "support"], [6000, "slots"], [13000, "eggs"], [25000, "slots"], [44000, "eggs"]]),
     slots: 4, incubator: 4, support: 2,
-    supportHoldMs: 6 * 3600 * 1000,
+    supportHoldHours: 4,
     hatchMin: 270, eggMin: 240, eggLevel: 5,
     shinyRate: 1 / 512, shinyParentRate: 1 / 16, shinyBerryMult: 2, shinyBerryMax: 4,
     fun: 50, duplicateCandies: 30,
@@ -264,11 +269,10 @@ function daycareSupportBaseRank(mon) {       // Fn(mon) — 0~V 랭크
   if (!mon || mon.rank == null) return 0;
   return Math.max(0, Math.min(5, Math.floor(Number(mon.rank) || 0)));
 }
-// v0.6.401 Lc(): 비크티니(lift)가 강화할 수 있는 효과 — 소원(wish)은 가능, 메타몽(eggs)은 색다른 메타몽만,
+// v0.6.41 Lc(): 비크티니(lift)가 강화할 수 있는 효과 — 메타몽(eggs)은 색다른 메타몽만(지라치 소원은 도우미에서 빠짐),
 // 나머지는 랭크 배열(v가 object)이 있는 효과만. 뮤(copy)·세레비(away)·비크티니(lift)·디안시(polish)는 불가.
 function daycareSupportLiftCompatible(key, shiny) {
   if (!key) return false;
-  if (key === "wish") return true;
   if (key === "eggs") return Boolean(shiny);
   const def = DAYCARE_SUPPORTS[key];
   return Boolean(def) && typeof def.v === "object";
@@ -313,7 +317,7 @@ function daycareSupportEffectText(entry) {    // 패널용 한 줄 효과 설명
   const grade = Math.max(0, Math.min(6, Number(entry.grade) || 0));
   const value = Number(entry.value) || 0;
   switch (entry.key) {
-    case "eggs": return entry.shiny ? `색다른 알 확률 ×${value}` : "메타몽 도우미 — 알 낳기 (색다른 알 배율은 색다른 메타몽만)";
+    case "eggs": return entry.shiny ? `색다른 알 확률 ×${value}` : "메타몽은 전용 자리에서 알을 낳아요 (색다른 알 배율은 색다른 메타몽만)";
     case "hatch": return `부화 ${daycareFormatMinutes(value)} · 두 알 ${def.two[grade] ?? 0}%`;
     case "level": return `아기 부화 레벨 Lv.${value}`;
     case "juice": return `나무열매 효과 +${Math.round(value * 100)}% (${def.every}분마다 1칸·최대 ${def.max})`;
@@ -327,7 +331,6 @@ function daycareSupportEffectText(entry) {    // 패널용 한 줄 효과 설명
     case "geode": return `원석 ${daycareFormatMinutes(value * 60)}마다 1개`;
     case "copy": return "다른 도우미 효과 복제";
     case "away": return "오프라인 경험치 상한 8h → 16h";
-    case "wish": return "24시간마다 소원 1회";
     case "spare": return `${value}분마다 가방 열매 자동 ${def.gives[grade] ?? 1}개`;
     case "lift": return "다른 도우미 효과 랭크 +1 (최대 VI)";
     case "polish": return "가져온 원석 희귀도 +1단계";
@@ -335,8 +338,14 @@ function daycareSupportEffectText(entry) {    // 패널용 한 줄 효과 설명
   }
 }
 // sl() — 실제로 작동하는 도우미 효과 목록. 뮤(copy)는 다른 자리의 도우미 효과를 복제한다.
+// v0.6.41: 도우미 고정 시간 — eggs·hatch·level(알에 영향)·lift(비크티니)·polish(디안시)만 4시간, 나머지는 0.
+function daycareSupportHoldMs(key) {
+  const hours = Number(DAYCARE_SUPPORTS[key]?.hold) || 0;
+  return hours * 3600 * 1000;
+}
 function daycareSupportEffects(helpers, ctx = {}) {
-  const list = (Array.isArray(helpers) ? helpers : []).filter(mon => mon && mon.sup);
+  // v0.6.41: lay:1 은 메타몽 전용 자리(도우미 자리를 쓰지 않음)라 효과 목록에서 빠진다.
+  const list = (Array.isArray(helpers) ? helpers : []).filter(mon => mon && mon.sup && !mon.lay);
   const keyOf = mon => {
     if (!mon) return null;
     const key = daycareSupportKey(mon.id);
@@ -375,6 +384,7 @@ function daycareSupportSummary(helpers, ctx = {}) {
   const juice = first("juice");
   const away = first("away");
   const ditto = first("eggs");
+  const dittoSlot = (Array.isArray(helpers) ? helpers : []).find(mon => mon && mon.lay) ?? null;
   const find = first("find");
   const spare = first("spare");
   const money = byKey("money");
@@ -399,7 +409,8 @@ function daycareSupportSummary(helpers, ctx = {}) {
     juiceBonus: juice ? Number(juice.value) || 0 : 0,
     juiceEvery: DAYCARE_SUPPORTS.juice.every, juiceMax: DAYCARE_SUPPORTS.juice.max,
     awayHours: away ? Number(away.value) || 0 : 0, awayUid: away?.uid ?? null,
-    hasDitto: Boolean(ditto), dittoUid: ditto?.uid ?? null,
+    hasDitto: Boolean(dittoSlot) || Boolean(ditto), dittoUid: dittoSlot?.uid ?? ditto?.uid ?? null,
+    dittoSlotUid: dittoSlot?.uid ?? null, dittoFromSlot: Boolean(dittoSlot),
     dittoShiny: Boolean(ditto?.shiny), shinyDittoMult: ditto?.shiny ? Number(ditto.value) || 1 : 1,
     find: find ? {uid: find.uid, minutes: Number(find.value) || 0, odds: DAYCARE_SUPPORTS.find.odds[find.grade], shiny: DAYCARE_SUPPORTS.find.shiny[find.grade]} : null,
     seek: byKey("seek").map(entry => ({uid: entry.uid, id: entry.id, name: daycareDisplayName(entry.id), berry: DAYCARE_SUPPORTS.seek.of[daycareBaseId(entry.id)],
@@ -409,7 +420,6 @@ function daycareSupportSummary(helpers, ctx = {}) {
     sweet: sweet.map(entry => ({uid: entry.uid, id: entry.id, name: daycareDisplayName(entry.id), hours: Number(entry.value) || 0})),
     candy: candy.map(entry => ({uid: entry.uid, id: entry.id, name: daycareDisplayName(entry.id), minutes: Number(entry.value) || 0, size: DAYCARE_SUPPORTS.candy.size[entry.grade]})),
     geode: geode.map(entry => ({uid: entry.uid, id: entry.id, name: daycareDisplayName(entry.id), hours: Number(entry.value) || 0, grade: entry.grade})),
-    wish: first("wish") ? {uid: first("wish").uid, hours: Number(first("wish").value) || P.supports.wish.v} : null,
     spare: spare ? {uid: spare.uid, minutes: Number(spare.value) || 0, gives: DAYCARE_SUPPORTS.spare.gives[spare.grade] ?? 1} : null,
     lift: first("lift") ? {uid: first("lift").uid} : null,
     polish: first("polish") ? {uid: first("polish").uid} : null,
@@ -551,7 +561,7 @@ function daycareSnapshotFromSave(save, now = Date.now()) {
     if (!mon) continue;
     const candyRaw = Number(slot?.candy);
     const candy = Number.isFinite(candyRaw) ? Math.min(DAYCARE_XP.candyMs - 1, Math.max(0, Math.floor(candyRaw))) : 0;
-    const entry = {...mon, place: "pension", candy, sup: Boolean(slot?.sup)};
+    const entry = {...mon, place: "pension", candy, sup: Boolean(slot?.sup), lay: Boolean(slot?.lay)};
     if (entry.sup) {
       entry.at = Number(slot?.at) || 0;
       entry.hold = Number(slot?.hold) || 0;
@@ -561,11 +571,19 @@ function daycareSnapshotFromSave(save, now = Date.now()) {
     if (existing) Object.assign(existing, entry);   // 입소·도우미 개체는 mons(PC·팀) 목록에서도 pension으로 표시
     else addMon(entry);
   }
-  // Wi(): 첫 실행 이관 — 예전처럼 맡긴 자리에 있던 메타몽(132) 한 마리(색다른 개체 우선)를 도우미 자리로 옮긴다.
+  // v0.6.41 nl(): 첫 실행 이관 — 도우미 자리의 일반 메타몽(132)은 전용 자리(lay:1)로(이미 있으면 PC로),
+  // 예전(v0.6.40) 맡긴 자리의 메타몽은 도우미 자리로 옮긴다(색다른 개체 우선).
   if (!save.pension?.supIn) {
-    const dittos = pension.filter(entry => !entry.sup && entry.id === 132);
-    const chosen = dittos.find(entry => entry.shiny) ?? dittos[0];
-    if (chosen && !pension.some(entry => entry.sup)) chosen.sup = true;
+    const normalInSup = pension.find(entry => entry.sup && !entry.lay && entry.id === 132 && !entry.shiny);
+    if (normalInSup) {
+      if (pension.some(entry => entry.lay)) pension.splice(pension.indexOf(normalInSup), 1);
+      else { normalInSup.lay = true; delete normalInSup.at; }
+    }
+    if (!pension.some(entry => entry.sup && !entry.lay)) {
+      const dittos = pension.filter(entry => !entry.sup && entry.id === 132);
+      const chosen = dittos.find(entry => entry.shiny) ?? dittos[0];
+      if (chosen) chosen.sup = true;
+    }
   }
   const eggs = (Array.isArray(save.pension?.eggs) ? save.pension.eggs : []).map((egg, index) => {
     if (!egg || typeof egg !== "object") return null;
@@ -583,7 +601,7 @@ function daycareSnapshotFromSave(save, now = Date.now()) {
   const itemsRaw = save.items && typeof save.items === "object" ? save.items : {};
   const count = (id) => Math.max(0, Math.floor(Number(itemsRaw[id]) || 0));
   const producers = pension.filter(entry => !entry.sup);
-  const helpers = pension.filter(entry => entry.sup);
+  const helpers = pension.filter(entry => entry.sup && !entry.lay);
   const openSlots = daycarePensionOpen("slots", {pts, open: openSource, used: producers.length});
   const openEggs = daycarePensionOpen("eggs", {pts, open: openSource, used: eggs.length});
   const openSupport = daycarePensionOpen("support", {pts, open: openSource, used: helpers.length});
@@ -1022,13 +1040,15 @@ function daycareAnalyze(snapshot, options = {}) {
       const base = byUid.get(slot.uid);
       if (!base) return null;
       return {...base, place: "pension", candy: Math.max(0, Number(slot.candy) || 0),
-        sup: Boolean(slot.sup ?? base.sup), at: Number(slot.at) || 0, hold: Number(slot.hold) || 0};
+        sup: Boolean(slot.sup ?? base.sup), lay: Boolean(slot.lay ?? base.lay), at: Number(slot.at) || 0, hold: Number(slot.hold) || 0};
     })
     .filter(Boolean);
   // v0.6.401 ol(): 도우미 효과가 없는 개체(메가진화 등)는 도우미 자리에서 빠진다.
-  const helpers = pensionAll.filter((mon) => mon.sup && daycareSupportKey(mon.id));
+  // v0.6.41: lay:1(메타몽 전용 자리)은 도우미 자리 수에 포함하지 않고 support 요약에만 넘긴다.
+  const helpers = pensionAll.filter((mon) => mon.sup && !mon.lay && daycareSupportKey(mon.id));
+  const dittoSlot = pensionAll.find((mon) => mon.sup && mon.lay) ?? null;
   const supportContext = {badges: Array.isArray(snapshot.badgeList) ? snapshot.badgeList : [], unlocked, roaming: Boolean(snapshot.roaming)};
-  const support = daycareSupportSummary(helpers, supportContext);
+  const support = daycareSupportSummary(dittoSlot ? [...helpers, dittoSlot] : helpers, supportContext);
   const pension = pensionAll.filter((mon) => !mon.sup).map((mon) => ({...mon, bonus: support.bonusFor(mon.id)}));
   const pensionSet = new Set(pension.map((mon) => mon.uid));
   const pts = Math.max(0, Math.floor(Number(snapshot.pts) || 0));
@@ -1395,7 +1415,7 @@ function daycareAnalyze(snapshot, options = {}) {
   };
   const helperRows = helpers.map((mon) => {
     const entry = support.entries.find((row) => row.uid === mon.uid) ?? null;
-    const holdMs = mon.hold || DAYCARE_XP.pension.supportHoldMs;
+    const holdMs = daycareSupportHoldMs(daycareSupportKey(mon.id));   // v0.6.41: 효과별 hold(4시간)만 — 나머지는 0
     return {...mon, name: daycareDisplayName(mon.id), key: entry?.key ?? daycareSupportKey(mon.id),
       keyName: entry?.keyName ?? DAYCARE_SUPPORT_NAMES[daycareSupportKey(mon.id)] ?? null,
       grade: entry?.grade ?? null, lift: entry?.lift ?? 0, copied: Boolean(entry?.copied), effect: entry?.text ?? null,

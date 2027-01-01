@@ -51,7 +51,7 @@ function cardBlock(id) {
   return sliceDetails(index, index.lastIndexOf("<details", at));
 }
 
-test("v0.6.354 bundle evidence and version markers (v0.5.30) are recorded", () => {
+test("v0.6.354 bundle evidence and version markers (v0.5.31) are recorded", () => {
   const doc = fs.readFileSync(path.join(root, "docs/v06354-bundle-diff.md"), "utf8");
   for (const text of [
     "app.a1d85fb417.js",
@@ -62,26 +62,28 @@ test("v0.6.354 bundle evidence and version markers (v0.5.30) are recorded", () =
     "144건",
     "0.15",
   ]) assert.ok(doc.includes(text), "doc missing " + text);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.30");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.30");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.30$/m);
-  assert.ok(safari.includes('version: "0.5.30", site: "https://lppresident.github.io/pokecatch-extension"'));
-  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.30<'));
-  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.30<'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.31");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.31");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.31$/m);
+  assert.ok(safari.includes('version: "0.5.31", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.31<'));
+  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.31<'));
 });
 
 test("#guide-patch-06401 is first, #guide-patch-0640 is next and #guide-patch-06354 follows with a key-points box and section bullets", () => {
   const updateStart = index.indexOf('id="guide-update-notes"');
   const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-stat-top5"', updateStart));
   const listAt = updateBlock.indexOf('class="gb-body gb-update-list"');
-  const firstInner = updateBlock.indexOf('<details class="gb-post"', listAt);
-  assert.ok(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-06401"), "06401 must be first inside the fold");
+  const zerothInner = updateBlock.indexOf('<details class="gb-post"', listAt);
+  assert.ok(updateBlock.slice(zerothInner, zerothInner + 120).includes("guide-patch-0641"), "0641 must be first inside the fold");
+  const firstInner = updateBlock.indexOf('<details class="gb-post"', zerothInner + 20);
+  assert.ok(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-06401"), "06401 must follow 0641");
   const secondInner = updateBlock.indexOf('<details class="gb-post"', firstInner + 20);
   assert.ok(updateBlock.slice(secondInner, secondInner + 120).includes("guide-patch-0640"), "0640 must follow 06401 inside the fold");
   const nextInner = updateBlock.indexOf('<details class="gb-post"', secondInner + 20);
   assert.ok(updateBlock.slice(nextInner, nextInner + 120).includes("guide-patch-06354"), "06354 must follow 0640 inside the fold");
-  assert.ok(updateBlock.includes("패치 카드 22건"));
-  assert.ok(updateBlock.includes("v0.6.401(12/31)까지"));
+  assert.ok(updateBlock.includes("패치 카드 23건"));
+  assert.ok(updateBlock.includes("v0.6.41(12/31)까지"));
 
   const card = cardBlock("guide-patch-06354");
   assert.ok(card.includes('data-guide-category="patch"'));
@@ -130,19 +132,21 @@ test("elite battle boss rage scales with surviving allies (v0.6.354)", () => {
   assert.ok(safari.includes("charge += 6 / Math.max(1, Math.min(6, alive.length));"));
 });
 
-test("elite and legendary-mega power tables and chapter Mega powers match v0.6.40 (v0.6.354 base)", () => {
+test("elite and legendary-mega power tables and chapter Mega powers match v0.6.41 (v0.6.40 base)", () => {
   // v0.6.40: ELITE_ADJ 89 keys (adds 151/493/49301..17), ELITE_CHROMA 89 keys (adds 493/49301..17); every old entry changed.
+  // v0.6.41: ELITE_ADJ 89 keys (71 rebalanced to lower T4/T5 attack), ELITE_CHROMA 90 keys (adds 64901).
   assert.equal(Object.keys(simulationData.knobs).length, 89);
   assert.deepEqual(simulationData.knobs["144"][0], [2.322, 0.952]); // 프리져
   assert.deepEqual(simulationData.knobs["243"][0], [1.609, 1.767]); // 라이코
   assert.deepEqual(simulationData.knobs["150"][0], [1.061, 1.206]); // 뮤츠
   assert.deepEqual(simulationData.knobs["71501"][0], [1.011, 0.864]);
-  assert.deepEqual(knobs["144"], [0.843, 0.899]);
-  assert.deepEqual(knobs["150"], [0.792, 0.935]);
-  assert.deepEqual(knobs["38601"], [0.864, 0.883]);
-  assert.deepEqual(knobs["716"], [0.8, 0.88]);
-  assert.deepEqual(knobs["72001"], [0.799, 0.895]);
-  assert.equal(Object.keys(knobs).length, 89);
+  assert.deepEqual(knobs["144"], [0.843, 0.778]);
+  assert.deepEqual(knobs["150"], [0.792, 0.861]);
+  assert.deepEqual(knobs["38601"], [0.864, 0.765]);
+  assert.deepEqual(knobs["716"], [0.8, 0.849]);
+  assert.deepEqual(knobs["72001"], [0.799, 0.887]);
+  assert.deepEqual(knobs["64901"], [0.807, 0.429]);
+  assert.equal(Object.keys(knobs).length, 90);
   assert.equal(timed["70801"].power, 0.761);
   assert.equal(timed["70181"].power, 0.731);
   assert.equal(timed["73341"].power, 0.878);
@@ -162,8 +166,8 @@ test("shiny elite static encounters use sb = 15 (CONFIG.ELITE.CHROMA.STAT) in th
   // Official patch card documents the 15% shiny stat bonus and the Chinese/Korean cards still render.
   assert.ok(boardCss.includes(".gb-key-points"));
   assert.ok(safari.includes("const shinyEliteKnobs = {"));
-  assert.equal(safari.split('"71501":[0.785,0.927]').length - 1, 1);
-  assert.equal(safari.split('"72001":[0.799,0.895]').length - 1, 1);
+  assert.equal(safari.split('"71501":[0.785,0.846]').length - 1, 1);
+  assert.equal(safari.split('"72001":[0.799,0.887]').length - 1, 1);
   assert.equal(safari.split('build: "4e68b45bee"').length - 1, 2);
   assert.equal(safari.split("PokéCatch v0.6.40 (build 4e68b45bee)").length - 1, 2);
   assert.equal(data.build, "4e68b45bee");

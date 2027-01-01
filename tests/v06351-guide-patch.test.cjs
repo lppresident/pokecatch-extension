@@ -34,8 +34,8 @@ test("#guide-patch-06351 is a patch card inside #guide-update-notes with the mob
   for (const text of ["3시간", "수요별로", "즐겨찾기", "rl-", "neverShiny", "DEV_WORD.ALL_BEFORE", "app.a01ad7ce1a.js"]) {
     assert.ok(card.includes(text), "missing " + text);
   }
-  assert.ok(updateBlock.includes("패치 카드 22건"));
-  assert.ok(updateBlock.includes("v0.6.401(12/31)까지"));
+  assert.ok(updateBlock.includes("패치 카드 23건"));
+  assert.ok(updateBlock.includes("v0.6.41(12/31)까지"));
 });
 
 test("#guide-patch-notes records 144 entries at v0.6.354 and demotes older versions to one-line summaries", () => {
@@ -65,12 +65,12 @@ test("v0.6.351 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("ab134b0fa7"));
   assert.ok(doc.includes("141건"));
   assert.ok(doc.includes("확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.30");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.30");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.30$/m);
-  assert.ok(safari.includes('version: "0.5.30", site: "https://lppresident.github.io/pokecatch-extension"'));
-  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.30<'));
-  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.30<'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.31");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.31");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.31$/m);
+  assert.ok(safari.includes('version: "0.5.31", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.31<'));
+  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.31<'));
 });
 
 test("v0.6.40 leaves the trade constants unchanged and only moves the build label", () => {

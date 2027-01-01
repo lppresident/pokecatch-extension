@@ -1743,18 +1743,27 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
       const candyRaw = Number(slot?.candy);
       const candy = Number.isFinite(candyRaw) ? Math.min(299999, Math.max(0, Math.floor(candyRaw))) : 0;
       // v0.6.40: pension.mons[] 에 sup:1 도우미가 섞여 저장된다(도우미 자리 · 경험치를 받지 않음).
-      const entry = {...mon, place: "pension", candy, sup: Boolean(slot?.sup)};
+      // v0.6.41: 메타몽 전용 자리는 같은 목록의 sup:1·lay:1 항목이다(도우미 자리를 쓰지 않음).
+      const entry = {...mon, place: "pension", candy, sup: Boolean(slot?.sup), lay: Boolean(slot?.lay)};
       if (entry.sup) { entry.at = Number(slot?.at) || 0; entry.hold = Number(slot?.hold) || 0; }
       pension.push(entry);
       const existing = mons.get(entry.uid);
       if (existing) Object.assign(existing, entry);
       else add(entry);
     }
-    // Wi(): 첫 실행 이관 — 예전처럼 맡긴 자리에 있던 메타몽(132) 한 마리(색다른 개체 우선)를 도우미 자리로 옮긴다.
+    // v0.6.41 nl(): 첫 실행 이관 — 도우미 자리에 있던 일반 메타몽(132)은 전용 자리(lay:1)로 옮기고(이미 있으면 PC로),
+    // 예전(v0.6.40) 맡긴 자리의 메타몽은 도우미 자리로 옮긴다(색다른 개체 우선).
     if (!state.pension?.supIn) {
-      const dittos = pension.filter(entry => !entry.sup && entry.id === 132);
-      const chosen = dittos.find(entry => entry.shiny) ?? dittos[0];
-      if (chosen && !pension.some(entry => entry.sup)) chosen.sup = true;
+      const normalInSup = pension.find(entry => entry.sup && !entry.lay && entry.id === 132 && !entry.shiny);
+      if (normalInSup) {
+        if (pension.some(entry => entry.lay)) pension.splice(pension.indexOf(normalInSup), 1);
+        else { normalInSup.lay = true; delete normalInSup.at; }
+      }
+      if (!pension.some(entry => entry.sup && !entry.lay)) {
+        const dittos = pension.filter(entry => !entry.sup && entry.id === 132);
+        const chosen = dittos.find(entry => entry.shiny) ?? dittos[0];
+        if (chosen) chosen.sup = true;
+      }
     }
     const eggs = (Array.isArray(state.pension?.eggs) ? state.pension.eggs : []).map((egg, index) => {
       if (!egg || typeof egg !== "object") return null;
@@ -1794,7 +1803,7 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const capOf = (cat) => (cat === "slots" ? 4 : cat === "support" ? 2 : 4);
     const openOf = (cat, used) => Math.min(capOf(cat), Math.max(1, Math.floor(Number(state.pension?.open?.[cat]) || 1), unlockedByLevel(cat), used));
     const openSlots = openOf("slots", pension.filter(entry => !entry.sup).length);
-    const openSupport = openOf("support", pension.filter(entry => entry.sup).length);
+    const openSupport = openOf("support", pension.filter(entry => entry.sup && !entry.lay).length);
     const openEggs = openOf("eggs", eggs.length);
     const levelValue = 1 + PENSION_LEVELS.filter(([need]) => pts >= need).length;
     const level = {lv: levelValue, pts, from: levelValue >= 2 ? PENSION_LEVELS[levelValue - 2][0] : 0, next: PENSION_LEVELS[levelValue - 1]?.[0] ?? null};

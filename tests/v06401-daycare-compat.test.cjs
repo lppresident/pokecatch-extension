@@ -91,14 +91,14 @@ test("v0.6.401 비크티니 +1: 호환 효과만 강화하고 랭크 0~V 기준�
     });
   })()`));
   assert.deepEqual(out.xpLift, [1, 6], "다부니 V + 비크티니 = VI");
-  assert.deepEqual(out.xp2Grade, [3, 0.25], "랭크 II +1 = III → 경험치 +25%");
+  assert.deepEqual(out.xp2Grade, [3, 0.3], "랭크 II +1 = III → 경험치 +30% (v0.6.41)");
   assert.equal(out.notPlaced, 2, "배치되지 않은 개체는 excluded 없이는 +1 없음");
   assert.equal(out.preview, 3, "교체·미리보기(excluded)를 주면 후보도 +1");
   assert.equal(out.previewNull, 3, "게임 Fl(mon, null)은 빼는 개체 없는 미리보기");
   assert.equal(out.previewVictiniExcluded, 2, "내보낼 도우미가 비크티니 자신이면 +1 없음");
   assert.equal(out.dittoNormal, 5, "일반 메타몽(eggs)은 비크티니 불가");
   assert.deepEqual(out.dittoShiny, [6, 1.3], "색다른 메타몽만 비크티니로 VI");
-  assert.equal(out.wish, 1, "소원(wish)은 비크티니 가능");
+  assert.equal(out.wish, 0, "v0.6.41: 지라치(385)는 도우미가 아니라 비크티니 +1 대상도 아니다");
   assert.equal(out.mew, 5, "뮤(copy)는 비크티니 불가");
   assert.equal(out.celebi, 5, "세레비(away)는 비크티니 불가");
   assert.equal(out.diancie, 5, "디안시(polish)는 비크티니 불가");
@@ -117,8 +117,8 @@ test("v0.6.401 도우미 요약: 비크티니 +1이 되는 효과만 값이 오�
       mewEntries: mew.entries.map(e => [e.key, e.grade, e.lift, e.value]),
     });
   })()`));
-  assert.equal(out.xpBase, 0.25);
-  assert.deepEqual(out.xpEntries, [["xp", 3, 1, 0.25], ["lift", 0, 0, 1]]);
+  assert.equal(out.xpBase, 0.3);
+  assert.deepEqual(out.xpEntries, [["xp", 3, 1, 0.3], ["lift", 0, 0, 1]]);
   assert.deepEqual(out.mewEntries, [["lift", 0, 0, 1]], "뮤는 랭크 효과가 없는 비크티니를 복제하지 않는다");
 });
 
@@ -135,6 +135,6 @@ test("v0.6.401 패널: 비크티니로 오른 랭크를 기본 랭크 +1로 보�
   const analysis = vm.runInContext("renderDaycareXp(daycareSnapshotFromSave(__save, 1000000), {document})", context);
   assert.ok(analysis);
   const support = doc.getElementById("daycare-xp-support").textContent;
-  assert.match(support, /다부니 Lv\.10 · 경험치 증가 · 랭크 II \+1 \(비크티니\) = III — 맡긴 포켓몬 경험치 \+25%/);
-  assert.match(support, /모두 \+25%/);
+  assert.match(support, /다부니 Lv\.10 · 경험치 증가 · 랭크 II \+1 \(비크티니\) = III — 맡긴 포켓몬 경험치 \+30%/);
+  assert.match(support, /모두 \+30%/);
 });
