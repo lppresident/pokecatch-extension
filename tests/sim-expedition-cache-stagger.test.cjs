@@ -622,3 +622,15 @@ test("navigation reset preserves an active expedition worker, explicit cancel st
   assert.match(popupJs,/function disconnectGame\([\s\S]*?resetSimulation\(\{preserveExpedition: true\}\)/);
   assert.match(popupJs,/if \(expeditionBackgroundRun && !expeditionRunVisible\(\)\) return;/);
 });
+
+test("expedition progress is explicitly per-stage and can reset between phases", () => {
+  const api=harness(cacheStore()),list=roster();
+  api.setCandidates(list);api.queueInputs(dailyInputs(list));api.start();
+  api.workers[0].onmessage({data:{searchProgress:{stage:"검증 표본",done:800,total:1000,fraction:.95}}});
+  assert.match(api.$("#sim-status").textContent,/현재 단계 80%/);
+  api.workers[0].onmessage({data:{searchProgress:{stage:"다음 테마",done:10,total:100,fraction:.2}}});
+  assert.match(api.$("#sim-status").textContent,/현재 단계 10%/);
+  assert.doesNotMatch(api.$("#sim-status").textContent,/전체 약/);
+  api.workers[0].onmessage({data:{searchProgress:{stage:"출전 순서",done:0,total:0,fraction:.99}}});
+  assert.doesNotMatch(api.$("#sim-status").textContent,/현재 단계/);
+});

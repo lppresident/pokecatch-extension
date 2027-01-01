@@ -44,10 +44,10 @@ function* runRaidTask(run, ...args) {
   return run.task ? yield* run.task(...args) : run(...args);
 }
 function searchProgress(stages, segment = 0, segments = 1, context = "") {
-  return (phase, done, total) => {
+  return (phase, done, total, detail) => {
     const fraction = total ? Math.min(done / total, 1) : 0;
     self.postMessage({searchProgress: {
-      stage: [context, stages[phase]].filter(Boolean).join(" · "),
+      stage: [context, detail ?? stages[phase]].filter(Boolean).join(" · "),
       done, total, segment, segments, fraction: (segment + (phase + fraction) / stages.length) / segments,
     }});
   };
@@ -446,9 +446,35 @@ function undergroundStrike(actor, target, hit, resist, random) {
 }
 
 // Dr() in app.js: KO finisher first; else a power-0 status move with STATUS_MOVE_CHANCE when available; else attack.
+const undergroundConditionalCache = new WeakMap();
+function undergroundConditionalAttack(actor, target) {
+  const unit = actor.unit;
+  let cached = undergroundConditionalCache.get(unit);
+  if (cached === undefined) {
+    const dynamic = unit.moves.some(move => conditionalHpPower[move[4]]);
+    cached = dynamic ? null : {pairs:new WeakMap(), count:0};
+    undergroundConditionalCache.set(unit, cached);
+  }
+  if (!cached) return bestAttack(unit, target.unit, 1, currentCombatEffects(actor, target));
+  let pairs = cached.pairs.get(target.unit);
+  if (!pairs) cached.pairs.set(target.unit, pairs = new Map());
+  const key = (actor.state.effect ?? "") + "|" + (target.state.effect ?? "") + "|" +
+    Number(target.hp * 2 <= target.unit.hp);
+  if (!pairs.has(key)) {
+    // Cap per-fighter status combinations; eviction only costs recomputation.
+    if (cached.count >= 4096) {
+      cached.pairs = new WeakMap();
+      cached.count = 0;
+      cached.pairs.set(target.unit, pairs = new Map());
+    }
+    pairs.set(key, bestAttack(unit, target.unit, 1, currentCombatEffects(actor, target)));
+    cached.count++;
+  }
+  return pairs.get(key);
+}
 function undergroundMove(actor, target, resist, random) {
   const hit = hasConditionalMoves(actor.unit)
-    ? bestAttack(actor.unit, target.unit, 1, currentCombatEffects(actor, target))
+    ? undergroundConditionalAttack(actor, target)
     : actor.hit;
   if (actor.statusMoves.length) {
     const finisher = hit.damage > 0 && undergroundMinimumDamage(actor, target, hit) >= target.hp;
@@ -587,17 +613,19 @@ function undergroundRoute(theme, dexEnd, from, autoSwitch = true) {
       resist.clear();
       // Dt(): every battle clears confusion on team mons; other statuses carry over between floors.
       for (const state of statuses) if (state) state.confused = 0;
-      const active = Array.from({length: team.length}, (_, index) => (index + starts) % team.length)
-        .filter((index) => hp[index] > 0).map((i) => {
-          const unit = team[i];
-          let pair = unit.hits.get(enemy);
-          if (!pair) {
-            pair = undergroundPair(unit, enemy);
-            if (unit.hits.size >= 12000) unit.hits.clear();
-            unit.hits.set(enemy, pair);
-          }
-          return {i, unit, pair};
-        });
+      const active = [];
+      for (let offset = 0; offset < team.length; offset++) {
+        const i = (offset + starts) % team.length;
+        if (hp[i] <= 0) continue;
+        const unit = team[i];
+        let pair = unit.hits.get(enemy);
+        if (!pair) {
+          pair = undergroundPair(unit, enemy);
+          if (unit.hits.size >= 12000) unit.hits.clear();
+          unit.hits.set(enemy, pair);
+        }
+        active.push({i, unit, pair});
+      }
       if (autoSwitch) active.sort((a, b) => b.pair.switchScore - a.pair.switchScore);
       for (const {i, unit, pair} of active) {
         const {outgoing, incoming} = pair;
@@ -642,7 +670,11 @@ function undergroundRoute(theme, dexEnd, from, autoSwitch = true) {
         heal();
         if (!fight(foe(guards, floor, high, true, path))) return floor - 1;
       }
-      if (onFloorCleared) onFloorCleared(floor, hp.filter(value => value > 0).length);
+      if (onFloorCleared) {
+        let alive = 0;
+        for (const value of hp) if (value > 0) alive++;
+        onFloorCleared(floor, alive);
+      }
     }
     return 1000;
   };
@@ -687,7 +719,7 @@ function* estimateTask(route, team, count, seed = 0, keepFloors = false, miningS
 
 // Scoped to one request. Preserve lineup order, route settings and the seed.
 // Higher sample counts continue the same series without changing its prefix.
-function* expeditionCachedSampleTask(cache, context, route, ids, team, count, seed, miningStarts) {
+function* expeditionCachedSampleTask(cache, context, route, ids, team, count, seed, miningStarts, onProgress) {
   const key = JSON.stringify([context, ids, seed, miningStarts ?? null]);
   let series = cache.get(key);
   if (!series) {
@@ -700,7 +732,9 @@ function* expeditionCachedSampleTask(cache, context, route, ids, team, count, se
   if (checkpoint) for (let i = checkpoint.rows.length; i < series.length; i++) {
     expeditionCheckpointRecord(checkpoint, i, series[i].floor, series[i].miningMs);
   }
+  if (onProgress) onProgress(Math.min(series.length, count));
   for (let i = series.length; i < count; i++) {
+    if (onProgress && i % 10 === 0) onProgress(i);
     const saved = checkpoint?.rows[i];
     if (saved) {
       series.push({floor: saved[0], miningMs: miningStarts ? saved.slice(1) : undefined});
@@ -718,6 +752,7 @@ function* expeditionCachedSampleTask(cache, context, route, ids, team, count, se
     series.push({floor, miningMs});
     expeditionCheckpointRecord(checkpoint, i, floor, miningMs);
   }
+  if (onProgress) onProgress(count);
   const used = series.slice(0, count);
   const result = expeditionSampleSummary(used.map(row => row.floor), count, true);
   if (miningStarts) result.miningMs = miningStarts.map((_, i) =>
@@ -1011,8 +1046,8 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
     return result.mean;
   }
   const screen = (units, team) => sample(team, units, 16, 2000);
-  const verify = (team, units) =>
-    expeditionCachedSampleTask(samples, sampleContext, route, team, units, trials, 0, miningStarts);
+  const verify = (team, units, onProgress) =>
+    expeditionCachedSampleTask(samples, sampleContext, route, team, units, trials, 0, miningStarts, onProgress);
   // v0.4.79: equal combat previews put a friend-lent team (then higher loot bonus) first.
   const comboRank = (a, b) => Math.abs(b.preview - a.preview) > 1e-9 ? b.preview - a.preview :
     Math.abs((b.coverage ?? 0) - (a.coverage ?? 0)) > 1e-9 ? (b.coverage ?? 0) - (a.coverage ?? 0) :
@@ -1147,9 +1182,11 @@ function* slotTeamsTask(request, candidates, dexEnd, level100, report = () => {}
   }
   const teams = [];
   for (const [index, {team, units, saved}] of [...selected].entries()) {
-    if (index % 2 === 0) report(3, index, selected.size);
+    const progress = done => report(3, index * trials + done, selected.size * trials);
+    progress(0);
     teams.push({team, lent: team.filter((id) => byId.get(id)?.mon.lent).length,
-      lootBonus: friendLootBonus(team.map((id) => byId.get(id)?.mon)), ...(saved ?? (yield* verify(team, units)))});
+      lootBonus: friendLootBonus(team.map((id) => byId.get(id)?.mon)), ...(saved ?? (yield* verify(team, units, progress)))});
+    if (saved) progress(trials);
     yield;
   }
   teams.sort(teamRank);
@@ -2417,6 +2454,7 @@ function* simulationTask({data}) {
       const result = yield* dailyExpeditionPlanTask({...data, candidates: autoCandidates, includeMining:true,
         verifiedSearch: kind === "expedition-daily", deep}, level100, report);
       const best = result.plans.reduce((top, plan) => !top || plan.mean > top.mean ? plan : top, null);
+      if (best && deep && data.autoSwitch === false) report(3, 0, 0, "출전 순서 재검증");
       yield* attachExpeditionOrderComparison(best, data, level100, deep);
       self.postMessage({result});
       return;

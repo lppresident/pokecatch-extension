@@ -540,7 +540,8 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
       let slot = verifiedThemeSlots.get(request.theme);
       if (!slot) {
         slot = yield* slotTeamsTask({theme:request.theme}, entries.map(entry=>entry.mon),
-          data.dexEnd, level100, (stage, done, total)=>report(stage, index * total + done, independentRequests.length * total),
+          data.dexEnd, level100, (stage, done, total)=>report(stage, done, total,
+            `${themes[request.theme].name} · ${index+1}/${independentRequests.length} 자리 · ${["개체 비교","편성 탐색","유력 편성","정밀 검증 표본"][stage]}`),
           data.deep, data.autoSwitch, {miningStarts:data.includeMining ? starts : undefined});
         verifiedThemeSlots.set(request.theme, slot);
       }
@@ -622,6 +623,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     }
     yield;
   }
+  report(2, 0, 0, "중복 없는 팀 배정");
   const anchorCurrent=(yield* assignSlotsTask(currentSlots,Math.min(remaining,now.length),"sum"))
     .flatMap(slot=>slot.plan?[{request:slot.request,choice:slot.plan.choice}]:[]);
   const anchor=propose(next,[],anchorCurrent);
@@ -706,10 +708,16 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
     if(!confirmed.has(choice))confirmed.set(choice,yield* evaluate(choice.theme,choice.team,trials,0));
     return confirmed.get(choice);
   }
+  const finalChoices = new Set(finalOptions.flatMap(option => (compareDepartureTimes ? option.assigned :
+    option.assigned.filter(({request}) => request.stage === "now")).map(({choice}) => choice)));
+  report(3, 0, finalChoices.size, "최종 편성 재검증");
   for(const option of finalOptions){
     const current=option.assigned.filter(({request})=>request.stage==="now");
     // Verify the same choices in the same order, then aggregate once all are cached.
-    for (const {choice} of compareDepartureTimes ? option.assigned : current) yield* verify(choice);
+    for (const {choice} of compareDepartureTimes ? option.assigned : current) {
+      yield* verify(choice);
+      report(3, confirmed.size, finalChoices.size, "최종 편성 재검증");
+    }
     option.currentValue=sum(current,({choice})=>confirmed.get(choice).value);
     option.currentFloors=sum(current,({choice})=>confirmed.get(choice).mean);
     option.futureValue=sum(option.assigned.filter(({request})=>request.stage!=="now"),({choice})=>(compareDepartureTimes ? confirmed.get(choice) : choice.preview).value)
@@ -778,6 +786,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
         return staggerPreviews.get(choice);
       }
       for (let k = 1; k <= nowAssigned.length; k++) {
+        report(3, k - 1, nowAssigned.length, "분할 배정 시나리오 비교");
         const wave1Now = nowOrdered.slice(0, k), heldOver = nowOrdered.slice(k);
         const heldOverThemes = heldOver.map(({request}) => request.theme).filter(Boolean);
         const waveBays = wave1Now.map(({request}) => request.bay).sort((a,b) => a-b);
@@ -797,6 +806,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
         for (const {choice} of assigned) take(baseTaken, choice);
         const laterPaths = dailyExpeditionPaths(allThemes, tripsLeft);
         for (const [index, state] of draws.entries()) {
+          if (index % 5 === 0) report(3, index, draws.length, `분할 배정 ${k}/${nowAssigned.length} 시나리오`);
           const taken = new Set(baseTaken), pathRows = [], path = [];
           // See all currently open themes together, before committing to the
           // next team. Existing and freshly drawn themes compete on actual
