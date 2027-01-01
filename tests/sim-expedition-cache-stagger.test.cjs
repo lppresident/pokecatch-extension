@@ -513,3 +513,77 @@ test("daily expedition result renders the stagger comparison and keeps the exist
   assert.ok(safari.includes("function staggerExpeditionDraws("), "Safari worker copies the stagger helper");
   assert.ok(fs.readFileSync(path.join(root, "extension/expedition-daily-plan.js"), "utf8").includes("staggerExpeditionDraws(allThemes, data.bays ?? [], waveBays, limit)"));
 });
+
+test("unfinished expedition journal survives panel reload and transient context changes, but not changed worker inputs", () => {
+  const store = cacheStore(), first = harness(store), list = roster();
+  first.queueInputs(dailyInputs(list));
+  first.setCandidates(list);
+  first.start();
+  const journal = [["0123456789abcdef", [[120, 1000], [130, 2000]]]];
+  first.workers[0].onmessage({data: {expeditionCheckpoint: journal}});
+  assert.equal(first.workers[0].terminated, false, "checkpoint is not a completed result");
+  assert.match(first.$("#sim-status").textContent, /중간 저장 2표본/);
+  const saved = JSON.parse(store["pokecatch-guide.expedition-resume.v1"]);
+  assert.equal(saved.groups[0][1].length, 2);
+  assert.equal(store["pokecatch-guide.expedition-cache.v1"], undefined);
+
+  // Reopen after offline/visibility refresh; display context and browser tab ID may differ.
+  const second = harness(store);
+  second.setGame({contextKey:"offline-refresh", battleKey:"screen-reconnected"});
+  second.h.setTabId(8);
+  second.setCandidates(list);
+  second.queueInputs(dailyInputs(list));
+  second.start();
+  assert.equal(second.calls.workers, 1, "resume must execute the unfinished request, not render a partial result");
+  assert.deepEqual(JSON.parse(JSON.stringify(second.calls.posted[0].expeditionResume.groups)), journal);
+  assert.match(second.$("#sim-status").textContent, /이어서 계산/);
+
+  const third = harness(store);
+  third.h.setTrials(200);
+  third.setCandidates(list);
+  third.queueInputs(dailyInputs(list));
+  third.start();
+  assert.equal(third.calls.posted[0].expeditionResume.groups.length, 0, "different trial count invalidates checkpoint");
+
+  second.workers[0].onmessage({data: {result: dailyResult()}});
+  assert.equal(store["pokecatch-guide.expedition-resume.v1"], undefined, "successful final cache removes matching journal");
+  assert.ok(store["pokecatch-guide.expedition-cache.v1"]);
+});
+
+test("checkpoint storage unavailable never aborts an expedition and cache clear removes unfinished work", () => {
+  const store = cacheStore(), api = harness(store), list = roster();
+  api.setCandidates(list); api.queueInputs(dailyInputs(list)); api.start();
+  api.setQuotaFail(true);
+  api.workers[0].onmessage({data:{expeditionCheckpoint:[["0123456789abcdef",[[100]]]]}});
+  assert.equal(api.workers[0].terminated,false);
+  assert.match(api.$("#sim-status").textContent, /중간 저장 공간 부족/);
+  api.setQuotaFail(false);
+  api.workers[0].onmessage({data:{expeditionCheckpoint:[["0123456789abcdef",[[100],[101]]]]}});
+  assert.ok(store["pokecatch-guide.expedition-resume.v1"]);
+  api.clearCache({recalculate:false});
+  assert.equal(store["pokecatch-guide.expedition-resume.v1"],undefined);
+});
+
+test("screen wake lock is best effort, released on cancellation and reacquired after visibility changes", async () => {
+  const block = slice(popupSrc, "let expeditionWakeCleanup", "function cancelFarmSimulation");
+  const handlers = new Map(), locks = [];
+  const doc = {hidden:false, addEventListener:(k,v)=>handlers.set(k,v), removeEventListener:k=>handlers.delete(k)};
+  const context = vm.createContext({document:doc, navigator:{wakeLock:{request:async ()=> {
+    const lock = {released:false, release() { this.released = true; }};
+    locks.push(lock); return lock;
+  }}}, clearInterval() {}, console});
+  const api = vm.runInContext("let simulationWorker={terminate(){}}, simulationTimer;\n"+block+
+    "\n({start:()=>keepExpeditionScreenAwake(simulationWorker),stop:stopSimulation})",context);
+  api.start();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(locks.length,1);
+  locks[0].released = true;
+  doc.hidden = false;
+  await handlers.get("visibilitychange")();
+  assert.equal(locks.length,2);
+  api.stop();
+  assert.equal(locks[1].released,true);
+  assert.equal(handlers.size,0);
+  assert.ok(safari.includes("addEventListener: gameDocument.addEventListener?.bind(gameDocument)"));
+  assert.ok(safari.includes(block));
+});

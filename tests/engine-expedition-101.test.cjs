@@ -98,3 +98,46 @@ test("team order is suggested only when both independent 24-trial blocks improve
   assert.deepEqual(plain(accepted.rows[1].team), [6,3,9]);
   assert.equal(accepted.rows[1].mean - accepted.rows[0].mean, 1);
 });
+
+test("interrupted expedition samples resume from their saved prefix without rerunning battles, including mining", () => {
+  const result = vm.runInContext(`(() => {
+    const messages = [], previousPost = self.postMessage;
+    self.postMessage = m => messages.push(m);
+    try {
+      function setup() {
+        const real = undergroundRoute("dark", 151, 1, true);
+        let calls = 0;
+        const route = (...args) => { calls++; return real(...args); };
+        expeditionCheckpointRoutes.set(route, ["dark",151,1,true]);
+        const team = [3,6,9].map(id => fighter(expeditionBaselineMon(id)));
+        return {route, team, calls: () => calls};
+      }
+      // Complete an uninterrupted baseline.
+      const baseline = setup();
+      const expected = pkcDrainTask(estimateTask(baseline.route, baseline.team, 5, 17, true, [1,150]));
+      expeditionCheckpointBegin({kind:"expedition-daily",requestId:1,expeditionResume:{groups:[]}});
+      const first = setup();
+      const task = estimateTask(first.route, first.team, 5, 17, true, [1,150]);
+      task.next(); task.next(); task.next(); // two finished trials, third not started
+      expeditionCheckpointFlush();
+      const groups = messages.at(-1).expeditionCheckpoint;
+      const firstCalls = first.calls();
+      // New request and fresh fighter/route caches simulate tab reload or OS worker loss.
+      expeditionCheckpointBegin({kind:"expedition-daily",requestId:2,expeditionResume:{groups}});
+      const second = setup();
+      const actual = pkcDrainTask(expeditionCachedSampleTask(new Map(), ["dark",151,1,true],
+        second.route,[3,6,9],second.team,5,17,[1,150]));
+      const secondCalls = second.calls();
+      // Different fighter stats must not reuse the old sample prefix.
+      expeditionCheckpointBegin({kind:"expedition-daily",requestId:3,expeditionResume:{groups}});
+      const changed = setup();
+      changed.team[0].stats.atk += 1;
+      pkcDrainTask(estimateTask(changed.route,changed.team,5,17,true,[1,150]));
+      return {expected, actual, firstCalls, secondCalls, changedCalls: changed.calls()};
+    } finally { self.postMessage = previousPost; expeditionCheckpoint = null; }
+  })()`, context);
+  assert.equal(result.firstCalls, 2);
+  assert.equal(result.secondCalls, 3, "only unfinished trials are run");
+  assert.equal(result.changedCalls, 5, "different stats do not reuse samples");
+  assert.deepEqual(plain(result.actual), plain(result.expected));
+});

@@ -148,6 +148,62 @@ function clearExpeditionCacheStorage() {
   expeditionCacheState = {v: expeditionCacheSchema, entries: []};
   try { localStorage.removeItem(expeditionCacheStorageKey); return true; } catch { return false; }
 }
+// Separate unfinished journal from completed results. A changed worker input
+// (including game day, engine version and verification options) never reuses it.
+const expeditionResumeStorageKey = "pokecatch-guide.expedition-resume.v1";
+const expeditionResumeMaxChars = 1800000;
+function expeditionResumeKey(payload) {
+  const {requestId, expeditionResume, ...input} = payload;
+  return expeditionCacheTextHash(JSON.stringify([1, simulationExtensionVersion(), expeditionParisDayKey(),
+    input]));
+}
+function readExpeditionResume(key = null) {
+  try {
+    const row = JSON.parse(localStorage.getItem(expeditionResumeStorageKey) ?? "null");
+    if (!row || row.v !== 1 || typeof row.key !== "string" || (key && row.key !== key) ||
+        !Array.isArray(row.groups)) return null;
+    return {key: row.key, kind: row.kind, groups: row.groups.filter(group =>
+      Array.isArray(group) && typeof group[0] === "string" && Array.isArray(group[1])), at: row.at};
+  } catch { return null; }
+}
+function deleteExpeditionResume(key = null) {
+  try {
+    if (!key || readExpeditionResume(key)) localStorage.removeItem(expeditionResumeStorageKey);
+    return true;
+  } catch { return false; }
+}
+function expeditionResumeCount(groups) {
+  return groups.reduce((sum, row) => sum + row[1].length, 0);
+}
+function storeExpeditionResume(key, kind, rows) {
+  const previous = readExpeditionResume(key);
+  const groups = new Map(previous?.groups ?? []);
+  for (const [hash, series] of rows) {
+    if (typeof hash !== "string" || !Array.isArray(series) || !series.length) continue;
+    // Full prefixes instead of deltas allow a previously evicted group to return.
+    if ((groups.get(hash)?.length ?? 0) > series.length) continue;
+    groups.delete(hash);
+    groups.set(hash, series);
+  }
+  const record = {v: 1, key, kind, at: Date.now(), groups: [...groups]};
+  // Keep the newest groups if storage is limited; older ones can be recomputed.
+  // Do not delete the existing on-disk checkpoint on a failed write.
+  try {
+    while (record.groups.length) {
+      const serialized = JSON.stringify(record);
+      if (serialized.length <= expeditionResumeMaxChars) {
+        try {
+          localStorage.setItem(expeditionResumeStorageKey, serialized);
+          return expeditionResumeCount(record.groups);
+        } catch {}
+      }
+      if (record.groups.length <= 1) break;
+      record.groups.splice(0, Math.max(1, Math.floor(record.groups.length / 8)));
+    }
+  } catch {}
+  return null;
+}
+
 function expeditionCacheAgeLabel(at) {
   const minutes = Math.max(0, Math.floor((Date.now() - Number(at)) / 60000));
   if (minutes < 1) return "방금 전 계산";
@@ -505,7 +561,31 @@ function simulationButtonLabel(kind) {
   return simulationModes[kind]?.compare ?? "팀·개체 비교";
 }
 
+let expeditionWakeCleanup = null;
+function keepExpeditionScreenAwake(worker) {
+  if (typeof navigator === "undefined" || !navigator.wakeLock?.request || typeof document === "undefined") return;
+  let lock = null, pending = false, stopped = false;
+  async function acquire() {
+    if (stopped || pending || document.hidden || (lock && !lock.released)) return;
+    pending = true;
+    try {
+      const result = await navigator.wakeLock.request("screen");
+      if (stopped || worker !== simulationWorker || document.hidden) await result.release();
+      else lock = result;
+    } catch {} finally { pending = false; }
+  }
+  document.addEventListener?.("visibilitychange", acquire);
+  expeditionWakeCleanup = () => {
+    stopped = true;
+    document.removeEventListener?.("visibilitychange", acquire);
+    if (lock && !lock.released) Promise.resolve(lock.release()).catch(() => {});
+    lock = null;
+  };
+  void acquire();
+}
 function stopSimulation() {
+  expeditionWakeCleanup?.();
+  expeditionWakeCleanup = null;
   simulationWorker?.terminate();
   simulationWorker = null;
   clearInterval(simulationTimer);
@@ -600,6 +680,12 @@ function clearSimulation() {
     $("#sim-eligibility").textContent = parts.join(" · ") + opponent + (shortage ? " · " + shortage : "");
   }
   $("#simulate").textContent = simulationButtonLabel(mode);
+  if (expeditionTeamView) {
+    const pending = readExpeditionResume();
+    if (pending?.kind === teamComparisonKind() && pending.groups.length) {
+      $("#sim-status").textContent = "중간 저장된 계산이 있어요. 같은 조건으로 최적화를 누르면 저장된 검증부터 이어서 진행해요.";
+    }
+  }
 }
 
 // Preserve the completed, explicitly requested recommendation even if the
@@ -674,6 +760,7 @@ function showCachedExpeditionResult(kind, resultKey, entry, {trials = selectedSi
 // '캐시 지우기' — 저장된 지하통로 추천 캐시를 전부 비우고, 지하통로 추천 화면이면 바로 다시 계산한다.
 function clearExpeditionCache({recalculate = true} = {}) {
   const cleared = clearExpeditionCacheStorage();
+  deleteExpeditionResume();
   optimizationResults.clear();
   frozenExpedition = null;
   expeditionAutoArmed = false;
@@ -2750,10 +2837,21 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   }
   const trials = farmTask ? Number($("#farm-trials").value) : automatic ? 100 : selectedSimulationTrials();
   const resultKey = !farmTask ? simulationResultKey(inputs.kind, false, {trials, automatic}) : null;
+  const workerPayload = {...inputs, level100: false, deep: !automatic, quickRefresh: automatic, trials,
+    rankPolicy: true, candidateRules: simCandidateRules(), includeFriendLend: simSettings.includeFriendLend,
+    includeMega: simSettings.includeMega !== false};
+  const resumable = !farmTask && !automatic && isExpeditionSimulationKind(inputs.kind);
+  const resumeKey = resumable ? expeditionResumeKey(workerPayload) : null;
+  const resumed = resumeKey ? readExpeditionResume(resumeKey) : null;
+  let savedSamples = resumed ? expeditionResumeCount(resumed.groups) : 0;
+  let storageBlocked = false;
   // v0.5.x: 지하통로 팀 추천은 같은 입력이면 저장된 결과를 즉시 복원한다(워커를 띄우지 않음).
   if (!farmTask && isExpeditionSimulationKind(inputs.kind) && resultKey) {
     const cached = readExpeditionCacheEntry(resultKey, inputs.kind);
-    if (cached && showCachedExpeditionResult(inputs.kind, resultKey, cached, {trials})) return;
+    if (cached && showCachedExpeditionResult(inputs.kind, resultKey, cached, {trials})) {
+      if (resumeKey) deleteExpeditionResume(resumeKey);
+      return;
+    }
   }
   if (farmTask) {
     setFarmWorking(farmTask);
@@ -2761,7 +2859,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     $("#sim-results").replaceChildren();
     delete $("#sim-results").dataset.raidOutput;
     renderSavedRaid();
-    $("#simulate").textContent = "계산 취소";
+    $("#simulate").textContent = resumable ? "계산 중단" : "계산 취소";
   }
   let worker;
   try {
@@ -2773,6 +2871,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     return;
   }
   simulationWorker = worker;
+  if (resumable && typeof keepExpeditionScreenAwake === "function") keepExpeditionScreenAwake(worker);
   const requestId = ++simulationRequestId;
   if (mode === "expedition" && !farmTask) { expeditionAutoArmed = true; frozenExpedition = null; }
   const calculationRoster = candidates;
@@ -2807,7 +2906,9 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     const seconds = Math.floor((now - startedAt) / 1000);
     const operation = automatic ? "자동 갱신" : "심층 탐색";
     const percent = progressFraction === null ? "" : "전체 약 " + Math.min(99, Math.floor(progressFraction * 100)) + "%";
-    status.textContent = [opponentProgress || operation, progressLabel, percent, seconds + "초 경과"].filter(Boolean).join(" · ");
+    const checkpointNote = resumable ? storageBlocked ? "중간 저장 공간 부족" :
+      savedSamples ? (resumed ? "이어서 계산 · " : "") + "중간 저장 " + savedSamples.toLocaleString("ko-KR") + "표본" : "" : "";
+    status.textContent = [opponentProgress || operation, progressLabel, percent, seconds + "초 경과", checkpointNote].filter(Boolean).join(" · ");
     if (typeof inlineRunToken !== "undefined" && inlineRunToken && now - lastInlineUpdate >= 350) {
       lastInlineUpdate = now;
       reportInlineProgress(progressLabel, progressFraction, seconds);
@@ -2826,12 +2927,23 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   }
   function fail() {
     finish();
-    status.textContent = "시뮬레이션을 마치지 못했어요. 포케캐치 게임 페이지를 새로고침하고 다시 시도해 주세요.";
+    status.textContent = resumable && savedSamples
+      ? "계산이 중단됐어요. 같은 조건으로 다시 계산하면 저장된 검증 표본부터 이어서 진행해요."
+      : "시뮬레이션을 마치지 못했어요. 포케캐치 게임 페이지를 새로고침하고 다시 시도해 주세요.";
     if (typeof reportInlineRun === "function") reportInlineRun(false, status.textContent);
   }
   worker.onmessage = ({data}) => {
     if (worker !== simulationWorker) return;
     if (data.requestId != null && data.requestId !== requestId) return;
+    if (data.expeditionCheckpoint) {
+      if (resumeKey) {
+        const stored = storeExpeditionResume(resumeKey, inputs.kind, data.expeditionCheckpoint);
+        if (stored != null) { savedSamples = stored; storageBlocked = false; }
+        else storageBlocked = true;
+        showElapsed();
+      }
+      return;
+    }
     if (data.error) {
       console.warn("PokéCatch Guide / simulation worker", data.message ?? data.error);
       return fail();
@@ -2867,7 +2979,10 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     optimizationResults.set(resultKey, {result:data.result,roster:calculationRoster,lineupSnapshot:resultCapture});
     // Context-aware keys may accumulate while the save is changing.
     if (optimizationResults.size > 8) optimizationResults.delete(optimizationResults.keys().next().value);
-    if (isExpeditionSimulationKind(inputs.kind)) persistExpeditionCacheEntry(resultKey, inputs.kind, data.result, calculationRoster);
+    if (isExpeditionSimulationKind(inputs.kind)) {
+      const stored = persistExpeditionCacheEntry(resultKey, inputs.kind, data.result, calculationRoster);
+      if (stored && resumeKey) deleteExpeditionResume(resumeKey);
+    }
     if (mode === "expedition" && expeditionSnapshotKey) frozenExpedition = {kind:inputs.kind,key:expeditionSnapshotKey,
       roster:calculationRoster,result:data.result,tabId:calculationTabId,lineupSnapshot:resultCapture};
     const liveRoster = candidates;
@@ -2889,9 +3004,8 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     console.warn("PokéCatch Guide / simulation worker", event?.message ?? event);
     if (worker === simulationWorker) fail();
   };
-  worker.postMessage({...inputs, level100: false, deep: !automatic, quickRefresh: automatic, trials, requestId,
-    rankPolicy: true, candidateRules: simCandidateRules(), includeFriendLend: simSettings.includeFriendLend,
-    includeMega: simSettings.includeMega !== false});
+  worker.postMessage({...workerPayload, requestId,
+    ...(resumable ? {expeditionResume: {groups: resumed?.groups ?? []}} : {})});
 }
 
 function farmClearTime(seconds) {
