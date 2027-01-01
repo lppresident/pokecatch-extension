@@ -58,7 +58,7 @@ function searchEventLineups(kind, entries, current, size, deep, score, run, comp
     function* (team, count) { return run(team, count); }, compare, restrictCandidates));
 }
 function* searchEventLineupsTask(kind, entries, current, size, deep, score, run, compare, restrictCandidates) {
-  const report = searchProgress(["후보 편성 탐색", `유력 편성 ${trials}회 비교`], 0, 1, kind);
+  const report = searchProgress(["후보 편성 탐색", `유력 편성 ${trials}회 비교`], 0, 1, kind, [.30,.70]);
   const searchTeam = filteredEventTeam(entries, current, restrictCandidates);
   const ranked = [...new Set([...entries, ...searchTeam])].map((entry) => ({entry, score: score(entry)}))
     .sort((a, b) => b.score - a.score).map(({entry}) => entry);
@@ -73,8 +73,8 @@ function* searchEventLineupsTask(kind, entries, current, size, deep, score, run,
   if (current.length && !finalists.includes(current)) finalists.push(current);
   const results = [];
   for (const [i, team] of finalists.entries()) {
-    report(1, i, finalists.length);
-    results.push({team, ...(yield* run(team, trials))});
+    report(1, i * trials, finalists.length * trials);
+    results.push({team, ...(yield* run(team, trials, done => report(1, i * trials + done, finalists.length * trials)))});
   }
   results.sort(compare);
   const baseline = results.find(({team}) => team === current);
@@ -126,10 +126,11 @@ function* blocBossBenchmarksTask(entries, current, screen, deep) {
     encounters.set(entry, result);
     return result;
   }
-  function* run(team, count) {
+  function* run(team, count, onProgress) {
     let cleared = 0, blocks = 0, candy = 0, progress = 0, damage = 0;
     const pairings = team.map(pairing);
     for (let trial = 0; trial < count; trial++) {
+      if (onProgress && trial % 10 === 0) onProgress(trial);
       yield;
       const random = dice((trial + 1) * 130363 + screen.target);
       const hp = team.map(({unit}) => unit.hp);
@@ -299,11 +300,12 @@ function* candyFactoryBenchmarksTask(entries, current, screen, deep) {
     }
     return false;
   }
-  function* run(team, count) {
+  function* run(team, count, onProgress) {
     const members = team.map(({unit}) => unit);
     const floors = [];
     let rewards = 0;
     for (let trial = 0; trial < count; trial++) {
+      if (onProgress && trial % 10 === 0) onProgress(trial);
       yield;
       const random = dice((trial + 1) * 130363 + screen.from);
       const hp = members.map((unit) => unit.hp);
@@ -357,7 +359,7 @@ function raidTeamCompatible(first, second) {
 
 function dailyRaidBenchmarks(...args) { return pkcDrainTask(dailyRaidBenchmarksTask(...args)); }
 function* dailyRaidBenchmarksTask(entries, current, screen, deep, makeEntry, boss, battle) {
-  const report = searchProgress(["내 포켓몬 편성 탐색", "레이드 대여 조합 탐색", "유력 조합 재검증", `최종 조합 ${trials}회 비교`], 0, 1, "오늘의 레이드");
+  const report = searchProgress(["내 포켓몬 편성 탐색", "레이드 대여 조합 탐색", "유력 조합 재검증", `최종 조합 ${trials}회 비교`], 0, 1, "오늘의 레이드", [.10,.20,.15,.55]);
   function helperEntry(helper) {
     const units = helper.mons.filter(({id}) => gameData.dex[id]).map((mon) =>
       makeEntry({...mon, profile: gameData.dex[mon.id], level: Math.min(100, mon.level)}).combatant);
@@ -412,7 +414,7 @@ function* dailyRaidBenchmarksTask(entries, current, screen, deep, makeEntry, bos
     return (timeA === timeB ? 0 : timeA - timeB) || b.wins - a.wins ||
       b.damage - a.damage || (b.lossSeconds ?? 0) - (a.lossSeconds ?? 0);
   }
-  function* run(team, support, count) {
+  function* run(team, support, count, onProgress = null) {
     yield;
     const own = team.map(({combatant}) => combatant);
     const allyUnits = support.flatMap(({units}) => units ?? []);
@@ -420,7 +422,7 @@ function* dailyRaidBenchmarksTask(entries, current, screen, deep, makeEntry, bos
     const units = [...own, ...allyUnits];
     // Raid aura (app.js wa()): own raid mons keep their aura; every ally slot
     // (lent copy, friend or NPC helper) counts as 1. Boss HP scales by aura only.
-    const result = yield* runRaidTask(battle, units, count, null, {mode: "hp", own: own.length, allies: allyCount});
+    const result = yield* runRaidTask(battle, units, count, onProgress, {mode: "hp", own: own.length, allies: allyCount});
     const expectedSeconds = result.wins
       ? result.clearSeconds + (result.lossSeconds ?? 0) * (count - result.wins) / result.wins : null;
     return {team, support, expectedSeconds, ...result};
@@ -549,8 +551,8 @@ function* dailyRaidBenchmarksTask(entries, current, screen, deep, makeEntry, bos
   if (current.length) finalists.push({team: current, support: initialSupport, baseline: true});
   const rows = [];
   for (const [i, {team, support, baseline}] of finalists.entries()) {
-    report(3, i, finalists.length);
-    rows.push({...(yield* run(team, support, trials)), baseline});
+    report(3, i * trials, finalists.length * trials);
+    rows.push({...(yield* run(team, support, trials, done => report(3, i * trials + done, finalists.length * trials))), baseline});
   }
   rows.sort(compare);
   const baseline = rows.find((row) => row.baseline);

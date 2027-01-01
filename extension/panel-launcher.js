@@ -194,7 +194,7 @@ function toggleGamePanel(url, version) {
     if (event.data?.type === "pkc-dock-settings-focus") settings.focus();
     if (event.data?.type === "pkc-dock-expedition-state") {
       host.toggleAttribute("data-expedition-running", event.data.running === true);
-      toggle.title = event.data.running === true ? "지하통로 계산 중" : "";
+      toggle.title = event.data.running === true ? "계산 중" : "";
     }
   }
   function setCollapsed(collapsed) {

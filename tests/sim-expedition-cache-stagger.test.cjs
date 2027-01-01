@@ -667,3 +667,27 @@ test("weighted slot progress reserves most work for the final verification and a
   assert.ok(safari.includes('attributeFilter: ["data-running"]'));
   assert.ok(safari.includes('.pkc-mobile-launch[data-expedition-running] > span'));
 });
+
+test("shared calculation indicator stays active for independent jobs and hidden notices never duplicate visible status", () => {
+  const api = harness(cacheStore());
+  const notice = api.$("#exp-background-status");
+  const set = vm.runInContext("setCalculationActivity", api.context);
+  const refresh = vm.runInContext("refreshCalculationNotice", api.context);
+  let tradeHidden = false;
+  const tradeStatus = {closest: () => tradeHidden ? {} : null};
+  const simStatus = {closest: () => null};
+  set("simulation", "엘리트 · 전체 약 35%", simStatus);
+  set("shiny-trade", "교환 · 전체 약 20%", tradeStatus);
+  assert.equal(notice.hidden, true);
+  assert.equal(notice.dataset.running, "true");
+  tradeHidden = true;
+  refresh();
+  assert.equal(notice.hidden, false);
+  assert.equal(notice.textContent, "교환 · 전체 약 20%");
+  set("simulation", null);
+  assert.equal(notice.dataset.running, "true", "one finished job cannot clear a different worker");
+  set("shiny-trade", null);
+  assert.equal(notice.dataset.running, "false");
+  assert.equal(notice.hidden, true);
+  assert.ok(safari.includes('계산 중 · 가이드 펼치기'));
+});

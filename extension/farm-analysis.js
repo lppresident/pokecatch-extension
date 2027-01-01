@@ -54,7 +54,7 @@ function* safeFarmTrainingOptionsTask(team, settings) {
 
 function analyzeFarmTeam(...args) { return pkcDrainTask(analyzeFarmTeamTask(...args)); }
 function* analyzeFarmTeamTask(team, pool, settings, jewels) {
-  const progress = searchProgress(["현재 팀 계산", "보유 포켓몬·육성 후보 탐색", `후보 ${trials}시간 검증`]);
+  const progress = searchProgress(["현재 팀 계산", "보유 포켓몬·육성 후보 탐색", `후보 ${trials}시간 검증`], 0, 1, "", [.15,.20,.65]);
   const baseline = yield* farmForecastTask(team, settings, trials, progress);
   self.postMessage({farmBaseline: baseline});
 
@@ -86,8 +86,8 @@ function* analyzeFarmTeamTask(team, pool, settings, jewels) {
   if (stable) options.unshift(...(yield* safeFarmTrainingOptionsTask(team, settings)).map((candidate) => ({...candidate, kind: "slots"})));
   const verified = [];
   for (const [i, {kind, mon, slot, roster, cost}] of options.entries()) {
-    progress(2, i, options.length);
-    const result = yield* farmForecastTask(roster, settings, trials);
+    progress(2, i * trials, options.length * trials);
+    const result = yield* farmForecastTask(roster, settings, trials, (_, done) => progress(2, i * trials + done, options.length * trials));
     verified.push({kind, mon: mon ? farmLineupSummary(mon) : null, before: team[slot] ? farmLineupSummary(team[slot]) : null,
       team: roster.map(farmLineupSummary), cost, result});
   }
@@ -164,7 +164,7 @@ function* compareFarmRankSubstitutesTask(team, pool, settings, memberIds, jewels
   const slots = team.flatMap((mon, slot) => chosen.has(mon.rosterIndex) && mon.rank < 5 ? [slot] : []);
   if (!slots.length || slots.length !== chosen.size) throw new Error("Missing rank-up candidate");
   const members = slots.map((slot) => team[slot]);
-  const progress = searchProgress(["기준 편성 계산", "랭크업 전후 비교", "대체 편성 탐색", `대체 편성 ${trials}시간 검증`]);
+  const progress = searchProgress(["기준 편성 계산", "랭크업 전후 비교", "대체 편성 탐색", `대체 편성 ${trials}시간 검증`], 0, 1, "", [.12,.30,.13,.45]);
   const baseline = yield* farmForecastTask(team, settings, trials, progress);
 
   const trainedTeam = team.map((mon) => chosen.has(mon.rosterIndex) ? {...mon, rank: mon.rank + 1, xp: 0} : mon);
@@ -180,10 +180,11 @@ function* compareFarmRankSubstitutesTask(team, pool, settings, memberIds, jewels
   const choices = yield* farmGroupBenchChoicesTask(team, slots, pool, settings, progress);
   const verified = [];
   for (const [index, roster] of choices.entries()) {
-    progress(3, index, choices.length);
+    progress(3, index * trials, choices.length * trials);
     const swaps = slots.flatMap((slot) => roster[slot]
       ? [{before: farmLineupSummary(team[slot]), after: farmLineupSummary(roster[slot])}] : []);
-    verified.push({swaps, result: yield* farmForecastTask(roster.filter(Boolean), settings, trials)});
+    verified.push({swaps, result: yield* farmForecastTask(roster.filter(Boolean), settings, trials, (_, done) =>
+      progress(3, index * trials + done, choices.length * trials))});
   }
   verified.sort((a, b) => compareFarmPerformance(a.result, b.result));
   const seen = new Set();

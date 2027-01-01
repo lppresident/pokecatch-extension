@@ -1792,7 +1792,7 @@ function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeT
         }
       }
       if (next.length) beam = orderedRows([...beam, ...next]).slice(0, beamWidth);
-      progress(1, 0, 0);
+      progress(1, round * emptyCount + position + 1, rounds * emptyCount);
       yield;
     }
   }
@@ -1803,22 +1803,25 @@ function* rankFiveFillBenchmarkTask({fixedEntries, fillEntries, emptySlots, foeT
   const all = orderedRows([...evaluated.values()]);
   const middleTrials = Math.min(Math.max(verifyTrials, previewTrials), 48);
   const middlePool = [];
-  for (const row of all.slice(0, deep ? 16 : 12)) {
+  const middleChoices = all.slice(0, deep ? 16 : 12);
+  for (const [index, row] of middleChoices.entries()) {
+    progress(2, index, middleChoices.length);
     if (middleTrials === previewTrials) { middlePool.push(row); continue; }
     middlePool.push({...row, result: yield* runRaidTask(run, row.team, middleTrials)});
     yield;
   }
   const middleRanked = middlePool.slice().sort((a, b) => compare(a.result, b.result));
-  progress(2, 0, 0);
+  progress(2, middleChoices.length, middleChoices.length);
   yield;
   const finalists = middleRanked.slice(0, rankFiveFillResultLimit);
   const verified = [];
   for (const [index, row] of finalists.entries()) {
-    if (index % 2 === 0) progress(3, index, finalists.length);
-    verified.push({...row, result: yield* runRaidTask(run, row.team, verifyTrials)});
+    progress(3, index * verifyTrials, finalists.length * verifyTrials);
+    verified.push({...row, result: yield* runRaidTask(run, row.team, verifyTrials, done =>
+      progress(3, index * verifyTrials + done, finalists.length * verifyTrials))});
     yield;
   }
-  progress(3, finalists.length, finalists.length);
+  progress(3, finalists.length * verifyTrials, finalists.length * verifyTrials);
   yield;
   verified.sort((a, b) => compare(a.result, b.result));
   const fillMembers = [];
@@ -1993,7 +1996,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   const compare = (a, b) => compareBattleSuccess(a, b) ||
     b.damage - a.damage || (b.lossSeconds ?? 0) - (a.lossSeconds ?? 0);
   const progress = searchProgress(["개체별 전투", "교체 조합 탐색", "유력 편성 재검증", `최종 편성 ${trials}회 비교`, "접전 및 동종 개체 재검증", "적은 인원 검증", "메가 대안 비교"],
-    progressContext.index, progressContext.total, progressContext.label);
+    progressContext.index, progressContext.total, progressContext.label, [.08,.17,.10,.40,.15,.05,.05]);
   const excludeSpec = screen.excludeSpec ?? null;
   const formPool = screen.fillProjection ? screen.fillMons ?? []
     : [...(screen.formCandidates ?? []), ...(screen.restrictCandidates ? [] : screen.currentTeam ?? []), ...candidates];
@@ -2020,7 +2023,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     return yield* rankFiveFillBenchmarkTask({fixedEntries, fillEntries: [...fillEntries, ...formEntries], emptySlots, foeTypes, threat, elite,
       worldBoss: Boolean(screen.worldBoss), compare, run, trials, deep,
       progress: searchProgress(["빈 자리 후보 평가", "빈 자리 조합 탐색", "유력 조합 재검증", "최종 조합 비교"],
-        progressContext.index, progressContext.total, progressContext.label)});
+        progressContext.index, progressContext.total, progressContext.label, [.10,.20,.10,.60])});
   }
   const pool = [...entries, ...formEntries];
   const ranked = [];
@@ -2138,8 +2141,9 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
     ...intermediate.filter(({seed}) => nearby.has(seed)).slice(0, deep ? 14 : 6).map(({seed}) => seed)]);
   const tested = [];
   for (const [index, candidate] of [...finalists].entries()) {
-    if (index % 3 === 0) progress(3, index, finalists.size);
-    tested.push({candidate, result: candidate === incumbent ? current : yield* benchmarkTeam(candidate.team)});
+    progress(3, index * trials, finalists.size * trials);
+    tested.push({candidate, result: candidate === incumbent ? current : yield* benchmarkTeam(candidate.team, trials, done =>
+      progress(3, index * trials + done, finalists.size * trials))});
     yield;
   }
   tested.sort((a, b) => b.candidate.team.length - a.candidate.team.length || compare(a.result, b.result));
@@ -2147,6 +2151,7 @@ function* raidBenchmarksTask(kind, candidates, threat, screen, level100, growthS
   let keepCurrent = Boolean(incumbent && compareBattleSuccess(top.result, current) >= 0);
   let best = keepCurrent ? current : top.result;
   let team = keepCurrent ? currentEntries : top.candidate.team;
+  progress(4, 0, 0);
   // Explicitly challenge the selected individual against stronger same-species
   // copies, including ones outside the clone shortlist. Only accept on a
   // common-seed verified non-worse raid result; never assume rank alone wins.

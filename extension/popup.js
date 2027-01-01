@@ -766,6 +766,7 @@ function syncGuideContext(tab) {
 
 onGuideTabChange((tab, previous) => {
   placeSimulationHost(tab);
+  refreshCalculationNotice();
   if (guideTabHooksReady()) {
     if (tab !== "current" && tab !== "boss" && previous === "boss") {
       // Leaving the boss analysis tab keeps the selection; the current screen
