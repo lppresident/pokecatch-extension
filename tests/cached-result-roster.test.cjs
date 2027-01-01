@@ -81,7 +81,7 @@ function panelHarness() {
     restoreExpeditionSnapshot: null,
   });
   const blocks = [
-    pick(popupSrc, "function restoreExpeditionSnapshot() {", "function resetSimulation() {"),
+    pick(popupSrc, "function restoreExpeditionSnapshot() {", "function resetSimulation(options) {"),
     pick(popupSrc, "function simulationRosterLabel(", "const raidTimingNote"),
     pick(popupSrc, "function renderSimulation(kind, result) {", "function startSimulation("),
   ];
@@ -90,6 +90,8 @@ function panelHarness() {
     let mode = "elite-league";
     let simulationWorker = null;
     let frozenExpedition = null;
+    let expeditionBackgroundRun = null;
+    const showExpeditionBackgroundStatus = () => {};
     let expeditionAutoArmed = false;
     let lastSimulationView = null;
     let cleared = 0;

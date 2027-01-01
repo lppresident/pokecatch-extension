@@ -367,6 +367,7 @@ function panelState() {
     renderExpeditionCurrent: () => { calls.renders++; },
     updateExpeditionCurrentStatus: () => {},
     clearSimulation: () => {},
+    restoreExpeditionSnapshot: () => false,
     startExpeditionCurrent: () => true,
     $: () => ({textContent: ""}),
   });
@@ -643,4 +644,27 @@ test("탐험 추천 선택을 저장하며 제외되거나 사라진 선택은 �
   vm.runInContext('setExpeditionRecommendation("daily"); setExpeditionRecommendation("dark"); setExpeditionRecommendation("old");',context);
   assert.equal(select.value,"daily");
   assert.equal(store.get("pokecatch-guide.expedition-recommendation"),"daily");
+});
+
+test("two departures with the same theme share the expensive verified shortlist", () => {
+  const result = vm.runInContext(`(() => {
+    const original = slotTeamsTask;
+    const calls = [];
+    slotTeamsTask = function*(request, ...args) {
+      calls.push(request.theme);
+      return yield* original(request, ...args);
+    };
+    try {
+      const theme = Object.keys(themes)[0];
+      const candidates = [3,6,9,76,130,25].map(id=>({...expeditionBaselineMon(id),rosterIndex:id,expedition:true}));
+      const result = pkcDrainTask(dailyExpeditionPlanTask({
+        kind:"expedition-daily", candidates, bays:[{bay:0,busy:false,theme},{bay:1,busy:false,theme}],
+        remaining:2, dexEnd:151, undergroundBest:1, verifiedSearch:true,
+        excludedThemes:Object.keys(themes).slice(1), auditPaths:()=>[],
+      },false));
+      return {calls,plans:result.plans};
+    } finally { slotTeamsTask = original; }
+  })()`, context);
+  assert.equal(result.calls.length,1,"one independent deep search per theme, not per bay");
+  assert.ok(result.plans.length > 0);
 });

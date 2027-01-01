@@ -21,7 +21,7 @@ const slice = (source, start, end) => {
 const cacheBlock = slice(popupSrc, 'const expeditionCacheStorageKey = "pokecatch-guide.expedition-cache.v1";',
   "const expeditionExcludePreference = ");
 const keyBlock = slice(popupSrc, "function simulationResultKey(", "const maxSimulationCandidates = 300;");
-const restoreBlock = slice(popupSrc, "function resetSimulation() {", "function simulationInputs(growth = false) {");
+const restoreBlock = slice(popupSrc, "function resetSimulation(options) {", "function simulationInputs(growth = false) {");
 const startBlock = slice(popupSrc, "function startSimulation(", "function farmClearTime(");
 
 const roster = () => [0, 1, 2, 3].map(index => ({
@@ -88,7 +88,7 @@ function harness(store = {}, options = {}) {
     function clearSimulation() {}
     function expeditionTab() { return "recommend"; }
     function cloneLineupRoster(list) { return list; }
-    function stopSimulation() { simulationWorker?.terminate?.(); simulationWorker = null; clearInterval(simulationTimer); }
+    function stopSimulation() { simulationWorker?.terminate?.(); simulationWorker = null; expeditionBackgroundRun = null; showExpeditionBackgroundStatus(); clearInterval(simulationTimer); }
     function renderSimulation(kind, result) {
       calls.render.push({kind, result, roster: candidates, frozen: Boolean(frozenExpedition)});
       $("#sim-status").textContent = "계산 상태";
@@ -202,16 +202,24 @@ test("cache key covers every expedition input the worker reads", () => {
   change("remaining", () => api.setGame({remaining: 1}), () => api.setGame({remaining: 2}));
   change("bays", () => api.setGame({bays: [{bay: 0, busy: false, theme: "volcanic", team: []}]}),
     () => api.setGame({bays: [{bay: 0, busy: false, theme: "dark", team: []}]}));
+  change("numeric saved team", () => api.setGame({bays: [{bay:0,busy:false,theme:"dark",team:[0,1,2]}]}),
+    () => api.setGame({bays: [{bay:0,busy:false,theme:"dark",team:[]}]}));
+  api.setGame({bays:[{bay:0,busy:false,theme:"dark",team:[0,1,2]}]});
+  const savedTeamKey = api.keyFor();
+  api.setGame({bays:[{bay:0,busy:false,theme:"dark",team:[0,2,1]}]});
+  assert.notEqual(api.keyFor(),savedTeamKey,"ordered saved team IDs, not merely team length");
+  api.setGame({bays:[{bay:0,busy:false,theme:"dark",team:[]}]});
   change("readyAt", () => api.setGame({bays: [{bay:0, busy:false, theme:"dark", team:[], readyAt:123456}]}),
     () => api.setGame({bays: [{bay:0, busy:false, theme:"dark", team:[]}]}));
   change("dexEnd", () => api.setGame({dexEnd: 251}), () => api.setGame({dexEnd: 151}));
   change("autoSwitch", () => api.setGame({autoSwitch: false}), () => api.setGame({autoSwitch: true}));
   change("undergroundBest", () => api.setGame({undergroundBest: 40}), () => api.setGame({undergroundBest: 0}));
   change("undergroundPlates", () => api.setGame({undergroundPlates: true}), () => api.setGame({undergroundPlates: false}));
-  change("battleKey", () => api.setGame({battleKey: "bk2"}), () => api.setGame({battleKey: "bk1"}));
-  change("contextKey", () => api.setGame({contextKey: "ck2"}), () => api.setGame({contextKey: "ck1"}));
+  api.setGame({battleKey: "bk2", contextKey: "ck2"});
+  assert.equal(api.keyFor(), fresh, "display context does not invalidate expedition cache");
+  api.setGame({battleKey: "bk1", contextKey: "ck1"});
   change("policy version", () => api.h.setPolicy(4), () => api.h.setPolicy(3));
-  change("game tab", () => api.h.setTabId(8), () => api.h.setTabId(7));
+  api.h.setTabId(8); assert.equal(api.keyFor(), fresh, "browser tab ID does not invalidate expedition cache"); api.h.setTabId(7);
   change("extension version", () => { api.context.chrome.runtime.getManifest = () => ({version: "9.9.9"}); },
     () => { api.context.chrome.runtime.getManifest = () => ({version: "0.5.29"}); });
   // Paris day boundary (friend lend reset) changes the day key.
@@ -239,8 +247,10 @@ test("cache hit restores the saved result without a worker and keeps the calcula
   assert.equal(entries[0].roster[0].profile, undefined, "profile is not stored — rebuilt from gameData.dex");
   assert.ok(Number.isFinite(entries[0].at), "calculation time is stored");
 
-  // Reopen the popup with the same localStorage: no worker, saved result is shown.
+  // Reopen the popup with the same localStorage, after changing game screen/tab: no worker.
   const second = harness(store);
+  second.setGame({contextKey:"other-screen",battleKey:"other-battle"});
+  second.h.setTabId(99);
   second.queueInputs(dailyInputs(list));
   second.setCandidates(list.map(mon => ({...mon, guideUid: mon.guideUid})));
   second.start();
@@ -270,7 +280,7 @@ test("old cache schema is ignored even for the exact same input", () => {
   first.workers[0].onmessage({data:{result:dailyResult()}});
   const key = "pokecatch-guide.expedition-cache.v1";
   const stale = JSON.parse(store[key]);
-  assert.equal(stale.v, 2);
+  assert.equal(stale.v, 3);
   stale.v = 1;
   store[key] = JSON.stringify(stale);
   const second = harness(store);
@@ -586,4 +596,29 @@ test("screen wake lock is best effort, released on cancellation and reacquired a
   assert.equal(handlers.size,0);
   assert.ok(safari.includes("addEventListener: gameDocument.addEventListener?.bind(gameDocument)"));
   assert.ok(safari.includes(block));
+});
+
+test("expedition background run continues saving after leaving the screen and completes without rendering into another activity", () => {
+  const store = cacheStore(), api = harness(store), list = roster();
+  api.setCandidates(list); api.queueInputs(dailyInputs(list)); api.start();
+  const worker = api.workers[0];
+  api.h.setMode("elite");
+  worker.onmessage({data:{searchProgress:{stage:"검증",done:5,total:10,fraction:.5}}});
+  worker.onmessage({data:{expeditionCheckpoint:[["0123456789abcdef",[[100],[101]]]]}});
+  assert.equal(worker.terminated,false);
+  assert.match(api.$("#exp-background-status").textContent,/중간 저장 2표본/);
+  assert.ok(store["pokecatch-guide.expedition-resume.v1"]);
+  worker.onmessage({data:{result:dailyResult()}});
+  assert.equal(api.calls.render.length,0,"do not draw an expedition result into an elite screen");
+  assert.ok(store["pokecatch-guide.expedition-cache.v1"]);
+  assert.equal(store["pokecatch-guide.expedition-resume.v1"],undefined);
+  assert.match(api.$("#exp-background-status").textContent,/계산 완료/);
+  api.h.setMode("expedition"); api.start();
+  assert.equal(api.calls.workers,1,"returning to expedition restores the finished result without another worker");
+});
+test("navigation reset preserves an active expedition worker, explicit cancel still stops it", () => {
+  assert.match(popupSrc,/function clearSimulation\(\{preserveExpedition = false\} = \{\}\) \{\s*if \(!preserveExpedition \|\| !expeditionBackgroundRun\) stopSimulation\(\)/);
+  assert.match(popupJs,/function render\(\) \{[\s\S]*?resetSimulation\(\{preserveExpedition: true\}\)/);
+  assert.match(popupJs,/function disconnectGame\([\s\S]*?resetSimulation\(\{preserveExpedition: true\}\)/);
+  assert.match(popupJs,/if \(expeditionBackgroundRun && !expeditionRunVisible\(\)\) return;/);
 });
