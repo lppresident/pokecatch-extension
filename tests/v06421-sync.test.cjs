@@ -125,3 +125,18 @@ test("v0.6.421 Safari 스냅숏·버전: 새 카드와 오프라인 동기화, �
   assert.ok(fs.existsSync(path.join(root, "docs/v06421-bundle-diff.md")));
   assert.ok(read("RELEASE_NOTES.md").includes("v0.5.44 · v0.6.421 호환"));
 });
+
+
+test("문서의 공식-확장 층 차이는 공개한 9개 조합의 표와 일치한다", () => {
+  const doc = read("docs/v06421-bundle-diff.md");
+  const rows = doc.split("\n").filter(line => /^\| \d+,\d+,\d+ \|/.test(line));
+  assert.equal(rows.length, 9);
+  const deltas = rows.map(line => {
+    const fields = line.split("|").map(s => s.trim());
+    return Number(fields[6]) - Number(fields[4]);
+  });
+  const mae = deltas.reduce((sum, n) => sum + Math.abs(n), 0) / deltas.length;
+  assert.ok(doc.includes(mae.toFixed(2) + "층"), "MAE");
+  assert.ok(doc.includes("−" + Math.abs(Math.min(...deltas)).toFixed(2) + "~+" + Math.max(...deltas).toFixed(2) + "층"), "range");
+  assert.ok(doc.includes("확장 시뮬레이터 검증 수치가 아님"));
+});
