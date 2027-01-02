@@ -22,8 +22,8 @@ const NEW_CARDS = [
 ];
 
 test("content/guide-board.json: 12/31 @destryyy 새 가이드 3종이 #guide-update-notes 아래 공략 카드 맨 위에 온다", () => {
-  assert.equal(content.updatedAt, "2027-01-02T09:40:00+09:00");
-  assert.equal(content.cards.length, 52);
+  assert.equal(content.updatedAt, "2027-01-02T20:55:00+09:00");
+  assert.equal(content.cards.length, 53);
   const topIds = content.cards.filter((c) => !c.parent).map((c) => c.id);
   assert.equal(topIds[0], "guide-update-notes");
   assert.deepEqual(topIds.slice(8, 11), NEW_CARDS.map((c) => c[0]), "12/31 카드는 1/1 카드 뒤(최신순)");

@@ -50,9 +50,9 @@ test("#guide-patch-06401, #guide-patch-0640, #guide-patch-06354 and #guide-patch
   const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-stat-top5"', updateStart));
   const listAt = updateBlock.indexOf('class="gb-body gb-update-list"');
   const innerIds = [...updateBlock.slice(listAt).matchAll(/<details class="gb-post" id="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(innerIds.slice(0, 6), ["guide-patch-0642", "guide-patch-0641", "guide-patch-06401", "guide-patch-0640", "guide-patch-06354", "guide-patch-06353"], "패치 카드는 최신순");
-  assert.ok(updateBlock.includes("패치 카드 24건"));
-  assert.ok(updateBlock.includes("v0.6.42(01/02)까지"));
+  assert.deepEqual(innerIds.slice(0, 6), ["guide-patch-06421", "guide-patch-0642", "guide-patch-0641", "guide-patch-06401", "guide-patch-0640", "guide-patch-06354"], "패치 카드는 최신순");
+  assert.ok(updateBlock.includes("패치 카드 25건"));
+  assert.ok(updateBlock.includes("v0.6.421(01/02)까지"));
 });
 
 test("#guide-patch-notes records 144 entries at v0.6.354 with the latest three details", () => {
@@ -162,12 +162,12 @@ test("v0.6.353 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("fcec65bbe0"));
   assert.ok(doc.includes("143건"));
   assert.ok(doc.includes("확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.43");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.43");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.43$/m);
-  assert.ok(safari.includes('version: "0.5.43", site: "https://lppresident.github.io/pokecatch-extension"'));
-  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.43<'));
-  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.43<'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.44");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.44");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.44$/m);
+  assert.ok(safari.includes('version: "0.5.44", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.44<'));
+  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.44<'));
   assert.ok(index.includes('<summary>v0.4.117 · 게임 v0.6.353·배틀타워 폼 가이드</summary>'));
 });
 

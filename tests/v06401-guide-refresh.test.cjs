@@ -14,8 +14,8 @@ const card = (id) => {
 };
 
 test("content/guide-board.json: v0.6.401 구버전 공략 카드 6갈래 + 엘리트 재조정 신규 카드가 반영된다", () => {
-  assert.equal(content.updatedAt, "2027-01-02T09:40:00+09:00");
-  assert.equal(content.cards.length, 52);
+  assert.equal(content.updatedAt, "2027-01-02T20:55:00+09:00");
+  assert.equal(content.cards.length, 53);
   const topIds = content.cards.filter((c) => !c.parent).map((c) => c.id);
   assert.equal(topIds[0], "guide-update-notes");
   assert.equal(topIds[6], "guide-rare-uncommon-1231", "1/1 새 인포그래픽이 공략 카드 맨 위");
