@@ -160,6 +160,12 @@ test("v0.6.42 색다른 메타몽: 전용 자리(lay:1)에서 도우미 자리�
       pc: s.mons.filter(m => m.uid === "sd").map(m => m.place)}); })()`));
   assert.deepEqual(back.entry, [], "자리가 없으면 도우미 목록에서 빠진다");
   assert.deepEqual(back.pc, ["pc"], "PC로 복귀");
+  for (const [id, shiny, expected] of [[151,false,"pc"], [719,false,"pc"], [132,true,"pc"], [494,false,"pension"], [113,false,"pension"]]) {
+    ctx.__save = save([{mon:{uid:"helper",id,level:50,xp:0,shiny,reg:"kalos"},sup:1}]);
+    ctx.__save.pension.open.support = 2;
+    const row = JSON.parse(run('JSON.stringify(daycareSnapshotFromSave(__save,1000).mons.find(m=>m.uid==="sd"))'));
+    assert.equal(row.place,expected,"support compatibility: "+id);
+  }
 });
 
 test("v0.6.42 Safari 스냅숏·버전: 새 카드 6장과 공략 이미지 사이트 URL, 아이콘 내장, 0.5.43", () => {
@@ -171,8 +177,9 @@ test("v0.6.42 Safari 스냅숏·버전: 새 카드 6장과 공략 이미지 사�
   assert.ok(native.includes('"id":"guide-patch-0642"'));
   // v0.5.43 용량 다이어트: 큰 공략 이미지는 art에 내장하지 않고 사이트 절대 URL로 연결한다.
   for (const file of ["mega-diancie-shiny-v0641.webp", "legendary-pity-v0641.webp"]) {
-    assert.equal(snapshot.art["assets/guide-0102/" + file], undefined, "guide art must not be embedded: " + file);
-    assert.ok(snapshot.cards.some((c) => (c.header + c.body).includes('src="https://lppresident.github.io/pokecatch-extension/assets/guide-0102/' + file + '"')), "absolute guide image url: " + file);
+    assert.equal(snapshot.art["assets/guide-0102/" + file], undefined, "full guide art must not be embedded: " + file);
+    assert.match(snapshot.fallbackArt["assets/guide-0102/" + file], /^data:image\/webp;base64,/);
+    assert.ok(snapshot.cards.some((c) => (c.header + c.body).includes('data-native-guide-full="https://lppresident.github.io/pokecatch-extension/assets/guide-0102/' + file + '"')), "absolute guide image url: " + file);
   }
   assert.ok(Object.keys(snapshot.art).every((key) => !key.startsWith("assets/guide-")), "art has no large guide artwork");
   assert.match(snapshot.art["assets/item-icons/vs-recorder.png"], /^data:image\/png;base64,/, "small icons stay embedded");

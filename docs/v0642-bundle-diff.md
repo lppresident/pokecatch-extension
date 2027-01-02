@@ -62,7 +62,7 @@ WHATS_NEW.SHOW:     ["pension","arceus","mega"] → ["fete","optimiser","souterr
 - `content/guide-board.json` — `#guide-patch-0642` + 디코 신규 공략 5장(`#guide-shiny-diancie-0102`, `#guide-shiny-mewtwo-0102`, `#guide-shiny-latias-latios-0102`, `#guide-shiny-kyogre-groudon-rayquaza-0102`, `#guide-legendary-pity-0102`) 46→52장, `#guide-update-notes` 요약 24건·v0.6.42.
 - `assets/guide-0102/*.webp` 9장(원본 3550px → 1200px webp)과 `assets/source-thumbnails/*-thumb.webp` 9장.
 - `index.html` — `#sources` 9건 추가(23→32), 버전 표기 v0.5.43, 사이트 버전 v2027.01.02, 업데이트 기록 항목.
-- `extension/native-guide-data.js` 재생성, Safari 유저스크립트 내장 사본 동기화, Chrome ZIP 재빌드, `manifest.json`·`downloads/extension-version.json` 0.5.41.
+- `extension/native-guide-data.js` 재생성, Safari 유저스크립트 내장 사본 동기화, Chrome ZIP 재빌드, `manifest.json`·`downloads/extension-version.json` 0.5.43.
 - 테스트: `tests/v0642-sync-and-guides.test.cjs` 추가, 카드·출처 수를 세던 기존 테스트 갱신.
 
 ## 6. 확장에 넣지 않은 것

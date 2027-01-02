@@ -593,8 +593,15 @@ function daycareSnapshotFromSave(save, now = Date.now()) {
     if (layDitto) {
       const supportUsed = pension.filter(m => m.sup && !m.lay).length;
       const supportCap = daycarePensionOpen("support", {pts, open: openSource, used: supportUsed});
-      const eggsHolder = pension.find(m => m.sup && !m.lay && m.id === 132 && m.shiny);
-      if (supportUsed < supportCap && !eggsHolder) updatePensionEntry(layDitto, {lay: false});
+      // sc(): eggs cannot coexist with another eggs, copy (Mew), or polish (Diancie) effect.
+      const supportContext = {badges: Array.isArray(save.adv?.badges) ? save.adv.badges : []};
+      const incompatible = pension.some(m => {
+        if (!m.sup || m.lay) return false;
+        const key = daycareSupportKey(m.id);
+        return daycareSupportUnlocked(key, m.id, supportContext) &&
+          (key === "eggs" || key === "copy" || key === "polish");
+      });
+      if (supportUsed < supportCap && !incompatible) updatePensionEntry(layDitto, {lay: false});
       else {
         pension.splice(pension.indexOf(layDitto), 1);
         updatePensionEntry(layDitto, {place: "pc", sup: false, lay: false, candy: 0}, true);

@@ -132,8 +132,9 @@ test("키우미집 조건·특대 보상 정정 및 Safari 내장 공략 동기�
   for (const [id, , file] of NEW_CARDS) {
     const offline = snapshot.cards.find(c => c.id === id);
     assert.ok(offline, "missing offline card: " + id);
-    assert.equal(snapshot.art["assets/guide-1231/" + file], undefined, "guide art must not be embedded: " + file);
-    assert.ok((offline.header + offline.body).includes('src="https://lppresident.github.io/pokecatch-extension/assets/guide-1231/' + file + '"'), "absolute guide image url: " + file);
+    assert.equal(snapshot.art["assets/guide-1231/" + file], undefined, "full guide art must not be embedded: " + file);
+    assert.match(snapshot.fallbackArt["assets/guide-1231/" + file], /^data:image\/webp;base64,/);
+    assert.ok((offline.header + offline.body).includes('data-native-guide-full="https://lppresident.github.io/pokecatch-extension/assets/guide-1231/' + file + '"'), "absolute guide image url: " + file);
   }
   const correction = snapshot.cards.find(c => c.id === "guide-daycare-supports-1230").body;
   assert.match(correction, /특대 · 18분마다/);

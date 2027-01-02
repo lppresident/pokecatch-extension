@@ -11,6 +11,32 @@ function nativeGuideMatches(card, category, query) {
   return words.every(word => text.includes(word));
 }
 
+// A compressed offline preview is always usable; only swap after the original really loads.
+function nativeGuideLoadImage(img, data, createImage = () => document.createElement("img")) {
+  const path = img.dataset.nativeGuideImg;
+  const full = img.getAttribute?.("data-native-guide-full") || img.getAttribute?.("src");
+  const fallback = data.fallbackArt?.[path];
+  const embedded = data.art?.[path];
+  if (embedded) {img.setAttribute("src", embedded); return null;}
+  if (!fallback) {if (full) img.setAttribute("src", full); return full;}
+  img.setAttribute("src", fallback);
+  img.dataset.guideImageQuality = "preview";
+  if (!full) return null;
+  const original = createImage();
+  original.addEventListener("load", () => {
+    img.dataset.guideImageQuality = "full";
+    img.setAttribute("src", full);
+  }, {once:true});
+  img.addEventListener("error", () => {
+    if (img.dataset.guideImageQuality === "full") {
+      img.dataset.guideImageQuality = "preview";
+      img.setAttribute("src", fallback);
+    }
+  });
+  original.setAttribute("src", full);
+  return full;
+}
+
 function mountNativeGuide(host, data = nativeGuideData) {
   if (!host || host.dataset.guidesWebview === "native") return;
   host.dataset.guidesWebview = "native";
@@ -27,8 +53,7 @@ function mountNativeGuide(host, data = nativeGuideData) {
     .gv-native.guide-board {margin:0; --aqua:var(--blue); }
     .gv-native .gb-body {padding:10px; min-width:0; }
     .gv-native .gb-body img {max-width:100%; height:auto; }
-    .gv-native .gb-body img[data-native-guide-img*="guide-122"] {width:100%; height:auto; cursor:zoom-in; }
-    .gv-native img.gv-native-image-missing {display:none; }
+    .gv-native .gb-body img[data-native-guide-full] {width:100%; height:auto; cursor:zoom-in; }
     .gv-native .gb-body table {display:block; max-width:100%; overflow:auto; }
     .gv-native .type-dot {display:inline-block; width:.68em; height:.68em; border-radius:50%; background:var(--type-color); }
     .gv-native .gb-post > summary {grid-template-columns:auto minmax(0,1fr) auto; }
@@ -65,11 +90,8 @@ function mountNativeGuide(host, data = nativeGuideData) {
   function hydrate(root) {
     for (const img of root.querySelectorAll?.("[data-native-guide-img]") ?? []) {
       const path = img.dataset.nativeGuideImg;
-      if (data.art?.[path]) img.src = data.art[path];
-      const markMissing = () => img.classList.add("gv-native-image-missing");
-      img.addEventListener?.("error", markMissing, {once:true});
-      if (img.complete && !img.naturalWidth && img.getAttribute?.("src")) markMissing();
-      if (/guide-122[89]\//.test(path)) {
+      const fullUrl = nativeGuideLoadImage(img, data);
+      if (path.startsWith("assets/guide-")) {
         img.addEventListener("click", () => {
           const dialog = element("dialog","gv-native-image-dialog");
           const close = element("button","","닫기");
@@ -77,19 +99,25 @@ function mountNativeGuide(host, data = nativeGuideData) {
           const zoom = element("button","","원본 크기");
           zoom.type = "button";
           const preview = element("img");
-          preview.src = img.src;
+          preview.setAttribute("src", img.getAttribute("src"));
           preview.alt = img.alt;
-          dialog.append(close,zoom,preview);
+          dialog.append(close,zoom);
+          if (fullUrl && /^https:\/\//.test(fullUrl)) {
+            const source = element("a","","원본 이미지 열기");
+            source.href = fullUrl; source.target = "_blank"; source.rel = "noopener noreferrer";
+            dialog.append(source);
+          }
+          dialog.append(preview);
           zoom.addEventListener("click", () => {
             const full = preview.style.width !== "auto";
             preview.style.width = full ? "auto" : "100%";
             zoom.textContent = full ? "화면에 맞추기" : "원본 크기";
           });
           board.append(dialog);
-          close.addEventListener("click", () => dialog.close());
+          close.addEventListener("click", () => typeof dialog.close === "function" ? dialog.close() : dialog.remove());
           dialog.addEventListener("close", () => dialog.remove());
           if (typeof dialog.showModal === "function") dialog.showModal();
-          else {dialog.open=true; close.addEventListener("click", () => dialog.remove());}
+          else dialog.open = true;
         });
       }
     }

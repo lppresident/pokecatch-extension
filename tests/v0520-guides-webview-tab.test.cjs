@@ -198,7 +198,8 @@ test("native Safari guide includes the packaged site cards, supports filtering, 
   const guideImages = data.cards.flatMap(card => [...(card.header + card.body).matchAll(/<img[^>]*>/g)].map(m => m[0]))
     .filter(tag => /data-native-guide-img="assets\/guide-/.test(tag));
   assert.ok(guideImages.length >= 20, "guide images: " + guideImages.length);
-  assert.ok(guideImages.every(tag => / src="https:\/\/lppresident\.github\.io\/pokecatch-extension\/assets\/guide-/.test(tag)));
+  for (const tag of guideImages) assert.match(data.fallbackArt[tag.match(/data-native-guide-img="([^"]+)"/)[1]], /^data:image\/webp;base64,/);
+  assert.ok(guideImages.every(tag => / data-native-guide-full="https:\/\/lppresident\.github\.io\/pokecatch-extension\/assets\/guide-/.test(tag)));
   assert.ok(guideImages.every(tag => / loading="lazy"/.test(tag) && / decoding="async"/.test(tag)));
   assert.ok(Object.keys(data.art).length > 0, "icon artwork stays embedded");
   assert.ok(Object.keys(data.art).every(key => !key.startsWith("assets/guide-")), "large guide art must not be embedded");
@@ -241,7 +242,8 @@ test("rich Safari guide restores picture assets, original board markup and inter
   const tower=open("guide-battle-tower-forms");
   const image=tower.querySelectorAll("img").find(img=>img.getAttribute("data-native-guide-img")?.includes("guide-1229"));
   assert.ok(image);
-  assert.equal(image.getAttribute("src"), "https://lppresident.github.io/pokecatch-extension/assets/guide-1229/battle-tower-forms.webp");
+  assert.match(image.getAttribute("src"), /^data:image\/webp;base64,/);
+  assert.equal(image.getAttribute("data-native-guide-full"), "https://lppresident.github.io/pokecatch-extension/assets/guide-1229/battle-tower-forms.webp");
   // 내장 아트 없이 사이트 URL 이미지도 경로 기준으로 확대 다이얼로그가 열린다.
   image.click();
   const zoomDialog = document.querySelector(".gv-native-image-dialog");
@@ -259,4 +261,20 @@ test("rich Safari guide restores picture assets, original board markup and inter
   stats.querySelector('[data-ts-prok-filter="on"]').click();
   assert.equal(stats.querySelectorAll('[data-ts-prok="on"]').filter(el=>!el.hidden).length,18);
   assert.ok(read("downloads/pokecatch-guide-safari.user.js").includes(read("extension/native-guide-rankings.js")));
+});
+
+test("Safari guide retains an offline image when the original fails or is blocked", () => {
+  const {createDocument}=require("./helpers/mini-dom.cjs");
+  const document=createDocument('<img data-native-guide-img="assets/guide-test/a.webp" data-native-guide-full="https://lppresident.github.io/pokecatch-extension/assets/guide-test/a.webp">');
+  const img=document.querySelector("img"), original=document.createElement("img");
+  const preview="data:image/webp;base64,preview";
+  const ctx=vm.createContext({document,img,original,data:{fallbackArt:{"assets/guide-test/a.webp":preview}}});
+  vm.runInContext(read("extension/native-guide.js")+"\nnativeGuideLoadImage(img,data,()=>original)",ctx);
+  assert.equal(img.getAttribute("src"),preview);
+  original.dispatchEvent({type:"error"});
+  assert.equal(img.getAttribute("src"),preview);
+  original.dispatchEvent({type:"load"});
+  assert.equal(img.getAttribute("src"),img.getAttribute("data-native-guide-full"));
+  img.dispatchEvent({type:"error"});
+  assert.equal(img.getAttribute("src"),preview);
 });

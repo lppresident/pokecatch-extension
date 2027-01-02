@@ -214,8 +214,9 @@ test("v0.6.41 오프라인 Safari 공략 스냅숏: 새 카드 3장과 사이트
     assert.ok(snapshot.cards.some(c => c.id === id), "offline snapshot missing: " + id);
   }
   for (const file of ["rare-uncommon-tiers-v0641.webp", "daycare-supports-v0641.webp"]) {
-    assert.equal(snapshot.art["assets/guide-0101/" + file], undefined, "guide art must not be embedded: " + file);
-    assert.ok(snapshot.cards.some(c => (c.header + c.body).includes('src="https://lppresident.github.io/pokecatch-extension/assets/guide-0101/' + file + '"')), "absolute guide image url: " + file);
+    assert.equal(snapshot.art["assets/guide-0101/" + file], undefined, "full guide art must not be embedded: " + file);
+    assert.match(snapshot.fallbackArt["assets/guide-0101/" + file], /^data:image\/webp;base64,/);
+    assert.ok(snapshot.cards.some(c => (c.header + c.body).includes('data-native-guide-full="https://lppresident.github.io/pokecatch-extension/assets/guide-0101/' + file + '"')), "absolute guide image url: " + file);
   }
   assert.ok(safari.includes(native), "Safari native guide snapshot out of sync");
   assert.ok(safari.includes("// @version      0.5.43"));
