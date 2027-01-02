@@ -1,4 +1,4 @@
-"""Build the rich, offline Safari guide using the site's owned cards and artwork."""
+"""Build the packaged Safari guide using the site's owned cards; large guide artwork stays on the published site."""
 from html.parser import HTMLParser
 from html import escape, unescape
 from pathlib import Path
@@ -11,10 +11,15 @@ ALLOWED = set("p h2 h3 h4 h5 h6 div section article header aside details summary
 SKIP = set("script style svg textarea iframe object embed video audio noscript".split())
 VOID = {"br", "hr", "img", "input"}
 ART = {}
+def external_asset(path):
+    # Large infographic images (assets/guide-*) are linked from the published site instead of embedded
+    # as base64; small icons, thumbnails and mega sprites stay packaged for offline use (v0.5.43 size diet).
+    return path.startswith("assets/guide-")
 def asset(path):
     if not re.fullmatch(r"assets/[\w./-]+\.(?:png|webp)", path) or ".." in Path(path).parts: return False
     file = ROOT / path
     if not file.is_file(): return False
+    if external_asset(path): return True
     if path not in ART:
         mime = "image/webp" if file.suffix == ".webp" else "image/png"
         ART[path] = "data:" + mime + ";base64," + base64.b64encode(file.read_bytes()).decode()
@@ -51,7 +56,9 @@ class SafeBody(HTMLParser):
                 if urlparse(url).scheme == "https": safe.append(f'href="{escape(url, quote=True)}" target="_blank" rel="noopener noreferrer"')
                 continue
             if key == "src" and tag == "img":
-                if asset(val): safe.append(f'data-native-guide-img="{escape(val, quote=True)}"')
+                if asset(val):
+                    if external_asset(val): safe.append(f'src="{escape(SITE + val, quote=True)}"')
+                    safe.append(f'data-native-guide-img="{escape(val, quote=True)}"')
                 continue
             if key == "style":
                 val = safe_style(val)
@@ -63,6 +70,9 @@ class SafeBody(HTMLParser):
                 if key == "data-guide-pokemon": asset("assets/mega-sprites/"+val+"-mega.png")
             else: continue
             safe.append(f'{key}="{escape(val, quote=True)}"')
+        if tag == "img" and any(x.startswith('src="') for x in safe):
+            if not any(x.startswith("loading=") for x in safe): safe.append('loading="lazy"')
+            if not any(x.startswith("decoding=") for x in safe): safe.append('decoding="async"')
         if tag == "button" and not any(x.startswith("type=") for x in safe): safe.append('type="button"')
         self.parts.append("<" + tag + (" " + " ".join(safe) if safe else "") + ">")
     def handle_endtag(self, tag):

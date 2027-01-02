@@ -28,6 +28,7 @@ function mountNativeGuide(host, data = nativeGuideData) {
     .gv-native .gb-body {padding:10px; min-width:0; }
     .gv-native .gb-body img {max-width:100%; height:auto; }
     .gv-native .gb-body img[data-native-guide-img*="guide-122"] {width:100%; height:auto; cursor:zoom-in; }
+    .gv-native img.gv-native-image-missing {display:none; }
     .gv-native .gb-body table {display:block; max-width:100%; overflow:auto; }
     .gv-native .type-dot {display:inline-block; width:.68em; height:.68em; border-radius:50%; background:var(--type-color); }
     .gv-native .gb-post > summary {grid-template-columns:auto minmax(0,1fr) auto; }
@@ -64,31 +65,32 @@ function mountNativeGuide(host, data = nativeGuideData) {
   function hydrate(root) {
     for (const img of root.querySelectorAll?.("[data-native-guide-img]") ?? []) {
       const path = img.dataset.nativeGuideImg;
-      if (data.art?.[path]) {
-        img.src = data.art[path];
-        if (/guide-122[89]\//.test(path)) {
-          img.addEventListener("click", () => {
-            const dialog = element("dialog","gv-native-image-dialog");
-            const close = element("button","","닫기");
-            close.type = "button";
-            const zoom = element("button","","원본 크기");
-            zoom.type = "button";
-            const preview = element("img");
-            preview.src = img.src;
-            preview.alt = img.alt;
-            dialog.append(close,zoom,preview);
-            zoom.addEventListener("click", () => {
-              const full = preview.style.width !== "auto";
-              preview.style.width = full ? "auto" : "100%";
-              zoom.textContent = full ? "화면에 맞추기" : "원본 크기";
-            });
-            board.append(dialog);
-            close.addEventListener("click", () => dialog.close());
-            dialog.addEventListener("close", () => dialog.remove());
-            if (typeof dialog.showModal === "function") dialog.showModal();
-            else {dialog.open=true; close.addEventListener("click", () => dialog.remove());}
+      if (data.art?.[path]) img.src = data.art[path];
+      const markMissing = () => img.classList.add("gv-native-image-missing");
+      img.addEventListener?.("error", markMissing, {once:true});
+      if (img.complete && !img.naturalWidth && img.getAttribute?.("src")) markMissing();
+      if (/guide-122[89]\//.test(path)) {
+        img.addEventListener("click", () => {
+          const dialog = element("dialog","gv-native-image-dialog");
+          const close = element("button","","닫기");
+          close.type = "button";
+          const zoom = element("button","","원본 크기");
+          zoom.type = "button";
+          const preview = element("img");
+          preview.src = img.src;
+          preview.alt = img.alt;
+          dialog.append(close,zoom,preview);
+          zoom.addEventListener("click", () => {
+            const full = preview.style.width !== "auto";
+            preview.style.width = full ? "auto" : "100%";
+            zoom.textContent = full ? "화면에 맞추기" : "원본 크기";
           });
-        }
+          board.append(dialog);
+          close.addEventListener("click", () => dialog.close());
+          dialog.addEventListener("close", () => dialog.remove());
+          if (typeof dialog.showModal === "function") dialog.showModal();
+          else {dialog.open=true; close.addEventListener("click", () => dialog.remove());}
+        });
       }
     }
     for (const slot of root.querySelectorAll?.("[data-guide-pokemon]") ?? []) {

@@ -162,15 +162,20 @@ test("v0.6.42 색다른 메타몽: 전용 자리(lay:1)에서 도우미 자리�
   assert.deepEqual(back.pc, ["pc"], "PC로 복귀");
 });
 
-test("v0.6.42 Safari 스냅숏·버전: 새 카드 6장과 이미지가 내장되고 0.5.43", () => {
+test("v0.6.42 Safari 스냅숏·버전: 새 카드 6장과 공략 이미지 사이트 URL, 아이콘 내장, 0.5.43", () => {
   assert.equal(snapshot.updatedAt, content.updatedAt);
   assert.deepEqual(snapshot.cards.map((c) => c.id), content.cards.map((c) => c.id));
   for (const [id] of NEW_CARDS) {
     assert.ok(native.includes('"id":"' + id + '"'), "snapshot missing: " + id);
   }
   assert.ok(native.includes('"id":"guide-patch-0642"'));
-  assert.match(snapshot.art["assets/guide-0102/mega-diancie-shiny-v0641.webp"], /^data:image\/webp;base64,/);
-  assert.match(snapshot.art["assets/guide-0102/legendary-pity-v0641.webp"], /^data:image\/webp;base64,/);
+  // v0.5.43 용량 다이어트: 큰 공략 이미지는 art에 내장하지 않고 사이트 절대 URL로 연결한다.
+  for (const file of ["mega-diancie-shiny-v0641.webp", "legendary-pity-v0641.webp"]) {
+    assert.equal(snapshot.art["assets/guide-0102/" + file], undefined, "guide art must not be embedded: " + file);
+    assert.ok(snapshot.cards.some((c) => (c.header + c.body).includes('src="https://lppresident.github.io/pokecatch-extension/assets/guide-0102/' + file + '"')), "absolute guide image url: " + file);
+  }
+  assert.ok(Object.keys(snapshot.art).every((key) => !key.startsWith("assets/guide-")), "art has no large guide artwork");
+  assert.match(snapshot.art["assets/item-icons/vs-recorder.png"], /^data:image\/png;base64,/, "small icons stay embedded");
   assert.equal(snapshot.cards.length, 52);
   assert.equal(version, "0.5.43");
   assert.equal(manifest.version, "0.5.43");

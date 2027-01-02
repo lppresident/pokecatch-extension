@@ -207,14 +207,16 @@ test("v0.6.41 공략 카드: #guide-patch-0641 + 새 인포그래픽 2장 + #sou
   for (const id of ["guide-patch-0641", "guide-rare-uncommon-1231", "guide-daycare-supports-1231"]) assert.ok(rendered.includes('id="' + id + '"'));
 });
 
-test("v0.6.41 오프라인 Safari 공략 스냅숏: 새 카드 3장과 이미지가 들어 있고 버전은 0.5.43", () => {
+test("v0.6.41 오프라인 Safari 공략 스냅숏: 새 카드 3장과 사이트 URL 이미지, 버전은 0.5.43", () => {
   const native = read("extension/native-guide-data.js");
   const snapshot = JSON.parse(native.split("const nativeGuideData = ")[1].trim().replace(/;$/, ""));
   for (const id of ["guide-patch-0641", "guide-rare-uncommon-1231", "guide-daycare-supports-1231"]) {
     assert.ok(snapshot.cards.some(c => c.id === id), "offline snapshot missing: " + id);
   }
-  assert.match(snapshot.art["assets/guide-0101/rare-uncommon-tiers-v0641.webp"], /^data:image\/webp;base64,/);
-  assert.match(snapshot.art["assets/guide-0101/daycare-supports-v0641.webp"], /^data:image\/webp;base64,/);
+  for (const file of ["rare-uncommon-tiers-v0641.webp", "daycare-supports-v0641.webp"]) {
+    assert.equal(snapshot.art["assets/guide-0101/" + file], undefined, "guide art must not be embedded: " + file);
+    assert.ok(snapshot.cards.some(c => (c.header + c.body).includes('src="https://lppresident.github.io/pokecatch-extension/assets/guide-0101/' + file + '"')), "absolute guide image url: " + file);
+  }
   assert.ok(safari.includes(native), "Safari native guide snapshot out of sync");
   assert.ok(safari.includes("// @version      0.5.43"));
   assert.equal(JSON.parse(read("extension/manifest.json")).version, "0.5.43");
