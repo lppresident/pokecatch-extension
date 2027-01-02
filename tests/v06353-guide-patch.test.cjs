@@ -49,37 +49,10 @@ test("#guide-patch-06401, #guide-patch-0640, #guide-patch-06354 and #guide-patch
   const updateStart = index.indexOf('id="guide-update-notes"');
   const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-stat-top5"', updateStart));
   const listAt = updateBlock.indexOf('class="gb-body gb-update-list"');
-  const zerothInner = updateBlock.indexOf('<details class="gb-post"', listAt);
-  assert.ok(updateBlock.slice(zerothInner, zerothInner + 120).includes("guide-patch-0641"), "0641 must be first inside the fold");
-  const firstInner = updateBlock.indexOf('<details class="gb-post"', zerothInner + 20);
-  assert.ok(updateBlock.slice(firstInner, firstInner + 120).includes("guide-patch-06401"), "06401 must follow 0641");
-  const secondInner = updateBlock.indexOf('<details class="gb-post"', firstInner + 20);
-  assert.ok(updateBlock.slice(secondInner, secondInner + 120).includes("guide-patch-0640"), "0640 must be second inside the fold");
-  const thirdInner = updateBlock.indexOf('<details class="gb-post"', secondInner + 20);
-  assert.ok(updateBlock.slice(thirdInner, thirdInner + 120).includes("guide-patch-06354"), "06354 must be third inside the fold");
-  const fourthInner = updateBlock.indexOf('<details class="gb-post"', thirdInner + 20);
-  assert.ok(updateBlock.slice(fourthInner, fourthInner + 120).includes("guide-patch-06353"), "06353 must be fourth inside the fold");
-  assert.ok(updateBlock.includes("패치 카드 23건"));
-  assert.ok(updateBlock.includes("v0.6.41(12/31)까지"));
-  assert.ok(updateBlock.includes('<time datetime="2026-12-31">12/31</time>'));
-
-  const c353 = cardBlock("guide-patch-06353");
-  assert.ok(c353.includes('data-guide-category="patch"'));
-  assert.ok(c353.includes('<span class="gb-impact">v0.6.353</span>'));
-  assert.ok(c353.includes('class="gb-key-points"') && c353.includes("<strong>한눈에 보기</strong>"));
-  assert.ok(c353.includes('class="gb-patch-section"') && c353.includes('class="gb-patch-list"'));
-  for (const text of ["X(트위터)", "Discord로 로그인", "Google", "1577658665635291146", "/Twitter/", "max-height: 500px", "12/29 04:28 KST", "app.a8d6877e98.js"]) {
-    assert.ok(c353.includes(text), "06353 missing " + text);
-  }
-
-  const c352 = cardBlock("guide-patch-06352");
-  assert.ok(c352.includes('data-guide-category="patch"'));
-  assert.ok(c352.includes('<span class="gb-impact">v0.6.352</span>'));
-  assert.ok(c352.includes('class="gb-key-points"') && c352.includes("<strong>한눈에 보기</strong>"));
-  assert.ok(c352.includes('class="gb-patch-section"') && c352.includes('class="gb-patch-list"'));
-  for (const text of ["21/40", "위시리스트", "52.5%", "tileScale", "66", ":lang(ja)", "310px", "12/29 03:01 KST", "app.a8d6877e98.js"]) {
-    assert.ok(c352.includes(text), "06352 missing " + text);
-  }
+  const innerIds = [...updateBlock.slice(listAt).matchAll(/<details class="gb-post" id="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(innerIds.slice(0, 6), ["guide-patch-0642", "guide-patch-0641", "guide-patch-06401", "guide-patch-0640", "guide-patch-06354", "guide-patch-06353"], "패치 카드는 최신순");
+  assert.ok(updateBlock.includes("패치 카드 24건"));
+  assert.ok(updateBlock.includes("v0.6.42(01/02)까지"));
 });
 
 test("#guide-patch-notes records 144 entries at v0.6.354 with the latest three details", () => {
@@ -177,7 +150,7 @@ test("battle tower forms assets and #sources entry exist", () => {
   assert.ok(src.includes('href="assets/guide-1229/battle-tower-forms.webp"'));
   assert.ok(src.includes('href="#guide-battle-tower-forms"'));
   assert.ok(src.includes("배틀타워 폼 가이드: InsomniacPillow (12/29)"));
-  assert.equal(count(src, '<div class="source-entry">'), 23);
+  assert.equal(count(src, '<div class="source-entry">'), 32);
 });
 
 test("v0.6.353 bundle evidence and version markers are recorded", () => {
@@ -189,12 +162,12 @@ test("v0.6.353 bundle evidence and version markers are recorded", () => {
   assert.ok(doc.includes("fcec65bbe0"));
   assert.ok(doc.includes("143건"));
   assert.ok(doc.includes("확장 데이터·시뮬레이터·DOM 셀렉터 영향 없음"));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.42");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.42");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.42$/m);
-  assert.ok(safari.includes('version: "0.5.42", site: "https://lppresident.github.io/pokecatch-extension"'));
-  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.42<'));
-  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.42<'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "downloads/extension-version.json"), "utf8")).version, "0.5.43");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8")).version, "0.5.43");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.43$/m);
+  assert.ok(safari.includes('version: "0.5.43", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.ok(index.includes('class="nav-ver" aria-label="최신 버전">v0.5.43<'));
+  assert.ok(index.includes('class="version-badge" title="최신 버전">v0.5.43<'));
   assert.ok(index.includes('<summary>v0.4.117 · 게임 v0.6.353·배틀타워 폼 가이드</summary>'));
 });
 

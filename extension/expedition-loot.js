@@ -4,6 +4,13 @@ const expeditionStartBonuses = {1: 1, 25: 1, 50: 1.05, 75: 1.1, 100: 1.15, 150: 
 function unlockedExpeditionStarts(best) {
   return Object.keys(expeditionStartBonuses).map(Number).filter((floor) => floor === 1 || floor <= best);
 }
+// v0.6.42 CONFIG.UNDERGROUND.THEME_REROLL = 20 — 비어 있는 모든 자리의 테마를 바꾼다.
+// 비용은 20 × (오늘 바꾼 횟수 + 1) 조각(20/40/60…)이고 횟수는 매일(파리 자정) 초기화된다.
+const expeditionThemeReroll = Object.freeze({cost: 20, step: 20, reset: "daily"});
+function expeditionThemeRerollCost(rerollsToday = 0) {
+  const used = Math.max(0, Math.floor(Number(rerollsToday) || 0));
+  return expeditionThemeReroll.cost + expeditionThemeReroll.step * used;
+}
 
 // UNDERGROUND.LOOT from the game client (v0.6.40, build 4e68b45bee). The bands describe the floor cleared.
 // Band 8 (250+) repeats the 200 band except geode4 w 0.3 → 0.45 (guard weight 0.38 → 0.57).

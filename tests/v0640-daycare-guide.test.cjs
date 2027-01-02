@@ -27,8 +27,8 @@ test("content/guide-board.json: #guide-daycare-v0640 카드가 추가되고 upda
   assert.ok(saved, "guide-daycare-v0640 missing");
   assert.equal(saved.category, "training");
   assert.ok(!saved.parent);
-  assert.ok(content.updatedAt.startsWith("2027-01-01"));
-  assert.equal(content.cards.length, 46);
+  assert.ok(content.updatedAt.startsWith("2027-01-02"));
+  assert.equal(content.cards.length, 52);
 });
 
 test("#guide-daycare-v0640은 #guide-update-notes 접이식 바로 뒤, 공략 카드 맨 위에 온다", () => {

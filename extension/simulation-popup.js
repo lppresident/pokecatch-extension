@@ -2287,6 +2287,7 @@ function renderDailyExpedition(result) {
   $("#sim-status").textContent=`${remaining}회 남음 · 즉시 ${now.length}팀${result.raidAware ? ` · 레이드 종료 후 ${waiting.length}팀` : ""} · 다음 ${next.length}팀 · 테마 미정 ${unknown}회`;
   if (skipped.length) simulationLine(parent, "제외 자리 · "+skipped.map(row=>(row.bay+1)+"번 "+themes[row.theme].name).join(" · "));
   if (result.excludedThemes?.length) simulationLine(parent, "제외: "+result.excludedThemes.map(key=>themes[key].name).join(", ")+" · 미정 테마도 제외 등장 시 출발하지 않는 가정");
+  if (result.excludedThemes?.length && typeof expeditionThemeRerollCost === "function") simulationLine(parent, `게임 테마 전체 변경 · 조각 ${expeditionThemeRerollCost(0)}/${expeditionThemeRerollCost(1)}/${expeditionThemeRerollCost(2)}… (한 번 바꿀 때마다 +${expeditionThemeReroll.step}개 · 매일 초기화)`);
   if (fixed || expectedRuns>0) {
     simulationLine(parent,`${objectiveNames[objective]??"도달층 합계"} 우선 · 하루 예상 도달층 합계 ${total.toFixed(1)}층`);
     if (objective!=="floors" && Number.isFinite(result.expectedValue)) simulationLine(parent,`하루 예상 목표 원석 ${expeditionLootCount(result.expectedValue)}`);
