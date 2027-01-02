@@ -22,12 +22,12 @@ const NEW_CARDS = [
 ];
 
 test("content/guide-board.json: 12/31 @destryyy 새 가이드 3종이 #guide-update-notes 아래 공략 카드 맨 위에 온다", () => {
-  assert.equal(content.updatedAt, "2027-01-01T08:40:00+09:00");
-  assert.equal(content.cards.length, 46);
+  assert.equal(content.updatedAt, "2027-01-02T09:40:00+09:00");
+  assert.equal(content.cards.length, 52);
   const topIds = content.cards.filter((c) => !c.parent).map((c) => c.id);
   assert.equal(topIds[0], "guide-update-notes");
-  assert.deepEqual(topIds.slice(3, 6), NEW_CARDS.map((c) => c[0]), "12/31 카드는 1/1 카드 뒤(최신순)");
-  assert.deepEqual(topIds.slice(6, 8), ["guide-elite-rebalance-v06401", "guide-daycare-v0640"], "기존 최신 카드 순서 유지");
+  assert.deepEqual(topIds.slice(8, 11), NEW_CARDS.map((c) => c[0]), "12/31 카드는 1/1 카드 뒤(최신순)");
+  assert.deepEqual(topIds.slice(11, 13), ["guide-elite-rebalance-v06401", "guide-daycare-v0640"], "기존 최신 카드 순서 유지");
   const rendered = renderCards(content);
   for (const [id] of NEW_CARDS) {
     assert.ok(rendered.includes('id="' + id + '"'));
@@ -112,7 +112,7 @@ test("#sources에 12/31 새 가이드 3종 출처 카드와 썸네일이 추가�
   const srcStart = index.indexOf('<section id="sources"');
   const src = index.slice(srcStart, index.indexOf("</section>", srcStart));
   assert.ok(src.includes("12월 31일 <strong>@destryyy 새 가이드 3종</strong>"));
-  assert.equal((src.match(/<div class="source-entry">/g) || []).length, 23);
+  assert.equal((src.match(/<div class="source-entry">/g) || []).length, 32);
   for (const [id, , file] of NEW_CARDS) {
     const thumb = file.replace(/\.webp$/, "-thumb.webp");
     assert.ok(src.includes('src="assets/source-thumbnails/' + thumb + '"'), "source thumb missing: " + thumb);
@@ -130,8 +130,11 @@ test("키우미집 조건·특대 보상 정정 및 Safari 내장 공략 동기�
   const native = fs.readFileSync(path.join(root, "extension/native-guide-data.js"), "utf8");
   const snapshot = JSON.parse(native.split("const nativeGuideData = ")[1].trim().replace(/;$/, ""));
   for (const [id, , file] of NEW_CARDS) {
-    assert.ok(snapshot.cards.some(c => c.id === id), "missing offline card: " + id);
-    assert.match(snapshot.art["assets/guide-1231/" + file], /^data:image\/webp;base64,/);
+    const offline = snapshot.cards.find(c => c.id === id);
+    assert.ok(offline, "missing offline card: " + id);
+    assert.equal(snapshot.art["assets/guide-1231/" + file], undefined, "full guide art must not be embedded: " + file);
+    assert.match(snapshot.fallbackArt["assets/guide-1231/" + file], /^data:image\/webp;base64,/);
+    assert.ok((offline.header + offline.body).includes('data-native-guide-full="https://lppresident.github.io/pokecatch-extension/assets/guide-1231/' + file + '"'), "absolute guide image url: " + file);
   }
   const correction = snapshot.cards.find(c => c.id === "guide-daycare-supports-1230").body;
   assert.match(correction, /특대 · 18분마다/);

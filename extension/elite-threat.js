@@ -95,8 +95,12 @@ function makeEliteThreat(screen) {
   const trioTypes = [...new Set(Array.isArray(screen.trio) ? screen.trio : [])].filter((type) => gameData.types[type]);
   const arceusTrio = screen.mode === "elite" && arceusBaseOf(screen.target ?? screen.zone) === 493 && trioTypes.length === 3
     ? trioTypes.slice(0, 3) : null;
+  // The game resolves the normal-type plate with La(): MOVES["judgment-normal"] is missing,
+  // so it falls back to the base move key "judgment" (normal · power 100 · special). Keep the
+  // same key so battleOptions.burst / the rage move lookup find it in eliteRulesData.moves.
+  const judgmentKey = (type) => type === "normal" ? "judgment" : "judgment-" + type;
   const judgmentFor = (type) => {
-    const key = "judgment-" + type;
+    const key = judgmentKey(type);
     const move = eliteMove(key) ?? eliteMove("judgment");
     return move ? {...move, key, type} : null;
   };

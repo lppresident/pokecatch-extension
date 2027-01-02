@@ -554,12 +554,12 @@ test("Safari 유저스크립트: 새 탭·패널 마크업, 8열 탭 CSS, 랭킹
   assert.ok(safari.includes('const guideTabOrder = ["current", "boss", "dex", "trade", "legends", "meter", "typerank", "guides"];'));
   assert.ok(safari.includes('if (activeGuideTab !== "current" && activeGuideTab !== "boss" && activeGuideTab !== "typerank" && activeGuideTab !== "guides") setGuideTab("current");'));
   assert.ok(safari.indexOf("globalThis.__PKC_TYPE_RANKINGS__") < safari.lastIndexOf('bindSupplementalInfo(document, chrome.storage'));
-  // 패키지 크기: 확장 ZIP과 유저스크립트가 수백 KB 이내로만 늘었다
+  // Full-size artwork remains on the site; compressed offline previews are intentionally packaged.
   const zip = fs.statSync(path.join(root, "downloads", "pokecatch-guide-extension.zip")).size;
-  assert.ok(zip < 6.2 * 1024 * 1024, "ZIP size: " + zip);
-  // Safari embeds full-size offline guide artwork. The three 12/31 cards add ~0.7 MiB; retain original resolution and keep a 7 MiB snapshot budget.
+  assert.ok(zip < 5 * 1024 * 1024, "ZIP size: " + zip);
+  // Limit the offline preview snapshot separately from the embedded engine.
   const guideBytes = fs.statSync(path.join(root, "extension", "native-guide-data.js")).size;
-  assert.ok(guideBytes < 9 * 1024 * 1024);
-  assert.ok(fs.statSync(path.join(root, "downloads", "pokecatch-guide-safari.user.js")).size - guideBytes < 6.2 * 1024 * 1024);
+  assert.ok(guideBytes < 7 * 1024 * 1024, "native guide snapshot size: " + guideBytes);
+  assert.ok(fs.statSync(path.join(root, "downloads", "pokecatch-guide-safari.user.js")).size - guideBytes < 6.5 * 1024 * 1024);
   assert.equal(manifest.version, JSON.parse(read("downloads/extension-version.json")).version);
 });

@@ -1,7 +1,8 @@
 "use strict";
 
 // 키우미집 경험치·가족 배치·파트너(버디) 효율 계산기 — 순수 계산 모듈.
-// Poke'Catch Online v0.6.41 (app.b24eef4629.js / BUILD 8d943327fc) 정적 분석 기준 — 도우미 수치·고정·메타몽 전용 자리·지라치 소원.
+// Poke'Catch Online v0.6.42 (app.5af94fde34.js / BUILD 25df107092) 정적 분석 기준 — 도우미 수치·고정·메타몽 전용 자리·지라치 소원.
+// v0.6.42: 색다른 메타몽은 도우미 자리에 둔다 — 전용 자리(lay:1)에 있던 색다른 메타몽은 빈 도우미 자리로 옮겨지고, 자리가 없으면 PC로 돌아온다.
 // 게임 번들의 Gl(키우미집 틱·레벨 포인트)·Lr(가족 사탕 배분)·hn(XP 가산)·rn(레벨업 요구량)·
 // cn·go(가족 사탕 기준값)·Or(경험사탕)·Ls/Ks(파트너 KO 마일스톤)·io(전투 KO XP)·SUPPORTS(도우미 17종)를 1:1로 재현한다.
 // v0.6.40: 알 낳기·부화는 메타몽·럭키 등을 도우미(sup:1) 자리에 두어야 동작하고, 맡긴 자리(slots)·
@@ -584,6 +585,28 @@ function daycareSnapshotFromSave(save, now = Date.now()) {
       pension.splice(pension.indexOf(entry), 1);
       updatePensionEntry(entry, {place: "pc", sup: false, lay: false, candy: 0}, true);
     } else updatePensionEntry(entry, {lay: true}, true);
+  }
+  // v0.6.42 ul(): 전용 자리(lay:1)에 있던 색다른 메타몽은 빈 도우미 자리가 있으면 도우미로 옮기고(효과 유지),
+  // 자리가 없거나 같은 효과를 이미 다른 도우미가 쓰고 있으면 PC로 돌아온다. supIn 여부와 무관하게 매번 실행된다.
+  {
+    const layDitto = pension.find(m => m.lay && m.id === 132 && m.shiny);
+    if (layDitto) {
+      const supportUsed = pension.filter(m => m.sup && !m.lay).length;
+      const supportCap = daycarePensionOpen("support", {pts, open: openSource, used: supportUsed});
+      // sc(): eggs cannot coexist with another eggs, copy (Mew), or polish (Diancie) effect.
+      const supportContext = {badges: Array.isArray(save.adv?.badges) ? save.adv.badges : []};
+      const incompatible = pension.some(m => {
+        if (!m.sup || m.lay) return false;
+        const key = daycareSupportKey(m.id);
+        return daycareSupportUnlocked(key, m.id, supportContext) &&
+          (key === "eggs" || key === "copy" || key === "polish");
+      });
+      if (supportUsed < supportCap && !incompatible) updatePensionEntry(layDitto, {lay: false});
+      else {
+        pension.splice(pension.indexOf(layDitto), 1);
+        updatePensionEntry(layDitto, {place: "pc", sup: false, lay: false, candy: 0}, true);
+      }
+    }
   }
   if (!save.pension?.supIn) {
     const dittos = pension.filter(m => !m.sup && m.id === 132);
