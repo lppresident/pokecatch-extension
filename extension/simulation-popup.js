@@ -9,6 +9,9 @@ let lastSimulationView = null;
 // v0.5.0 review #1: immutable calculation-time snapshot handed to renderSimulation
 // (roster clone + normalized opponent context) and the card capture currently shown.
 let simulationLineupSnapshot = null;
+// Result currently on screen for the frozen-result notice / one-time auto refresh.
+let simulationResultState = null;
+let simulationFrozenNote = null;
 const simulationViewPreference = "pokecatch-guide.simulation-view";
 const expeditionViewPreference = "pokecatch-guide.expedition-view";
 let expeditionView = null;
@@ -102,6 +105,31 @@ function updateExpeditionBackgroundUi() {
 function isExpeditionSimulationKind(kind) {
   return kind === "expedition" ||
     ["expedition-daily", "expedition-raid", "expedition-themes", "expedition-peaks", "expedition-audit"].includes(kind);
+}
+// Modes whose calculations outlive live roster/state changes while the same target is
+// still being fought. Expedition and farm keep their own reset/background flow.
+function simulationTracksBattleTarget(kind) {
+  return Boolean(kind) && kind !== "farm" && !isExpeditionSimulationKind(kind);
+}
+// Identity of the fight a calculation is for: mode + opponent/stage/rotation. The full
+// battleKey also hashes live roster fingerprints (auto-battle level-ups, used flags,
+// candy, party edits) that move while a slow Safari run is still going. A run (and a
+// finished result) survives such a change while this key matches; the result is then
+// marked '계산 시점 고정' and refreshed once. Returns null for expedition/farm.
+function simulationBattleTargetKey(screen, kind) {
+  if (!screen || typeof screen !== "object") return null;
+  const mode = kind ?? screen.mode ?? null;
+  if (!simulationTracksBattleTarget(mode)) return null;
+  return JSON.stringify([mode,
+    screen.target ?? screen.zone ?? screen.title ?? screen.moveTitle ?? null,
+    screen.title ?? null, screen.moveTitle ?? null,
+    screen.tier ?? null, screen.chroma ?? null,
+    screen.leagueStart ?? screen.chapter ?? null, screen.region ?? null,
+    Boolean(screen.timedMega), Boolean(screen.megaShiny), Boolean(screen.legendaryMega),
+    Boolean(screen.worldBoss), Boolean(screen.fixed),
+    screen.day ?? null, screen.type ?? null, screen.taste ?? null, screen.week ?? null,
+    screen.from ?? null, screen.megaInChapter ?? null,
+    screen.trio ?? null, screen.trioHpx ?? null]);
 }
 function expeditionParisDayKey(time = Date.now()) {
   // 친구 대여 리셋은 Europe/Paris 자정(한국 08:00) 기준 — 날짜 경계가 바뀌면 캐시 키가 달라진다.
@@ -661,6 +689,8 @@ function cancelFarmSimulation() {
 
 function clearSimulation({preserveExpedition = false} = {}) {
   if (!preserveExpedition || !expeditionBackgroundRun) stopSimulation();
+  simulationResultState = null;
+  simulationFrozenNote = null;
   const farm = mode === "farm";
   const tower = mode === "tower";
   const megaTeam = Boolean(game?.screen?.legendaryMega || game?.screen?.worldBoss);
@@ -794,6 +824,48 @@ function renderWithCalculationRoster(kind,result,roster,lineupSnapshot = null) {
 function resetSimulation(options) {
   optimizationResults.clear();
   clearSimulation(options);
+}
+
+// A result computed while the game changed underneath it (same mode/target, different
+// battleKey) is pinned to its calculation-time inputs: mark it and refresh at most once.
+function frozenSimulationNoteText(autoRefresh) {
+  return "계산 시점 고정 · 계산 중 게임 데이터가 바뀌어 계산 시점 기준 결과예요." +
+    (autoRefresh ? " 최신 값으로 자동으로 한 번 다시 계산해요." : " 자동 갱신은 한 번만 실행해요.");
+}
+function markSimulationResultFrozen({autoRefresh = false} = {}) {
+  const status = $("#sim-status");
+  if (status && !String(status.textContent ?? "").includes("계산 시점 고정"))
+    status.textContent = (status.textContent ? status.textContent + " · " : "") + "계산 시점 고정";
+  const results = $("#sim-results");
+  if (!results) return;
+  const text = frozenSimulationNoteText(autoRefresh);
+  if (simulationFrozenNote) { simulationFrozenNote.textContent = text; return; }
+  const note = document.createElement("p");
+  note.className = "detail sim-frozen-note";
+  note.textContent = text;
+  results.append(note);
+  simulationFrozenNote = note;
+}
+function startAutomaticSimulationRefresh() {
+  if (simulationWorker || !game) return false;
+  startSimulation(false, null, true);
+  return Boolean(simulationWorker);
+}
+// Poll after a result was rendered: if only the live battle fingerprint moved (same mode
+// and target), keep the frozen result on screen instead of resetting it. Refresh once
+// automatically; a result that is stale again (even after an auto refresh) is only marked.
+function keepFrozenSimulationResult({sameTab, mode: nextMode, battleKey, targetKey}) {
+  const state = simulationResultState;
+  if (!state || simulationWorker || !sameTab || state.tabId !== gameTab?.id) return false;
+  if (state.mode !== nextMode || state.targetKey == null || state.targetKey !== targetKey) return false;
+  if (state.battleKey == null || battleKey == null || state.battleKey === battleKey) return false;
+  const autoRefresh = !state.automatic && !state.autoAttempted && !state.stale;
+  markSimulationResultFrozen({autoRefresh});
+  if (autoRefresh) {
+    state.autoAttempted = true;
+    if (!startAutomaticSimulationRefresh()) markSimulationResultFrozen({autoRefresh: false});
+  }
+  return true;
 }
 
 // v0.5.x: 저장된 지하통로 추천 결과를 워커 없이 복원한다. member id는 저장 당시 로스터의
@@ -2921,6 +2993,11 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   if (farmTask) {
     setFarmWorking(farmTask);
   } else {
+    // An automatic refresh starts from a clean slate (previous result, saved views and
+    // progress are dropped) — the frozen result is already marked in the status line.
+    simulationResultState = null;
+    simulationFrozenNote = null;
+    if (automatic) optimizationResults.clear();
     $("#sim-results").replaceChildren();
     delete $("#sim-results").dataset.raidOutput;
     renderSavedRaid();
@@ -2963,6 +3040,9 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
   const expeditionSnapshotKey = mode === "expedition" && resultKey
     ? simulationResultKey(inputs.kind, false, {frozen:true}) : null;
   const calculationTabId = gameTab?.id;
+  const runMode = mode;
+  const runBattleKey = !farmTask ? game?.battleKey ?? null : null;
+  const runTargetKey = !farmTask ? simulationBattleTargetKey(game?.screen, runMode) : null;
   const backgroundRun = resumable ? {tabId: calculationTabId, theme: $("#theme")?.value,
     detail: "계산 준비 중", fraction: null} : null;
   if (backgroundRun) expeditionBackgroundRun = backgroundRun;
@@ -2982,7 +3062,7 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
       backgroundRun.fraction = progressFraction;
       updateExpeditionBackgroundUi();
     } else {
-      status.textContent = detail;
+      status.textContent = detail + (automatic && simulationTracksBattleTarget(runMode) ? " · 계산 시점 고정" : "");
       if (typeof setCalculationActivity === "function") setCalculationActivity("simulation", detail, status);
     }
     if (typeof inlineRunToken !== "undefined" && inlineRunToken && now - lastInlineUpdate >= 350) {
@@ -3083,6 +3163,28 @@ function startSimulation(growth = false, farmTask = null, automatic = false) {
     finally { candidates = liveRoster; simulationLineupSnapshot = previousLineupSnapshot; }
     if (mode === "expedition") status.textContent += " · 계산 시점 고정";
     if (raidRun) saveRaidResult(raidRun, data.result);
+    if (!farmTask && expeditionVisible) {
+      const tracked = simulationTracksBattleTarget(runMode);
+      const sameContext = tracked && mode === runMode && gameTab?.id === calculationTabId &&
+        runTargetKey != null && runTargetKey === simulationBattleTargetKey(game?.screen, runMode);
+      const stale = sameContext && runBattleKey != null && game?.battleKey != null &&
+        runBattleKey !== game.battleKey;
+      simulationResultState = sameContext
+        ? {kind: runMode, mode: runMode, tabId: calculationTabId, targetKey: runTargetKey,
+           battleKey: runBattleKey, automatic, stale, autoAttempted: false} : null;
+      if (stale) {
+        const autoRefresh = !automatic;
+        markSimulationResultFrozen({autoRefresh});
+        if (autoRefresh) {
+          const frozenState = simulationResultState;
+          frozenState.autoAttempted = true;
+          if (!startAutomaticSimulationRefresh() && simulationResultState === frozenState)
+            markSimulationResultFrozen({autoRefresh: false});
+        }
+      } else if (tracked && automatic) {
+        status.textContent += " · 자동 갱신";
+      }
+    }
   };
   worker.onerror = event => {
     console.warn("PokéCatch Guide / simulation worker", event?.message ?? event);

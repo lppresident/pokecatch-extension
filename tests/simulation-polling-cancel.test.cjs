@@ -233,6 +233,9 @@ function popupHarness({pinned, tabId = 1}) {
   });
   context.renderCalls = 0;
   const source = pick(safari, "function simulationContinuesAcrossRefresh(", "async function refreshGame(force = false) {");
+  // The fight-target identity helper lives in simulation-popup.js (same page scope in the real popup).
+  const targetHelpers = pick(safari, "function isExpeditionSimulationKind(kind) {", "function expeditionParisDayKey(time = Date.now()) {");
+  vm.runInContext(targetHelpers, context);
   // readGame/safariNeedsRender are `let` state in the panel scope: keep them on the context.
   vm.runInContext("let safariNeedsRender = false;\nlet activeGuideTab = \"current\";\nlet simSettings = {bossAnalysis: {kind: \"elite\", target: null, stage: 5, region: \"kanto\", tier: 5}};\n" + source + "\nthis.readGame = readGame;", context);
   return {
@@ -281,6 +284,37 @@ test("popup: a running legendaryMega simulation survives friend-lend cache churn
   assert.equal(state.renderCalls, 1, "without a worker the screen refreshes as before");
 });
 
+test("popup: a running simulation survives a battleKey change for the same boss (auto-battle level-up)", async () => {
+  const harness = popupHarness({pinned: {...PINNED}});
+  const {context, store, state} = harness;
+  assert.equal(await context.readGame(false), true);
+  assert.equal(context.mode, "elite");
+  const startBattleKey = context.game.battleKey;
+  const startTarget = vm.runInContext("simulationBattleTargetKey(game.screen, mode)", context);
+  assert.ok(startTarget, "target identity is computed for a live elite fight");
+
+  harness.setWorker(harness.worker());
+  state.renderCalls = 0;
+  // The game's auto-battle levels a roster mon while the calculation runs: only the battleKey
+  // (roster fingerprint / throws counter) changes — the boss, stage and mode stay the same.
+  const save = baseSave();
+  save.mz.m[0].level = 99;
+  store[SAVE_KEY] = JSON.stringify(save);
+  assert.equal(await context.readGame(false), true);
+  assert.equal(state.renderCalls, 0, "same-target battleKey change must not reset the running calculation");
+  assert.equal(state.terminated, 0, "the worker is not terminated");
+  assert.ok(context.simulationWorker != null, "the calculation keeps running");
+  assert.notEqual(context.game.battleKey, startBattleKey, "the poll still applied the new roster data");
+  assert.equal(context.mode, "elite");
+  assert.equal(vm.runInContext("simulationBattleTargetKey(game.screen, mode)", context), startTarget);
+
+  // Changing the mode (elite -> capture) for the same boss is a different target: reset as before.
+  harness.setPinned({...PINNED, mode: "capture"});
+  assert.equal(await context.readGame(false), true);
+  assert.equal(state.renderCalls, 1, "another mode resets the calculation");
+  assert.equal(state.terminated, 1);
+});
+
 test("popup: switching the boss, stage or tab still resets the running simulation", async () => {
   const harness = popupHarness({pinned: {...PINNED}});
   const {context, state} = harness;
@@ -315,7 +349,10 @@ test("popup: the extension and the Safari copy carry the same keep-running guard
   assert.ok(rosterJs.includes("screen?.throws, daycareContext,\n    tradeView ? [tradeView, tradeGuideFingerprint()] : null,\n    friendLendKey]);"));
   assert.ok(popupJs.includes("if (simulationContinuesAcrossRefresh({sameTab, worker: simulationWorker, previousBattleKey,"));
   assert.ok(safari.includes("if (simulationContinuesAcrossRefresh({sameTab, worker: simulationWorker, previousBattleKey,"));
-  assert.ok(safari.includes("nextBattleKey: next.battleKey, previousMode, nextMode})) {"));
+  assert.ok(safari.includes("nextBattleKey: next.battleKey, previousMode, nextMode,\n            previousTargetKey: battleTargetKeyFor(previousScreen, previousMode),\n            nextTargetKey: battleTargetKeyFor(game.screen, nextMode)})) {"));
+  assert.ok(safari.includes("keepFrozenSimulationResult({sameTab, mode: nextMode, battleKey: game.battleKey ?? next.battleKey,"));
+  assert.ok(popupJs.includes("function battleTargetKeyFor(screen, kind) {"));
+  assert.ok(safari.includes("function battleTargetKeyFor(screen, kind) {"));
   // The friend-lend cache timestamp must not be part of the polling key.
   for (const source of [rosterJs, safari]) {
     const block = pick(source, "const friendLendKey = JSON.stringify([rawFriendLend?.day ?? null", "]);");

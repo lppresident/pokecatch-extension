@@ -449,9 +449,18 @@ const farmLeagueStarts = Object.fromEntries(Object.values(farmData.leagues).flat
 // A running calculation only stops when the fight it simulates changes. Incidental
 // refresh noise (friend-lend cache writes, throw counters, trade view, a transient
 // re-read) must not tear down the worker and its button mid-run.
-function simulationContinuesAcrossRefresh({sameTab, worker, previousBattleKey, nextBattleKey, previousMode, nextMode}) {
-  return Boolean(sameTab && worker && previousBattleKey != null && previousBattleKey === nextBattleKey &&
-    previousMode === nextMode);
+function simulationContinuesAcrossRefresh({sameTab, worker, previousBattleKey, nextBattleKey, previousMode, nextMode,
+    previousTargetKey, nextTargetKey}) {
+  if (!sameTab || !worker || previousMode !== nextMode) return false;
+  if (previousBattleKey != null && previousBattleKey === nextBattleKey) return true;
+  // The game's own auto-battle keeps moving the live roster/state part of battleKey
+  // (level-ups, used flags, candy, party edits) while a slow run is still going. Keep
+  // the worker when it is still the same fight target; the finished result is then
+  // marked '계산 시점 고정' and refreshed once. Expedition/farm target keys are null.
+  return previousTargetKey != null && previousTargetKey === nextTargetKey;
+}
+function battleTargetKeyFor(screen, kind) {
+  return typeof simulationBattleTargetKey === "function" ? simulationBattleTargetKey(screen, kind) : null;
 }
 
 function bossLeagueCompose(next) {
@@ -539,6 +548,7 @@ async function readGame(force) {
     }
     const previousMode = mode;
     const previousBattleKey = game?.battleKey;
+    const previousScreen = game?.screen ?? null;
     const changed = !sameTab || next.contextKey !== game?.contextKey;
     if (!sameTab) { savedRaid = null; expeditionAutoArmed = false; if (frozenExpedition?.tabId !== tab.id) frozenExpedition = null; }
     gameTab = tab;
@@ -579,7 +589,17 @@ async function readGame(force) {
           renderExpeditionPreview(next.expeditionPreview);
           renderEventRules();
         } else if (simulationContinuesAcrossRefresh({sameTab, worker: simulationWorker, previousBattleKey,
-            nextBattleKey: next.battleKey, previousMode, nextMode})) {
+            nextBattleKey: next.battleKey, previousMode, nextMode,
+            previousTargetKey: battleTargetKeyFor(previousScreen, previousMode),
+            nextTargetKey: battleTargetKeyFor(game.screen, nextMode)})) {
+          renderExpeditionStatus();
+          renderExpeditionPreview(mode === "expedition" ? next.expeditionPreview : null);
+          renderAdventureRewards(next.adventureRewards);
+          renderEventRules();
+          renderFriendLendSummary();
+        } else if (typeof keepFrozenSimulationResult === "function" &&
+            keepFrozenSimulationResult({sameTab, mode: nextMode, battleKey: game.battleKey ?? next.battleKey,
+              targetKey: battleTargetKeyFor(game.screen, nextMode)})) {
           renderExpeditionStatus();
           renderExpeditionPreview(mode === "expedition" ? next.expeditionPreview : null);
           renderAdventureRewards(next.adventureRewards);
