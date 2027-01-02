@@ -20,7 +20,7 @@ const boardJs = read("guide-board.js");
 //  · 콘텐츠만 추가 → 버전 범프 없음 / 사이트 코드 변경 → 사이트 버전(site-version.json)만 / 확장 코드 변경 → 확장 버전만.
 
 const PATCH_IDS = [
-  "guide-patch-0642", "guide-patch-0641", "guide-patch-06401", "guide-patch-0640", "guide-patch-06354", "guide-patch-06353", "guide-patch-06352", "guide-patch-06351", "guide-patch-notes",
+  "guide-patch-06421", "guide-patch-0642", "guide-patch-0641", "guide-patch-06401", "guide-patch-0640", "guide-patch-06354", "guide-patch-06353", "guide-patch-06352", "guide-patch-06351", "guide-patch-notes",
   "guide-patch-0635", "guide-patch-06342", "guide-patch-06341", "guide-patch-0634",
   "guide-patch-06332", "guide-patch-06331", "guide-patch-0633", "guide-patch-0632",
   "guide-patch-06313", "guide-patch-06312", "guide-patch-06230", "guide-patch-06292",
@@ -35,7 +35,7 @@ const GUIDE_IDS = [
   "guide-rank-candies", "guide-underground-start", "guide-raid-tiers",
 ];
 
-test("content/guide-board.json: 업데이트 노트 + 패치 카드 24장 + 공략 카드 21장, id 중복 없음", () => {
+test("content/guide-board.json: 업데이트 노트 + 패치 카드 25장 + 공략 카드 21장, id 중복 없음", () => {
   assert.equal(content.schemaVersion, 1);
   assert.ok(typeof content.updatedAt === "string" && content.updatedAt.length > 0);
   const cards = content.cards;
@@ -63,7 +63,7 @@ test("content/guide-board.json: 업데이트 노트 + 패치 카드 24장 + 공�
   }
   const updateNotes = cards.find((c) => c.id === "guide-update-notes");
   assert.ok(updateNotes.html.includes("<!--guide-children-->"));
-  assert.ok(updateNotes.html.includes("패치 카드 24건"));
+  assert.ok(updateNotes.html.includes("패치 카드 25건"));
   assert.ok(!nested.some((c) => c.html.includes("<!--guide-children-->")));
 });
 

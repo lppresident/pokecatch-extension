@@ -43,8 +43,9 @@ test("v0.6.42 패치 카드: #guide-update-notes 접이식 맨 위, 이벤트·�
   assert.equal(card.category, "patch");
   assert.equal(card.parent, "guide-update-notes");
   const siblings = content.cards.filter((c) => c.parent === "guide-update-notes").map((c) => c.id);
-  assert.equal(siblings[0], "guide-patch-0642", "최신 패치 카드가 접이식 맨 위");
-  assert.equal(siblings.length, 24);
+  assert.equal(siblings[0], "guide-patch-06421", "최신 패치 카드가 접이식 맨 위");
+  assert.equal(siblings[1], "guide-patch-0642");
+  assert.equal(siblings.length, 25);
   for (const text of ["25df107092", "app.5af94fde34.js", "FETE200", "935", "THEME_REROLL = 20", "가이드 버튼", "9개",
     "색다른 메타몽", "지방별로 따로", "0건 차이", "ELITE_ADJ", "18타입 최강 딜러 TOP 5", "docs/v0642-bundle-diff.md",
     "v0.6.42 · 2027-01-02 07:07"]) {
@@ -63,8 +64,8 @@ test("v0.6.42 공략 카드 5장이 #guide-update-notes 바로 아래 최신순�
   assert.equal(top[0], "guide-update-notes");
   assert.deepEqual(top.slice(1, 6), NEW_CARDS.map(([id]) => id));
   assert.equal(top[6], "guide-rare-uncommon-1231", "기존 최신 공략은 새 카드 뒤로 밀린다");
-  assert.equal(content.cards.length, 52);
-  assert.equal(content.updatedAt, "2027-01-02T09:40:00+09:00");
+  assert.equal(content.cards.length, 53);
+  assert.equal(content.updatedAt, "2027-01-02T20:55:00+09:00");
 });
 
 test("디코 공략 카드: 3줄 요약 + 원본 인포그래픽 접이식 + 출처 링크, 이미지·썸네일 파일 존재", () => {
@@ -168,14 +169,14 @@ test("v0.6.42 색다른 메타몽: 전용 자리(lay:1)에서 도우미 자리�
   }
 });
 
-test("v0.6.42 Safari 스냅숏·버전: 새 카드 6장과 공략 이미지 사이트 URL, 아이콘 내장, 0.5.43", () => {
+test("v0.6.42 Safari 스냅숏·버전: 새 카드 6장과 공략 이미지 사이트 URL, 아이콘 내장, 0.5.44", () => {
   assert.equal(snapshot.updatedAt, content.updatedAt);
   assert.deepEqual(snapshot.cards.map((c) => c.id), content.cards.map((c) => c.id));
   for (const [id] of NEW_CARDS) {
     assert.ok(native.includes('"id":"' + id + '"'), "snapshot missing: " + id);
   }
   assert.ok(native.includes('"id":"guide-patch-0642"'));
-  // v0.5.43 용량 다이어트: 큰 공략 이미지는 art에 내장하지 않고 사이트 절대 URL로 연결한다.
+  // v0.5.44 용량 다이어트: 큰 공략 이미지는 art에 내장하지 않고 사이트 절대 URL로 연결한다.
   for (const file of ["mega-diancie-shiny-v0641.webp", "legendary-pity-v0641.webp"]) {
     assert.equal(snapshot.art["assets/guide-0102/" + file], undefined, "full guide art must not be embedded: " + file);
     assert.match(snapshot.fallbackArt["assets/guide-0102/" + file], /^data:image\/webp;base64,/);
@@ -183,20 +184,20 @@ test("v0.6.42 Safari 스냅숏·버전: 새 카드 6장과 공략 이미지 사�
   }
   assert.ok(Object.keys(snapshot.art).every((key) => !key.startsWith("assets/guide-")), "art has no large guide artwork");
   assert.match(snapshot.art["assets/item-icons/vs-recorder.png"], /^data:image\/png;base64,/, "small icons stay embedded");
-  assert.equal(snapshot.cards.length, 52);
-  assert.equal(version, "0.5.43");
-  assert.equal(manifest.version, "0.5.43");
-  assert.match(safari, /^\/\/ @version\s+0\.5\.43$/m);
-  assert.ok(safari.includes('version: "0.5.43", site: "https://lppresident.github.io/pokecatch-extension"'));
+  assert.equal(snapshot.cards.length, 53);
+  assert.equal(version, "0.5.44");
+  assert.equal(manifest.version, "0.5.44");
+  assert.match(safari, /^\/\/ @version\s+0\.5\.44$/m);
+  assert.ok(safari.includes('version: "0.5.44", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes("// v0.6.42: 색다른 메타몽은 도우미 자리에 둔다"), "daycare module synced into Safari");
 });
 
-test("사이트 버전은 날짜로 따로 오른다 (2027.01.02) · 확장 버전 표기는 0.5.43", () => {
+test("사이트 버전은 날짜로 따로 오른다 (2027.01.02) · 확장 버전 표기는 0.5.44", () => {
   const raw = read("index.html");
   assert.equal(JSON.parse(read("site-version.json")).version, "2027.01.02");
   assert.ok(raw.includes('data-site-version title="사이트(페이지·스크립트) 버전 — 확장 프로그램 버전과 별개">v2027.01.02<'));
-  assert.ok(raw.includes('aria-label="최신 버전">v0.5.43<'));
-  assert.ok(raw.includes("v0.5.43 · v0.6.42 호환"));
+  assert.ok(raw.includes('aria-label="최신 버전">v0.5.44<'));
+  assert.ok(raw.includes("v0.5.44 · v0.6.421 호환"));
   assert.ok(raw.includes("docs/v0642-bundle-diff.md") || fs.existsSync(path.join(root, "docs/v0642-bundle-diff.md")));
   assert.equal(renderCards(content), renderCards(loadContent()));
   assert.ok(index.includes('id="guide-patch-0642"'));

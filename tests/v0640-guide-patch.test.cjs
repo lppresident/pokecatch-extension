@@ -33,12 +33,12 @@ test("content/guide-board.json: #guide-patch-0640은 #guide-update-notes 자식 
   assert.equal(saved.category, "patch");
   assert.equal(saved.parent, "guide-update-notes");
   assert.ok(content.updatedAt.startsWith("2027-01-02"));
-  assert.equal(content.cards.length, 52);
+  assert.equal(content.cards.length, 53);
   // 업데이트 노트 묶음 요약이 22건 / v0.6.401(12/31)으로 갱신됐다(최신 카드 #guide-patch-06401 · 이 카드는 그 아래).
   const parent = content.cards.find((c) => c.id === "guide-update-notes");
   assert.ok(parent.html.includes('<time datetime="2027-01-02">01/02</time>'));
-  assert.ok(parent.html.includes("패치 카드 24건 · v0.6.42(01/02)까지"));
-  assert.ok(parent.html.includes('<span class="gb-impact">v0.6.42</span>'));
+  assert.ok(parent.html.includes("패치 카드 25건 · v0.6.421(01/02)까지"));
+  assert.ok(parent.html.includes('<span class="gb-impact">v0.6.421</span>'));
 });
 
 test("#guide-patch-0640은 #guide-patch-06401 바로 아래, #guide-patch-06354 바로 위에 온다", () => {
@@ -46,9 +46,9 @@ test("#guide-patch-0640은 #guide-patch-06401 바로 아래, #guide-patch-06354 
   const updateBlock = index.slice(updateStart, index.indexOf('id="guide-type-stat-top5"', updateStart));
   const listAt = updateBlock.indexOf('class="gb-body gb-update-list"');
   const innerIds = [...updateBlock.slice(listAt).matchAll(/<details class="gb-post" id="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(innerIds.slice(0, 6), ["guide-patch-0642", "guide-patch-0641", "guide-patch-06401", "guide-patch-0640", "guide-patch-06354", "guide-patch-06353"], "패치 카드는 최신순");
-  assert.ok(updateBlock.includes("패치 카드 24건"));
-  assert.ok(updateBlock.includes("v0.6.42(01/02)까지"));
+  assert.deepEqual(innerIds.slice(0, 6), ["guide-patch-06421", "guide-patch-0642", "guide-patch-0641", "guide-patch-06401", "guide-patch-0640", "guide-patch-06354"], "패치 카드는 최신순");
+  assert.ok(updateBlock.includes("패치 카드 25건"));
+  assert.ok(updateBlock.includes("v0.6.421(01/02)까지"));
 });
 
 test("#guide-patch-0640 뼈대: patch 카테고리 · 12/31 · v0.6.40 배지 · 한눈에 보기 · 섹션 불릿 · 번들 출처", () => {

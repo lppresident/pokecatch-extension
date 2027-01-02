@@ -193,7 +193,7 @@ test("native Safari guide includes the packaged site cards, supports filtering, 
     }
   }
   assert.ok(data.cards.some(card => /<img[^>]+data-native-guide-img=/.test(card.body)));
-  // v0.5.43 용량 다이어트: 큰 공략 이미지(assets/guide-*)는 스냅숏 art에 내장하지 않고 사이트 절대 URL로 연결한다.
+  // v0.5.44 용량 다이어트: 큰 공략 이미지(assets/guide-*)는 스냅숏 art에 내장하지 않고 사이트 절대 URL로 연결한다.
   // 작은 아이콘·썸네일·메가 스프라이트만 data URI로 art에 남는다.
   const guideImages = data.cards.flatMap(card => [...(card.header + card.body).matchAll(/<img[^>]*>/g)].map(m => m[0]))
     .filter(tag => /data-native-guide-img="assets\/guide-/.test(tag));

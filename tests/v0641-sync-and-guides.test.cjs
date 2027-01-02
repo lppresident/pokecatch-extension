@@ -153,8 +153,8 @@ test("v0.6.41 이관: 도우미 자리의 일반 메타몽은 lay:1로 옮기고
 });
 
 test("v0.6.41 공략 카드: #guide-patch-0641 + 새 인포그래픽 2장 + #sources 23건", () => {
-  assert.equal(content.cards.length, 52);
-  assert.equal(content.updatedAt, "2027-01-02T09:40:00+09:00");
+  assert.equal(content.cards.length, 53);
+  assert.equal(content.updatedAt, "2027-01-02T20:55:00+09:00");
   const topIds = content.cards.filter((c) => !c.parent).map((c) => c.id);
   assert.equal(topIds[0], "guide-update-notes");
   assert.deepEqual(topIds.slice(6, 8), ["guide-rare-uncommon-1231", "guide-daycare-supports-1231"]);
@@ -162,9 +162,10 @@ test("v0.6.41 공략 카드: #guide-patch-0641 + 새 인포그래픽 2장 + #sou
   assert.equal(patch.category, "patch");
   assert.equal(patch.parent, "guide-update-notes");
   const siblings = content.cards.filter((c) => c.parent === "guide-update-notes").map((c) => c.id);
-  assert.equal(siblings[0], "guide-patch-0642", "최신 패치 카드가 맨 위");
-  assert.equal(siblings[1], "guide-patch-0641");
-  assert.equal(siblings.length, 24);
+  assert.equal(siblings[0], "guide-patch-06421", "최신 패치 카드가 맨 위");
+  assert.equal(siblings[1], "guide-patch-0642");
+  assert.equal(siblings[2], "guide-patch-0641");
+  assert.equal(siblings.length, 25);
   for (const text of ["ELITE_ADJ", "ELITE_CHROMA", "64901", "71종", "4시간 고정", "전용 자리", "지라치", "8d943327fc", "app.b24eef4629.js",
     "6.9m·650kg", "0.4m·5.2kg", "2.561", "4.756", "80,000", "0건 차이"]) {
     assert.ok(patch.html.includes(text), "patch card missing: " + text);
@@ -172,7 +173,7 @@ test("v0.6.41 공략 카드: #guide-patch-0641 + 새 인포그래픽 2장 + #sou
   assert.ok(patch.html.includes('class="gb-key-points"'));
   assert.ok(patch.html.includes('class="gb-patch-section"'));
   assert.ok(!/<script/i.test(patch.html));
-  assert.ok(byId["guide-update-notes"].html.includes("패치 카드 24건 · v0.6.42(01/02)까지"));
+  assert.ok(byId["guide-update-notes"].html.includes("패치 카드 25건 · v0.6.421(01/02)까지"));
   for (const [id, cat, file] of [["guide-rare-uncommon-1231", "ranking", "rare-uncommon-tiers-v0641.webp"], ["guide-daycare-supports-1231", "training", "daycare-supports-v0641.webp"]]) {
     const card = byId[id];
     assert.equal(card.category, cat);
@@ -207,7 +208,7 @@ test("v0.6.41 공략 카드: #guide-patch-0641 + 새 인포그래픽 2장 + #sou
   for (const id of ["guide-patch-0641", "guide-rare-uncommon-1231", "guide-daycare-supports-1231"]) assert.ok(rendered.includes('id="' + id + '"'));
 });
 
-test("v0.6.41 오프라인 Safari 공략 스냅숏: 새 카드 3장과 사이트 URL 이미지, 버전은 0.5.43", () => {
+test("v0.6.41 오프라인 Safari 공략 스냅숏: 새 카드 3장과 사이트 URL 이미지, 버전은 0.5.44", () => {
   const native = read("extension/native-guide-data.js");
   const snapshot = JSON.parse(native.split("const nativeGuideData = ")[1].trim().replace(/;$/, ""));
   for (const id of ["guide-patch-0641", "guide-rare-uncommon-1231", "guide-daycare-supports-1231"]) {
@@ -219,9 +220,9 @@ test("v0.6.41 오프라인 Safari 공략 스냅숏: 새 카드 3장과 사이트
     assert.ok(snapshot.cards.some(c => (c.header + c.body).includes('data-native-guide-full="https://lppresident.github.io/pokecatch-extension/assets/guide-0101/' + file + '"')), "absolute guide image url: " + file);
   }
   assert.ok(safari.includes(native), "Safari native guide snapshot out of sync");
-  assert.ok(safari.includes("// @version      0.5.43"));
-  assert.equal(JSON.parse(read("extension/manifest.json")).version, "0.5.43");
-  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.43");
+  assert.ok(safari.includes("// @version      0.5.44"));
+  assert.equal(JSON.parse(read("extension/manifest.json")).version, "0.5.44");
+  assert.equal(JSON.parse(read("downloads/extension-version.json")).version, "0.5.44");
 });
 
 test("v0.6.41 문서: docs/v0641-bundle-diff.md에 빌드·배율·키우미집 근거가 있다", () => {

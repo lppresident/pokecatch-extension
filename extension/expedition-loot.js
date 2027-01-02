@@ -12,6 +12,15 @@ function expeditionThemeRerollCost(rerollsToday = 0) {
   return expeditionThemeReroll.cost + expeditionThemeReroll.step * used;
 }
 
+// v0.6.421 (app.f69a4c4cb9.js, build 7f173c6f82): the Supreme Geode (geode4 / 지존의 원석) pool
+// adds Arceus forms (FORMS.formsOf(493) = 493, 49301..49317) to the 8 isSupreme Kalos megas, so
+// every one of the 18 jewel types now drops from the geode itself at the same chance — no Arceus
+// required (was 9 types from the isSupreme megas only). Drop weights below are unchanged.
+const expeditionSupremeGeodeTypes = Object.freeze([
+  "normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground",
+  "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy",
+]);
+
 // UNDERGROUND.LOOT from the game client (v0.6.40, build 4e68b45bee). The bands describe the floor cleared.
 // Band 8 (250+) repeats the 200 band except geode4 w 0.3 → 0.45 (guard weight 0.38 → 0.57).
 // `w` is the wall-roll weight and `g` the guard-roll weight: the game picks
