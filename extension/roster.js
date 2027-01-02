@@ -675,7 +675,12 @@ function readGameRoster(zoneRegions = {}, regionProgress = [], shinyDex = null, 
     const validSaved = current && Array.isArray(saved) && saved.length === 3 && new Set(saved).size === 3 && saved.every((type) => arceusTypeKeys.has(type));
     const rawHpx = validSaved && Array.isArray(fight.hpx) && fight.hpx.length === 4 ? fight.hpx.map(Number) : null;
     const hpx = rawHpx?.every((value) => Number.isFinite(value) && value > 0) ? rawHpx : null;
-    if (badges.length === 3 && dom.length === 3 && new Set(dom).size === 3) return {types: dom, hpx: validSaved && dom.every(type => saved.includes(type)) ? hpx : null};
+    if (validSaved && badges.length === 3 && dom.length === 3 && new Set(dom).size === 3 && dom.every(type => saved.includes(type))) {
+      // Same three types in the live badges: keep the saved order/hpx so the screen (and
+      // battleKey) does not depend on whether the raid panel or its fallback was read.
+      return {types: saved.slice(), hpx};
+    }
+    if (badges.length === 3 && dom.length === 3 && new Set(dom).size === 3) return {types: dom, hpx: null};
     if (validSaved) return {types: saved.slice(), hpx};
     return null;
   }

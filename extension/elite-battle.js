@@ -41,7 +41,9 @@ function makeEliteBattle(boss, zone, tier, night, options) {
   const burstFor = (unit) => {
     if (!burst) return null;
     if (trio && unit) {
-      const judgment = eliteRulesData.moves["judgment-" + unit.types[0]];
+      // The normal-type plate has no "judgment-normal" move; the game falls back to "judgment".
+      const judgment = eliteRulesData.moves["judgment-" + unit.types[0]] ??
+        (unit.types[0] === "normal" ? eliteRulesData.moves.judgment : null) ?? burst;
       if (judgment) return judgment;
     }
     return burst;
