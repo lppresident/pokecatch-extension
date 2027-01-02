@@ -280,8 +280,8 @@ test("old cache schema is ignored even for the exact same input", () => {
   first.workers[0].onmessage({data:{result:dailyResult()}});
   const key = "pokecatch-guide.expedition-cache.v1";
   const stale = JSON.parse(store[key]);
-  assert.equal(stale.v, 3);
-  stale.v = 1;
+  assert.equal(stale.v, 4);
+  stale.v = 3;
   store[key] = JSON.stringify(stale);
   const second = harness(store);
   second.setCandidates(list);

@@ -261,7 +261,7 @@ test("popup.css: 8열 탭·가로 넘침 방지·단일 세로 스크롤 본문�
   assert.match(css, /@media \(pointer: coarse\)[\s\S]*?#guide-tabs > button\s*\{[^}]*min-height:\s*40px/);
   assert.match(css, /#exp-view-tabs/);
   assert.match(css, /\.exp-loot-max\.mega\s*\{[^}]*background-clip:\s*text/);
-  assert.match(css, /\.exp-loot-all/);
+  assert.match(css, /\.exp-loot-table/);
   assert.match(css, /#lineup-editor/);
   assert.match(css, /body\[data-guide-collapsed\]\s+\.guide-body/);
 });
@@ -554,10 +554,10 @@ test("지하통로: v0.4.118 개편 유지 + 원석 요약/전체 상세 분리 
   assert.ok(html.indexOf('id="exp-view-tabs"') < html.indexOf('id="theme"'));
   assert.ok(html.includes('id="exp-objective"') && html.includes('id="exp-keep-bays"'));
   assert.ok(html.includes("제외 테마") && html.includes('id="exp-exclude-settings"'));
-  // 기본 표: 조금 드묾 숨김, 전체 상세: 포함. 엔진 값은 건드리지 않는다.
-  assert.ok(simPopup.includes('parent.append(buildLootTable(["rare", "legendary", "mega"]));'));
-  assert.ok(simPopup.includes("detail.append(buildLootTable(grades));"));
-  assert.ok(simPopup.includes('summary.textContent = "전체 원석 상세 (조금 드묾 포함)";'));
+  // 단일 표: 출발층 가로, 모든 보상 세로.
+  assert.ok(simPopup.includes('["보상(개)", ...forecasts.map(row => row.from + "층")]'));
+  assert.ok(simPopup.includes('["uncommon", "조금 드묾"], ["common", "흔함 원석"]'));
+  assert.ok(simPopup.includes('["rareCandy", "이상한사탕"], ["bigCandy", "경험치 특대"]'));
   assert.ok(simPopup.includes("귀환 시간에는 전투와 이동 시간도 들어가요."));
   assert.ok(!simPopup.includes("배속(×3) 시간"));
   assert.ok(simPopup.includes("function expeditionLootCount("));
@@ -590,9 +590,9 @@ test("제거된 비교 화면·Lv.100 가정·후보 필터·육성 비교 경�
 });
 
 /* ---------------- Safari 동기화 ---------------- */
-test("Safari 유저스크립트 v0.5.41: 새 모듈·7탭 마크업·CSS·버전 동기화", () => {
-  assert.ok(safari.includes("// @version      0.5.41"));
-  assert.ok(safari.includes('version: "0.5.41", site: "https://lppresident.github.io/pokecatch-extension"'));
+test("Safari 유저스크립트 v0.5.42: 새 모듈·7탭 마크업·CSS·버전 동기화", () => {
+  assert.ok(safari.includes("// @version      0.5.42"));
+  assert.ok(safari.includes('version: "0.5.42", site: "https://lppresident.github.io/pokecatch-extension"'));
   assert.ok(safari.includes("function safariSimulationWorker(safariSimulation);") || safari.includes("return safariSimulationWorker(safariSimulation);"));
   for (const [name, source] of [["sim-policy.js", policySrc], ["sim-settings.js", settingsSrc], ["simulation-common.js", read("extension/simulation-common.js")],
     ["rank-five-panel.js", rankPanel], ["fixed-simulator.js", fixedSrc], ["guide-navigation.js", navSrc],
@@ -600,7 +600,7 @@ test("Safari 유저스크립트 v0.5.41: 새 모듈·7탭 마크업·CSS·버전
     assert.ok(safari.includes(source), name + " is out of sync in the Safari userscript");
   }
   assert.ok(safari.includes("let activeGuideTab ="));
-  assert.ok(safari.includes("전체 원석 상세 (조금 드묾 포함)"));
+  assert.ok(safari.includes("출발층별 평균 보상 획득량"));
   assert.ok(safari.includes("function lineupStartCalculation()"));
   assert.ok(safari.includes("move") || safari.includes('id="update-package"'));
   assert.ok(!safari.includes('id="sim-view-growth"'));

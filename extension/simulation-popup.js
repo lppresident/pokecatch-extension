@@ -38,7 +38,7 @@ const optimizationResults = new Map();
 // 띄우지 않고 저장된 결과를 그대로 복원한다. 입력이 하나라도 달라지면 키가 달라져 캐시를
 // 쓰지 않는다. '캐시 지우기' 버튼은 저장분을 전부 비운다.
 const expeditionCacheStorageKey = "pokecatch-guide.expedition-cache.v1";
-const expeditionCacheSchema = 3; // invalidate previous display-context and bay-index keys
+const expeditionCacheSchema = 4; // reward forecasts now include common geodes and two candies
 const expeditionCacheMaxEntries = 8;
 const expeditionCacheMaxChars = 1500000;      // 전체 직렬화 문자 수 상한(localStorage 약 5MB 안쪽)
 const expeditionCacheMaxEntryChars = 600000;  // 항목 하나 상한 — 넘으면 저장만 건너뛰고 계산 결과는 그대로 보여 준다
@@ -1165,55 +1165,50 @@ function miningTime(ms) {
 function renderExpeditionLoot(parent, forecasts) {
   if (!forecasts?.length) return;
   const withMining = forecasts.some(({miningMs}) => Number.isFinite(miningMs));
-  const grades = ["uncommon", "rare", "legendary", "mega"];
-  const maxima = grades.map(grade => Math.max(...forecasts.map(row => Number((row[grade] ?? 0).toFixed(2)))));
-  // v0.5.0 design §3.3: the default table hides only 조금 드묾; the full-detail table
-  // below shows every grade including 조금 드묾. Engine values are untouched.
-  function buildLootTable(shownGrades) {
-    const region = document.createElement("div");
-    region.className = "sim-table";
-    const table = document.createElement("table");
-    table.setAttribute("aria-label", withMining ? "출발층별 평균 원석과 바위 채굴 시간" : "출발층별 평균 원석 획득량");
-    const header = table.createTHead().insertRow();
-    const labels = ["출발", ...shownGrades.map(grade => ({uncommon: "조금 드묾", rare: "드묾", legendary: "전설", mega: "지존"}[grade]))];
-    if (withMining) labels.push("바위만");
-    for (const label of labels) {
-      const column = document.createElement("th");
-      column.scope = "col";
-      column.textContent = label;
-      if (label === "지존") column.title = "지존의 원석";
-      header.append(column);
-    }
-    const body = table.createTBody();
-    for (const forecast of forecasts) {
-      const row = body.insertRow();
-      const start = document.createElement("th");
-      start.scope = "row";
-      start.textContent = forecast.from + "층";
-      row.append(start);
-      for (const grade of shownGrades) {
-        const index = grades.indexOf(grade);
-        const cell = row.insertCell();
-        const value = Number(forecast[grade] ?? 0);
-        cell.textContent = expeditionLootCount(value);
-        if (maxima[index] > 0 && Number(value.toFixed(2)) === maxima[index]) {
-          cell.className = "exp-loot-max " + grade;
-          cell.title = "이 원석의 최고 기댓값";
-        }
-      }
-      if (withMining) row.insertCell().textContent = miningTime(forecast.miningMs);
-    }
-    region.append(table);
-    return region;
+  const rewards = [
+    ["mega", "지존 원석"], ["legendary", "전설 원석"], ["rare", "드묾 원석"],
+    ["uncommon", "조금 드묾"], ["common", "흔함 원석"],
+    ["rareCandy", "이상한사탕"], ["bigCandy", "경험치 특대"],
+  ];
+  const region = document.createElement("div");
+  region.className = "sim-table exp-loot-table";
+  const table = document.createElement("table");
+  table.setAttribute("aria-label", withMining ? "출발층별 평균 보상과 바위 채굴 시간" : "출발층별 평균 보상 획득량");
+  const header = table.createTHead().insertRow();
+  for (const label of ["보상(개)", ...forecasts.map(row => row.from + "층")]) {
+    const column = document.createElement("th");
+    column.scope = "col";
+    column.textContent = label;
+    header.append(column);
   }
-  parent.append(buildLootTable(["rare", "legendary", "mega"]));
-  const detail = document.createElement("details");
-  detail.className = "exp-loot-all";
-  const summary = document.createElement("summary");
-  summary.textContent = "전체 원석 상세 (조금 드묾 포함)";
-  detail.append(summary);
-  detail.append(buildLootTable(grades));
-  parent.append(detail);
+  const body = table.createTBody();
+  const addRow = label => {
+    const row = body.insertRow();
+    const title = document.createElement("th");
+    title.scope = "row";
+    title.textContent = label;
+    row.append(title);
+    return row;
+  };
+  for (const [grade, label] of rewards) {
+    const row = addRow(label);
+    const values = forecasts.map(forecast => forecast[grade]);
+    const max = Math.max(...values.filter(Number.isFinite).map(value => Number(value.toFixed(2))));
+    for (const value of values) {
+      const cell = row.insertCell();
+      cell.textContent = !Number.isFinite(value) ? "—" : value > 0 && value < .01 ? "<0.01" : String(+value.toFixed(2));
+      if (Number.isFinite(value) && max > 0 && Number(value.toFixed(2)) === max) {
+        cell.className = "exp-loot-max " + grade;
+        cell.title = "이 보상의 최고 기댓값";
+      }
+    }
+  }
+  if (withMining) {
+    const row = addRow("바위만");
+    for (const forecast of forecasts) row.insertCell().textContent = miningTime(forecast.miningMs);
+  }
+  region.append(table);
+  parent.append(region);
   if (withMining) simulationLine(parent, "바위만은 출발층 이후의 채굴 시간이에요. 귀환 시간에는 전투와 이동 시간도 들어가요.");
 }
 

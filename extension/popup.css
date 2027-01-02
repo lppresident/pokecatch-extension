@@ -420,8 +420,14 @@ body[data-docked] .guide-settings-sheet { position: fixed; inset: 4px 8px auto a
 }
 .candidate-minimums:disabled label { opacity: .6; cursor: default; }
 .candidate-minimums input:disabled { background: var(--bg); color: var(--muted); cursor: not-allowed; }
-.exp-loot-all { margin-top: 6px; min-width: 0; }
-.exp-loot-all > summary { color: var(--blue); cursor: pointer; font-size: .82rem; padding: 3px 0; }
+/* Reward rows, start-floor columns; keep the labels visible on narrow phones. */
+.sim-table.exp-loot-table, .exp-card-detail .sim-table.exp-loot-table { min-width: 0; max-width: 100%; max-height: none; overflow-x: auto; }
+.sim-table.exp-loot-table table { border-collapse: separate; border-spacing: 0; font-size: .75rem; }
+.sim-table.exp-loot-table th, .sim-table.exp-loot-table td { padding: 4px 3px; white-space: nowrap; }
+.sim-table.exp-loot-table th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.sim-table.exp-loot-table thead th:first-child { z-index: 2; }
+.exp-loot-max.common { color: #b4c6d8; }
+.exp-loot-max.rareCandy, .exp-loot-max.bigCandy { color: #8de4ba; }
 .exp-loot-max { font-weight: 800; }
 .exp-loot-max.uncommon { color: #76e5fc; }
 .exp-loot-max.rare { color: #f3abff; }
