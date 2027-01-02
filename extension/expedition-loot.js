@@ -51,6 +51,9 @@ const expeditionMoneyAndShardWeights = expeditionBandSum(expeditionLootItems.fil
 const expeditionMoneyGuardWeights = expeditionBandSum(expeditionLootItems.filter((item) => item.kind === "money"), true);
 const expeditionPlateWeights = expeditionBandSum(expeditionLootItems.filter((item) => item.kind === "plate"), false);
 
+const expeditionCandyItems = ["rare-candy", "exp-candy-big"].map(id => expeditionLootItems.find(item => item.id === id));
+const expeditionLootGrades = ["mega", "legendary", "rare", "uncommon", "common", "rareCandy", "bigCandy"];
+
 function expeditionLootTotals(platesEnabled, megaEnabled = true) {
   const pools = expeditionLootBands.map((_, band) => {
     const wallGeodes = expeditionGeodeWeights.map((weights) => weights[band]);
@@ -69,7 +72,7 @@ function expeditionLootTotals(platesEnabled, megaEnabled = true) {
     const guard = guardGeodes.reduce((sum, weight) => sum + weight, expeditionOtherGuardWeights[band] + plate + expeditionMoneyGuardWeights[band]);
     return {wallGeodes, guardGeodes, wall, guard};
   });
-  const totals = [{uncommon: 0, rare: 0, legendary: 0, mega: 0}];
+  const totals = [{uncommon: 0, rare: 0, legendary: 0, mega: 0, common: 0, rareCandy: 0, bigCandy: 0}];
   const baseRolls = 2 * 1.2; // WALL_ROLLS × LOOT_MULT = GUARD_ROLLS × LOOT_MULT expected drops per roll type per floor
   let band = 0;
   for (let floor = 1; floor <= 1000; floor++) {
@@ -78,12 +81,16 @@ function expeditionLootTotals(platesEnabled, megaEnabled = true) {
     const wallRolls = baseRolls / wall;
     const guardRolls = floor % 10 === 0 ? baseRolls / guard : 0;
     const grade = (tier) => wallRolls * wallGeodes[tier] + guardRolls * guardGeodes[tier];
+    const candy = item => wallRolls * item.w[band] + guardRolls * expeditionGuardWeight(item)[band];
     const previous = totals[floor - 1];
     totals.push({
       uncommon: previous.uncommon + grade(1),
       rare: previous.rare + grade(2),
       legendary: previous.legendary + grade(3),
       mega: previous.mega + grade(4),
+      common: previous.common + grade(0),
+      rareCandy: previous.rareCandy + candy(expeditionCandyItems[0]),
+      bigCandy: previous.bigCandy + candy(expeditionCandyItems[1]),
     });
   }
   return totals;
@@ -95,7 +102,7 @@ function expeditionLootTotals(platesEnabled, megaEnabled = true) {
 function averageExpeditionLoot(forecasts) {
   if (!forecasts.length) return [];
   return forecasts[0].map(({from},i)=>({from,
-    ...Object.fromEntries(["uncommon","rare","legendary","mega"].map(grade=>[grade,
+    ...Object.fromEntries(expeditionLootGrades.map(grade=>[grade,
       forecasts.reduce((sum,rows)=>sum+(rows[i]?.[grade]??0),0)/forecasts.length])),
     ...(forecasts.every(rows => Number.isFinite(rows[i]?.miningMs)) && {miningMs:
       forecasts.reduce((sum, rows) => sum + rows[i].miningMs, 0) / forecasts.length}),
@@ -107,14 +114,16 @@ function expeditionLootForecast(clearedFloors, starts, totals, lootBonus = 0, mi
   // Geodes are not scaled by the FriendLend loot bonus: the game settles fb only on
   // money, shards and items, and copies the geodes array unchanged (app.js v0.6.40
   // Xt(): `geodes:[...q.geodes]`; borrow help: "Le nombre de géodes ne change pas").
-  // The start-floor bonus (roll count ×START_BONUS) applies to geodes; lootBonus stays
-  // in the signature because callers still use it to break recommendation ties.
+  // Both candies are items: live settlement applies fb in (0, 0.5] with stochastic
+  // rounding, so their expected count scales exactly by (1 + fb).
+  // The start-floor bonus (roll count ×START_BONUS) applies to all rewards.
+  const itemMultiplier = lootBonus > 0 && lootBonus <= .5 ? 1 + lootBonus : 1;
   return starts.map((from, index) => {
     const skipped = totals[from - 1];
     let uncommon = 0;
     let rare = 0;
     let legendary = 0;
-    let mega = 0;
+    let mega = 0, common = 0, rareCandy = 0, bigCandy = 0;
     for (const floor of clearedFloors) {
       if (floor < from) continue;
       const cleared = totals[floor];
@@ -122,9 +131,13 @@ function expeditionLootForecast(clearedFloors, starts, totals, lootBonus = 0, mi
       rare += cleared.rare - skipped.rare;
       legendary += cleared.legendary - skipped.legendary;
       mega += cleared.mega - skipped.mega;
+      common += cleared.common - skipped.common;
+      rareCandy += cleared.rareCandy - skipped.rareCandy;
+      bigCandy += cleared.bigCandy - skipped.bigCandy;
     }
     const multiplier = expeditionStartBonuses[from] / clearedFloors.length;
     return {from, uncommon: uncommon * multiplier, rare: rare * multiplier, legendary: legendary * multiplier, mega: mega * multiplier,
+      common: common * multiplier, rareCandy: rareCandy * multiplier * itemMultiplier, bigCandy: bigCandy * multiplier * itemMultiplier,
       ...(Number.isFinite(miningMs?.[index]) && {miningMs: miningMs[index]})};
   });
 }

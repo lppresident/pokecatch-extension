@@ -394,6 +394,8 @@ function dailyCollisionPaths(keys,count,bays,requests,excluded = new Set()) {
 
 function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entries, keys, ranked, id, score, compatible, report, level100, sample}) {
   const grades = ["uncommon", "rare", "legendary", "mega"];
+  // Added rewards are display-only; keep the existing optimization objectives.
+  const displayGrades = [...grades, "common", "rareCandy", "bigCandy"];
   const objective = [...grades, "totalLoot"].includes(data.dailyObjective) ? data.dailyObjective : "floors";
   const excludedThemes=excludedExpeditionThemes(data.excludedThemes);
   const excluded=new Set(excludedThemes);
@@ -773,7 +775,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
       // every plan on the same (floor-one) basis and label it in the UI.
       const lootOf = result => {
         const row = result?.loot?.find(entry => entry.from === from);
-        return Object.fromEntries(grades.map(grade => [grade, Number(row?.[grade]) || 0]));
+        return Object.fromEntries(displayGrades.map(grade => [grade, Number(row?.[grade]) || 0]));
       };
       for (const {choice} of best.assigned) yield* verify(choice);
       const rows = [], optionFor = new Map();
@@ -860,14 +862,14 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
         }
         const divisor = Math.max(1, pathList.length);
         option.runs = sum(option.future, pathRows => pathRows.length) / divisor;
-        const lootTotal = Object.fromEntries(grades.map(grade => [grade, 0]));
+        const lootTotal = Object.fromEntries(displayGrades.map(grade => [grade, 0]));
         for (const {choice} of assigned) {
           const loot = lootOf(confirmed.get(choice) ?? choice.preview);
-          for (const grade of grades) lootTotal[grade] += loot[grade];
+          for (const grade of displayGrades) lootTotal[grade] += loot[grade];
         }
         for (const pathRows of option.future) for (const choice of pathRows) {
           const loot = lootOf(choice.preview);
-          for (const grade of grades) lootTotal[grade] += loot[grade] / divisor;
+          for (const grade of displayGrades) lootTotal[grade] += loot[grade] / divisor;
         }
         const row = {
           firstWave: k, remainingTrips: tripsLeft, expectedRuns: assigned.length + option.runs,
@@ -925,7 +927,7 @@ function* adaptiveExpeditionPlan({data, remaining, from, starts, requests, entri
   const shortlistIds = [...uses].sort((a, b) => b[1] - a[1]).slice(0, 9).map(([key]) => key);
   const divisor = Math.max(1, planPaths.length);
   const lootTotals = (rows, divisor = 1) => starts.map((from, i) => ({from,
-    ...Object.fromEntries(grades.map(grade => [grade, sum(rows, row => row.loot[i][grade]) / divisor])),
+    ...Object.fromEntries(displayGrades.map(grade => [grade, sum(rows, row => Number(row.loot[i][grade]) || 0) / divisor])),
   }));
   const nextByTheme = keys.flatMap(theme=>{
     const matching=best.future.filter((rows,i)=>planPaths[i]?.[0]===theme);

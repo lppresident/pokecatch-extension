@@ -52,8 +52,25 @@ const screen={target:150,zone:150,size:6,level:100,currentTeam:pool,exactProject
 function verify(name,args,{minSteps=2}={}) {
   test(name+" yields and returns identical results",()=>{
     const expected=json(e[name](...structuredClone(args)));
-    if(old) assert.deepEqual(expected,json(old[name](...structuredClone(args))),"v0.4.85 result changed");
-    checkGolden(name,expected);
+    // Keep the original plan golden intact: only strip the three added reward
+    // fields, and restore the original ordering of reward properties for hashing.
+    const originalPlan = result => JSON.parse(JSON.stringify(result, (_, value) => {
+      if (value && typeof value === "object" && !Array.isArray(value) &&
+          ["uncommon", "rare", "legendary", "mega"].every(key => key in value)) {
+        const {from, uncommon, rare, legendary, mega, common, rareCandy, bigCandy, ...rest} = value;
+        return {...(from === undefined ? {} : {from}), uncommon, rare, legendary, mega, ...rest};
+      }
+      return value;
+    }));
+    const reference = name === "dailyExpeditionPlan" ? originalPlan(expected) : expected;
+    if(old) assert.deepEqual(reference,json(old[name](...structuredClone(args))),"v0.4.85 result changed");
+    checkGolden(name,reference);
+    if (name === "dailyExpeditionPlan") {
+      assert.ok(expected.loot.length);
+      for (const row of expected.loot) {
+        for (const grade of ["common", "rareCandy", "bigCandy"]) assert.ok(Number.isFinite(row[grade]), grade);
+      }
+    }
     const task=e.tasks[name](...structuredClone(args));
     let count=0, step=task.next();
     while(!step.done){count++;step=task.next();}
